@@ -1,21 +1,21 @@
 // Compares one or several layouts with the current one: npm run evaluate -- [id …]
 // To measure several proposals together, their ids separated by commas
-import { readFileSync } from 'node:fs';
 import { runnerImport } from 'vite';
 import { readData } from '../server/house.mjs';
 import { LIBRARY, folderOf } from './folders.mjs';
 
-// HOUSE=<name or path> chooses the house
-const house = folderOf();
-const read = (r) => JSON.parse(readFileSync(r, 'utf8'));
-// The engine looks for the house and the library where the web leaves them
-globalThis.houseData = await readData({ house, libraries: [LIBRARY] });
+// HOUSE=<name or path> chooses the house. The engine looks for it and for the library where the web leaves them
+globalThis.houseData = await readData({ house: folderOf(), libraries: [LIBRARY] });
+const { data: home, layout: current, proposals } = globalThis.houseData.spaces.home;
 const { module: { assess } } = await runnerImport('./src/evaluate.ts');
 const { module: { unfold } } = await runnerImport('./src/proposals.ts');
-const home = read(`${house}/home.json`);
-const current = read(`${house}/layouts/current.json`);
-const ids = process.argv.slice(2);
-const all = [current, ...ids.filter((i) => i !== 'current').map((i) => unfold(current, ...i.split(',').map((x) => read(`${house}/layouts/${x}.json`))))];
+const proposal = (id) => {
+  const p = proposals.find((x) => x.id === id);
+  if (p) return p;
+  console.error(`There is no layout “${id}”. There are: ${proposals.map((x) => x.id).join(', ')}`);
+  process.exit(1);
+};
+const all = [current, ...process.argv.slice(2).filter((i) => i !== current.id).map((i) => unfold(current, ...i.split(',').map(proposal)))];
 const inf = all.map((d) => assess(home, d));
 
 const row = (t, c) => console.log(t.padEnd(36) + c.map((x) => String(x).padStart(24)).join(''));
