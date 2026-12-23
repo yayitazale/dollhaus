@@ -1,0 +1,63 @@
+# Dollhaus
+
+![The sample house seen from above, with furniture in every room](docs/images/dollhouse.jpg)
+
+Your home as a dollhouse in your browser. Walk around it, move the furniture, try other colours, floors and layouts, and compare them with what you have today.
+
+There is no editor to draw walls with. A home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**: give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
+
+- **See it**: from above as a dollhouse, as a plan with dimensions, and in first or third person. Daylight comes in through the windows according to the date, the time and where the home is.
+- **Change it**: move, turn and add furniture; paint walls; change floors, tiles and worktops. Everything is checked: nothing goes through a wall or keeps a door from opening.
+- **Compare it**: layouts proposed for a room can be combined and measured, with walking distances, narrow passages and free floor.
+- **Share it**: users, groups and invitation links. Each person sees only the homes they have been given.
+- **Several homes** in a single container, all of them in files that you can edit.
+
+It comes with an invented house to try it with.
+
+## Try it
+
+With Docker:
+
+```sh
+docker compose up -d --build
+docker compose logs dollhaus     # shows the code to create the first user
+```
+
+Open <http://localhost:8080>. More in [Install](docs/install.md), also for Unraid and to reach it from outside with Tailscale.
+
+Without Docker, with Node 24:
+
+```sh
+npm install
+npm run dev                      # the sample house in http://localhost:5173, without users
+```
+
+## Your own home
+
+1. Clone this repository and open it with your AI assistant (Claude Code, or any other that can read and write files).
+2. Put your plan and photos in `my-houses/<name>/sources/`. `my-houses` is left out of git and of the image, so they do not leave your computer through this repository. Your AI assistant does read them: check what its provider does with them.
+3. Ask for it: *"Make my home from the plan and photos in `my-houses/flat/sources`, following `docs/ai-guide.md`"*.
+4. Look at it with `HOUSE=flat npm run dev`, and ask for corrections.
+5. Copy the folder to the server, in `data/houses/`. It is there when you reload the page.
+
+## Documentation
+
+| | |
+| --- | --- |
+| [Install](docs/install.md) | Docker, Unraid, users, your homes on the server, updates and copies |
+| [Tailscale](docs/tailscale.md) | Reaching it from outside, encrypted and without opening ports |
+| [Guide for your AI](docs/ai-guide.md) | From a plan and photos to a home, step by step |
+| [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
+| [Languages](docs/languages.md) | English and Spanish today, and how to add yours |
+| [Contributing](CONTRIBUTING.md) | How the code is organised and how to send changes |
+| [Credits](docs/credits.md) | The car is somebody else's work |
+
+## What it does not do yet
+
+- One floor per home: no stairs or upper floors.
+- Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
+- Up to two spaces per home: the home and a garage.
+
+## License
+
+[AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program. The car model has [its own license](docs/credits.md).
