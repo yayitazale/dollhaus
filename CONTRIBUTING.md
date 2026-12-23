@@ -1,0 +1,61 @@
+# Contributing
+
+```sh
+npm install
+npm run dev       # the sample house; HOUSE=<name or path> for another
+npm test          # everything, with the sample house
+npm run check     # every home in houses/ and my-houses/
+npm run build     # types, and dist/index.html: a single file with everything inside
+```
+
+`npm run views` takes pictures (it needs Playwright) and `npm run evaluate` measures layouts. Both explain their options at the top of their file in `scripts/`.
+
+To try the server: `npm start`, and the code to create the first user is shown in the terminal.
+
+## Rules
+
+- Code, data and documentation in English. Texts people read in the web go inside `t('…')` and in every file of `locales/`: see [Languages](docs/languages.md).
+- **The engine knows no home.** No measurements, ids or names of a particular home in `src/`. Data come from the page, through `src/data.ts`; do not import JSON from `houses/` or `library/`.
+- **No real homes, plans or photos** in the repository, in issues or in pull requests. Reproduce problems with the sample house.
+- What is drawn is made by code. Do not add models or pictures of others without a license that allows it, and write it in [Credits](docs/credits.md).
+- Do not change or delete an `id` of the library, or the name of a field: homes and saved designs that already exist use them. If there is no other way, it is a `feat!`.
+- The server has no dependencies, and shows each person only their homes. `tests/server.test.mjs` checks it.
+- Before calling a visual change good, look at it as a dollhouse, as a plan and from inside.
+- Titles of commits and pull requests follow [Conventional Commits](docs/releases.md#titles-of-commits-and-pull-requests).
+- Small pull requests, one thing each.
+
+By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
+
+## How it is organised
+
+**Data**: `houses/` (the sample), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
+
+**Server** (`server/`)
+
+| File | |
+|---|---|
+| `server.mjs` | Serves the web and each home to whoever may see it, and keeps their designs |
+| `access.mjs` | Users, groups, invitations, permissions and sessions |
+| `account.html` | Log in, choose a home and administration |
+| `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
+| `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
+| `password.mjs` | A new password, from outside |
+
+**Web** (`src/`)
+
+| | |
+|---|---|
+| The home in 3D | `house.ts` (walls, floors, ceilings), `windows.ts`, `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
+| Furniture | `furniture.ts`, `fitted-furniture.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products) |
+| Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
+| Rules | `geometry.ts` (without Three.js), `fitting.ts` (what fits), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
+| Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `finish.ts`, `project-uv.ts`, `existing.ts` |
+| Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
+| Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |
+| Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |
+
+## A new kind of furniture
+
+It is a function in `FURNITURE` (`furniture.ts`, `fitted-furniture.ts`, `workshop.ts` or `vehicles.ts`), and what is built in goes in `CATALOG` (`fixtures.ts`). Both are drawn in local coordinates, with the back at z = 0 and the front towards +z, and have to fill the `size` they are given.
+
+If it hangs on a wall or from the ceiling, add it in `fitting.ts`, where `driving` says how each type moves. Add it to `library/catalog.json` and to the table in [the files of a home](docs/house-format.md#kinds-of-furniture): a test checks that none is missing. Compare the drawn size with the declared one with `npm run views -- --pieces <id>`.

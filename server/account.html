@@ -259,6 +259,7 @@ const saved = (k) => { try { return localStorage.getItem(k); } catch { return nu
 const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
+for (const c of D.houses ?? []) c.name = t(c.name);
 document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
@@ -865,7 +866,7 @@ const VIEWS = {
       const name = field(t('Your name'), 'name', { autocomplete: 'name', maxLength: 60, value: i.name });
       const id = username({ value: slug(i.name), oninput: (e) => (e.target.value = e.target.value.toLowerCase()) });
       id.append(el('small', { textContent: t('Lowercase letters without accents, numbers and hyphens. You will use it to log in.') }));
-      const houses = i.houses.length > 4 ? countOf(i.houses.length, 'house', 'houses') : new Intl.ListFormat(LANG).format(i.houses);
+      const houses = i.houses.length > 4 ? countOf(i.houses.length, 'house', 'houses') : new Intl.ListFormat(LANG).format(i.houses.map((n) => t(n)));
       return [el('h1', { textContent: t('Create your user') }), el('p', { textContent: t('{0} invites you to {1}.', i.from ?? t('The administrator'), houses || NAME) }),
         el('div', { className: 'tile' }, form([name, id, newPassword(t('Password, 8 characters or more'), 'password')], t('Create and log in'), use))];
     }).catch((err) => [el('h1', { textContent: t('It cannot be opened') }), el('p', { textContent: err.message }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('I already have a user'), onclick: () => goTo('/') }))]).then((h) => spot.replaceChildren(...h));

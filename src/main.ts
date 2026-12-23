@@ -49,7 +49,7 @@ function start(whichOne: SpaceId) {
   leave = () => end.abort();
   putIcons();
   document.body.dataset.space = whichOne;
-  $('title').textContent = (whichOne === 'home' && DATA.session?.house) || space.title;
+  $('title').textContent = (whichOne === 'home' && DATA.session && t(DATA.session.house)) || space.title;
   $('menu-account').hidden = !DATA.session;
   // The selector only makes sense if the house has a garage, and the car credit, if it carries its mesh
   $('spaces').hidden = !('garage' in SPACES);

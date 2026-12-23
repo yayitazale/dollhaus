@@ -426,7 +426,7 @@ export const FITTED: Record<string, Constructor> = {
         p.box(M.plinthOf, x, x + 0.02, y - foot, y, 0, 0.004);
         p.box(M.plinthOf, x, x + 0.02, y - 0.004, y, 0, p.d * 0.75);
       }
-      if (m.emptyOnes) continue;
+      if (m.empty) continue;
       const [y0, depth] = [y + g, p.d - 0.03];
       for (let x = 0.03, k = i; x < p.w - 0.1; k++) {
         const color = mat(colors[k % colors.length], 0.8);

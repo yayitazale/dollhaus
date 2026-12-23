@@ -1,0 +1,114 @@
+# From a plan and photos to a home
+
+This guide is for an AI assistant with access to this repository. The person gives it a floor plan and photos, and it writes the files of their home. Whoever reads it can also follow it by hand.
+
+The result is a folder in `my-houses/<name>/`. No code is touched. Keep [the files of a home](house-format.md) and `houses/sample` open: the first says what each field is, and the second is a whole example that works.
+
+## Rules
+
+- **The plan and photos stay in `my-houses/`.** It is left out of git. Do not copy them anywhere else, do not upload them, and do not use them as pictures or textures in the home. They are only for looking at.
+- **No personal details in the files.** No names, addresses or number plates. Give coordinates with two decimals.
+- **Do not make measurements up in silence.** Each one comes from the plan, from the person, or is an estimate. Write down which.
+- **Ask little and well.** Go ahead with a reasonable estimate, write it down, and ask at the end about those that matter, all together.
+- **Do not change the engine to make a home fit.** If the home has something it cannot do (another floor, a slanted wall), say so and draw the closest thing.
+
+## 1. Look at everything first
+
+Look at the plan and at every photo. Make a list with:
+
+- the rooms, and which openings connect them;
+- the measurements written on the plan: lengths, floor areas, heights, thickness of the walls;
+- in which photos each room is seen, and from where;
+- which way is north.
+
+If the plan has no measurements, you need at least one real one to know the scale: the length of a wall, or the width of a door (inner doors are usually 0.7 to 0.8 m wide and 2.03 to 2.1 m high). Ask for it.
+
+If something is not in the plan, or the photos do not match it (a wall knocked down, a kitchen opened up), the photos win: they are what is there today. Say it.
+
+## 2. Notes
+
+Create `my-houses/<name>/measurements.md` with a table: what, value, where it comes from (`plan`, `person`, `photo`, `estimated`). It is what lets anyone correct a number months later.
+
+## 3. The plan: `home.json`
+
+Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete what is not needed, such as the garage and the proposals, and take it out of `house.json` too. Then:
+
+1. **Fix the origin** in the outer corner at the top left. Write, for each wall that goes down the page, its two `x`; for each one that goes across, its two `z`. Work out everything in this list of coordinates, adding up walls and rooms from left to right and from top to bottom, before writing any JSON.
+2. **Check that it adds up**: the rooms and walls in a row have to give the total. If they do not, find out why before going on. Rounding on a plan gives 1 or 2 cm; 20 cm is a mistake.
+3. **Walls.** Without measurements: 0.25 to 0.35 m outside, 0.1 m inside, 0.2 m next to a neighbour.
+4. **Rooms**, with their polygon along the inner faces of the walls and the `surface` the plan gives.
+5. **Openings.** The common heights: doors 2.03 to 2.1 m; windows from 0.9 to 2.1 or 2.3 m; in a kitchen or bathroom they start higher. Look at the photos to see which side the hinges are on.
+6. **The rest**: `map`, `slab`, `roof`, `framing`, `site`, `railings`.
+
+Run the checker and do not go on until the plan is right:
+
+```sh
+npm run check -- <name>
+```
+
+The two most useful messages are *"its polygon measures … and surface says …"*, which finds wrong measurements, and *"… of its outline with no wall"*, which finds gaps in the corners.
+
+Look at it, with the original next to it:
+
+```sh
+HOUSE=<name> npm run views -- --views plan,dollhouse --output /tmp/views
+```
+
+`views` needs Playwright: `npm i --no-save playwright && npx playwright install chromium`. Without it, ask the person to open `HOUSE=<name> npm run dev` and send you a screenshot. Check that the home is **not mirrored**, that doors open to the right side, and that the windows are where they should be.
+
+## 4. What is built in: `fixtures` and `lights`
+
+Kitchen, bathrooms, wardrobes and radiators, from the photos. Standard measurements help: base units are 0.6 m deep and 0.6 m wide each, wall units 0.35 m deep, a wardrobe 0.6 m, a shower 0.7 to 0.8 m, a toilet about 0.37 × 0.68 m. A row of cupboards in a photo gives the length of the wall: count the doors.
+
+## 5. Finishes: `styles/current.json`
+
+- Take colours from the photos in a part with daylight and no shadow. Photos at night are orange: correct them. Walls that look grey in a photo are usually white or cream.
+- Look at the size of the tiles and the direction of the planks. `turn` of each room gives that direction.
+- Every room needs its entry, and every terrace its floor.
+
+## 6. Furniture: `layouts/current.json`
+
+Go room by room, with two photos from different sides if there are any.
+
+1. Choose the [`type`](house-format.md#kinds-of-furniture) that looks most like it.
+2. For the size, look for the product if you know the shop, or compare it with something you know: a door, a tile, a base unit. A double bed is 1.35 to 1.6 m wide and about 2 m long; a dining chair, 0.45 m; a two-seat sofa, 1.6 to 1.8 m.
+3. Place it against its wall, exactly, with `turn` towards where it faces.
+4. Give names a person would use: "Bed", "Desk by the window".
+
+Leave out clutter: clothes, cables, papers, toys. It is a tidy version of the home. Pictures are drawn with the `motif` that looks most like them and colours of their own: do not copy a work.
+
+Run the checker again. If something does not fit by a few centimetres, look at which is wrong, the furniture or the wall. Do not shrink furniture just to silence it: a sofa that does not fit is often a wall in the wrong place.
+
+## 7. Look at it room by room
+
+```sh
+HOUSE=<name> npm run views -- --output /tmp/views
+```
+
+Compare each picture with a photo from the same side. To imitate the photo, change the `view` of the room. Check, in this order: the shape of the room, windows and doors, the large furniture, colours, and the small things.
+
+## 8. Hand it over
+
+Tell the person, briefly:
+
+- what is ready and how to open it: `HOUSE=<name> npm run dev`;
+- which measurements are estimated and matter, from most to least: ask them to measure those;
+- what is not as in the real home and why.
+
+To put it on their server, see [Your homes on the server](install.md#your-homes-on-the-server).
+
+## Other things people ask for
+
+**A change in the real home** (a new table, a painted wall): change `home.json`, `styles/current.json` or `layouts/current.json`. Keep the `id` if the thing is the same. If a piece of furniture goes away and there are saved designs, move it to `retired`.
+
+**Another layout**: a file in `layouts/` with `"base": "current"`, for one room. Think first about what annoys them today, and measure the result:
+
+```sh
+HOUSE=<name> npm run evaluate -- <id>
+```
+
+It compares trips, narrow passages, free space in front of wardrobes and free floor. Leave 0.6 m to pass and 0.8 m on the main ways, 0.9 m in front of a wardrobe, and 0.75 m behind a chair. In `reason`, say also what is lost. If it does not improve anything, say so.
+
+**A style from photos they like**: a file in `styles/` with `"base": "current"` and only what changes. Take from the photos the proportion of each colour, not only the colours: one for the walls, one for the large pieces, one for the details. Do not change where things are.
+
+**A piece of furniture from a shop**: add it to `library/catalog.json` with its real measurements, and check them with `npm run views -- --pieces <id>`. On a server, that file goes in `data/library/`.

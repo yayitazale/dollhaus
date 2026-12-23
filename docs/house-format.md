@@ -1,0 +1,292 @@
+# The files of a home
+
+A home is a folder with JSON files. `houses/sample` is a complete example: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+
+```
+my-houses/flat/
+  house.json              what the home is called and where its files are
+  home.json               walls, openings, rooms and what is built in
+  garage.json             the same for the garage, if there is one
+  styles/current.json     today's finishes
+  styles/<id>.json        other styles: only what changes
+  layouts/current.json    today's furniture
+  layouts/<id>.json       proposals: only what changes
+```
+
+`styles/garage.json` and `layouts/garage.json` are those of the garage.
+
+- [Coordinates](#coordinates)
+- [house.json](#housejson)
+- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [fixtures](#fixtures), [lights](#lights)
+- [Styles](#styles)
+- [Layouts](#layouts)
+- [Kinds of furniture](#kinds-of-furniture)
+- [Library](#library)
+
+## Coordinates
+
+Everything is in **metres**, seen from above as in a plan.
+
+- `x` grows to the right and `z` **downwards**. The origin is the outer corner at the top left.
+- A point is `[x, z]`. A rectangle is `[x0, z0, x1, z1]`, with the smaller values first.
+- Heights go apart: `elevation`, `sill`, `lintel`, `y`, `ceiling`.
+- Walls follow `x` or `z`. There are no slanted ones.
+- `turn` is in degrees and says where the front of an item faces:
+
+| `turn` | Faces | `front` of a fixture |
+|---|---|---|
+| 0 | the bottom of the plan (+z) | `S` |
+| 90 | the right (+x) | `E` |
+| 180 | the top (−z) | `N` |
+| 270 | the left (−x) | `W` |
+
+`N`, `S`, `E` and `W` are sides of the plan, not of the world. The world comes in with `site.planUpAzimuth`.
+
+An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved designs use the ids of rooms and furniture: once there are designs, do not change them.
+
+## house.json
+
+```json
+{
+  "name": "Sample house",
+  "spaces": [
+    {
+      "id": "home", "name": "Home", "title": "Sample house",
+      "current": "Current house", "whole": "The whole house",
+      "data": "home.json", "style": "styles/current.json", "layout": "layouts/current.json"
+    }
+  ]
+}
+```
+
+`id` is `home` (required) or `garage`. `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+
+## home.json
+
+| Field | |
+|---|---|
+| `clearHeight` | Height from floor to ceiling |
+| `entrance` | `id` of the room where the walk starts. Its `view` should be next to the front door |
+| `map` | Rectangle in which daylight is worked out: the home and its terraces with half a metre around |
+| `site` | `latitude`, `longitude`, `planUpAzimuth` (compass bearing the top of the plan points to: 0 north, 90 east) and `timeZone`, such as `Europe/London`. Two decimals are enough for the sun, and do not give the address away |
+| `framing` | `center` to turn around and `outline`, the outer corners that must always be seen |
+| `slab`, `roof` | Rectangles of the floor and roof slabs: usually, the outline of the home |
+| `walls` | [Below](#walls) |
+| `rooms`, `terraces` | [Below](#rooms-and-terraces) |
+| `fixtures`, `lights` | [Below](#fixtures) |
+| `railings` | Lines of points around terraces: `[[[0, 8], [0, 10.4], [5.7, 10.4]]]` |
+| `dividers` | Pairs of points: screens between neighbouring terraces |
+| `bulkheads` | Lowered ceilings: `{ "id", "room", "rect", "elevation" }` |
+| `neighbours` | Nearby buildings that cast a shadow or are seen from inside: `{ "rect", "height", "start"?, "color"? }` |
+| `bounds` | Lines that cannot be crossed on foot where there is no wall, such as the edge of a driveway |
+| `excluded` | Rectangles inside `map` that are neither the home nor open air, such as the stairwell |
+| `underground` | `true` without daylight, as in a basement garage |
+| `measure` | What is compared between layouts: see [below](#measure) |
+| `origin`, `source` | Notes for people: where the measurements come from. The web does not read them |
+
+`walls`, `rooms`, `terraces`, `bulkheads`, `fixtures`, `lights`, `neighbours`, `railings`, `dividers`, `roof` and `slab` have to be there even if they are empty (`[]`).
+
+### Walls
+
+```json
+{ "id": "hall-study", "type": "partition", "rect": [5.4, 0.3, 5.5, 3.4], "openings": [] }
+```
+
+- `type`: `facade`, `partition`, `party-wall` (with the neighbours), `pillar` or `shaft`.
+- `rect` is the real thickness of the wall, seen from above. Its long side is the direction of the wall.
+- Walls touch but do not overlap. In a corner, one of them takes the corner and the other ends where it begins.
+
+### Openings
+
+They go inside their wall:
+
+```json
+{ "id": "v-study", "name": "Study window", "type": "window", "from": 6.3, "to": 7.7, "sill": 0.9, "lintel": 2.3, "leaves": 2, "hinges": ["from", "to"] }
+```
+
+| Field | |
+|---|---|
+| `type` | `window`, `balcony-door`, `door`, `entrance` (front door) or `gate` (garage) |
+| `from`, `to` | Start and end, as **coordinates of the plan** along the wall, not as distances from its start |
+| `sill`, `lintel` | Height of the bottom and of the top. In doors, `sill` is 0 |
+| `name` | Shown in the list of doors and windows |
+| `hinge` | In doors: the hinges are at `from` or at `to` |
+| `opens` | In doors: `1` if it opens towards greater coordinates (right or down), `-1` towards smaller ones. In a window, only if it has a room on each side |
+| `sliding` | Door that hides in the wall, towards the side of `hinge` |
+| `leaves`, `hinges` | In windows and balcony doors: how many leaves, and for each, `from`, `to` or `fixed` |
+| `paneRatios` | Relative width of each leaf, if they are not equal |
+| `doorHandle` | Leaf that has the handle, from 0, or `all` |
+| `fixedBottom` | Height of a fixed pane at the bottom |
+| `translucent` | Frosted glass |
+| `stainedGlass`, `panes` | Door with glass, and how many panes it is split into |
+| `color`, `architrave` | If different from the joinery of the style |
+
+### Rooms and terraces
+
+```json
+{ "id": "kitchen", "name": "Kitchen", "surface": 10.8, "ceiling": 2.5,
+  "polygon": [[0.3, 0.3], [3.9, 0.3], [3.9, 3.3], [0.3, 3.3]],
+  "view": { "pos": [3.6, 3], "lookAt": [1.2, 0.9] } }
+```
+
+- `polygon` goes around the room **along the inner faces of its walls**, exactly. That is how each wall knows which room it belongs to.
+- `surface` is the floor area the plan gives. The checker compares it with the polygon: it is the best way to find a wrong measurement.
+- `view` is where you stand when you enter the room, and what you look at. Not inside a piece of furniture.
+- `ceiling` is the height of the ceiling. Terraces have none.
+- `lightsWith`: `id` of the room it shares its light with, if there is no wall between them. The two polygons share that side.
+- `label`: where its name goes, if the middle is not a good place.
+- `shared`: a common area of the building. It can be walked but not furnished.
+
+### Fixtures
+
+What is built in: kitchen, bathrooms, wardrobes, radiators.
+
+```json
+{ "id": "sink-worktop", "type": "base-units", "room": "kitchen", "rect": [0.3, 0.3, 3.2, 0.9], "front": "S", "modules": ["plain", "dishwasher", "plain", "drawers"], "sink": true }
+```
+
+`rect` is the space it takes, and `front` the side it faces. `onCeiling: true` if it hangs from the ceiling.
+
+| `type` | Options |
+|---|---|
+| `base-units` | `modules`: list of `plain`, `drawers`, `oven`, `washer`, `dishwasher`, `robot`; `widths` of each; `worktop`; `splashback`; `plate` (hob), `sink` |
+| `wall-units` | `modules` (how many), `end`, `microwave` |
+| `fridge`, `built-in-fridge`, `oven-tower`, `pantry`, `pantry-cupboard` | `fridge`: `white` |
+| `wardrobe`, `modular-wardrobe`, `door-wardrobe` | `modular-wardrobe`: `modules`, `widths`, `height`, `color`. `door-wardrobe`: `leaves`, `plain`, `topCupboard` |
+| `washbasin`, `wall-basin`, `wall-hung-basin` | `washbasin`: `item` (`oak`, `terracotta`), `basin`, `mirror`, `sideShelf` |
+| `toilet`, `bathtub`, `shower`, `towel-rail` | `shower`: `glass` |
+| `radiator`, `vertical-radiator`, `boiler`, `washer` | `radiator`: `height` |
+| `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets` |
+| `light-tube`, `duct`, `downpipe`, `gate-motor`, `sensor`, `alarm`, `stripes`, `charging-cable`, `car-charger` | For the garage |
+
+### Lights
+
+Ceiling spotlights, strips and lit mirrors. Lamps are furniture and light up on their own.
+
+```json
+{ "id": "spotlights-hall", "name": "Hall spotlights", "room": "hall", "points": [[4.7, 1.4], [4.7, 3.4]], "elevation": 2.5, "strength": 1.5 }
+```
+
+`strength` goes from about 0.5 (accent) to 3 (a garage tube). `strip` draws a strip, `cool` is white light, `downward: false` shines all around, and `fixture` is the `id` of the fixture that already draws it.
+
+### measure
+
+```json
+"measure": {
+  "routes": [{ "name": "Bed to bathroom", "from": { "item": "bed", "side": 1 }, "to": { "fixture": "toilet" } }],
+  "fronts": ["wardrobe", "fridge"],
+  "floor": ["living-room"]
+}
+```
+
+- `routes`: everyday trips. Each end is `{ "entrance": id }`, `{ "balconyDoor": id }`, `{ "fixture": id }` or `{ "item": id }`; with `side` (`1` or `-1`), only that side of the item.
+- `fronts`: fixtures or furniture that need free space in front.
+- `floor`: rooms whose free floor is compared.
+
+## Styles
+
+`styles/current.json` is complete:
+
+```json
+{
+  "id": "current", "name": "Current finishes",
+  "materials": {
+    "white": { "type": "plain", "color": "#f3f1ec" },
+    "oak-floor": { "name": "Oak floor", "type": "wood", "color": "#a98660", "plank": [1.4, 0.18] }
+  },
+  "joinery": { "doors": "#f3f1ec", "windows": "#5b6b62", "skirting": "#f3f1ec" },
+  "facade": "white",
+  "rooms": { "study": { "floor": "oak-floor", "turn": 90, "wall": "white", "ceiling": "white", "skirting": true } }
+}
+```
+
+Every room and terrace needs its entry; a terrace, only `floor`. `turn` is how much the planks of that room are turned. With 0, their long side is horizontal in the plan.
+
+A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`) and `color`. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
+
+Any other style says only what changes:
+
+```json
+{
+  "id": "dusk", "name": "Dusk", "base": "current",
+  "walls": { "painted": "#c9bfb2", "bedroom": "#7f8b93" },
+  "floors": { "wood": "walnut" },
+  "worktops": { "all": "granite" },
+  "fronts": { "all": "walnut-veneer" },
+  "furniture": { "sofa": { "color": "#4f5b66" } }
+}
+```
+
+In `walls` go colours; `painted` stands for all the walls without tiles. In the others go ids of [the library](#library): `wood` stands for every floor that is wood today, and `all` for every worktop or front.
+
+## Layouts
+
+`layouts/current.json` has all the furniture there is today:
+
+```json
+{ "id": "sofa", "name": "Sofa", "type": "modular-sofa", "room": "living-room", "center": [2.2, 6.2], "size": [2.35, 0.95, 0.71], "turn": 90, "color": "#7c8b7e", "modules": [0.7, 0.7, 0.7], "arm": 0.25 }
+```
+
+| Field | |
+|---|---|
+| `center` | Middle of the item in the plan |
+| `size` | `[width, depth, height]` **looking at it from the front**, before it is turned |
+| `turn` | Where its front faces: see [Coordinates](#coordinates) |
+| `y` | Height of its base, for what hangs or stands on something |
+| `color` | Main colour. Other parts have their own option, such as `legs` |
+| `finish` | `id` of a material of the library, for furniture that takes it |
+| `cluster` | The same word in a table and its chairs lets them overlap, and makes them move together |
+| `footprint` | Rectangles, around its centre, if it is not a rectangle, such as a corner sofa |
+| `closed`, `open` | Both lengths of an extending table |
+
+Something against the wall has its back exactly on it: for a wall that ends at `x = 0.3` and an item 40 cm deep that faces right, `center` is at `x = 0.5`.
+
+A proposal says only what changes:
+
+```json
+{
+  "id": "study-guests", "name": "Study with a guest bed", "base": "current",
+  "reason": "The armchair makes room for a sofa bed, so guests can stay. In exchange, there is less free floor in the study.",
+  "furniture": { "armchair": { "center": [6.97, 2.92], "turn": 180 }, "desk": { "removed": true } },
+  "added": [],
+  "fixtures": { "changes": { "wardrobe": { "rect": [5.6, 4.6, 6.2, 6.5] } }, "added": [] }
+}
+```
+
+`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work. The web groups proposals by room and lets people combine them, so make one per room.
+
+In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
+
+## Kinds of furniture
+
+Each `type` is drawn by code to the `size` it is given. Take the closest one: a type with the right size and colour looks better than a new one that is half done.
+
+| | `type` (options) |
+|---|---|
+| Sofas and seats | `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
+| Tables | `table` (`legs`, `stone`), `round-table` (`fourLegs`), `coffee-table`, `desk` (`legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
+| Beds | `bed` (`mattress`), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` |
+| Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
+| Lamps | `floor-lamp`, `shade-lamp`, `reading-lamp`, `table-lamp`, `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
+| Rugs and textiles | `rug`, `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
+| On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
+| Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
+| Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
+| Terrace | `pergola`, `outdoor-unit` |
+| Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
+| Vehicles | `car`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
+
+Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
+
+`model` draws a specific product instead of the generic type: `vikhammer`, `nymane-table`, `vihals`, `markus`, `spelbredd`.
+
+## Library
+
+What all homes share, in `library/`:
+
+- `catalog.json`: furniture and pictures that can be added from the web. What is in the home today is added on its own.
+- `materials.json`: floors, tiles, worktops and fronts. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item`) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
+- `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
+- `finishes.json`: loose colours for walls, woods and stones.
+
+Do not change or delete an `id` that has been published: saved designs use it.

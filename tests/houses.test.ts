@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { HOUSES, LIBRARY, folderOf, houses } from '../scripts/folders.mjs';
 import { readData } from '../server/house.mjs';
 import { checkHouse } from '../src/check';
+import { CATALOG } from '../src/fixtures';
+import { FURNITURE } from '../src/furniture';
+import { MODELS } from '../src/models';
 import type { Data } from '../src/data';
 
 const read = async (house: string) => (await readData({ house: folderOf(house), libraries: [LIBRARY] })) as Data;
@@ -29,6 +32,13 @@ describe('the houses of the repository', () => {
       }
     }
     expect(existsSync(`${LIBRARY}/models/car.json`)).toBe(true);
+  });
+});
+
+describe('docs/house-format.md', () => {
+  const page = readFileSync(new URL('../docs/house-format.md', import.meta.url), 'utf8');
+  it('names every kind of furniture, fixture and model', () => {
+    for (const id of [...Object.keys(FURNITURE), ...Object.keys(CATALOG), ...Object.keys(MODELS)]) expect(page).toContain(`\`${id}\``);
   });
 });
 
