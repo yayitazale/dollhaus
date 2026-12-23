@@ -1,0 +1,31 @@
+# Private access with HTTPS through Tailscale, with no port open on the machine: docs/tailscale.md
+# docker compose -f compose.tailscale.yaml up -d
+name: dollhaus
+
+services:
+  tailscale:
+    image: ghcr.io/tailscale/tailscale:stable
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: ${TS_HOSTNAME:-dollhaus}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale:/var/lib/tailscale
+      - ./tailscale:/config:ro
+
+  dollhaus:
+    image: ghcr.io/yayitazale/dollhaus:latest
+    build: .
+    restart: unless-stopped
+    # It shares the network of the Tailscale container
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    volumes:
+      - ./data:/data
+
+volumes:
+  tailscale:

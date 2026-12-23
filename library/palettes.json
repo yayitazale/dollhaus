@@ -1,0 +1,10 @@
+[
+  { "id": "pearl", "name": "Pearl", "colors": ["#eeece7", "#b9b5ae", "#f0e4d4", "#a9787a", "#b0506d", "#453f3d"] },
+  { "id": "linen", "name": "Linen", "colors": ["#ebe5da", "#c0aa86", "#e6d8c6", "#a5a487", "#b0633f", "#4c4236"] },
+  { "id": "jewel", "name": "Jewel", "colors": ["#eadcc7", "#1f5a54", "#e6c9a8", "#8f2f3b", "#dba434", "#22363d"] },
+  { "id": "ochre", "name": "Ochre", "colors": ["#ece2d1", "#54603f", "#dcc6a0", "#b25f31", "#dd9a35", "#332f28"] },
+  { "id": "lagoon", "name": "Lagoon", "colors": ["#e9eeea", "#4a6780", "#dad3bd", "#7d9c8c", "#d38a67", "#1f3441"] },
+  { "id": "terracotta", "name": "Terracotta clay", "colors": ["#f0dbd0", "#c27056", "#f1d5a6", "#75698f", "#de8652", "#5f2f33"] },
+  { "id": "forest", "name": "Forest", "colors": ["#e2e8dc", "#4d6047", "#d3b56c", "#a67c55", "#a84f31", "#2a3a2f"] },
+  { "id": "graphite", "name": "Graphite", "colors": ["#dedfdc", "#474a4a", "#a9a69d", "#8a8b84", "#a07f5e", "#232322"] }
+]

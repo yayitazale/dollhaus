@@ -1,0 +1,92 @@
+# Builds the image without publishing it and starts it: before a release, and in the pull requests
+# that touch how it is built or served.
+name: Try the image
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/try-image.yml
+      - .dockerignore
+      - Dockerfile
+      - compose*.yaml
+      - tailscale/**
+      - package.json
+      - package-lock.json
+      - server/**
+      - scripts/folders.mjs
+      - index.html
+      - tests/smoke-*
+      - vite.config.ts
+  workflow_call:
+    inputs:
+      ref:
+        description: Tag of the release; without it, the commit that starts the run
+        type: string
+
+concurrency:
+  group: try-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/yayitazale/dollhaus:latest
+
+jobs:
+  try-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start it with compose and check that it keeps what is saved
+        run: |
+          code() { grep -oE 'code: [0-9a-f]+' | tail -1 | cut -d' ' -f2; }
+          docker compose up -d --no-build
+          sleep 5
+          docker compose exec -T -e CODE="$(docker compose logs dollhaus | code)" dollhaus node --input-type=module - < tests/smoke-save.mjs
+          docker compose up -d --no-build --force-recreate
+          sleep 3
+          docker compose exec -T dollhaus node --input-type=module - < tests/smoke-keep.mjs
+          docker compose down
+      - name: With Tailscale there is no open port
+        run: |
+          # Without a key: everything but the way in from the network is tried
+          docker compose -f compose.tailscale.yaml up -d --no-build
+          sleep 5
+          docker compose -f compose.tailscale.yaml exec -T tailscale cat /config/serve.json | jq -e '.Web["${TS_CERT_DOMAIN}:443"]'
+          test -z "$(docker compose -f compose.tailscale.yaml ps -q | xargs -n1 docker port)"
+          docker compose -f compose.tailscale.yaml down
+      - name: A folder that belongs to root, as in Unraid, and a server without privileges
+        run: |
+          mkdir -p /tmp/data/.tailscale_state
+          sudo chown -R 0:0 /tmp/data
+          docker run -d --name alone -v /tmp/data:/data "$IMAGE"
+          sleep 3
+          docker exec -i -e CODE="$(docker logs alone | grep -oE 'code: [0-9a-f]+' | cut -d' ' -f2)" alone node --input-type=module - < tests/smoke-save.mjs
+          docker exec alone grep -E '^Uid:\s+1000\s+1000\s+1000\s+1000' /proc/1/status
+          test "$(sudo stat -c %u /tmp/data/.tailscale_state)" = 0
+      - name: A new password from outside, and what is saved stays after a restart
+        run: |
+          docker exec -i alone node --input-type=module - < tests/smoke-keep.mjs
+          docker exec alone node server/password.mjs test | grep -q 'New password for test'
+          docker restart alone
+          sleep 3
+          # The old one no longer works
+          if docker exec -i alone node --input-type=module - < tests/smoke-keep.mjs; then exit 1; fi
+          docker exec alone wget -qO- http://127.0.0.1:8080/health
+      - if: failure()
+        run: |
+          docker compose ps -a
+          docker compose logs
+          docker logs alone

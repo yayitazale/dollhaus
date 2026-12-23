@@ -1,0 +1,21 @@
+import { type Plugin } from 'vite';
+import { viteSingleFile } from 'vite-plugin-singlefile';
+import { defineConfig } from 'vitest/config';
+import { LIBRARY, LOCALES, folderOf } from './scripts/folders.mjs';
+import { withData, readData, readLocales } from './server/house.mjs';
+
+/** Puts in the web the data of the house HOUSE names, and only that */
+const houseDataPlugin = (): Plugin => ({
+  name: 'house-data',
+  transformIndexHtml: { order: 'post', handler: async (html) => withData(html, { ...(await readData({ house: folderOf(), libraries: [LIBRARY] })), locales: await readLocales([LOCALES]) }) },
+  handleHotUpdate({ file, server }) {
+    if (file.startsWith(`${LIBRARY}/`) || file.startsWith(`${LOCALES}/`)) server.ws.send({ type: 'full-reload' });
+  },
+});
+
+// All in a single HTML: it can be opened, sent or served with nothing else. With `--mode image` it has no data: the server adds it.
+export default defineConfig(({ mode }) => ({
+  plugins: [mode !== 'image' && houseDataPlugin(), viteSingleFile()],
+  build: { chunkSizeWarningLimit: 2000 },
+  test: { setupFiles: 'tests/setup.ts' },
+}));

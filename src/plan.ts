@@ -1,0 +1,103 @@
+import { t } from './i18n';
+import { addDimensions } from './dimensions';
+import { svg } from './drawings';
+import { withFixed } from './fixture-changes';
+import { outlines, axisOf, envelope } from './geometry';
+import { flatShape } from './fitting';
+import { EDGE } from './walk';
+import type { Layout, Point, Home, Zone } from './types';
+
+/** Colour of the dimensions, different from walls, furniture and windows */
+const DIMENSIONS = '#9a3412';
+/** Separates the texts from what is under them */
+const HALO = { stroke: '#ffffff', 'stroke-width': 0.05, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
+const text = (t: string, x: number, y: number, attributeList: Record<string, string | number> = {}) => {
+  const e = svg('text', { x, y, 'text-anchor': 'middle', 'font-size': 0.2, fill: '#262c27', ...attributeList });
+  e.textContent = t;
+  return e;
+};
+
+/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. */
+export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point): SVGElement {
+  const v = withFixed(home, d);
+  const points = (p: Point[]) => p.map((q) => q.join()).join(' ');
+  // Furniture, faint: here the dimensions rule
+  const furniture = d.furniture.filter((m) => m.type !== 'blind' && (m.y ?? 0) < 1).flatMap((m) =>
+    outlines(m).map((c) => ({ c, underneath: flatShape(m) || m.type === 'pergola', drawing: svg('polygon', { points: points(c), fill: flatShape(m) ? '#fbfaf7' : '#ffffff', stroke: '#d3d0c6', 'stroke-width': 0.012, ...(m.type === 'pergola' && { fill: 'none', 'stroke-dasharray': '0.12 0.08' }) }) })));
+  furniture.sort((a, b) => Number(b.underneath) - Number(a.underneath));
+  const fixtures = v.fixtures.filter((e) => !e.onCeiling && e.type !== 'stripes');
+  const openings = v.walls.flatMap((m) => (m.openings ?? []).flatMap((h) => {
+    const [x0, z0, x1, z1] = m.rect;
+    const alongX = axisOf(m) === 'x';
+    const [t0, t1] = alongX ? [z0, z1] : [x0, x1];
+    const P = (u: number, t: number) => (alongX ? `${u} ${t}` : `${t} ${u}`);
+    const depth = svg('path', { d: `M${P(h.from, t0)}L${P(h.to, t0)}L${P(h.to, t1)}L${P(h.from, t1)}Z`, fill: '#ffffff' });
+    if (h.type === 'window' || h.type === 'balcony-door') return [depth, svg('path', { d: [t0, (t0 + t1) / 2, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
+    if (h.type === 'gate') return [depth, svg('path', { d: `M${P(h.from, (t0 + t1) / 2)}L${P(h.to, (t0 + t1) / 2)}`, stroke: '#6d756f', 'stroke-width': 0.03, 'stroke-dasharray': '0.18 0.1', fill: 'none' })];
+    if (h.sliding) {
+      // The leaf hidden in the wall and, dashed, its travel
+      const [t, l] = [(t0 + t1) / 2, h.to - h.from - EDGE];
+      const [a, b, end] = h.hinge === 'to' ? [h.to + l, h.to - EDGE, h.from] : [h.from - l, h.from + EDGE, h.to];
+      return [depth, svg('path', { d: `M${P(a, t)}L${P(b, t)}`, stroke: '#ffffff', 'stroke-width': 0.035, fill: 'none' }), svg('path', { d: `M${P(b, t)}L${P(end, t)}`, stroke: '#6d756f', 'stroke-width': 0.022, 'stroke-dasharray': '0.08 0.06', fill: 'none' })];
+    }
+    // Open door with the arc it sweeps
+    const opens = h.opens ?? 1;
+    const t = opens === 1 ? t1 : t0;
+    const [bis, other] = h.hinge === 'to' ? [h.to, h.from] : [h.from, h.to];
+    const l = h.to - h.from;
+    const turn = Number((h.hinge === 'to') !== (opens === 1) !== alongX);
+    return [depth, svg('path', { d: `M${P(bis, t)}L${P(bis, t + opens * l)}A${l} ${l} 0 0 ${turn} ${P(other, t)}`, stroke: '#6d756f', 'stroke-width': 0.022, fill: 'none' })];
+  }));
+  const busy = [...furniture.map(({ c }) => envelope(c)), ...fixtures.map((e) => e.rect)];
+  const { strokePaths, labels, box } = addDimensions(v, zones, center, busy);
+  const lines = strokePaths.map(({ a: [xa, za], b: [xb, zb], kind }) => svg('path', { d: `M${xa} ${za}L${xb} ${zb}`, stroke: kind === 'dimension' ? DIMENSIONS : '#c9b3a6', 'stroke-width': kind === 'dimension' ? 0.014 : 0.008, fill: 'none' }));
+  // The mark at each end, diagonal
+  const limits = new Set(strokePaths.flatMap((t) => (t.kind === 'dimension' ? [t.a, t.b] : [t.b])).map((p) => p.join(' ')));
+  const marks = svg('path', { d: [...limits].map((p) => `M${p}m-0.05 0.05l0.1 -0.1`).join(''), stroke: DIMENSIONS, 'stroke-width': 0.028, fill: 'none' });
+  const texts = labels.map((r) => text(r.text, r.x, r.y, {
+    'font-size': r.dims, 'dominant-baseline': 'central', ...HALO,
+    fill: r.kind === 'name' || r.kind === 'datum' ? '#262c27' : DIMENSIONS,
+    ...(r.kind === 'name' && { 'font-weight': 600 }),
+    ...(r.vertical && { transform: `rotate(-90 ${r.x} ${r.y})` }),
+  }));
+  // At the bottom, outside the drawing: the note, the north and the scale
+  const [L, T, R, B] = [box[0], box[1], box[2], box[3] + (box[2] - box[0] < 13 ? 2 : 1.5)];
+  const foot = box[3] + 0.75;
+  // On a narrow plan, the note goes lower so as not to touch the scale
+  const footNote = B - 0.65;
+  const toNorth = (-v.site.planUpAzimuth * Math.PI) / 180;
+  const [nx, ny] = [R - 0.9, foot - 0.05];
+  const north = svg('g', { transform: `translate(${nx} ${ny}) rotate(${-v.site.planUpAzimuth}) scale(0.7)` }, svg('path', { d: 'M0 -0.55L0.2 0.3L0 0.16L-0.2 0.3Z', fill: '#174d3c' }));
+  const note = (t: string, y: number) => text(t, L + 0.4, y, { 'text-anchor': 'start', 'font-size': 0.15, fill: '#5f6a62' });
+  const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Figtree, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
+    svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
+    ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
+    ...furniture.map((m) => m.drawing),
+    ...fixtures.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
+    ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3f4742' })),
+    ...openings,
+    ...lines, marks, ...texts,
+    note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
+    note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
+    north, text('N', nx + Math.sin(toNorth) * 0.55, ny + 0.07 - Math.cos(toNorth) * 0.55, { 'font-weight': 600 }),
+    svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#262c27', 'stroke-width': 0.025 }),
+    text('2 m', R - 3, foot + 0.3, { 'font-size': 0.17 }),
+  );
+  return s;
+}
+
+/** The plan as an image, with `side` pixels on its long side */
+export async function toPng(s: SVGElement, side = 3600): Promise<Blob | null> {
+  const [, , w, h] = s.getAttribute('viewBox')!.split(' ').map(Number);
+  const [width, height] = [w, h].map((n) => Math.round((side * n) / Math.max(w, h)));
+  const copyOf = s.cloneNode(true) as SVGElement;
+  copyOf.setAttribute('width', String(width));
+  copyOf.setAttribute('height', String(height));
+  const i = new Image();
+  i.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copyOf))}`;
+  await i.decode();
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [width, height];
+  c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
+  return new Promise((ready) => c.toBlob(ready, 'image/png'));
+}

@@ -1,0 +1,280 @@
+export type Point = [number, number];
+/** [x0, z0, x1, z1] in metres */
+export type Rect = [number, number, number, number];
+export type Side = 'N' | 'S' | 'E' | 'W';
+
+export interface Site {
+  latitude: number;
+  longitude: number;
+  /** Geographic bearing the top of the plan points to (−z), in degrees from north */
+  planUpAzimuth: number;
+  /** Such as `Europe/London`. Without it, the one that belongs to its longitude, with no summer time. */
+  timeZone?: string;
+}
+
+/** Neighbouring volume: it only matters for its shadow and for what is seen from inside */
+export interface Neighbour {
+  rect: Rect;
+  /** Height of its base, if it does not reach the ground */
+  start?: number;
+  height: number;
+  color?: string;
+}
+
+export interface Opening {
+  id: string;
+  /** All those that open and close have one */
+  name?: string;
+  type: 'window' | 'balcony-door' | 'door' | 'entrance' | 'gate';
+  /** Start and end along the wall's long axis */
+  from: number;
+  to: number;
+  sill: number;
+  lintel: number;
+  leaves?: number;
+  /** Side on which each leaf turns, or `fixed` for a pane that does not open */
+  hinges?: ('from' | 'to' | 'fixed')[];
+  /** Leaf with the handle in a pair, if not the last one, or `all` if each has its own */
+  doorHandle?: number | 'all';
+  paneRatios?: number[];
+  fixedBottom?: number;
+  translucent?: boolean;
+  /** Colour of the leaves and frame of a window, if different from the joinery of the house */
+  color?: string;
+  /** Colour of a window's inner trim */
+  architrave?: string;
+  /** Door that hides in the wall, towards the side of `hinge`, leaving its edge and pull in sight */
+  sliding?: boolean;
+  hinge?: 'from' | 'to';
+  /** Opening direction along the wall's short axis. On a window, only needed if it faces two rooms. */
+  opens?: 1 | -1;
+  stainedGlass?: boolean;
+  /** Panes the glass of a stained-glass door is split into */
+  panes?: number;
+}
+
+export interface Wall {
+  id: string;
+  type: 'facade' | 'partition' | 'pillar' | 'shaft' | 'party-wall';
+  rect: Rect;
+  openings?: Opening[];
+}
+
+export interface Zone {
+  id: string;
+  name: string;
+  surface: number;
+  polygon: Point[];
+  view: { pos: Point; lookAt: Point };
+  /** Where its name goes, if not in the middle */
+  label?: Point;
+  /** Shared area of the whole building: it can be walked but not furnished */
+  shared?: boolean;
+}
+export interface Room extends Zone {
+  ceiling: number;
+  /** Id of the room it shares its light with, when there is no wall between them */
+  lightsWith?: string;
+}
+
+export interface Fixture {
+  id: string;
+  type: string;
+  room: string;
+  rect: Rect;
+  /** Side the front faces */
+  front: Side;
+  /** It hangs from the ceiling: not in the way, and only seen from inside */
+  onCeiling?: boolean;
+  [option: string]: unknown;
+}
+
+/** Fixed lights: ceiling spotlights, strips and mirrors */
+export interface FixedLight {
+  id: string;
+  name: string;
+  room: string;
+  points: Point[];
+  elevation: number;
+  strength: number;
+  /** false if it shines in all directions */
+  downward?: boolean;
+  cool?: boolean;
+  /** Light strip instead of round spotlights */
+  strip?: boolean;
+  /** Fixture that already draws the light */
+  fixture?: string;
+}
+
+/** A space with its own model: the home or the garage */
+/** One end of a trip. `side`: only that side of the item, seen from its foot. */
+export type Spot = { entrance: string } | { balconyDoor: string } | { fixture: string } | { item: string; side?: 1 | -1 };
+
+export interface Home {
+  /** No daylight */
+  underground?: boolean;
+  /** Centre of rotation and corners that must be seen from outside */
+  framing: { center: Point; outline: Point[] };
+  /** Slab under the building */
+  slab: Rect[];
+  /** Room where the walk starts when coming from outside */
+  entrance: string;
+  clearHeight: number;
+  /** Zone in which daylight is worked out: the house with some margin */
+  map: Rect;
+  /** Parts of that zone that belong to another home or to the stairwell: neither inside nor open air */
+  excluded?: Rect[];
+  /** What `assess` measures: trips, fronts that need room before them and rooms whose clear floor is compared */
+  measure?: { routes: { name: string; from: Spot; to: Spot }[]; fronts: string[]; floor: string[] };
+  site: Site;
+  neighbours: Neighbour[];
+  walls: Wall[];
+  rooms: Room[];
+  terraces: Zone[];
+  bulkheads: { id: string; room: string; rect: Rect; elevation: number }[];
+  fixtures: Fixture[];
+  lights: FixedLight[];
+  railings: Point[][];
+  /** How far you can walk where there is no wall */
+  bounds?: Point[][];
+  dividers: Point[][];
+  roof: Rect[];
+}
+
+export interface MaterialDef {
+  /** `veneer` is continuous wood, without planks: tabletops and doors */
+  type: 'plain' | 'wood' | 'veneer' | 'tile' | 'brick' | 'concrete' | 'marble' | 'granite' | 'terrazzo';
+  /** In the finishes of a house, what the web calls it. Without a name it is not offered for other surfaces. */
+  name?: string;
+  color: string;
+  joint?: string;
+  /** Tile or brick, in metres: long side first */
+  piece?: [number, number];
+  /** Plank, in metres: length and width */
+  plank?: [number, number];
+  /** Each row of tiles starts half a piece after the previous one */
+  staggered?: boolean;
+  /** How much the tone changes from one piece to another, from 0 to 1 */
+  variation?: number;
+  /** From 0 (mirror) to 1 (matte) */
+  roughness?: number;
+  metal?: number;
+  /** Degrees the pattern is turned. With 0, the long side is horizontal seen in plan or from the front. */
+  turn?: number;
+  /** Planks or elongated tiles laid in herringbone. With turn 0, the tips point along the horizontal. */
+  herringbone?: boolean;
+}
+
+/** What can change material in a room. Fronts are those of kitchens, wardrobes and washbasins. */
+export type Surface = 'floor' | 'wall' | 'worktop' | 'fronts';
+
+/** Catalogue material */
+export interface Material {
+  id: string;
+  name: string;
+  /** Group it comes under in the web */
+  kind: string;
+  appliesTo: (Surface | 'item')[];
+  def: MaterialDef;
+  /** For a shop product */
+  mark?: string;
+  reference?: string;
+  link?: string;
+}
+
+/** What was chosen for a surface: catalogue material, colour and orientation. What is missing stays as it was. */
+export interface Placed {
+  material?: string;
+  color?: string;
+  turn?: number;
+  herringbone?: boolean;
+}
+
+export interface Style {
+  id: string;
+  name: string;
+  materials: Record<string, MaterialDef>;
+  joinery: { doors: string; windows: string; skirting: string };
+  facade: string;
+  /** `turn`: which way the floor planks run, if it is wood. It also applies to any other wood put there. */
+  rooms: Record<string, { floor: string; turn?: number; wall?: string; ceiling?: string; skirting?: boolean; worktop?: string; fronts?: string }>;
+}
+
+/** Style that starts from another and only says what changes */
+export interface DerivedStyle {
+  id: string;
+  name: string;
+  base: string;
+  /** Colour by room; `painted` stands for all those without tiles */
+  walls?: Record<string, string>;
+  /** Floor id by room; `wood` stands for all those that are wood today */
+  floors?: Record<string, string>;
+  /** Material id by room; `all` stands for all those with a worktop or fronts */
+  worktops?: Record<string, string>;
+  fronts?: Record<string, string>;
+  furniture?: Record<string, Partial<Furniture>>;
+}
+
+export interface Furniture {
+  id: string;
+  /** On a new item: id of the current item whose style colours it shares */
+  like?: string;
+  name: string;
+  type: string;
+  room: string;
+  center: Point;
+  /** Width, depth and height in metres */
+  size: [number, number, number];
+  /** Degrees: 0 faces the south of the plan, 90 the east, 180 the north, 270 the west */
+  turn: number;
+  /** Height of its base above the floor */
+  y?: number;
+  color?: string;
+  /** Catalogue material it is made of; `color` is its tone */
+  finish?: string;
+  /** Pieces that may overlap each other, such as a table and its chairs */
+  cluster?: string;
+  /** Real plan when it is not a rectangle, in local coordinates */
+  footprint?: Rect[];
+  [option: string]: unknown;
+}
+
+/** Proposal that starts from another layout and only says what changes */
+export interface DerivedLayout {
+  id: string;
+  name: string;
+  base: string;
+  /** Id of the proposal it came from when it was split by rooms, to open designs saved with it */
+  formerly?: string;
+  /** What is gained and what is lost, in one or two sentences read on the web */
+  reason: string;
+  furniture?: Record<string, Partial<Furniture>>;
+  added?: Furniture[];
+  /** Kitchen, bathroom or wardrobe work that comes with the proposal */
+  fixtures?: FixtureChanges;
+}
+
+/** What a proposal changes in the fixtures. The data of the home is not touched. */
+export interface FixtureChanges {
+  changes?: Record<string, Partial<Fixture>>;
+  added?: Fixture[];
+}
+
+/** Piece that can be added from the web */
+export type CatalogPiece = Partial<Furniture> & Pick<Furniture, 'size'> & { id: string; name: string; type: string; category?: string; /** Placed with its back against the wall */ againstWall?: boolean };
+
+export interface Palette {
+  id: string;
+  name: string;
+  /** Wall, sofa, light textiles, chairs, accent and dark */
+  colors: string[];
+}
+
+export interface Layout {
+  id: string;
+  name: string;
+  furniture: Furniture[];
+  /** What is no longer in the house but stays in the catalogue, so that saved designs that use it do not lose it */
+  retired?: Furniture[];
+  fixtures?: FixtureChanges;
+}

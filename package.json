@@ -1,0 +1,32 @@
+{
+  "name": "dollhaus",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Walk around, furnish and restyle your home in 3D, from files your AI can write",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "vite build --mode image && node server/server.mjs",
+    "test": "vitest run",
+    "check": "node scripts/check.mjs",
+    "evaluate": "node scripts/evaluate.mjs",
+    "views": "node scripts/views.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.2"
+  }
+}

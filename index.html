@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dollhaus</title>
+<meta name="claude:search" content="Interactive 3D dollhouse of a home. Turn it, see its floor plan and walk into each room to look around, move the furniture and try out materials and styles.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+</head>
+<body>
+<main id="view">
+  <canvas id="canvas" tabindex="0" aria-label="3D model of the home"></canvas>
+  <div id="tags"></div>
+  <p id="preparing" role="status">Preparing the view…</p>
+
+  <header id="above">
+    <div id="place">
+      <button type="button" class="tile" id="open-rooms" data-opens="p-rooms" title="Choose a room">
+      <span class="logo"><i data-i="house"></i></span>
+      <span class="who"><strong id="title">Dollhaus</strong><span><span id="where-am-i">The whole house</span><i data-i="below"></i></span></span>
+    </button>
+    <div id="spaces" class="tile" role="group" aria-label="Space">
+      <button type="button" data-space="home" title="Home" aria-label="Home"><i data-i="house"></i><span>Home</span></button>
+      <button type="button" data-space="garage" title="Garage" aria-label="Garage"><i data-i="car"></i><span>Garage</span></button>
+    </div>
+    </div>
+    <nav id="modes" class="tile" aria-label="View mode">
+      <button type="button" id="view-interior" title="Walk in first person" aria-label="1st person: walk around the house"><i data-i="eye"></i><span>1st person</span></button>
+      <button type="button" id="view-third" title="Walk in third person" aria-label="3rd person: walk seeing yourself from behind"><i data-i="person"></i><span>3rd person</span></button>
+      <button type="button" id="view-dollhouse"><i data-i="bucket"></i><span>Dollhouse</span></button>
+      <button type="button" id="view-plan"><i data-i="plan"></i><span>Floor plan</span></button>
+    </nav>
+    <div id="tools">
+      <div class="tile group">
+        <button type="button" class="ico" data-opens="p-variants" title="Saved variants" aria-label="Saved variants"><i data-i="mark"></i></button>
+        <button type="button" class="ico" data-opens="p-more" title="Menu" aria-label="Menu"><i data-i="more"></i></button>
+      </div>
+      <button type="button" class="primary" id="redesign" aria-expanded="false" aria-controls="panel"><i data-i="sofa"></i><span>Redesign</span></button>
+    </div>
+  </header>
+
+  <button type="button" class="tile" id="map" title="See the floor plan" aria-label="See the floor plan"></button>
+
+  <div id="side" class="tile">
+    <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i></button>
+    <button type="button" class="ico" data-opens="p-lamps" id="open-lamps" title="House lights" aria-label="House lights"><i data-i="bulb"></i></button>
+    <button type="button" class="ico" data-opens="p-doors" id="open-doors" title="Doors and windows" aria-label="Doors and windows"><i data-i="door"></i></button>
+    <hr>
+    <button type="button" class="ico" id="zoom-in" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
+    <button type="button" class="ico" id="zoom-out" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
+    <button type="button" class="ico" id="recenter" title="Fit to screen" aria-label="Fit to screen"><i data-i="recenter"></i></button>
+  </div>
+
+  <div id="foot">
+    <p id="help" class="tile" role="status">Loading the model…</p>
+    <button type="button" class="tile" id="open-help" data-opens="p-help" title="How it works" aria-label="How it works">?</button>
+  </div>
+  <div id="joystick" aria-hidden="true"><i></i></div>
+
+  <section id="card" class="tile" aria-labelledby="card-name" hidden>
+    <header><h2 id="card-name"></h2><button type="button" class="ico" id="card-close" aria-label="Close"><i data-i="close"></i></button></header>
+    <p class="note" id="card-hint"></p>
+    <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
+    <div id="card-colors"></div>
+    <label id="card-raise"><span>Height <output id="card-cm" for="card-height"></output></span><input type="range" id="card-height"></label>
+    <label id="card-turn" class="rule"><span>Turn <output id="card-degrees" for="card-angle"></output></span><input type="range" id="card-angle" min="0" max="359" step="1"></label>
+    <label id="card-hang" class="rule"><span>Height above the floor <output id="card-floor" for="card-y"></output></span><input type="range" id="card-y" step="1"></label>
+    <label id="card-size" class="rule"><span>Size <output id="card-long" for="card-scale"></output></span><input type="range" id="card-scale" min="30" max="140" step="5"></label>
+    <div class="buttons">
+      <button type="button" id="card-extend">Open</button>
+      <button type="button" id="card-light">Turn on</button>
+      <button type="button" id="card-rotate">Turn 90°</button>
+      <button type="button" id="card-remove">Remove</button>
+    </div>
+    <p class="note warn" id="card-warn" role="status"></p>
+  </section>
+
+  <section class="tile popover" id="p-rooms" aria-label="Rooms" hidden><nav id="zones"></nav></section>
+  <section class="tile popover" id="p-variants" aria-label="Saved variants" hidden>
+    <h2>Saved variants</h2>
+    <form id="save">
+      <input type="text" id="variant-name" maxlength="40" placeholder="Name of the variant" aria-label="Name of the variant" autocomplete="off">
+      <button type="submit" class="primary">Save</button>
+    </form>
+    <p class="note" id="variant-state" role="status"></p>
+    <div id="variants"></div>
+    <div class="buttons"><button type="button" id="erase" hidden>Delete</button></div>
+  </section>
+  <section class="tile popover" id="p-more" aria-label="Menu" hidden>
+    <div class="segments three" id="theme" role="group" aria-label="Appearance">
+      <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
+    </div>
+    <div class="menu">
+      <button type="button" id="menu-account" hidden><i data-i="person"></i><span>Houses and account</span></button>
+      <button type="button" data-opens="p-variants"><i data-i="mark"></i><span>Saved variants</span></button>
+      <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
+      <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
+      <hr>
+      <button type="button" data-opens="p-view"><i data-i="layers"></i><span>What is shown and quality</span></button>
+      <button type="button" id="hide"><i data-i="eye"></i><span>Hide the controls</span><kbd>H</kbd></button>
+      <button type="button" id="complete"><i data-i="complete"></i><span>Full screen</span></button>
+      <hr>
+      <button type="button" id="photo"><i data-i="camera"></i><span>Save an image</span><kbd>C</kbd></button>
+      <button type="button" id="model"><i data-i="bucket"></i><span>Download the 3D model</span></button>
+      <button type="button" id="export"><i data-i="low"></i><span>Export the design</span></button>
+      <button type="button" id="open-design"><i data-i="up"></i><span>Open a design</span></button>
+      <hr>
+      <button type="button" id="menu-reset"><i data-i="back"></i><span>Back to the current house</span></button>
+      <button type="button" data-opens="p-help"><i data-i="keyboard"></i><span>Controls</span></button>
+    </div>
+    <label id="row-language"><span>Language</span><select id="language" class="muted"></select></label>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+  </section>
+  <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
+    <h2>What is shown</h2>
+    <label><input type="checkbox" id="show-furniture" checked>Furniture</label>
+    <label id="row-fixtures"><input type="checkbox" id="show-fixtures" checked>Kitchen, bathrooms and wardrobes</label>
+    <label id="row-names"><input type="checkbox" id="show-names" autocomplete="off">Room names</label>
+    <label><input type="checkbox" id="show-cut">Cut walls</label>
+    <h2>Image quality</h2>
+    <div class="segments three" id="quality" role="group" aria-label="Image quality">
+      <button type="button" data-quality="light">Low</button><button type="button" data-quality="auto">Auto</button><button type="button" data-quality="high">High</button>
+    </div>
+    <p class="note" id="quality-note"></p>
+  </section>
+  <section class="tile popover" id="p-light" aria-label="Time, season and blinds" hidden>
+    <h2>Daylight</h2>
+    <div class="segments" id="seasons" role="group" aria-label="Day"></div>
+    <label class="rule"><span>Time <output id="clock" for="hour">12:00</output></span><input type="range" id="hour" min="0" max="1435" step="5" value="720"></label>
+    <p class="note" id="day"></p>
+    <div id="blinds"></div>
+  </section>
+  <section class="tile popover" id="p-lamps" aria-label="House lights" hidden>
+    <h2 id="lights-title">House lights</h2>
+    <div class="buttons"><button type="button" id="all-on">Turn all on</button><button type="button" id="all-off">Turn all off</button></div>
+    <label id="row-auto"><input type="checkbox" id="auto-lights" checked>Turn on by themselves at dusk</label>
+    <div id="lamps"></div>
+  </section>
+  <section class="tile popover" id="p-doors" aria-label="Doors and windows" hidden>
+    <h2>Open doors</h2>
+    <div class="buttons"><button type="button" id="doors-yes">Open all</button><button type="button" id="doors-no">Close all</button></div>
+    <div id="doors"></div>
+    <div id="with-windows">
+      <h2>Open windows</h2>
+      <div class="buttons"><button type="button" id="windows-yes">Open all</button><button type="button" id="windows-no">Close all</button></div>
+      <div id="windows"></div>
+      <p class="note">Opening a window raises its blind. Balcony doors open by themselves when you walk up to them.</p>
+    </div>
+    <p class="note">You can also tap them to open and close them.</p>
+  </section>
+  <section class="tile popover" id="p-help" aria-label="Controls" hidden>
+    <h2>Controls</h2>
+    <dl id="controls"></dl>
+    <p class="note" id="credit-car">Garage car: “2024 Tesla Model 3”, by <a href="https://sketchfab.com/RBLXSupercars" target="_blank" rel="noopener">RBLXSupercars</a>, uploaded by <a href="https://sketchfab.com/3d-models/tesla-model-3-2024-36c52f3f89f6439c90310f14e8ff33f2" target="_blank" rel="noopener">brandonleong28</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/deed.en" target="_blank" rel="noopener">CC BY 4.0</a>. Modified.</p>
+  </section>
+  <p id="warn" class="tile" role="status" hidden></p>
+  <button type="button" class="tile" id="show" title="Show the controls" aria-label="Show the controls"><i data-i="eye"></i></button>
+</main>
+
+<aside id="panel" aria-label="Redesign" hidden>
+  <header>
+    <h2>Redesign</h2>
+    <button type="button" class="ico" id="undo" title="Undo" aria-label="Undo"><i data-i="undo"></i></button>
+    <button type="button" class="ico" id="redo" title="Redo" aria-label="Redo"><i data-i="redo"></i></button>
+    <button type="button" class="ico" id="panel-close" title="Close" aria-label="Close"><i data-i="close"></i></button>
+  </header>
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="t-furniture" aria-controls="s-furniture"><i data-i="list"></i><span>Furniture</span></button>
+    <button type="button" role="tab" id="t-add" aria-controls="s-add"><i data-i="plus"></i><span>Add</span></button>
+    <button type="button" role="tab" id="t-materials" aria-controls="s-materials"><i data-i="layers"></i><span>Materials</span></button>
+    <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="plan"></i><span>Layout</span></button>
+    <button type="button" role="tab" id="t-styles" aria-controls="s-styles"><i data-i="palette"></i><span>Styles</span></button>
+  </div>
+  <div class="body">
+    <div class="row" id="row-where"><select id="where" aria-label="Room"></select><button type="button" class="ico edge" id="go-where" title="Go to this room" aria-label="Go to this room"><i data-i="recenter"></i></button></div>
+    <section role="tabpanel" id="s-furniture" aria-labelledby="t-furniture">
+      <ul id="furniture-list" class="pieces"></ul>
+      <p class="note" id="no-furniture">There is no furniture here.</p>
+      <div class="buttons two"><button type="button" id="more-furniture"><i data-i="plus"></i>Item</button><button type="button" id="more-pictures"><i data-i="plus"></i>Picture</button></div>
+      <div class="title-bar"><button type="button" class="link" id="remove-pictures">Remove the pictures</button><button type="button" class="link" id="clear">Empty the room</button></div>
+    </section>
+    <section role="tabpanel" id="s-add" aria-labelledby="t-add">
+      <select id="category" class="muted" aria-label="What to add"></select>
+      <div id="own-print">
+        <div class="buttons two"><button type="button" id="upload-print"><i data-i="picture"></i>Use an image of mine</button></div>
+        <p class="note">Your image is made smaller and is only saved with the variant.</p>
+        <input type="file" id="print" accept="image/*" hidden>
+      </div>
+      <div class="catalog" id="catalog"></div>
+    </section>
+    <section role="tabpanel" id="s-layout" aria-labelledby="t-layout"><p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p><div id="layouts"></div><p class="note">You can also tap an item and drag it.</p></section>
+    <section role="tabpanel" id="s-materials" aria-labelledby="t-materials">
+      <div class="segments" id="surfaces" role="group" aria-label="Surface"></div>
+      <p class="note" id="materials-note"></p>
+      <div id="turn-block">
+        <p class="label" id="r-turn">Direction</p>
+        <div class="segments" id="turns" role="group" aria-labelledby="r-turn"></div>
+      </div>
+      <div class="title-bar"><p class="label" id="r-tones">Colour</p><button type="button" class="link" id="original-tone">The one of the material</button></div>
+      <div class="swatches" id="tones" role="group" aria-labelledby="r-tones"></div>
+      <p class="label" id="r-materials">Material</p>
+      <select id="kind" class="muted" aria-label="Type of material"></select>
+      <div class="catalog" id="materials" role="group" aria-labelledby="r-materials"></div>
+    </section>
+    <section role="tabpanel" id="s-styles" aria-labelledby="t-styles">
+      <p class="note">A style changes walls, floors and furniture all at once. It replaces the materials and colours you have chosen.</p>
+      <p class="label" id="r-styles">The whole house</p>
+      <div class="catalog" id="style-list" role="group" aria-labelledby="r-styles"></div>
+      <p class="label" id="r-palettes">Palette for walls and upholstery</p>
+      <div id="palettes" role="group" aria-labelledby="r-palettes"></div>
+      <p class="label">Another style in one room</p>
+      <div id="room-styles"></div>
+    </section>
+  </div>
+  <footer>
+    <button type="button" class="ico edge" id="reset" title="Back to the current house" aria-label="Back to the current house"><i data-i="back"></i></button>
+    <button type="button" class="ico edge" id="compare" aria-pressed="false" title="Compare with the current house" aria-label="Compare with the current house"><i data-i="compare"></i></button>
+    <button type="button" class="primary" id="panel-save"><i data-i="mark"></i><span>Save variant</span></button>
+  </footer>
+</aside>
+<dialog id="gallery" aria-labelledby="gallery-title">
+  <header><h2 id="gallery-title"></h2><button type="button" class="primary" id="gallery-all"><i data-i="low"></i><span>Save all</span></button><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
+  <div id="gallery-photos"></div>
+</dialog>
+<dialog id="comparison" aria-labelledby="comparison-title">
+  <header><h2 id="comparison-title">Compare two designs</h2><select id="compare-view" aria-label="What is compared"></select><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
+  <div class="pair">
+    <section><select id="compare-a" aria-label="Design on the left"></select><div class="frame" id="photo-a"></div><button type="button" id="use-a">Use this one</button></section>
+    <section><select id="compare-b" aria-label="Design on the right"></select><div class="frame" id="photo-b"></div><button type="button" id="use-b">Use this one</button></section>
+  </div>
+  <table><tbody id="compare-data"></tbody></table>
+</dialog>
+<!-- The house, the library and the languages: src/i18n.ts -->
+<script type="application/json" id="data"></script>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,578 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { equip } from './fixtures';
+import { mergeMeshes } from './merge';
+import { verticalFaces, axisOf, stretches } from './geometry';
+import { isLamp } from './lights';
+import { createMaterial, floorOf } from './materials';
+import { furnish } from './furniture';
+import { EDGE } from './walk';
+import { leafHeights, isGlazed, innerSide, FRAME, panels, HIGHLIGHT } from './windows';
+import type { Layout, Style, Opening, Wall, Point, Rect, Home } from './types';
+
+export interface Leaf {
+  group: THREE.Group;
+  /** Places the leaf between closed (0) and open (1). On a window, `step` says how far its blind lets each pane open. */
+  set(open: number, step?: number[]): void;
+  /** On a window, how many degrees each pane turns at most */
+  limits?: number[];
+  /** When open, it would cover the dollhouse view */
+  blocks?: boolean;
+  /** What is seen on the other side: only from inside and with the door open */
+  behind?: THREE.Group;
+}
+
+export interface House {
+  root: THREE.Group;
+  /** Ceilings and roof: only shown from inside */
+  ceilings: THREE.Group;
+  fixtures: THREE.Group;
+  furniture: THREE.Group;
+  hanging: THREE.Group;
+  /** Doors and windows that open and close */
+  doors: Map<string, Leaf>;
+  /** What glows when each light is on */
+  glosses: Map<string, THREE.MeshStandardMaterial[]>;
+}
+
+/** Bounce a ceiling gets in full light */
+export const CEILING_GLOW = 0.3;
+/** Terraces are slightly lower than the home; the garage lane is level with it */
+/** Height of the terrace floor */
+export const outsideLevel = (v: Home) => (v.underground ? 0 : -0.05);
+const RAILING_HEIGHT = 1.1;
+
+/** Groups geometry by material so as to draw each finish in one go. */
+/** For zones that are tapped but not seen */
+const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
+
+class Batch {
+  private byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  add(mat: THREE.Material, geo: THREE.BufferGeometry) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    this.byMaterial.set(mat, [...(this.byMaterial.get(mat) ?? []), g]);
+  }
+  box(mat: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
+    this.add(mat, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  }
+  dump(destination: THREE.Group, shadow = true) {
+    for (const [mat, geos] of this.byMaterial) {
+      const m = new THREE.Mesh(mergeGeometries(geos), mat);
+      m.castShadow = shadow && !mat.transparent;
+      m.receiveShadow = true;
+      destination.add(m);
+    }
+  }
+}
+
+/** Rectangle from its four corners (counterclockwise seen from the normal) with its UVs in metres. */
+function picture(p: [number, number, number][], n: [number, number, number], uv: [number, number][]) {
+  const g = new THREE.BufferGeometry();
+  const o = [0, 1, 2, 0, 2, 3];
+  g.setAttribute('position', new THREE.Float32BufferAttribute(o.flatMap((i) => p[i]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(o.flatMap(() => n), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(o.flatMap((i) => uv[i]), 2));
+  return g;
+}
+
+function vertical(axis: 'x' | 'z', pos: number, n: 1 | -1, u0: number, u1: number, y0: number, y1: number) {
+  const P = (u: number, y: number): [number, number, number] => (axis === 'x' ? [u, y, pos] : [pos, y, u]);
+  // Seen from the normal, u grows to the right in (x,+z) and (z,-x)
+  const directLight = (axis === 'x') === (n === 1);
+  const [a, b] = directLight ? [u0, u1] : [u1, u0];
+  return picture([P(a, y0), P(b, y0), P(b, y1), P(a, y1)], axis === 'x' ? [0, 0, n] : [n, 0, 0], [[a, y0], [b, y0], [b, y1], [a, y1]]);
+}
+
+function horizontal(poly: Point[], y: number, above: boolean) {
+  const s = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, above ? -z : z)));
+  return new THREE.ShapeGeometry(s).rotateX(above ? -Math.PI / 2 : Math.PI / 2).translate(0, y, 0);
+}
+/** Soft darkening where a wall meets the floor or the ceiling. */
+function contact(c: { axis: 'x' | 'z'; pos: number; normal: 1 | -1; u0: number; u1: number }, y: number, above: boolean) {
+  // Two strips so that the gradient fades in a curve, not in a straight line
+  const strip = (a: number, b: number) => {
+    const [t0, t1] = [c.pos + c.normal * a, c.pos + c.normal * b].sort((p, q) => p - q);
+    return horizontal(corners(c.axis === 'x' ? [c.u0, t0, c.u1, t1] : [t0, c.u0, t1, c.u1]), y, above);
+  };
+  const g = mergeGeometries([strip(0, 0.1), strip(0.1, 0.4)]).toNonIndexed();
+  const p = g.getAttribute('position');
+  const color: number[] = [];
+  for (let i = 0; i < p.count; i++) {
+    const t = c.axis === 'x' ? p.getZ(i) : p.getX(i);
+    const d = Math.abs(t - c.pos);
+    color.push(0, 0, 0, (above ? 1 : 0.6) * (d < 0.01 ? 0.28 : d < 0.2 ? 0.1 : 0));
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+  return g;
+}
+/** What is left of a rectangle after taking another away */
+function subtract(r: Rect, q: Rect): Rect[] {
+  const [x0, z0, x1, z1] = [Math.max(r[0], q[0]), Math.max(r[1], q[1]), Math.min(r[2], q[2]), Math.min(r[3], q[3])];
+  if (x0 >= x1 || z0 >= z1) return [r];
+  return ([[r[0], r[1], r[2], z0], [r[0], z1, r[2], r[3]], [r[0], z0, x0, z1], [x1, z0, r[2], z1]] as Rect[]).filter((c) => c[2] - c[0] > 0.001 && c[3] - c[1] > 0.001);
+}
+const corners = ([x0, z0, x1, z1]: number[]): Point[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.clearHeight): House {
+  const TERRACE_LEVEL = outsideLevel(v);
+  const root = new THREE.Group();
+  const ceilings = new THREE.Group();
+  const cache = new Map<string, THREE.MeshStandardMaterial>();
+  const mat = (id: string) => {
+    if (!style.materials[id]) throw new Error(`Style “${style.id}” does not define the material “${id}”`);
+    if (!cache.has(id)) cache.set(id, createMaterial(style.materials[id]));
+    return cache.get(id)!;
+  };
+  // A ceiling gets mostly bounced light, not computed here: it is made up for with some emission
+  const ofCeiling = new Map<string, THREE.MeshStandardMaterial>();
+  const ceilingMat = (id = 'white') => {
+    if (!ofCeiling.has(id)) {
+      const t = mat(id).clone();
+      t.emissive.copy(t.color);
+      t.emissiveMap = t.map;
+      t.emissiveIntensity = CEILING_GLOW;
+      t.userData = { ceiling: true };
+      ofCeiling.set(id, t);
+    }
+    return ofCeiling.get(id)!;
+  };
+  const plain = (color: string, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness });
+  const m = {
+    cut: plain('#6b6660', 1),
+    exterior: plain('#c9c5bd', 1),
+    jamb: plain('#e9e7e1', 0.9),
+    door: plain(style.joinery.doors, 0.45),
+    window: plain(style.joinery.windows, 0.4),
+    skirting: plain(style.joinery.skirting, 0.5),
+    metal: new THREE.MeshStandardMaterial({ color: '#a9abad', roughness: 0.35, metalness: 0.7 }),
+    glazing: new THREE.MeshStandardMaterial({ color: '#cfe0e6', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }),
+    matte: new THREE.MeshStandardMaterial({ color: '#dfe7e8', roughness: 0.7, transparent: true, opacity: 0.72, depthWrite: false }),
+    panel: plain('#98a0ab', 0.6),
+    concrete: plain('#b9b6af', 1),
+    contact: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+  };
+
+  // --- Walls ---
+  const walls = new Batch();
+  const above = new Batch();
+  const ceilingOf = new Map(v.rooms.map((e) => [e.id, e.ceiling]));
+  for (const c of verticalFaces(v)) {
+    const y1 = Math.min(c.y1, cutHeight);
+    if (y1 <= c.y0) continue;
+    const styleX = style.rooms[c.finish];
+    const material = styleX?.wall ? mat(styleX.wall) : c.finish === 'facade' ? mat(style.facade) : c.finish === 'jamb' ? m.jamb : m.exterior;
+    const y0 = c.finish === 'facade' && c.y0 === 0 ? TERRACE_LEVEL : c.y0;
+    walls.add(material, vertical(c.axis, c.pos, c.normal, c.u0, c.u1, y0, y1));
+    const ceiling = ceilingOf.get(c.finish);
+    if (ceiling && c.y0 === 0) walls.add(m.contact, contact(c, 0.003, true));
+    if (ceiling && c.y1 === v.clearHeight) above.add(m.contact, contact(c, ceiling - 0.003, false));
+    if (styleX?.skirting && c.y0 === 0) {
+      const [p0, p1] = [c.pos, c.pos + c.normal * 0.012].sort((a, b) => a - b);
+      if (c.axis === 'x') walls.box(m.skirting, c.u0, 0, p0, c.u1, 0.08, p1);
+      else walls.box(m.skirting, p0, 0, c.u0, p1, 0.08, c.u1);
+    }
+  }
+  for (const wall of v.walls)
+    for (const t of stretches(wall, v.clearHeight)) {
+      if (t.y0 >= cutHeight) continue;
+      const summit = Math.min(t.y1, cutHeight);
+      walls.add(summit === cutHeight ? m.cut : m.jamb, horizontal(corners(t.rect), summit, true));
+      if (t.y0 > 0) walls.add(m.jamb, horizontal(corners(t.rect), t.y0, false));
+    }
+
+  // --- Joinery ---
+  const wood = new Batch();
+  const doors: House['doors'] = new Map();
+  const landings: Rect[] = [];
+  for (const wall of v.walls) for (const h of wall.openings ?? []) joinery(wood, wall, h);
+
+  function joinery(l: Batch, wall: Wall, h: Opening) {
+    const axis = axisOf(wall);
+    const [x0, z0, x1, z1] = wall.rect;
+    const [t0, t1] = axis === 'x' ? [z0, z1] : [x0, x1];
+    // Box in opening coordinates: u along the wall, t across its thickness
+    let batch = l;
+    const box = (material: THREE.Material, ua: number, ub: number, ya: number, yb: number, ta: number, tb: number) => {
+      const top = Math.min(yb, cutHeight);
+      if (top <= ya) return;
+      const [a, b] = [ta, tb].sort((p, q) => p - q);
+      if (axis === 'x') batch.box(material, ua, ya, a, ub, top, b);
+      else batch.box(material, a, ya, ua, b, top, ub);
+    };
+
+    if (isGlazed(h)) {
+      const ofLeaf = h.color ? plain(h.color, 0.4) : m.window;
+      const asTrim = h.architrave ? plain(h.architrave, 0.5) : ofLeaf;
+      const s = innerSide(v, wall, h);
+      const face = s === 1 ? t1 : t0;
+      const T = (d: number) => face - s * d;
+      const { headboard: cab, base, limit } = leafHeights(h);
+      if (cab < h.lintel) box(ofLeaf, h.from, h.to, cab, h.lintel, T(-0.015), T(0.2));
+      const frame = (a: number, b: number, ya: number, yb: number, g: number, d0: number, d1: number) => {
+        box(ofLeaf, a, a + g, ya, yb, T(d0), T(d1));
+        box(ofLeaf, b - g, b, ya, yb, T(d0), T(d1));
+        box(ofLeaf, a + g, b - g, ya, ya + g, T(d0), T(d1));
+        box(ofLeaf, a + g, b - g, yb - g, yb, T(d0), T(d1));
+      };
+      // Inner architrave
+      const tj = 0.05;
+      box(asTrim, h.from - tj, h.from, Math.max(0, h.sill - tj), h.lintel, T(-0.012), T(0));
+      box(asTrim, h.to, h.to + tj, Math.max(0, h.sill - tj), h.lintel, T(-0.012), T(0));
+      if (h.sill > 0) {
+        box(asTrim, h.from, h.to, h.sill - tj, h.sill, T(-0.012), T(0));
+        box(m.concrete, h.from - 0.03, h.to + 0.03, h.sill - 0.03, h.sill + 0.005, T(0.08), T(t1 - t0 + 0.04));
+      }
+      // Frame, fixed panes and leaves go together, to open them by tapping any part
+      const group = new THREE.Group();
+      group.name = h.id;
+      root.add(group);
+      const vine = h.translucent ? m.matte : m.glazing;
+      const stillOne = (batch = new Batch());
+      frame(h.from, h.to, h.sill, cab, FRAME, 0, 0.08);
+      if (h.fixedBottom) {
+        const height = base - 0.06;
+        box(ofLeaf, h.from + FRAME, h.to - FRAME, height, base, T(0), T(0.08));
+        box(vine, h.from + FRAME, h.to - FRAME, h.sill + FRAME, height, T(0.045), T(0.05));
+      }
+      const list = panels(h);
+      const limits = list.map((p) => (p.hinge ? 90 : 0));
+      const swivel = list.map((p, i) => {
+        const leaf = p.hinge ? new Batch() : stillOne;
+        batch = leaf;
+        frame(p.u0, p.u1, base, limit, 0.07, -HIGHLIGHT, 0.06);
+        box(vine, p.u0 + 0.07, p.u1 - 0.07, base + 0.07, limit - 0.07, T(0.025), T(0.03));
+        if (!p.hinge) return null;
+        // Of two leaves that meet, only one has a handle, unless `doorHandle` says otherwise
+        const partner = p.hinge === 'from' ? (list[i + 1]?.hinge === 'to' ? i + 1 : -1) : list[i - 1]?.hinge === 'from' ? i - 1 : -1;
+        if (partner < 0 || h.doorHandle === 'all' || (h.doorHandle === undefined ? i > partner : h.doorHandle === i)) {
+          const u = p.hinge === 'from' ? p.u1 - 0.035 : p.u0 + 0.035;
+          const y = h.type === 'balcony-door' ? 1.05 : base + (limit - base) * 0.42;
+          // Between two rooms it is handled from both faces
+          for (const [d, f] of h.opens ? [[-HIGHLIGHT, -1], [0.06, 1]] : [[-HIGHLIGHT, -1]]) {
+            box(ofLeaf, u - 0.014, u + 0.014, y - 0.035, y + 0.035, T(d), T(d + f * 0.01));
+            box(ofLeaf, u - 0.01, u + 0.01, y - 0.12, y + 0.012, T(d + f * 0.02), T(d + f * 0.035));
+            box(ofLeaf, u - 0.008, u + 0.008, y - 0.008, y + 0.008, T(d + f * 0.01), T(d + f * 0.02));
+          }
+        }
+        // Turns on its inner edge, into the house
+        const [u, du] = p.hinge === 'from' ? [p.u0, 1] : [p.u1, -1];
+        const [px, pz] = axis === 'x' ? [u, T(-HIGHLIGHT)] : [T(-HIGHLIGHT), u];
+        const body = new THREE.Group();
+        leaf.dump(body);
+        body.position.set(-px, 0, -pz);
+        const g = new THREE.Group();
+        g.position.set(px, 0, pz);
+        g.add(body);
+        group.add(g);
+        return { g, direction: axis === 'x' ? -s * du : s * du };
+      });
+      stillOne.dump(group);
+      doors.set(h.id, {
+        group, limits,
+        set(k, step) {
+          swivel.forEach((q, i) => q && (q.g.rotation.y = q.direction * THREE.MathUtils.degToRad(limits[i]) * k * (step?.[i] ?? 1)));
+        },
+      });
+      return;
+    }
+
+    if (h.type === 'gate') {
+      // Up-and-over metal gate: on opening, its top edge runs inwards and the bottom one rises outwards
+      for (const [a, b, ya, yb] of [[h.from, h.from + 0.08, 0, h.lintel], [h.to - 0.08, h.to, 0, h.lintel], [h.from, h.to, h.lintel - 0.08, h.lintel]] as const) box(m.door, a, b, ya, yb, t0 - 0.02, t1 + 0.002);
+      const [w, height, thick] = [h.to - h.from - 0.18, h.lintel - 0.1, 0.04];
+      const leaf = new Batch();
+      leaf.box(m.door, 0, -height, 0, w, 0, thick);
+      // Ribs outside and frame inside
+      for (let u = 0.06; u < w - 0.05; u += 0.12) leaf.box(m.door, u, -height + 0.03, thick, u + 0.05, -0.03, thick + 0.012);
+      for (const y of [-0.06, -height / 2, -height]) leaf.box(m.metal, 0, y, -0.03, w, y + 0.06, 0);
+      for (const u of [0, w / 3, (2 * w) / 3, w - 0.05]) leaf.box(m.metal, u, -height, -0.03, u + 0.05, 0, 0);
+      const g = new THREE.Group();
+      g.name = h.id;
+      leaf.dump(g);
+      root.add(g);
+      doors.set(h.id, {
+        group: g, blocks: true,
+        set(k) {
+          g.position.set(h.from + 0.09, h.lintel - 0.09, t0 - 0.05 - 1.25 * k);
+          g.rotation.x = (-Math.PI / 2) * k;
+        },
+      });
+      return;
+    }
+
+    // Doors: frame, architraves and open leaf
+    const surround = 0.03;
+    const tj = 0.07;
+    for (const [a, b, ya, yb] of [
+      [h.from, h.from + surround, 0, h.lintel],
+      [h.to - surround, h.to, 0, h.lintel],
+      [h.from + surround, h.to - surround, h.lintel - surround, h.lintel],
+    ] as const)
+      box(m.door, a, b, ya, yb, t0 - 0.002, t1 + 0.002);
+    for (const [ta, tb] of [[t0 - 0.012, t0], [t1, t1 + 0.012]]) {
+      box(m.door, h.from - tj, h.from, 0, h.lintel + tj, ta, tb);
+      box(m.door, h.to, h.to + tj, 0, h.lintel + tj, ta, tb);
+      box(m.door, h.from, h.to, h.lintel, h.lintel + tj, ta, tb);
+    }
+    const g = new THREE.Group();
+    const leaf = new Batch();
+    const w = h.to - h.from - 2 * surround;
+    const height = Math.min(h.lintel - surround - 0.005, cutHeight);
+    const e = 0.04;
+    if (h.stainedGlass) {
+      const sea = 0.12;
+      const plinth = 0.35;
+      leaf.box(m.door, 0, 0.005, 0, sea, height, e);
+      leaf.box(m.door, w - sea, 0.005, 0, w, height, e);
+      leaf.box(m.door, sea, 0.005, 0, w - sea, plinth, e);
+      const glass = Math.min(height, h.lintel - 0.17);
+      if (height > glass) leaf.box(m.door, sea, glass, 0, w - sea, height, e);
+      const n = h.panes ?? 1;
+      for (let i = 1; i < n; i++) {
+        const y = plinth + ((h.lintel - 0.17 - plinth) * i) / n;
+        if (y + sea / 2 < glass) leaf.box(m.door, sea, y - sea / 2, 0, w - sea, y + sea / 2, e);
+      }
+      leaf.box(m.matte, sea, plinth, e / 2 - 0.004, w - sea, glass, e / 2 + 0.004);
+    } else leaf.box(m.door, 0, 0.005, 0, w, height, e);
+    if (h.sliding) {
+      // It hides in the wall, along the middle of its thickness. The edge shows, with the round recessed pull
+      const atEnd = h.hinge === 'to';
+      for (const z of [0, e]) leaf.add(m.metal, new THREE.CylinderGeometry(0.022, 0.022, 0.004, 24).rotateX(Math.PI / 2).translate(atEnd ? 0.032 : w - 0.032, 1.02, z));
+      leaf.dump(g);
+      const [closed, open] = [h.from + surround, atEnd ? h.to - surround - EDGE : h.from + surround + EDGE - w];
+      const middle = (t0 + t1) / 2;
+      g.name = h.id;
+      if (axis === 'z') g.rotation.y = -Math.PI / 2;
+      root.add(g);
+      // The edge is narrow for a finger: tapping the frame on that side works too
+      const zone = new THREE.Group();
+      zone.name = h.id;
+      const [za, zb] = atEnd ? [h.to - 0.16, h.to + tj] : [h.from - tj, h.from + 0.16];
+      const tap = new Batch();
+      if (axis === 'x') tap.box(INVISIBLE, za, 0, t0 - 0.03, zb, Math.min(h.lintel, cutHeight), t1 + 0.03);
+      else tap.box(INVISIBLE, t0 - 0.03, 0, za, t1 + 0.03, Math.min(h.lintel, cutHeight), zb);
+      tap.dump(zone, false);
+      root.add(zone);
+      doors.set(h.id, {
+        group: g,
+        set(k) {
+          const u = THREE.MathUtils.lerp(closed, open, k);
+          if (axis === 'x') g.position.set(u, 0, middle - e / 2);
+          else g.position.set(middle + e / 2, 0, u);
+        },
+      });
+      return;
+    }
+    for (const z of [-0.05, e + 0.035]) leaf.box(m.metal, w - 0.18, 1.02, z, w - 0.05, 1.04, z + 0.015);
+    leaf.box(m.metal, w - 0.065, 1.02, -0.05, w - 0.05, 1.04, e + 0.05);
+    leaf.dump(g);
+    // Local x axis = leaf. Closed, it points to the other end of the opening; open, it turns towards `opens`.
+    const opens = h.opens ?? 1;
+    const facingA = h.hinge !== 'to';
+    const u = facingA ? h.from + surround : h.to - surround;
+    const t = opens === 1 ? t1 : t0;
+    const closed = new THREE.Vector2(facingA ? 1 : -1, 0);
+    const ang = THREE.MathUtils.degToRad(h.type === 'entrance' ? 0 : 86);
+    const du = closed.x * Math.cos(ang);
+    const dt = opens * Math.sin(ang);
+    const [dx, dz] = axis === 'x' ? [du, dt] : [dt, du];
+    g.position.set(axis === 'x' ? u : t, 0, axis === 'x' ? t : u);
+    g.rotation.y = Math.atan2(-dz, dx);
+    // The thickness of the leaf (local z) must stay on the opening's side
+    const zx = Math.sin(g.rotation.y);
+    const zz = Math.cos(g.rotation.y);
+    const [ox, oz] = h.type === 'entrance' ? (axis === 'x' ? [0, -opens] : [-opens, 0]) : axis === 'x' ? [closed.x, 0] : [0, closed.x];
+    if (zx * ox + zz * oz < 0) g.children.forEach((c) => (c.position.z = -e));
+    root.add(g);
+    if (h.type === 'entrance') {
+      g.name = h.id;
+      const closed = g.rotation.y;
+      const turn = THREE.MathUtils.degToRad(86) * (axis === 'x' ? -opens : opens) * (facingA ? 1 : -1);
+      const { rect, group: behind } = landing(wall, h, opens);
+      landings.push([rect[0] - 0.01, rect[1] - 0.01, rect[2] + 0.01, rect[3] + 0.01]);
+      root.add(behind);
+      doors.set(h.id, { group: g, behind, set: (k) => (g.rotation.y = closed + turn * k) });
+    }
+    if (h.type === 'door') {
+      g.name = h.id;
+      const open = g.rotation.y;
+      // When closing it turns the short way until it lies along the wall
+      const straight = axis === 'x' ? Math.atan2(0, closed.x) : Math.atan2(-closed.x, 0);
+      const turnedOne = open + Math.atan2(Math.sin(straight - open), Math.cos(straight - open));
+      doors.set(h.id, { group: g, set: (k) => (g.rotation.y = THREE.MathUtils.lerp(turnedOne, open, k)) });
+    }
+  }
+
+  /** Simple landing behind the entrance door, so that the sky is not seen when opening it */
+  function landing(wall: Wall, h: Opening, opens: 1 | -1) {
+    const [x0, z0, x1, z1] = wall.rect;
+    const [a, b] = [h.from - 0.4, h.to + 0.4];
+    const outside = (t0: number, t1: number) => (opens === 1 ? [t0 - 1.6, t0] : [t1, t1 + 1.6]);
+    const [p, q] = axisOf(wall) === 'x' ? outside(z0, z1) : outside(x0, x1);
+    const rect: Rect = axisOf(wall) === 'x' ? [a, p, b, q] : [p, a, q, b];
+    // With its own light, independent of the sun: it is a windowless shared area
+    const panel = (color: string) => new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    const [front, side] = [panel('#a39c90'), panel('#8c857a')];
+    const [alongX, alongZ] = axisOf(wall) === 'x' ? [side, front] : [front, side];
+    const box = new THREE.Mesh(new THREE.BoxGeometry(rect[2] - rect[0], v.clearHeight, rect[3] - rect[1]), [alongX, alongX, panel('#b5afa4'), panel('#5f5953'), alongZ, alongZ]);
+    box.position.set((rect[0] + rect[2]) / 2, v.clearHeight / 2, (rect[1] + rect[3]) / 2);
+    const behind = new THREE.Group();
+    behind.visible = false;
+    behind.add(box);
+    // Skirting and the door across
+    const l = new Batch();
+    const depth = opens === 1 ? p : q;
+    const piece = (color: string, u0: number, u1: number, y0: number, y1: number, g: number) => {
+      const [f0, f1] = [depth, depth + opens * g].sort((i, j) => i - j);
+      const plain = new THREE.MeshBasicMaterial({ color });
+      if (axisOf(wall) === 'x') l.box(plain, u0, y0, f0, u1, y1, f1);
+      else l.box(plain, f0, y0, u0, f1, y1, u1);
+    };
+    piece('#6f685f', a, b, 0, 0.08, 0.012);
+    piece('#7d6a56', h.from - 0.06, h.to + 0.06, 0, h.lintel + 0.03, 0.02);
+    piece('#8f7a63', h.from, h.to, 0.005, h.lintel - 0.03, 0.03);
+    piece('#c4c2bd', h.from + 0.06, h.from + 0.18, 1.02, 1.04, 0.07);
+    l.dump(behind, false);
+    return { rect, group: behind };
+  }
+
+  // --- Floors ---
+  const floors = new Batch();
+  for (const e of v.rooms) floors.add(createMaterial(floorOf(style, e.id)), horizontal(e.polygon, 0, true));
+  for (const t of v.terraces) floors.add(createMaterial(floorOf(style, t.id)), horizontal(t.polygon, TERRACE_LEVEL, true));
+  const threshold = createMaterial(floorOf(style, v.rooms[0].id));
+  for (const wall of v.walls)
+    for (const h of wall.openings ?? [])
+      if (h.sill === 0) {
+        const [x0, z0, x1, z1] = wall.rect;
+        const r = axisOf(wall) === 'x' ? [h.from, z0, h.to, z1] : [x0, h.from, x1, h.to];
+        floors.add(h.type === 'balcony-door' ? m.concrete : threshold, horizontal(corners(r), 0, true));
+      }
+  for (const t of v.terraces) {
+    const s = new THREE.Shape(t.polygon.map(([x, z]) => new THREE.Vector2(x, -z)));
+    floors.add(m.concrete, new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, TERRACE_LEVEL - 0.245, 0));
+  }
+  for (const r of v.slab) floors.box(m.concrete, r[0], TERRACE_LEVEL - 0.24, r[1], r[2], -0.01, r[3]);
+
+  // --- Railings and dividers ---
+  const outside = new Batch();
+  const bar = (l: Batch, material: THREE.Material, a: Point, b: Point, y0: number, y1: number, g: number) => {
+    const [x0, x1] = [a[0], b[0]].sort((p, q) => p - q);
+    const [z0, z1] = [a[1], b[1]].sort((p, q) => p - q);
+    const h = g / 2;
+    l.box(material, x0 - h, y0, z0 - h, x1 + h, y1, z1 + h);
+  };
+  for (const line of v.railings)
+    for (let i = 0; i < line.length - 1; i++) {
+      const [a, b] = [line[i], line[i + 1]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(1, Math.round(l / 1.25));
+      const at = (k: number): Point => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+      bar(outside, m.panel, a, b, 0.06, 0.88, 0.012);
+      bar(outside, m.metal, a, b, RAILING_HEIGHT - 0.05, RAILING_HEIGHT, 0.05);
+      bar(outside, m.metal, a, b, RAILING_HEIGHT - 0.16, RAILING_HEIGHT - 0.135, 0.025);
+      for (let k = 0; k <= n; k++) bar(outside, m.metal, at(k), at(k), TERRACE_LEVEL, RAILING_HEIGHT - 0.05, 0.04);
+    }
+  // The foot of a divider is made of the same as the terrace floor
+  const dividerMat = v.terraces[0] ? createMaterial(floorOf(style, v.terraces[0].id)) : m.concrete;
+  for (const [a, b] of v.dividers) {
+    bar(outside, dividerMat, a, b, TERRACE_LEVEL, 0.8, 0.12);
+    bar(outside, m.matte, a, b, 0.8, 1.7, 0.012);
+    bar(outside, m.metal, a, a, 0.8, 1.72, 0.04);
+    bar(outside, m.metal, b, b, 0.8, 1.72, 0.04);
+  }
+
+  // --- Ceilings ---
+  for (const e of v.rooms) above.add(ceilingMat(style.rooms[e.id].ceiling), horizontal(e.polygon, e.ceiling, false));
+  for (const d of v.bulkheads) {
+    const e = v.rooms.find((x) => x.id === d.room)!;
+    above.box(ceilingMat(style.rooms[d.room].ceiling), d.rect[0], d.elevation, d.rect[1], d.rect[2], e.ceiling, d.rect[3]);
+  }
+  for (const [x0, z0, x1, z1] of v.roof) above.box(m.concrete, x0, v.clearHeight + 0.01, z0, x1, v.clearHeight + 0.26, z1);
+  // The building next door makes room for the landing
+  for (const { rect, start = TERRACE_LEVEL, height, color } of v.neighbours) for (const [x0, z0, x1, z1] of landings.reduce((q, r) => q.flatMap((c) => subtract(c, r)), [rect])) above.box(color ? plain(color, 0.9) : mat(style.facade), x0, start, z0, x1, height, z1);
+  above.dump(ceilings);
+  root.add(lightCap(v, cutHeight));
+
+  // --- Fixed lights ---
+  const glosses: House['glosses'] = new Map();
+  for (const l of v.lights) {
+    if (l.fixture) continue;
+    const g = new THREE.Group();
+    g.name = l.id;
+    const light = new THREE.MeshStandardMaterial({ color: '#f4f1ea', emissive: '#fff0d8', emissiveIntensity: 0 });
+    glosses.set(l.id, [light]);
+    for (const [x, z] of l.points) {
+      const geo = l.strip ? new THREE.BoxGeometry(0.7, 0.012, 0.02) : new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20);
+      g.add(new THREE.Mesh(geo.translate(x, l.elevation - 0.008, z), light));
+    }
+    (l.strip && !v.underground ? root : ceilings).add(g);
+  }
+
+  walls.dump(root);
+  wood.dump(root);
+  floors.dump(root, false);
+  outside.dump(root);
+  const ofPiece = (id?: string) => (id ? createMaterial(style.materials[id], 'piece') : undefined);
+  const dress = (room: string) => ({ worktop: ofPiece(style.rooms[room]?.worktop), fronts: ofPiece(style.rooms[room]?.fronts) });
+  const fixtures = equip(v.fixtures.filter((e) => !e.onCeiling), dress);
+  const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
+  ceilings.add(onCeiling);
+  for (const l of v.lights) if (l.fixture) glosses.set(l.id, takeOwnership((fixtures.getObjectByName(l.fixture) ?? ceilings.getObjectByName(l.fixture))!));
+  for (const e of [...fixtures.children, ...onCeiling.children]) mergeMeshes(e);
+  // With the walls cut, what stands out is clipped at the same height
+  trimTo(fixtures, cutHeight, v);
+  root.add(fixtures, ceilings);
+  const house: House = { root, ceilings, fixtures, furniture: new THREE.Group(), hanging: new THREE.Group(), doors, glosses };
+  putFurniture(house, v, layout, cutHeight);
+  return house;
+}
+
+/** Full walls, ceilings and neighbouring buildings that are not seen but still block the sun */
+function lightCap(v: Home, cutHeight: number) {
+  const TERRACE_LEVEL = outsideLevel(v);
+  const l = new Batch();
+  const nothing = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+  for (const [x0, z0, x1, z1] of v.roof) l.box(nothing, x0, v.clearHeight + 0.01, z0, x1, v.clearHeight + 0.26, z1);
+  for (const { rect: [x0, z0, x1, z1], height } of v.neighbours) l.box(nothing, x0, TERRACE_LEVEL, z0, x1, height, z1);
+  if (cutHeight < v.clearHeight)
+    for (const m of v.walls) for (const t of stretches(m, v.clearHeight + 0.02)) if (t.y1 > cutHeight) l.box(nothing, t.rect[0], Math.max(t.y0, cutHeight), t.rect[1], t.rect[2], t.y1, t.rect[3]);
+  const g = new THREE.Group();
+  l.dump(g);
+  for (const o of g.children) o.raycast = () => {};
+  return g;
+}
+
+/** Gives an object its own glowing materials, to light it without touching the others */
+function takeOwnership(g: THREE.Object3D) {
+  const ownOnes = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || !o.material.userData.brightness) return;
+    if (!ownOnes.has(o.material)) ownOnes.set(o.material, o.material.clone());
+    o.material = ownOnes.get(o.material)!;
+  });
+  return [...ownOnes.values()];
+}
+
+function trimTo(g: THREE.Object3D, cutHeight: number, v: Home) {
+  const plans = cutHeight < v.clearHeight ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), cutHeight)] : null;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) for (const x of [o.material].flat()) x.clippingPlanes = plans;
+  });
+}
+
+/** Replaces the furniture of a house already built */
+export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number) {
+  for (const g of [house.furniture, house.hanging]) {
+    g.removeFromParent();
+    g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  }
+  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0));
+  trimTo(furniture, cutHeight, v);
+  for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));
+  for (const g of [...furniture.children, ...hanging.children]) mergeMeshes(g);
+  house.ceilings.add(hanging);
+  house.root.add(furniture);
+  house.furniture = furniture;
+  house.hanging = hanging;
+}

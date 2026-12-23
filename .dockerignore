@@ -1,0 +1,18 @@
+# Only what the image needs goes in: no photos, plans, keys or houses of your own
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!index.html
+!LICENSE
+!houses
+!library
+!locales
+!src
+!server
+!scripts/folders.mjs
+**/*.jpg
+**/*.jpeg
+**/*.png
+**/*.pdf

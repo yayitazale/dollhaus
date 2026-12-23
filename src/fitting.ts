@@ -1,0 +1,147 @@
+import { t } from './i18n';
+import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, outlinesOverlap } from './geometry';
+import type { Fixture, Furniture, Point, Rect, Home } from './types';
+
+/** From which height to which each type of fixture reaches */
+const HEIGHTS: Record<string, [number, number]> = {
+  'base-units': [0, 0.88], 'wall-units': [1.4, 2.3], fridge: [0, 2.3], 'built-in-fridge': [0, 2.3], 'pantry-cupboard': [1.3, 2.4], pantry: [0, 2.3], wardrobe: [0, 2.5], 'modular-wardrobe': [0, 2.5],
+  washbasin: [0.3, 0.88], toilet: [0, 0.8], bathtub: [0, 0.55], shower: [0, 2], 'towel-rail': [0.8, 1.7], radiator: [0.15, 0.75], lattice: [0, 2.3],
+  duct: [2.5, 2.85], 'light-tube': [2.75, 2.85], 'gate-motor': [2.45, 2.85], sensor: [2.79, 2.85], downpipe: [2.6, 2.85], stripes: [0, 0.004], 'charging-cable': [0.85, 1.4], 'car-charger': [1.2, 1.75], alarm: [1.85, 1.97],
+  'door-wardrobe': [0, 2.4], 'oven-tower': [0, 2.35], 'folding-table': [0.72, 0.76], 'shelf-panel': [1.26, 1.41], washer: [0, 0.85], boiler: [1.35, 2.1], 'wall-hung-basin': [0.35, 0.86], 'wall-basin': [0.65, 0.86], 'vertical-radiator': [0.2, 2.1],
+};
+/** A pantry cupboard can come down to the worktop */
+export const fixedHeights = (q: Fixture): [number, number] => [(q.start as number | undefined) ?? HEIGHTS[q.type][0], HEIGHTS[q.type][1]];
+
+/** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
+export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweeps: Rect }[] {
+  if (q.type !== 'modular-wardrobe') return [];
+  const [x0, z0, x1, z1] = q.rect;
+  let end = 0;
+  return (q.modules as string[]).flatMap((mod, i) => {
+    const a = (q.widths as number[])[i];
+    const startPos = end;
+    end += a;
+    if (!mod.startsWith('door')) return [];
+    const u = mod === 'left-door' ? startPos : end;
+    // As in `equip`: local x from left to right seen from the front
+    const { axis, sweeps } = {
+      S: { axis: [x0 + u, z1] as Point, sweeps: [x0 + startPos, z1, x0 + end, z1 + a] as Rect },
+      N: { axis: [x1 - u, z0] as Point, sweeps: [x1 - end, z0 - a, x1 - startPos, z0] as Rect },
+      E: { axis: [x1, z1 - u] as Point, sweeps: [x1, z1 - end, x1 + a, z1 - startPos] as Rect },
+      W: { axis: [x0, z0 + u] as Point, sweeps: [x0 - a, z0 + startPos, x0, z0 + end] as Rect },
+    }[q.front];
+    return [{ axis, radius: a, sweeps }];
+  });
+}
+/** Whether the leaf bumps into something when opening */
+export function stepsOnLeaf({ axis, radius, sweeps }: { axis: Point; radius: number; sweeps: Rect }, [x0, z0, x1, z1]: Rect): boolean {
+  const c = [Math.max(x0, sweeps[0]), Math.max(z0, sweeps[1]), Math.min(x1, sweeps[2]), Math.min(z1, sweeps[3])];
+  if (c[2] - c[0] < 0.005 || c[3] - c[1] < 0.005) return false;
+  return Math.hypot(Math.max(c[0] - axis[0], 0, axis[0] - c[2]), Math.max(c[1] - axis[1], 0, axis[1] - c[3])) < radius;
+}
+export const flatShape = (m: Furniture) => /(^|-)rug$/.test(m.type);
+export const heights = (m: Furniture): [number, number] => [m.y ?? 0, (m.y ?? 0) + m.size[2]];
+const matchAll = (a: number[], b: number[]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.005;
+
+/** What is built in or hangs from the ceiling, and is not moved from the web */
+export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'blind', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
+/** What is fixed to the wall: it slides along it and goes up and down */
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves']);
+/** Small enough to go on a table, even if it is on the floor now */
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar']);
+/** Furniture and fixtures with a flat top, on which something can be left */
+const WITH_LID = /(^|-)table$|desk$|^nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
+
+/** How an item moves: over the floor, from one surface to another, along the wall, or not at all */
+export function driving(m: Furniture): 'floor' | 'on' | 'wall' | null {
+  if (PINNED.has(m.type)) return null;
+  // A television with feet stands on something
+  if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
+  if (m.type === 'floor-mirror') return 'floor';
+  return m.y || TABLETOP.has(m.type) || (m.type === 'plant' && m.size[2] <= 0.6) ? 'on' : 'floor';
+}
+
+/** Surfaces on which something can be left, with their height */
+export function lids(all: Furniture[], v: Home): { height: number; outlines: Outline[] }[] {
+  return [
+    ...all.filter((m) => WITH_LID.test(m.type)).map((m) => ({ height: heights(m)[1], outlines: outlines(m) })),
+    // The worktop finishes one centimetre above the unit
+    ...v.fixtures.filter((q) => WITH_LID.test(q.type) && fixedHeights(q)[1] < 1.3).map((q) => ({ height: fixedHeights(q)[1] + (q.type === 'base-units' ? 0.01 : 0), outlines: [fromRect(q.rect)] })),
+  ];
+}
+
+/** The item with what it carries and, if it is a table, its chairs. What stands on a rug does not go with it. */
+export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
+  if (flatShape(m)) return [m];
+  const height = heights(m)[1];
+  return all.filter((q) => {
+    if (q.id === m.id) return true;
+    if (m.type === 'table' && m.cluster && q.cluster === m.cluster) return true;
+    return Math.abs((q.y ?? 0) - height) < 0.03 && outlines(m).some((c) => inside(q.center, c));
+  });
+}
+
+const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair';
+/** What each table touches the floor with, in its own coordinates. A chair fits in between. */
+const LEGS: Record<string, (w: number, d: number) => Rect[]> = {
+  table: (w, d) => [0, w - 0.05].flatMap((x) => [0, d - 0.05].map((z): Rect => [x, z, x + 0.05, z + 0.05])),
+  desk: (w, d) => [w * 0.17, w * 0.83].map((x) => [x - 0.04, 0.05, x + 0.04, d - 0.03]),
+  'round-table': (w) => [[w * 0.22, w * 0.22, w * 0.78, w * 0.78]],
+};
+const overlap = (p: Outline[], q: Outline[]) => p.some((x) => q.some((y) => outlinesOverlap(x, y)));
+const backrest = (chair: Furniture) => outlines({ ...chair, footprint: [[0, 0, chair.size[0], 0.1]] });
+/** A chair goes under a table until its backrest or a leg stops it */
+function planOverlap(a: Furniture, b: Furniture): boolean {
+  const farOff = (Math.hypot(a.size[0], a.size[1]) + Math.hypot(b.size[0], b.size[1])) / 2;
+  if (Math.hypot(a.center[0] - b.center[0], a.center[1] - b.center[1]) > farOff) return false;
+  const [chair, table] = isChair(a) ? [a, b] : [b, a];
+  // What stands on a table can only touch the backrest of a chair pushed under it
+  if (isChair(chair) && (table.y ?? 0) >= 0.6) return overlap(backrest(chair), outlines(table));
+  const legs = LEGS[table.type];
+  if (!isChair(chair) || !legs || table.size[2] < 0.65) return overlap(outlines(a), outlines(b));
+  return overlap(backrest(chair), outlines(table)) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
+}
+
+/** Reasons why an item cannot be where it is. Empty if it fits. */
+export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
+  const r: string[] = [];
+  const mine = outlines(m);
+  const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
+  if (!zone || ('shared' in zone && zone.shared) || mine.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
+  else if ('ceiling' in zone && heights(m)[1] > (zone as { ceiling: number }).ceiling + 0.001) r.push(t('it is too tall'));
+  if (flatShape(m) || m.type === 'pergola') return r;
+  const overlaps = (q: Rect) => overlap(mine, [fromRect(q)]);
+  for (const q of all) {
+    if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
+    if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
+  }
+  if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
+  for (const wall of v.walls)
+    for (const h of wall.openings ?? []) {
+      if ((h.type !== 'door' && h.type !== 'entrance') || h.sliding || (m.y ?? 0) > h.lintel) continue;
+      const [x0, z0, x1, z1] = wall.rect;
+      const l = h.to - h.from;
+      const s = h.opens ?? 1;
+      const alongX = axisOf(wall) === 'x';
+      const b: Rect = alongX ? (s === 1 ? [h.from, z1, h.to, z1 + l] : [h.from, z0 - l, h.to, z0]) : s === 1 ? [x1, h.from, x1 + l, h.to] : [x0 - l, h.from, x0, h.to];
+      const axis: Point = alongX ? [h[h.hinge ?? 'from'], s === 1 ? z1 : z0] : [s === 1 ? x1 : x0, h[h.hinge ?? 'from']];
+      const blocks = mine.some((q) => {
+        const c = trimTo(q, b);
+        if (!c.length) return false;
+        const [cx0, cz0, cx1, cz1] = envelope(c);
+        return cx1 - cx0 >= 0.01 && cz1 - cz0 >= 0.01 && distanceOf(axis, c) < l - 0.03;
+      });
+      if (blocks) r.push(t('it does not let the door open'));
+    }
+  return r;
+}
+
+const FIXTURE_NAMES: Record<string, string> = {
+  'base-units': 'worktop', 'built-in-fridge': 'fridge', 'door-wardrobe': 'wardrobe', 'modular-wardrobe': 'wardrobe', 'pantry-cupboard': 'pantry cupboard',
+  'wall-basin': 'washbasin', 'wall-hung-basin': 'washbasin', 'shelf-panel': 'shelf', 'vertical-radiator': 'radiator', duct: 'duct',
+};
+/** What a fixture is called in the messages */
+export function fixtureName(fixtures: Fixture[], id: string) {
+  const type = fixtures.find((q) => q.id === id)?.type;
+  return type ? t(FIXTURE_NAMES[type] ?? type.replace(/-/g, ' ')) : id;
+}

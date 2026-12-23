@@ -1,0 +1,804 @@
+import { LANG, t } from './i18n';
+import { FINISHABLE } from './finish';
+import { openStore, type Store, NotAllowed } from './storage';
+import { thumbnail } from './drawings';
+import { notify as say } from './notices';
+import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
+import { deliver, forFile } from './downloads';
+import { withLoad, driving } from './fitting';
+import { withFixed } from './fixture-changes';
+import { icon } from './icons';
+import { isLamp } from './lights';
+import { DATA } from './data';
+import type { Space, SpaceId } from './spaces';
+import { swatchOf } from './materials';
+import { LOOK, thumbnailOf, isVisible } from './thumbnails';
+import { combinable, unfold, incompatible, zonesOf } from './proposals';
+import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface } from './types';
+import { type Setting, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
+import type { Viewer } from './viewer';
+import { isExtendable, isItOpen, extend } from './extendable';
+
+/** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const DESK_HEIGHT = [0.65, 1.25];
+/** Maximum size of a variant: that of the server, with some margin */
+const MAX_VARIANT = 240_000;
+
+/** A button in a list of options */
+function option(f: () => void, ...inside: (Node | string)[]) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.append(...inside);
+  b.addEventListener('click', f);
+  return b;
+}
+const text = (type: string, t: string) => Object.assign(document.createElement(type), { textContent: t });
+/** Sample tone for what has no colour to change */
+const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
+/** Catalogue categories only offered in the garage */
+const GARAGE_TYPES = [t('Garage'), t('Vehicles')];
+const PICTURES = t('Pictures');
+/** What is not in the furniture list because it is not chosen for its looks */
+const NO_CARD = new Set(['blind', 'split', 'outdoor-unit']);
+
+/** Image chosen by the person, shrunk to fit in the variant, with the size it would have on the wall */
+async function shrink(f: File): Promise<{ image: string; size: Furniture['size'] }> {
+  const b = await createImageBitmap(f);
+  const side = Math.max(b.width, b.height);
+  let image = '';
+  for (let [px, quality] = [520, 0.8]; ; px *= 0.8, quality -= 0.05) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round((b.width * px) / side));
+    c.height = Math.max(1, Math.round((b.height * px) / side));
+    c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
+    image = c.toDataURL('image/jpeg', quality);
+    if (image.length < 75_000) break;
+  }
+  const m = (n: number) => Math.max(0.1, Math.round((n / side) * 70) / 100);
+  return { image, size: [m(b.width), 0.03, m(b.height)] };
+}
+
+/** Unfinished changes of each space, to find them when coming back */
+const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[] }>();
+
+/** Connects the finishes, chosen item and variants panels to the viewer. */
+export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) => void) {
+  const { data: home, style: BASE, layout: LAYOUT, derived: DERIVED, proposals: PROPOSALS } = space;
+  const mainOne = home.rooms[0].id;
+  // What was being changed here before moving to the other space
+  const prior = pendingOnes.get(space.id);
+  let goes: Variant = prior?.goes ?? inWhite();
+  let savedOnes: Variant[] = [];
+  let past: Variant[] = prior?.past ?? [];
+  let future: Variant[] = prior?.future ?? [];
+  let comparing = false;
+  let store: Store | null = null;
+  let chosen: Furniture | null = null;
+  /** When moving to the other space the panels no longer belong to this one, even if something is still to arrive */
+  let vivid = true;
+  const zoneName = new Map([...home.rooms, ...home.terraces].filter((e) => !e.shared).map((e) => [e.id, e.name]));
+  const shown = () => apply(BASE, DERIVED, LAYOUT, comparing ? inWhite() : goes, PROPOSALS);
+
+  function dressUp() {
+    const { style, layout } = shown();
+    viewer.dressUp(style, layout);
+    if (chosen) chosen = viewer.item(chosen.id) ?? null;
+    paint();
+  }
+  function remember() {
+    past = [...past.slice(-49), structuredClone(goes)];
+    future = [];
+  }
+  /** Applies a change and leaves it in the undo list. Consecutive changes of one control count as one. */
+  let lastOne = '';
+  function change(key: string, f: (v: Variant) => void) {
+    if (key !== lastOne || !key) remember();
+    lastOne = key;
+    comparing = false;
+    f(goes);
+    dressUp();
+  }
+
+  // --- Room and styles ---
+  const where = $<HTMLSelectElement>('where');
+  where.append(new Option(space.whole, ''), ...[...zoneName].map(([id, n]) => new Option(n, id)));
+  $('go-where').addEventListener('click', () => where.value && goTo(where.value));
+  const withoutColors = (v: Variant) => Object.values(v.furniture).forEach(dropLook);
+  const palettes = PALETTES.map((p) => {
+    const strip = document.createElement('span');
+    strip.className = 'strip';
+    strip.style.background = `linear-gradient(90deg, ${p.colors.map((c, i) => `${c} ${(i * 100) / 6}% ${((i + 1) * 100) / 6}%`).join(', ')})`;
+    const b = option(() => change('', (v) => {
+      if (v.palette === p.id) return void delete v.palette;
+      // A palette replaces hand-picked paints but respects the other materials
+      v.palette = p.id;
+      for (const e of Object.values(v.rooms)) if (!e.wall?.material || MATERIAL.get(e.wall.material)?.def.type === 'plain') delete e.wall;
+      withoutColors(v);
+    }), strip, text('span', p.name));
+    $('palettes').append(b);
+    return { id: p.id, b };
+  });
+  // Styles and palettes belong to the home: they dress the living room and its upholstery
+  const withStyles = DERIVED.length > 0;
+  $('t-styles').hidden = $('s-styles').hidden = !withStyles;
+  $('t-layout').hidden = $('s-layout').hidden = !PROPOSALS.length;
+  const styles = (withStyles ? [{ id: 'current', name: t('Current') }, ...DERIVED] : []).map(({ id, name: n }) => {
+    const r = apply(BASE, DERIVED, LAYOUT, inWhite(id));
+    const photo = document.createElement('span');
+    photo.className = 'photo';
+    photo.append(thumbnail(home, r.style, r.layout));
+    const b = option(() => change('', (v) => {
+      // A style replaces materials and colours but respects moved furniture
+      v.style = id;
+      v.rooms = {};
+      delete v.palette;
+      withoutColors(v);
+    }), photo, text('span', n));
+    b.title = n;
+    $('style-list').append(b);
+    return { id, b };
+  });
+  // --- Layout proposals, by room ---
+  const plural = (n: number, one: string, several: string) => (n === 1 ? one : several.replace('#', String(n)));
+  const choose = (f: (v: Variant) => Setting) => change('', (v) => {
+    const { replaced, returned, outside } = f(v);
+    const notices = [
+      replaced.length && t('Replaces {0}.', new Intl.ListFormat(LANG).format(replaced)),
+      returned && plural(returned, t('An item you had moved no longer fitted and has gone back to its place.'), t('# items you had moved no longer fitted and have gone back to their place.')),
+      outside && plural(outside, t('An item you had added no longer fitted and has been removed.'), t('# items you had added no longer fitted and have been removed.')),
+    ].filter(Boolean);
+    if (notices.length) say(notices.join(' '));
+  });
+  const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS)), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
+  $('layouts').append(asNow);
+  const withZones = PROPOSALS.map((p) => ({ p, zones: zonesOf(p, LAYOUT, home) }));
+  const SEVERAL = 'several';
+  const layouts = [...zoneName, [SEVERAL, t('Several rooms')]].flatMap(([zone, title]) => {
+    const theirHouses = withZones.filter(({ zones }) => (zones.length === 1 ? zones[0] : SEVERAL) === zone);
+    if (!theirHouses.length) return [];
+    const group = document.createElement('div');
+    group.setAttribute('role', 'group');
+    const label = text('p', title);
+    label.className = 'label';
+    label.id = `r-proposals-${zone}`;
+    group.setAttribute('aria-labelledby', label.id);
+    group.append(label);
+    $('layouts').append(group);
+    return theirHouses.map(({ p, zones }) => {
+      const collision = text('em', '');
+      const b = option(() => choose((v) => toggleProposal(v, p.id, home, LAYOUT, PROPOSALS)), text('strong', p.name), ...(zone === SEVERAL ? [text('span', `${zones.map((z) => zoneName.get(z)).join(', ')}.`)] : []), text('span', p.reason), collision);
+      group.append(b);
+      return { p, b, collision };
+    });
+  });
+  /** Why two proposals do not go together; worked out once per pair */
+  const pairs = new Map<string, string | null>();
+  const stickBetween = (a: DerivedLayout, b: DerivedLayout) => {
+    const k = [a.id, b.id].sort().join('|');
+    if (!pairs.has(k)) pairs.set(k, incompatible(home, LAYOUT, a, b));
+    return pairs.get(k)!;
+  };
+
+  // --- Materials, by surface ---
+  let surface: Surface = 'floor';
+  const CLASSES = [FROM_HOUSE, ...new Set(MATERIALS.map((m) => m.kind).filter((c) => c !== FROM_HOUSE))];
+  const isTerrace = (id: string) => home.terraces.some((t) => t.id === id);
+  /** Where a surface is changed: in the chosen room or in those that have it */
+  function destinations(s: Surface): string[] {
+    const work = withFixed(home, shown().layout);
+    if (!where.value) return range(s, BASE, work);
+    const owns = s === 'floor' || (!isTerrace(where.value) && (s === 'wall' || withPiece(s, work.fixtures).includes(where.value)));
+    return owns ? [where.value] : [];
+  }
+  /** Changes what is on a surface; with nothing, it goes back to today's or to what the style says */
+  const putAt = (key: string, f: (p: Placed) => Placed) => {
+    const ids = destinations(surface);
+    const s = surface;
+    change(key, (v) => {
+      for (const id of ids) {
+        const { [s]: before, ...e } = v.rooms[id] ?? {};
+        const p = f(before ?? {});
+        v.rooms[id] = Object.keys(p).length ? { ...e, [s]: p } : e;
+      }
+    });
+  };
+  const sin = (p: Placed, k: keyof Placed) => {
+    const { [k]: _, ...q } = p;
+    return q;
+  };
+  /** Swatches are drawn one by one, without blocking the page */
+  let queue: { img: HTMLImageElement; def: MaterialDef }[] = [];
+  let busyDrawing = false;
+  function drawSwatches() {
+    queue = queue.filter((x) => x.img.isConnected);
+    busyDrawing = !!queue.length;
+    if (!busyDrawing) return;
+    const i = queue.findIndex((x) => isVisible(x.img));
+    if (i < 0) return void setTimeout(drawSwatches, LOOK);
+    const [x] = queue.splice(i, 1);
+    x.img.src = swatchOf(x.def);
+    setTimeout(drawSwatches, 8);
+  }
+  function materialTile(materialName: string, detail: string, def: MaterialDef, f: () => void) {
+    const photo = document.createElement('span');
+    photo.className = 'photo';
+    photo.style.background = def.color;
+    const img = Object.assign(document.createElement('img'), { alt: '' });
+    photo.append(img);
+    queue.push({ img, def });
+    const b = option(f, photo, text('span', materialName));
+    if (detail) b.append(text('small', detail));
+    return b;
+  }
+  const ofSurface = SURFACES.map(([s, n]) => {
+    const b = option(() => {
+      surface = s;
+      paint();
+    }, n);
+    $('surfaces').append(b);
+    return { s, b };
+  });
+  const kind = $<HTMLSelectElement>('kind');
+  kind.addEventListener('change', () => paint());
+  /** What the grid holds, so as not to rebuild it on every change */
+  let lattice = '';
+  let tileCards: { id: string; b: HTMLButtonElement }[] = [];
+  function paintMaterials(e: ReturnType<typeof shown>['style']) {
+    for (const { s, b } of ofSurface) b.hidden = !destinations(s).length;
+    if (!destinations(surface).length) surface = 'floor';
+    for (const { s, b } of ofSurface) b.setAttribute('aria-pressed', String(s === surface));
+    const s = surface;
+    const ids = destinations(s);
+    const ref = ids[0];
+    const key = e.rooms[ref]?.[s];
+    const today = (s === 'worktop' || s === 'fronts') && !BASE.rooms[ref]?.[s] ? currentPiece(s, withFixed(home, shown().layout).fixtures, ref) : defOf(BASE, ref, s);
+    const def = key ? defOf(e, ref, s) : today;
+    const placement = comparing ? undefined : goes.rooms[ref]?.[s];
+    // Which catalogue material is on show, whether chosen by the person or by the style
+    const current = placement?.material ?? key?.split('|')[0];
+    const ofToday = !placement?.material && [BASE.rooms[ref]?.[s], s].includes(key?.split('|')[0]);
+    // What it already has comes up once, as today's
+    const possible = MATERIALS.filter((m) => m.appliesTo.includes(s) && m.id !== BASE.rooms[ref]?.[s]);
+    const kinds = CLASSES.filter((c) => possible.some((m) => m.kind === c));
+    if (kind.dataset.suits !== s) {
+      kind.dataset.suits = s;
+      kind.replaceChildren(new Option(t('All materials'), ''), ...kinds.map((c) => new Option(c, c)));
+    }
+    const newItem = JSON.stringify([s, kind.value, BASE.rooms[ref]?.[s], today]);
+    if (newItem !== lattice) {
+      lattice = newItem;
+      const oneOf = (m: Material) => ({ id: m.id, b: materialTile(m.name, [m.mark, sizeLabel(m.def)].filter(Boolean).join(', '), m.def, () => putAt('', () => ({ material: m.id }))) });
+      const now = { id: '', b: materialTile(t('As it is today'), sizeLabel(today), today, () => putAt('', () => ({}))) };
+      tileCards = [...(kind.value ? [] : [now]), ...possible.filter((m) => !kind.value || m.kind === kind.value).map(oneOf)];
+      $('materials').replaceChildren(...tileCards.map((t) => t.b));
+      if (!busyDrawing) {
+        busyDrawing = true;
+        setTimeout(drawSwatches, 30);
+      }
+    }
+    for (const { id, b } of tileCards) b.setAttribute('aria-pressed', String(id ? id === current && !ofToday : ofToday));
+
+    // Colours that go with that material, and any other
+    const free = document.activeElement?.id === 'other-tone' ? (document.activeElement as HTMLInputElement) : null;
+    if (free) free.value = def.color;
+    else {
+      const other = Object.assign(document.createElement('input'), { type: 'color', id: 'other-tone', title: t('Another colour'), value: def.color });
+      other.setAttribute('aria-label', t('Another colour'));
+      const tryOut = () => putAt(`tint|${s}|${where.value}`, (p) => ({ ...p, color: other.value }));
+      // A pattern takes a while to redraw: plain ones change while choosing, and the rest at the end
+      if (def.type === 'plain') other.addEventListener('input', tryOut);
+      other.addEventListener('change', tryOut);
+      $('tones').replaceChildren(...colorsOf(def, s).map((c) => {
+        const b = option(() => putAt('', (p) => ({ ...p, color: c.color })));
+        b.title = c.name;
+        b.setAttribute('aria-label', c.name);
+        b.style.background = c.color;
+        b.setAttribute('aria-pressed', String(c.color === def.color));
+        return b;
+      }), other);
+    }
+    $('original-tone').hidden = !placement?.color;
+
+    const g = turnList(def, s);
+    const loose = s === 'worktop' || s === 'fronts';
+    const square = !!def.piece && def.piece[0] === def.piece[1];
+    $('turn-block').hidden = !g.length;
+    const inHerringbone = withHerringbone(def, s);
+    const placedSet = [...g.map((n) => [n, false] as const), ...(inHerringbone ? [[0, true], [90, true]] as const : [])];
+    $('turns').replaceChildren(...placedSet.map(([n, herringbone]) => {
+      const b = option(() => putAt('', (p) => ({ ...sin(p, 'herringbone'), turn: n, ...((herringbone || def.herringbone) && { herringbone }) })), herringbone ? (n ? t('Vertical herringbone') : t('Horizontal herringbone')) : n === 45 ? t('Diagonal') : square ? t('Straight') : loose ? (n ? t('Crosswise') : t('Lengthwise')) : n ? t('Vertical') : t('Horizontal'));
+      b.setAttribute('aria-pressed', String((def.turn ?? 0) === n && (inHerringbone && !!def.herringbone) === herringbone));
+      return b;
+    }));
+    $('materials-note').textContent = [
+      !where.value && withStyles && (s === 'floor' ? t('Changes every wooden floor.') : s === 'wall' ? t('Changes every painted wall.') : ''),
+      !where.value && withStyles && !loose && t('For the kitchen, bathrooms or terraces, choose the room above.'),
+      s === 'fronts' && t('These are the doors and drawers of the kitchen, wardrobes and washbasins. Tap loose furniture to change it.'),
+      s === 'floor' && g.length > 1 && !square && t('The direction is the one seen in the floor plan.'),
+      inHerringbone && def.herringbone && def.type === 'wood' && !def.joint && t('In herringbone, long planks are cut to about 60 cm.'),
+    ].filter(Boolean).join(' ');
+  }
+  $('original-tone').addEventListener('click', () => putAt('', (p) => sin(p, 'color')));
+  where.addEventListener('change', () => paint());
+
+  // --- Furniture of the room ---
+  const isNew = (id: string) => !!goes.added?.some((n) => n.id === id);
+  const remove = (id: string, yes: boolean) => change('', (v) => extract(v, id, yes));
+  function extract(v: Variant, id: string, yes: boolean) {
+    if (isNew(id)) {
+      v.added = v.added!.filter((n) => n.id !== id);
+      delete v.furniture[id];
+      return;
+    }
+    const { removed: _, ...m } = v.furniture[id] ?? {};
+    v.furniture[id] = yes ? { ...m, removed: true } : m;
+  }
+  function listAll(all: Furniture[]) {
+    const removedOnes = unfold(LAYOUT, ...PROPOSALS.filter((p) => goes.proposals.includes(p.id))).furniture.filter((m) => !comparing && goes.furniture[m.id]?.removed);
+    const here = (m: Furniture) => (!where.value || m.room === where.value) && !NO_CARD.has(m.type);
+    const row = (m: Furniture, outside: boolean) => {
+      const li = document.createElement('li');
+      const tone = document.createElement('span');
+      tone.className = 'tone';
+      const colors = m.colors as string[] | undefined;
+      tone.style.background = colors ? `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1] ?? colors[0]} 50%)` : (m.color ?? TONE[m.type] ?? '#8b8f8a');
+      const b = option(() => (outside ? remove(m.id, false) : viewer.choose(m.id)), tone, text('span', m.name));
+      b.className = `choose${outside ? ' outside' : ''}`;
+      b.setAttribute('aria-pressed', String(chosen?.id === m.id));
+      const x = option(() => remove(m.id, !outside), icon(outside ? 'back' : 'bin'));
+      x.className = 'ico';
+      x.title = outside ? t('Put back') : t('Remove');
+      x.setAttribute('aria-label', `${x.title}: ${m.name}`);
+      tone.append(thumbnailOf(m));
+      li.append(b, x);
+      return li;
+    };
+    const placements = all.filter(here);
+    const rows = [...placements.map((m) => row(m, false)), ...removedOnes.filter(here).map((m) => row(m, true))];
+    $('furniture-list').replaceChildren(...rows);
+    $('no-furniture').hidden = rows.length > 0;
+    $('clear').hidden = !where.value || !placements.length;
+    $('remove-pictures').hidden = !where.value || !placements.some((m) => m.type === 'picture');
+  }
+  const removeAll = (whichOnes: (m: Furniture) => boolean) => change('', (v) => {
+    for (const m of shown().layout.furniture) if ((!where.value || m.room === where.value) && !NO_CARD.has(m.type) && whichOnes(m)) extract(v, m.id, true);
+  });
+  $('clear').addEventListener('click', () => {
+    removeAll(() => true);
+    say(t('Room emptied. You can undo it.'));
+  });
+  $('remove-pictures').addEventListener('click', () => {
+    removeAll((m) => m.type === 'picture');
+    say(t('No pictures in this room now. You can undo it.'));
+  });
+
+  // --- Style of a single room ---
+  const byRoom = home.rooms.filter((e) => !e.shared).map(({ id, name: n }) => {
+    const l = document.createElement('label');
+    const list = document.createElement('select');
+    list.append(new Option(t('The one in the house'), ''), ...[{ id: 'current', name: t('Current') }, ...DERIVED].map((e) => new Option(e.name, e.id)));
+    list.addEventListener('change', () => change('', (v) => {
+      v.rooms[id] = list.value ? { style: list.value } : {};
+      for (const m of shown().layout.furniture) if (m.room === id && v.furniture[m.id]) dropLook(v.furniture[m.id]);
+    }));
+    l.append(text('span', n), list);
+    $('room-styles').append(l);
+    return { id, list };
+  });
+
+  // --- Catalogue ---
+  const chooseRoom = () => {
+    if (where.value) return;
+    where.value = mainOne;
+    paint();
+  };
+  function add(p: CatalogPiece, extra: Partial<New> = {}) {
+    chooseRoom();
+    const zone = where.value;
+    const id = `n-${newId().slice(0, 13)}`;
+    const base: New = { id, from: p.id, room: zone, center: [0, 0], turn: 0, ...extra };
+    const piece = mount(base);
+    const hung = driving(piece) === 'wall';
+    if (hung && home.terraces.some((t) => t.id === zone)) return say(p.type === 'picture' ? t('Pictures cannot be hung on terraces.') : t('Nothing can be hung on terrace walls.'));
+    comparing = false;
+    const s = viewer.spotFor(piece, zone);
+    if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
+    change('', (v) => (v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) }]));
+    viewer.choose(id);
+    say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : t('Drag it to move it and use the ring to turn it.')));
+  }
+  const tile = (p: CatalogPiece) => {
+    const photo = document.createElement('span');
+    photo.className = 'photo';
+    const m = { ...p, room: '', center: [0, 0], turn: 0 } as unknown as Furniture;
+    photo.append(thumbnailOf(m));
+    const b = option(() => add(p), photo, text('span', p.name));
+    b.title = t('Add: {0}', p.name);
+    return b;
+  };
+  const category = $<HTMLSelectElement>('category');
+  // Garage things are offered in the garage, and first
+  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].filter((c) => !GARAGE_TYPES.includes(c)).sort((a, b) => a.localeCompare(b, LANG));
+  if (space.id === 'garage') categories.unshift(...GARAGE_TYPES);
+  category.append(...categories.map((c) => new Option(c, c)));
+  const viewCategory = () => {
+    const pictures = category.value === PICTURES;
+    $('own-print').hidden = !pictures;
+    $('catalog').replaceChildren(...(pictures ? PICTURE_CATALOG : FURNITURE_CATALOG.filter((p) => p.category === category.value)).map(tile));
+  };
+  /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
+  const offer = (what: 'furniture' | 'pictures') => {
+    if ((what === 'pictures') === (category.value === PICTURES)) return;
+    category.value = what === 'pictures' ? PICTURES : categories[0];
+    viewCategory();
+  };
+  category.addEventListener('change', viewCategory);
+  viewCategory();
+  $('upload-print').addEventListener('click', () => $('print').click());
+  $('print').addEventListener('change', async (e) => {
+    const i = e.target as HTMLInputElement;
+    const f = i.files?.[0];
+    i.value = '';
+    if (!f) return;
+    const r = await shrink(f).catch(() => null);
+    if (!r) return say(t('That image could not be read.'));
+    add(SHEET, { image: r.image, size: r.size });
+  });
+
+  // --- Chosen item ---
+  const finish = $<HTMLSelectElement>('card-finish');
+  finish.append(new Option(t('Its own'), ''), ...CLASSES.flatMap((c) => {
+    const itsOnes = MATERIALS.filter((m) => m.kind === c && m.appliesTo.includes('item'));
+    if (!itsOnes.length) return [];
+    const g = Object.assign(document.createElement('optgroup'), { label: c });
+    g.append(...itsOnes.map((m) => new Option(m.name, m.id)));
+    return [g];
+  }));
+  finish.addEventListener('change', () => {
+    const id = chosen!.id;
+    change('', (v) => {
+      // The material brings its colour, which can then be changed; removing it brings back the item's own
+      const { finish: _, color: _c, ...m } = v.furniture[id] ?? {};
+      v.furniture[id] = finish.value ? { ...m, finish: finish.value, color: MATERIAL.get(finish.value)!.def.color } : m;
+    });
+  });
+  const colors = COLORS.map(([k, text]) => {
+    const l = document.createElement('label');
+    const t = document.createElement('span');
+    const i = document.createElement('input');
+    t.textContent = text;
+    i.type = 'color';
+    i.addEventListener('input', () => {
+      const id = chosen!.id;
+      change(`${id}|${k}`, (v) => (v.furniture[id] = { ...v.furniture[id], [k]: i.value }));
+    });
+    l.append(t, i);
+    $('card-colors').append(l);
+    return { k, l, i };
+  });
+  function notify(t: string) {
+    $('card-warn').textContent = t;
+  }
+  const reasonText = (p: string[], bigger = false) => {
+    const why = new Intl.ListFormat(LANG).format(p.slice(0, 2));
+    return bigger ? t('It does not fit any bigger: {0}.', why) : t('It does not fit like this: {0}.', why);
+  };
+  const place = (movedOnes: Furniture[]) => change('', (v) => {
+    for (const q of movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }) };
+  });
+  viewer.onPick = (m) => {
+    chosen = m;
+    notify('');
+    paint();
+  };
+  viewer.onRelease = (movedOnes, problems) => {
+    if (!movedOnes.length) paint();
+    if (problems.length) return notify(reasonText(problems));
+    notify('');
+    if (movedOnes.length) place(movedOnes);
+  };
+  viewer.onProbe = measure;
+  /** Updates the turn and height on the card */
+  function measure(m: Furniture) {
+    const [min, max] = viewer.heights(m);
+    const y = $<HTMLInputElement>('card-y');
+    [y.min, y.max] = [min, max].map((n) => String(Math.round(n * 100)));
+    y.value = String(Math.round((m.y ?? 0) * 100));
+    $('card-floor').textContent = `${y.value} cm`;
+    $<HTMLInputElement>('card-angle').value = String(Math.round(m.turn));
+    $('card-degrees').textContent = `${Math.round(m.turn) % 360}°`;
+  }
+  // Seen at once and settled on release
+  for (const [id, f] of [['card-angle', (n: number) => viewer.probeTurn(n)], ['card-y', (n: number) => viewer.probeHeight(n / 100)]] as const) {
+    $(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
+    $(id).addEventListener('change', () => viewer.release());
+  }
+  $('card-rotate').addEventListener('click', () => {
+    viewer.probeTurn(chosen!.turn + 90);
+    viewer.release();
+  });
+  $('card-remove').addEventListener('click', () => {
+    remove(chosen!.id, true);
+  });
+  $('card-light').addEventListener('click', () => {
+    viewer.turnOn([chosen!.id], !viewer.lit(chosen!.id));
+    paint();
+  });
+  $('card-close').addEventListener('click', () => viewer.choose(null));
+  $('card-height').addEventListener('input', (e) => {
+    const { id, size } = chosen!;
+    const height = Number((e.target as HTMLInputElement).value) / 100;
+    // What it carries goes up and down with the table
+    const on = withLoad(chosen!, shown().layout.furniture).filter((q) => q.id !== id && q.y);
+    change(`${id}|height`, (v) => {
+      v.furniture[id] = { ...v.furniture[id], size: [size[0], size[1], height] };
+      for (const q of on) v.furniture[q.id] = { ...v.furniture[q.id], y: Math.round((q.y! + height - size[2]) * 1000) / 1000 };
+    });
+  });
+
+  $('card-extend').addEventListener('click', () => {
+    const m = chosen!;
+    if (!isExtendable(m)) return;
+    const { furniture } = shown().layout;
+    const split = unfold(LAYOUT, ...PROPOSALS.filter((p) => goes.proposals.includes(p.id))).furniture;
+    const removedSet = split.filter((q) => q.type === 'chair' && m.cluster && q.cluster === m.cluster && goes.furniture[q.id]?.removed);
+    const r = extend(m, furniture, home, removedSet, split.find((q) => q.id === m.id), viewer.name);
+    if (r.problems.length) return notify(reasonText(r.problems));
+    // Each new chair comes from the catalogue piece already in the house
+    const piece = FURNITURE_CATALOG.find((p) => split.some((q) => q.type === 'chair' && q.cluster === m.cluster && p.id === `${space.id}-${q.id}`));
+    notify('');
+    change('', (v) => {
+      for (const id of r.leftOver) extract(v, id, true);
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }) };
+      for (const { id, like, room, center, turn, cluster } of r.chairs) {
+        if (removedSet.some((q) => q.id === id)) {
+          extract(v, id, false);
+          v.furniture[id] = { ...v.furniture[id], room, center, turn };
+        } else if (piece) {
+          const n = `n-${newId().slice(0, 13)}`;
+          v.added = [...(v.added ?? []), { id: n, from: piece.id, name: piece.name, room, center, turn, cluster, like }];
+          // With the colours given to the one next to it
+          const itsOnes = Object.fromEntries(COLORS.filter(([k]) => v.furniture[like!]?.[k]).map(([k]) => [k, v.furniture[like!][k]]));
+          if (Object.keys(itsOnes).length) v.furniture[n] = itsOnes;
+        }
+      }
+    });
+  });
+
+  $('card-scale').addEventListener('input', (e) => {
+    const { id, size: [w, d, h], y } = chosen!;
+    const k = Number((e.target as HTMLInputElement).value) / 100 / Math.max(w, h);
+    const m: Furniture = { ...chosen!, size: [w * k, d, h * k].map((n) => Math.round(n * 1000) / 1000) as Furniture['size'], y: Math.max(0.05, Math.round((y! + (h - h * k) / 2) * 1000) / 1000) };
+    const p = viewer.issuesOf(m);
+    if (p.length) return notify(reasonText(p, true));
+    notify('');
+    change(`${id}|scale`, (v) => (v.furniture[id] = { ...v.furniture[id], size: m.size, y: m.y }));
+  });
+
+  // --- Variants ---
+  const name = $<HTMLInputElement>('variant-name');
+  const state = (t: string) => void (vivid && ($('variant-state').textContent = t));
+  const putVariant = (g?: Variant) => {
+    remember();
+    lastOne = '';
+    goes = g ? structuredClone(g) : inWhite();
+    comparing = false;
+    state('');
+    dressUp();
+  };
+  $('reset').addEventListener('click', () => putVariant());
+  $('compare').addEventListener('click', () => {
+    comparing = !comparing;
+    dressUp();
+  });
+  const jump = (from: Variant[], a: Variant[]) => {
+    if (!from.length) return;
+    a.push(structuredClone(goes));
+    goes = from.pop()!;
+    lastOne = '';
+    comparing = false;
+    dressUp();
+  };
+  $('undo').addEventListener('click', () => jump(past, future));
+  $('redo').addEventListener('click', () => jump(future, past));
+  $('save').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const called = name.value.trim();
+    if (!called) return name.focus();
+    if (!store) return state(t('Saving is still getting ready. Try again in a few seconds.'));
+    const same = savedOnes.find((x) => x.name.toLowerCase() === called.toLowerCase());
+    const newItem: Variant = { ...structuredClone(goes), id: same?.id ?? newId(), name: called, ...(space.id !== 'home' && { space: space.id }) };
+    if (JSON.stringify(newItem).length > MAX_VARIANT) return state(t('This variant has too many images of your own. Remove one to save it.'));
+    state(t('Saving…'));
+    try {
+      await store.save(newItem);
+    } catch (err) {
+      console.error(err);
+      return state(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
+    }
+    savedOnes = [...savedOnes.filter((x) => x.id !== newItem.id), newItem];
+    goes.id = newItem.id;
+    goes.name = newItem.name;
+    state(store.lasting ? (same ? t('Variant updated.') : t('Variant saved.')) : t('Saved only until you close the page.'));
+    paint();
+  });
+  $('erase').addEventListener('click', async () => {
+    const id = goes.id;
+    if (!id || !store) return;
+    const b = $('erase');
+    if (b.dataset.sure !== id) {
+      b.dataset.sure = id;
+      b.textContent = t('Sure? Delete');
+      return;
+    }
+    try {
+      await store.erase(id);
+    } catch (err) {
+      console.error(err);
+      return state(err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
+    }
+    savedOnes = savedOnes.filter((x) => x.id !== id);
+    goes = inWhite();
+    past = [];
+    future = [];
+    state(t('Variant deleted.'));
+    dressUp();
+  });
+  /** Those who can only view the house open designs and try changes, but do not save them */
+  const viewOnly = DATA.session?.permission === 'view';
+  if (viewOnly) {
+    $('save').hidden = true;
+    state(t('You can open the designs and try out changes, but not save them.'));
+  }
+  openStore()
+    .then(async (a) => {
+      savedOnes = (await a.read()).filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
+      store = a;
+      paint();
+    })
+    .catch((err) => {
+      console.error(err);
+      state(t('The saved variants could not be read. Reload the page to try again.'));
+    });
+
+  const hasChanges = () => goes.style !== 'current' || !!goes.palette || !!goes.added?.length || goes.proposals.length > 0 || Object.values(goes.rooms).some((x) => Object.keys(x).length > 0) || Object.values(goes.furniture).some((m) => Object.keys(m).length > 0);
+  /** Updates the panels with what is on show */
+  function paint() {
+    if (!vivid) return;
+    const { style: e, layout: d } = shown();
+    const fromStyle = comparing ? 'current' : goes.style;
+    const placedSet = PROPOSALS.filter((p) => !comparing && goes.proposals.includes(p.id));
+    for (const { id, b } of styles) b.setAttribute('aria-pressed', String(id === fromStyle));
+    asNow.setAttribute('aria-pressed', String(!placedSet.length));
+    for (const { p, b, collision } of layouts) {
+      const placed = placedSet.includes(p);
+      b.setAttribute('aria-pressed', String(placed));
+      const problems = placed ? [] : placedSet.map((q) => [q, stickBetween(q, p)] as const).filter(([, x]) => x);
+      collision.hidden = !problems.length;
+      collision.textContent = problems.length ? t('It does not combine with {0}. If you choose it, it replaces it.', new Intl.ListFormat(LANG).format(problems.map(([q, x]) => `${q.name} (${x})`))) : '';
+    }
+    for (const { id, b } of palettes) b.setAttribute('aria-pressed', String(!comparing && id === goes.palette));
+    for (const { id, list } of byRoom) list.value = (!comparing && goes.rooms[id]?.style) || '';
+    listAll(d.furniture);
+    $<HTMLButtonElement>('go-where').disabled = !where.value;
+    paintMaterials(e);
+
+    $('card').hidden = !chosen;
+    if (chosen) {
+      const m = chosen;
+      $('card-name').textContent = m.name;
+      const like = driving(m);
+      $('card-hint').textContent = !like ? t('It is fixed in place.') : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.') : t('Drag it to move it and use the ring to turn it.');
+      $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall';
+      $('card-hang').hidden = like !== 'wall';
+      measure(m);
+      $('card-size').hidden = m.type !== 'picture';
+      if (m.type === 'picture') {
+        const l = Math.round(Math.max(m.size[0], m.size[2]) * 100);
+        if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
+        $('card-long').textContent = `${l} cm`;
+      }
+      $('card-material').hidden = !FINISHABLE.has(m.type);
+      finish.value = m.finish ?? '';
+      for (const { k, l, i } of colors) {
+        l.hidden = !/^#/.test(String(m[k] ?? ''));
+        if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
+      }
+      $('card-light').hidden = !isLamp(m);
+      $('card-light').textContent = viewer.lit(m.id) ? t('Turn off') : t('Turn on');
+      $('card-extend').hidden = !isExtendable(m);
+      if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
+      $('card-raise').hidden = !m.liftable;
+      if (m.liftable) {
+        const r = $<HTMLInputElement>('card-height');
+        [r.min, r.max] = DESK_HEIGHT.map((a) => String(a * 100));
+        r.value = String(Math.round(m.size[2] * 100));
+        $('card-cm').textContent = `${Math.round(m.size[2] * 100)} cm`;
+      }
+    }
+
+    if (document.activeElement !== name) name.value = goes.name;
+    const changed = hasChanges();
+    const isSaved = savedOnes.some((g) => g.id === goes.id);
+    const variant = (t: string, yes: boolean, f: () => void) => {
+      const b = option(f, t);
+      b.setAttribute('aria-pressed', String(yes));
+      return b;
+    };
+    $('variants').replaceChildren(
+      variant(space.current, !changed && !isSaved, () => putVariant()),
+      ...(changed && !isSaved ? [variant(t('Unsaved changes'), true, () => {})] : []),
+      ...savedOnes.map((g) => variant(g.name, g.id === goes.id, () => putVariant(g))),
+    );
+    const c = $<HTMLButtonElement>('compare');
+    c.disabled = !changed;
+    c.setAttribute('aria-pressed', String(comparing));
+    c.title = comparing ? t('Back to my changes') : space.id === 'garage' ? t('Compare with the current garage') : t('Compare with the current house');
+    c.setAttribute('aria-label', c.title);
+    $<HTMLButtonElement>('reset').disabled = !changed;
+    $<HTMLButtonElement>('redo').disabled = !future.length;
+    $<HTMLButtonElement>('undo').disabled = !past.length;
+    const b = $('erase');
+    b.hidden = !goes.id || viewOnly;
+    b.textContent = t('Delete');
+    delete b.dataset.sure;
+  }
+  // Direct link to a style or a proposal: ?style=…&layout=one,another
+  const q = new URLSearchParams(location.search);
+  const asks = (k: string, thereIs: { id: string }[]) => thereIs.find((x) => x.id === q.get(k))?.id ?? 'current';
+  if (!prior) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
+  if (prior || goes.style !== 'current' || goes.proposals.length) dressUp();
+  else paint();
+
+  return {
+    paint,
+    /** Keeps the unfinished changes when moving to the other space */
+    rememberPending() {
+      pendingOnes.set(space.id, { goes, past, future });
+      vivid = false;
+    },
+    chooseRoom,
+    offer,
+    undo: () => jump(past, future),
+    redo: () => jump(future, past),
+    reset: () => putVariant(),
+    /** What is on show, with its name */
+    current: () => ({ name: goes.name || space.title, layout: shown().layout }),
+    /** Designs that can be compared: the present one, the current house, the proposals and the saved ones */
+    designs: () => {
+      const now = structuredClone(goes);
+      const from = (n: string, v: Variant, use: () => void) => ({ name: n, view: () => apply(BASE, DERIVED, LAYOUT, v, PROPOSALS), use });
+      const others = [
+        from(space.current, inWhite(), () => putVariant()),
+        ...PROPOSALS.map((p) => from(p.name, { ...inWhite(), proposals: [p.id] }, () => putVariant({ ...inWhite(), proposals: [p.id] }))),
+        ...savedOnes.map((g) => from(g.name, g, () => putVariant(g))),
+      ];
+      return hasChanges() ? [from(t('What you see now'), now, () => {}), ...others] : others;
+    },
+    /** Applies the style at that place in the list */
+    style: (i: number) => styles[i]?.b.click(),
+    async exportAll() {
+      const called = goes.name || t('My design');
+      const ok = await deliver(`${space.id === 'garage' ? 'garage' : 'house'}-${forFile(called)}.json`, new Blob([JSON.stringify({ ...goes, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) }, null, 2)], { type: 'application/json' }));
+      if (ok) say(t('Design exported.'));
+    },
+    async open(f: File) {
+      const x = await f.text().then(JSON.parse).catch(() => null);
+      if (x && spaceOf(x) !== space.id) return say(space.id === 'garage' ? t('That design is for the house. Switch to Home to open it.') : t('That design is for the garage. Switch to Garage to open it.'));
+      const v = sanitize({ ...x, id: '' }, home, LAYOUT, PROPOSALS);
+      if (!v) return say(t('That file is not a design for this house.'));
+      putVariant(v);
+      say(t('“{0}” opened. Save it as a variant to keep it.', v.name));
+    },
+    /** On entering a room, materials refer to it */
+    inZone(id: string | null) {
+      const d = id && zoneName.has(id) ? id : '';
+      if (where.value === d) return;
+      where.value = d;
+      paint();
+    },
+  };
+}

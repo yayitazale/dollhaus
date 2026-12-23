@@ -1,0 +1,1555 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Controls, type Handle, type Handles } from './handles';
+import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
+import { withFixed } from './fixture-changes';
+import { driving, fixtureName, flatShape, problems, lids } from './fitting';
+import { toGlb } from './model-export';
+import { prints } from './furniture';
+import { withSnap, turned, tryOut, type Trial } from './move';
+import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
+import { inside, planRects, openingRect } from './geometry';
+import { route } from './route';
+import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
+import { walk, setAside, openLeaf, obstacles, zoneAt } from './walk';
+import { Person } from './person';
+import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
+import { Realism, type Quality } from './realism';
+import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
+import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
+import { isGlazed, MIN_TURN, freeTurns, panels } from './windows';
+import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
+
+export type Mode = 'dollhouse' | 'plan' | 'interior';
+const EYE_HEIGHT = 1.6;
+const CUT = 1.2;
+const EXPOSURE = 0.92;
+/** Metres per second when walking */
+const STEP = 1.3;
+/** Milliseconds without changes before starting to refine the image */
+const REST = 300;
+/** Distance from the camera to the walker in third person, and the range it can take */
+const BEHIND = 2.6;
+const BEHIND_MIN = 1;
+const BEHIND_MAX = 4;
+/** Point of the body looked at from afar, so that all of it is seen */
+const LOOK_HEIGHT = 1.15;
+/** How far the camera moves aside when it has to get close to the walker */
+const OVER_SHOULDER = 0.42;
+/** Where you look on entering, in first and third person */
+const BOB = -0.1;
+const THIRD_BOB = -0.36;
+/** A blind lowered beyond this blocks its balcony door */
+const BLIND_COVERS = 0.25;
+/** At this distance from a balcony door, the walker makes it open */
+const CAN_OPEN = 1;
+const stretch = (x: number, a: number, b: number) => THREE.MathUtils.smoothstep(x, a, b);
+/** Colour by the height of the sun: night, low sun and full day */
+const bySun = (elevation: number, night: string, lowUnit: string, day: string) =>
+  `#${new THREE.Color(night).lerp(new THREE.Color(lowUnit), stretch(elevation, -9, 0)).lerp(new THREE.Color(day), stretch(elevation, 1, 14)).getHexString()}`;
+
+/** Sky with green hills in the background, for what is seen through the windows. */
+function landscape(elevation: number) {
+  const c = document.createElement('canvas');
+  c.width = 2048;
+  c.height = 1024;
+  const g = c.getContext('2d')!;
+  const sky = g.createLinearGradient(0, 0, 0, 530);
+  sky.addColorStop(0, bySun(elevation, '#0a1020', '#5b7396', '#7fa6c9'));
+  sky.addColorStop(1, bySun(elevation, '#1b2438', '#f0c39c', '#e3ebee'));
+  g.fillStyle = sky;
+  g.fillRect(0, 0, 2048, 1024);
+  const hill = (base: number, height: number, f: number, color: string) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, 1024);
+    for (let x = 0; x <= 2048; x += 8) {
+      const a = (x / 2048) * Math.PI * 2;
+      g.lineTo(x, base - height * (0.5 + 0.3 * Math.sin(a * f) + 0.2 * Math.sin(a * f * 2 + 1.3)));
+    }
+    g.lineTo(2048, 1024);
+    g.fill();
+  };
+  hill(512, 52, 2, bySun(elevation, '#151c2a', '#a08f8c', '#a9bcc0'));
+  hill(520, 38, 3, bySun(elevation, '#10161f', '#736f63', '#8c9a83'));
+  hill(532, 26, 5, bySun(elevation, '#0c1118', '#585b4b', '#748068'));
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * The 3D canvas and its ambient light, shared by all spaces.
+ * They are kept when going from one to another, because preparing the shaders again freezes the page for several seconds.
+ */
+let shared: { render: THREE.WebGLRenderer; surroundings: THREE.Texture } | null = null;
+function lend(canvas: HTMLCanvasElement) {
+  if (shared && !shared.render.getContext().isContextLost()) {
+    canvas.replaceWith(shared.render.domElement);
+    return shared;
+  }
+  const render = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  render.shadowMap.enabled = true;
+  render.shadowMap.type = THREE.PCFShadowMap;
+  render.shadowMap.autoUpdate = false;
+  render.localClippingEnabled = true;
+  render.toneMapping = THREE.NeutralToneMapping;
+  const surroundings = new THREE.PMREMGenerator(render).fromScene(new RoomEnvironment(), 0.04).texture;
+  return (shared = { render, surroundings });
+}
+
+export class Viewer {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+  viewMode: Mode = 'dollhouse';
+  cutaway = false;
+  private center: THREE.Vector3;
+  /** Corners that must be seen when framing from outside (terraces included) */
+  private outline: THREE.Vector3[];
+  private render: THREE.WebGLRenderer;
+  private orbit: OrbitControls;
+  private realism: Realism;
+  private house!: House;
+  private withFixtures = true;
+  private withFurniture = true;
+  private turn = 0;
+  private bob = 0;
+  /** Where the walker is. In first person, the camera is right there */
+  private foot: Point = [0, 0];
+  private inThird = false;
+  private person: Person | null = null;
+  /** Where the body faces, which when walking turns towards where it goes */
+  private bearing = 0;
+  /** Camera distance chosen, the one being taken while changing and the one that fits */
+  private behind = BEHIND;
+  private query = 0;
+  private separates = 0;
+  /** From 0, camera far and at mid height, to 1, camera close and at eye level */
+  private stuck = 0;
+  /** What `stuck` tends to, depending on the room behind */
+  private squeeze = 0;
+  /** How far the camera shifts towards a shoulder when it does not fit behind; negative, to the left one */
+  private shoulder = 0;
+  /** When walking by itself, how much the camera twists from the direction of travel to have room */
+  private skewness = 0;
+  /** Tilt it tends to when changing person */
+  private bobTarget: number | null = null;
+  private boxes: Box[] = [];
+  private pending = true;
+  private backgroundTone = new THREE.Color('#d8d2c6');
+  private sky!: THREE.Texture;
+  private sun = new THREE.DirectionalLight('#fff0d8', 3.2);
+  private hemisphere = new THREE.HemisphereLight('#ffffff', '#efe6d8', 1.15);
+  private floorShade = groundShade();
+  private elevation = 90;
+  /** Ambient light it tends to; when walking it gets there little by little */
+  private ambience = { color: new THREE.Color('#ffffff'), hemisphere: 1.15, surroundings: 0.55 };
+  private canvas: HTMLCanvasElement;
+  /** The canvas goes from one viewer to another: this removes this one's listeners */
+  private last = new AbortController();
+  private zone: Zone | null = null;
+  /** How far each blind is down (0 up, 1 down) and where it is heading */
+  private blinds = new Map<string, { m: Furniture; value: number; meta: number }>();
+  onBlindsMove: () => void = () => {};
+  /** How far each door is open (0 closed, 1 open) and where it is heading */
+  readonly doors: ReadonlyMap<string, { id: string; name: string; m: Wall; h: Opening; rect: Rect; value: number; meta: number }>;
+  onDoorsMove: () => void = () => {};
+  /** Someone tried to open a window that has no room */
+  onOpenFail: (name: string) => void = () => {};
+  /** Balcony doors nearby, and those that opened by themselves on approach */
+  private beside = new Set<string>();
+  private aloneOnes = new Set<string>();
+  /** An image of another view is being made: nothing moves */
+  private posing = false;
+  /** Switches of the house and which ones are on */
+  lights: Light[] = [];
+  private litOnes = new Set<string>();
+  /** If true, they all turn on at dusk and off at dawn */
+  automatic = true;
+  private atNight = false;
+  onLightsChange: () => void = () => {};
+  private map: ReturnType<typeof dayMap>;
+  private day: Float32Array<ArrayBuffer>;
+  private chosen: string | null = null;
+  private frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), new THREE.LineBasicMaterial({ color: '#2f9e6e' }));
+  private controlSet: Controls;
+  /** Place, turn or height being tried, before release */
+  private previousOne: Trial | null = null;
+  /** A place, turn or height is being tried */
+  onProbe: (m: Furniture) => void = () => {};
+  /** With the redesign panel open, tapping a lamp chooses it instead of turning it on */
+  redesigning = false;
+  /** An item was tapped, or nothing */
+  onPick: (m: Furniture | null) => void = () => {};
+  /** An item was released: those that move with their new place, or the reasons why it does not fit */
+  onRelease: (movedOnes: Furniture[], problems: string[]) => void = () => {};
+  /** Where to walk: forward, right and turn, from -1 to 1 */
+  gait = { forward: 0, right: 0, turn: 0, hurry: false };
+  /** Points still to pass when walking somewhere, and where to look on arrival */
+  private path: { points: Point[]; lookAt?: Point; standing: number } | null = null;
+  private meta = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2f9e6e', transparent: true, opacity: 0.85, depthWrite: false }));
+  private obstacles: Rect[] = [];
+  private light = EXPOSURE;
+  onZoneChange: (z: Zone) => void = () => {};
+  onPaint: () => void = () => {};
+  /** Whether it can paint without freezing the page */
+  list = false;
+  onReady: () => void = () => {};
+  /** Releases its own and stops painting, to make way for another viewer */
+  readonly turnOff: () => void;
+
+  /** The home with the building work of the layout on show */
+  private home: Home;
+
+  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, private layout: Layout) {
+    const { render, surroundings } = lend(canvas);
+    this.render = render;
+    canvas = this.canvas = render.domElement;
+    const home = (this.home = withFixed(original, layout));
+    const { center, outline } = home.framing;
+    this.center = new THREE.Vector3(center[0], 0, center[1]);
+    this.outline = outline.flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.8, z)]);
+    prints.onLoad = () => this.repaint();
+    // Inside the house doors start open; those leading outside, closed
+    this.doors = new Map(home.walls.flatMap((m) => (m.openings ?? []).map((h) => {
+      const open = Number(h.type === 'door' || h.type === 'gate');
+      return [h.id, { id: h.id, name: h.name!, m, h, rect: openingRect(m, h), value: open, meta: open }];
+    })));
+    this.map = dayMap(home);
+    this.day = blendDay(this.map, this.map.windows.map(() => 1));
+    for (const m of layout.furniture) if (m.type === 'blind') this.blinds.set(m.id, { m, value: 0, meta: 0 });
+    this.render.toneMappingExposure = EXPOSURE;
+    this.scene.environment = surroundings;
+    this.scene.add(this.hemisphere, this.frame, this.meta);
+    this.meta.visible = false;
+    this.frame.visible = false;
+    this.frame.renderOrder = 10;
+    Object.assign(this.frame.material, { depthTest: false, transparent: true });
+    const sun = this.sun;
+    sun.target.position.copy(this.center);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.bias = -0.0002;
+    sun.shadow.normalBias = 0.02;
+    sun.shadow.radius = 2.5;
+    Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 60 });
+    this.scene.add(sun, sun.target);
+    this.realism = new Realism(this.render, this.scene, sun);
+    this.realism.onLower = () => {
+      this.measure();
+      this.repaint();
+    };
+    // While the page is being used, even a menu, the image is not refined
+    for (const t of ['pointerdown', 'keydown', 'wheel', 'input']) addEventListener(t, () => (this.still = performance.now()), { capture: true, passive: true, signal: this.last.signal });
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), this.floorShade);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.32;
+    floor.receiveShadow = true;
+    this.scene.add(floor);
+
+    this.controlSet = new Controls(canvas, this.dragFurniture());
+    this.orbit = new OrbitControls(this.camera, canvas);
+    this.orbit.enableDamping = true;
+    this.orbit.dampingFactor = 0.12;
+    this.orbit.minDistance = 3;
+    this.orbit.maxDistance = 45;
+    this.orbit.addEventListener('change', () => this.repaint());
+    this.lookAround();
+
+    this.raise();
+    this.setHour(seasonDay(this.home.site, 'spring'), 720);
+    // Underground only the lamps give light
+    if (home.underground) this.turnOn(this.lights.map((l) => l.id), true);
+    this.dollhouse();
+    const size = new ResizeObserver(() => this.fit());
+    size.observe(canvas.parentElement!);
+    this.fit();
+    let before = performance.now();
+    let vivid = true;
+    let inARow = 0;
+    this.turnOff = () => {
+      vivid = false;
+      size.disconnect();
+      this.orbit.dispose();
+      this.sky.dispose();
+      this.person?.release();
+      this.controlSet.remove();
+      this.realism.release();
+      this.last.abort();
+      this.house.root.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      this.sun.dispose();
+    };
+    const loop = () => {
+      if (!vivid) return;
+      const now = performance.now();
+      const ms = now - before;
+      this.moveOn(Math.min(0.05, ms / 1000));
+      before = now;
+      requestAnimationFrame(loop);
+      if (this.viewMode !== 'interior') this.orbit.update();
+      this.animateBlinds();
+      this.animateDoors();
+      if (this.pending && !this.list) this.paint();
+      else if (this.pending) {
+        if (inARow++) this.realism.measure(ms);
+        this.paint();
+        this.still = now;
+        this.refining = true;
+      } else {
+        inARow = 0;
+        if (this.refining && now - this.still > REST) this.refining = this.realism.follow(this.camera);
+      }
+    };
+    loop();
+    void this.prepare();
+  }
+
+  /** Something that casts shadow has changed */
+  private newShadows() {
+    this.render.shadowMap.needsUpdate = true;
+    this.realism.expire();
+  }
+
+  repaint() {
+    this.pending = true;
+  }
+
+  /** When the last change was painted, and whether the still image needs more passes */
+  private still = 0;
+  refining = false;
+
+  get quality() {
+    return this.realism.quality;
+  }
+  set quality(c: Quality) {
+    this.realism.quality = c;
+    this.measure();
+    this.repaint();
+  }
+  /** Whether the browser draws without the graphics card */
+  get withoutTile() {
+    return this.realism.withoutTile;
+  }
+
+  paint() {
+    this.pending = !this.list;
+    if (!this.list) return this.onPaint();
+    this.realism.cut = this.cut() < this.home.clearHeight ? this.cut() : null;
+    this.realism.paint(this.camera);
+    this.controlSet.paint(this.handles());
+    this.onPaint();
+  }
+
+  private fit() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    if (!w || !h) return;
+    this.measure();
+    if (this.viewMode === 'dollhouse') this.dollhouse();
+    else if (this.viewMode === 'plan') this.plan();
+    this.repaint();
+  }
+
+  private measure() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    this.render.setPixelRatio(this.realism.density);
+    this.render.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.paint();
+  }
+
+  private cut() {
+    return this.cutaway && this.viewMode !== 'interior' ? CUT : this.home.clearHeight;
+  }
+
+  /** Changes finishes, furniture and fixtures. If only the furniture changes it does not rebuild the house. */
+  dressUp(style: Style, layout: Layout) {
+    const sameFixed = JSON.stringify(layout.fixtures) === JSON.stringify(this.layout.fixtures);
+    if (!sameFixed) this.home = withFixed(this.original, layout);
+    const same = sameFixed && JSON.stringify(style) === JSON.stringify(this.style);
+    this.style = style;
+    this.layout = layout;
+    this.previousOne = null;
+    if (same) {
+      putFurniture(this.house, this.home, layout, this.cut());
+      this.recomputePassage();
+      this.measureTurns();
+      this.wire();
+      this.placeBlinds();
+      this.refresh();
+    } else this.raise();
+    if (this.chosen && !layout.furniture.some((m) => m.id === this.chosen)) this.choose(null);
+    this.frameIt();
+  }
+
+  item = (id: string) => this.layout.furniture.find((m) => m.id === id);
+  name = (id: string) => this.item(id)?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
+
+  choose(id: string | null) {
+    this.discard();
+    this.chosen = id;
+    this.frameIt();
+    this.onPick(id ? this.item(id)! : null);
+  }
+
+  /** Between which heights a wall item can go */
+  heights = (m: Furniture) => heightMargin(m, this.home);
+
+  /** Free place in a room for a new piece: in front of the viewer, if they are in it */
+  spotFor(m: Furniture, room: string): Furniture | null {
+    const z = [...this.home.rooms, ...this.home.terraces].find((q) => q.id === room)!;
+    const [x, zz] = this.foot;
+    const inside = this.viewMode === 'interior' && this.zone?.id === room;
+    const farOff = m.type === 'picture' ? 3 : 2;
+    const nearby: Point = inside ? [x - Math.sin(this.turn) * farOff, zz - Math.cos(this.turn) * farOff] : [(z.view.pos[0] + z.view.lookAt[0]) / 2, (z.view.pos[1] + z.view.lookAt[1]) / 2];
+    return findSpot(m, room, nearby, this.layout.furniture, this.home, inside ? [x, zz] : undefined);
+  }
+
+  /** Reasons why a piece cannot be like that */
+  issuesOf = (m: Furniture) => problems(m, this.layout.furniture.map((q) => (q.id === m.id ? m : q)), this.home, this.name);
+
+  /** What goes on the wall, at the point under the cursor. `grip`: where it was grabbed, from its centre and out from the wall. */
+  private onWall(m: Furniture, ray: THREE.Ray, grip: THREE.Vector3): Furniture | null {
+    if (this.viewMode === 'plan') {
+      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -grip.y - m.y!), new THREE.Vector3());
+      return p && onNearbyWall(m, [p.x, p.z], this.home);
+    }
+    let best: { t: number; q: Furniture } | null = null;
+    for (const c of panePieces(this.home)) {
+      const [o, d] = c.axis === 'x' ? [ray.origin.z, ray.direction.z] : [ray.origin.x, ray.direction.x];
+      if (d * c.normal > -0.02) continue;
+      const t = (c.pos + c.normal * grip.z - o) / d;
+      if (t <= 0 || (best && t > best.t)) continue;
+      const p = ray.at(t, new THREE.Vector3());
+      const u = c.axis === 'x' ? p.x : p.z;
+      if (u < c.u0 || u > c.u1 || p.y < 0 || p.y > this.cut()) continue;
+      const [min, max] = heightMargin({ ...m, room: c.finish }, this.home);
+      const q = onPane(m, c, u - grip.x * direction(c), THREE.MathUtils.clamp(Math.round((p.y - grip.y) * 100) / 100, min, max));
+      if (q) best = { t, q };
+    }
+    return best?.q ?? null;
+  }
+
+  /** What goes on something, on the surface under the cursor or on the floor */
+  private onSurface(m: Furniture, ray: THREE.Ray, grip: THREE.Vector3): Furniture | null {
+    const atHeight = (y: number): Point | null => {
+      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.level(m.room) - y - grip.y), new THREE.Vector3());
+      return p && p.distanceTo(this.center) < 30 ? [Math.round((p.x - grip.x) * 100) / 100, Math.round((p.z - grip.z) * 100) / 100] : null;
+    };
+    if (ray.direction.y >= 0) return null;
+    // The highest one is the first found looking down
+    const highOnes = lids(this.layout.furniture.filter((q) => q.id !== m.id), this.home).sort((a, b) => b.height - a.height);
+    for (const { height, outlines } of highOnes) {
+      const p = atHeight(height);
+      const room = p && outlines.some((c) => inside(p, c)) && zoneAt(p, this.home)?.id;
+      if (room) return { ...m, center: p, y: Math.round(height * 1000) / 1000, room };
+    }
+    const p = atHeight(0);
+    return p && { ...m, center: p, y: 0, room: zoneAt(p, this.home)?.id ?? m.room };
+  }
+
+  private group(id: string) {
+    return this.house.furniture.getObjectByName(id) ?? this.house.hanging.getObjectByName(id);
+  }
+
+  private level = (room: string) => (this.home.terraces.some((t) => t.id === room) ? outsideLevel(this.home) : 0);
+
+  private locateGroup(m: Furniture) {
+    const g = this.group(m.id);
+    if (!g) return;
+    g.position.set(m.center[0], this.level(m.room) + (m.y ?? 0), m.center[1]);
+    g.rotation.y = THREE.MathUtils.degToRad(m.turn);
+  }
+
+  private frameIt() {
+    const g = this.chosen && this.group(this.chosen);
+    this.frame.visible = !!g && this.withFurniture;
+    if (g) {
+      // The box is measured unturned and turned afterwards, so that it follows the item
+      const turn = g.rotation.y;
+      g.rotation.y = 0;
+      const box = new THREE.Box3().setFromObject(g).expandByScalar(0.02);
+      g.rotation.y = turn;
+      const axis = new THREE.Vector3(0, 1, 0);
+      box.getSize(this.frame.scale);
+      box.getCenter(this.frame.position).sub(g.position).applyAxisAngle(axis, turn).add(g.position);
+      this.frame.rotation.y = turn;
+    }
+    this.frame.material.color.set(this.previousOne?.problems.length ? '#ff2a1a' : '#2f9e6e');
+    this.repaint();
+  }
+
+  /** Shows a change without settling it */
+  private probe(r: Trial) {
+    this.previousOne = r;
+    for (const q of r.movedOnes) this.locateGroup(q);
+    this.newShadows();
+    this.frameIt();
+    this.onProbe(r.movedOnes.find((q) => q.id === this.chosen)!);
+  }
+  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name);
+
+  probeTurn(turn: number) {
+    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name));
+  }
+
+  probeHeight(y: number) {
+    const m = this.item(this.chosen!)!;
+    const [min, max] = this.heights(m);
+    this.probe(this.tryOut(m, { ...m, y: THREE.MathUtils.clamp(Math.round(y * 100) / 100, min, max) }));
+  }
+
+  /** Leaves the furniture as it was before trying */
+  private discard() {
+    if (!this.previousOne) return;
+    const { movedOnes } = this.previousOne;
+    this.previousOne = null;
+    for (const q of movedOnes) this.locateGroup(this.item(q.id)!);
+    this.newShadows();
+    this.frameIt();
+  }
+
+  /** Accepts what was being tried or, if it does not fit, puts it back */
+  release() {
+    if (!this.previousOne) return;
+    const { movedOnes, problems: wrong } = this.previousOne;
+    if (wrong.length) this.discard();
+    this.previousOne = null;
+    this.onRelease(wrong.length ? [] : movedOnes, wrong);
+  }
+
+  /** Canvas pixels where a point is seen, or null if it is behind */
+  private onScreen(p: THREE.Vector3): [number, number] | null {
+    const q = this.projectOnto(p.x, p.y, p.z);
+    return q && [q[0] * this.canvas.clientWidth, q[1] * this.canvas.clientHeight];
+  }
+
+  /** Where the ring or the arrows of the chosen item are drawn */
+  private handles(): Handles | null {
+    const m = this.chosen && (this.previousOne?.movedOnes.find((q) => q.id === this.chosen) ?? this.item(this.chosen));
+    const like = m && driving(m);
+    if (!m || !like || !this.withFurniture) return null;
+    const wrong = !!this.previousOne?.problems.length;
+    const y = this.level(m.room) + (m.y ?? 0);
+    const before = this.item(m.id)!;
+    const center = new THREE.Vector3(m.center[0], like === 'wall' ? y + m.size[2] / 2 : y + 0.01, m.center[1]);
+    const c = this.onScreen(center);
+    const side = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).add(center);
+    const l = this.onScreen(side);
+    if (!c || !l) return null;
+    const perMetre = Math.hypot(l[0] - c[0], l[1] - c[1]);
+    if (like === 'wall') {
+      const tipEnd = (s: 1 | -1): [number, number] | null => {
+        const p = this.onScreen(center.clone().setY(center.y + s * (m.size[2] / 2 + 0.05)));
+        const q = this.onScreen(center.clone().setY(center.y + s * 0.05));
+        if (!p || !q) return null;
+        const [dx, dy] = [q[0] - c[0], q[1] - c[1]];
+        const d = Math.hypot(dx, dy);
+        // From above you cannot see how far it rises
+        if (d < 0.05 * perMetre * 0.2) return null;
+        const long = Math.max(38, Math.hypot(p[0] - c[0], p[1] - c[1]) + 16);
+        return [c[0] + (dx / d) * long, c[1] + (dy / d) * long];
+      };
+      const [up, low] = [tipEnd(1), tipEnd(-1)];
+      return up && low && { type: 'elevation', up, low, wrong, ...(before.y !== m.y && { height: m.y }) };
+    }
+    const radius = Math.max(Math.hypot(m.size[0], m.size[1]) / 2 + 0.08, 46 / perMetre);
+    const at = (degrees: number) => {
+      const w = THREE.MathUtils.degToRad(degrees);
+      return this.onScreen(new THREE.Vector3(center.x + Math.sin(w) * radius, center.y, center.z + Math.cos(w) * radius));
+    };
+    const stretches: [number, number][][] = [[]];
+    for (let g = 0; g <= 360; g += 5) {
+      const p = at(g);
+      if (p) stretches[stretches.length - 1].push(p);
+      else if (stretches[stretches.length - 1].length) stretches.push([]);
+    }
+    const [w, h] = [this.canvas.clientWidth, this.canvas.clientHeight];
+    const { left, top } = this.canvas.getBoundingClientRect();
+    const covered = ([x, z]: [number, number]) => {
+      const e = document.elementFromPoint(left + x, top + z);
+      return e !== this.canvas && !e?.closest('.handles');
+    };
+    const isVisible = (p: [number, number] | null) => p && p[0] > 24 && p[0] < w - 24 && p[1] > 24 && p[1] < h - 24 && !covered(p);
+    // The knob marks the front of the item, or the nearest visible spot
+    const knob = Array.from({ length: 25 }, (_, i) => [i * 7.5, -i * 7.5]).flat().map((g) => at(m.turn + g)).find(isVisible) ?? null;
+    return { type: 'ring', stretches: stretches.filter((t) => t.length > 1), knob, wrong, ...(before.turn !== m.turn && { turn: m.turn }) };
+  }
+
+  /**
+   * Prepares the shaders before painting for the first time. If it just painted, the whole page would wait for them.
+   * A browser that does not say when they are ready (Firefox) does say when it has finished what it was sent.
+   */
+  private async prepare() {
+    const { render } = this;
+    const gl = render.getContext() as WebGL2RenderingContext;
+    const turnNo = () => new Promise((r) => setTimeout(r, 15));
+    this.realism.prepare();
+    if (gl.getExtension('KHR_parallel_shader_compile')) await render.compileAsync(this.scene, this.camera);
+    else {
+      render.compile(this.scene, this.camera);
+      const notice = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      if (notice) {
+        while (gl.clientWaitSync(notice, 0, 0) === gl.TIMEOUT_EXPIRED) await turnNo();
+        gl.deleteSync(notice);
+      }
+    }
+    // Meanwhile someone may have moved to the other space
+    if (this.last.signal.aborted) return;
+    // What is asked of each one, before drawing anything: afterwards, each answer would wait for the drawing
+    for (const p of render.info.programs!) {
+      p.getUniforms();
+      p.getAttributes();
+    }
+    this.list = true;
+    this.repaint();
+    this.onReady();
+  }
+
+  private raise() {
+    if (this.house) {
+      this.scene.remove(this.house.root);
+      this.house.root.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+    }
+    this.house = buildHouse(this.home, this.style, this.layout, this.cut());
+    this.scene.add(this.house.root);
+    this.recomputePassage();
+    this.measureTurns();
+    this.wire();
+    this.placeDoors();
+    this.placeBlinds();
+    this.refresh();
+    this.frameIt();
+  }
+
+  /** Connects the lights to a house just built or furniture just placed */
+  private wire() {
+    this.house.root.traverse((o) => o instanceof THREE.Mesh && [o.material].flat().forEach(lightUp));
+    this.realism.markAs(this.house.root, [this.house.furniture, this.house.fixtures, this.house.hanging]);
+    this.lights = lightsOf(this.home, this.layout);
+    const spotlights = this.lights.flatMap((l) => l.spotlights);
+    putSilhouettes(silhouettes(withDoorsClosed(this.home, this.closedOnes()), spotlights), spotlights.length);
+    this.giveLight();
+  }
+
+  private giveLight() {
+    const list: (Parameters<typeof putSpotlights>[0][number] & { id: string })[] = [];
+    let row = 0;
+    const zone = zoneNumber(this.home);
+    const ofFurniture = new Set(this.layout.furniture.map((m) => m.id));
+    for (const l of this.lights) {
+      const yes = this.litOnes.has(l.id) && (ofFurniture.has(l.id) ? this.withFurniture : this.withFixtures);
+      for (const spotlight of l.spotlights) {
+        if (yes) list.push({ spotlight, row, zone: zone(l.room), id: l.id });
+        row++;
+      }
+      for (const m of this.house.glosses.get(l.id) ?? []) m.emissiveIntensity = yes ? ((m.userData.brightness as number | undefined) ?? 1.5) : 0;
+    }
+    putSpotlights(list);
+    this.realism.lamps(list.map(({ row, id }) => ({ row, owner: this.house.root.getObjectByName(id) })));
+    this.illuminate();
+  }
+
+  lit = (id: string) => this.litOnes.has(id);
+
+  turnOn(ids: string[], yes: boolean) {
+    for (const id of ids) if (yes) this.litOnes.add(id); else this.litOnes.delete(id);
+    this.giveLight();
+    this.onLightsChange();
+  }
+
+  /** When crossing dusk or dawn, in automatic, they all change */
+  private byHour() {
+    const night = this.elevation < 1;
+    if (this.home.underground) return;
+    if (this.automatic && night !== this.atNight) this.turnOn(this.lights.map((l) => l.id), night);
+    this.atNight = night;
+  }
+
+  private refresh() {
+    this.openBalconyDoors();
+    this.house.ceilings.visible = this.viewMode === 'interior';
+    this.showDoors();
+    if (this.viewMode === 'interior') this.scene.background = this.home.underground ? new THREE.Color('#2b2b2a') : this.sky;
+    this.illuminate();
+    this.house.fixtures.visible = this.withFixtures;
+    this.house.furniture.visible = this.house.hanging.visible = this.withFurniture;
+    this.newShadows();
+    this.repaint();
+  }
+
+  background(color: string) {
+    this.backgroundTone.set(color);
+    this.illuminate();
+  }
+
+  cutOff(yes: boolean) {
+    this.cutaway = yes;
+    this.raise();
+  }
+
+  fixtures(yes: boolean) {
+    this.withFixtures = yes;
+    this.recomputePassage();
+    this.measureTurns();
+    this.giveLight();
+    this.refresh();
+  }
+
+  furniture(yes: boolean) {
+    this.withFurniture = yes;
+    if (!yes) this.choose(null);
+    this.recomputePassage();
+    this.measureTurns();
+    this.giveLight();
+    this.placeBlinds();
+    this.refresh();
+  }
+
+  /** Blinds of a room, or all if none is given, and how far down they are */
+  blindsAt(room?: string) {
+    return [...this.blinds.values()].filter((e) => !room || e.m.room === room).map((e) => ({ id: e.m.id, name: e.m.name, lowered: e.meta }));
+  }
+
+  lowerBlinds(howMuch: number, ids: string[]) {
+    for (const id of ids) Object.assign(this.blinds.get(id)!, { value: howMuch, meta: howMuch });
+    this.closeCovered();
+    this.placeBlinds();
+  }
+
+  private closedOnes = () => new Set([...this.doors.values()].filter((p) => p.meta === 0).map((p) => p.id));
+
+  /** The blinds hanging in front of a window, or of one of its panes */
+  private blindsOf = (rect: Rect, panePiece?: [number, number]) => (this.withFurniture ? [...this.blinds.values()].filter((e) => covers(rect, e.m, panePiece) > 0.02) : []);
+
+  /** The leaves that could open right now: they have room and, if asked, no lowered blind in front */
+  private openable = (id: string, withBlinds: boolean) => {
+    const { h, rect } = this.doors.get(id)!;
+    const { limits } = this.house.doors.get(id)!;
+    if (!limits) return true;
+    return panels(h).some((p, i) => limits[i] >= MIN_TURN && !(withBlinds && this.blindsOf(rect, [p.u0, p.u1]).some((e) => e.meta > BLIND_COVERS)));
+  };
+
+  /** Opens or closes doors and windows. Opening a window raises its blind, unless it opens by itself on passing. */
+  openDoors(ids: string[], yes: boolean, single = false) {
+    const requested = ids.map((id) => this.doors.get(id)!);
+    for (const p of requested) if (!single) this.aloneOnes.delete(p.id);
+    const moving = requested.filter((p) => p.meta !== Number(yes) && (!yes || this.openable(p.id, false)));
+    const withoutSpot = yes ? requested.filter((p) => p.meta === 0 && !moving.includes(p)) : [];
+    // The panel has already ticked its box: it has to go back to how it was
+    if (withoutSpot.length) this.onDoorsMove();
+    if (withoutSpot.length === 1) this.onOpenFail(withoutSpot[0].name);
+    if (!moving.length) return;
+    for (const p of moving) p.meta = Number(yes);
+    const blinds = yes && !single ? moving.filter((p) => isGlazed(p.h)).flatMap((p) => this.blindsOf(p.rect)).filter((e) => e.meta > 0) : [];
+    for (const e of blinds) e.meta = 0;
+    // A door that opens lets light through from the start; one that closes stops it at the end
+    if (yes && moving.some((p) => blocksLight(p.h))) this.spreadLight();
+    this.recomputePassage();
+    this.onDoorsMove();
+    if (blinds.length) this.onBlindsMove();
+  }
+
+  /** A blind coming down closes the window behind it */
+  private closeCovered() {
+    const coveredOnes = [...this.doors.values()].filter((p) => p.meta === 1 && isGlazed(p.h) && !this.openable(p.id, true));
+    if (coveredOnes.length) this.openDoors(coveredOnes.map((p) => p.id), false);
+  }
+
+  private animateDoors() {
+    let [changes, closes] = [false, false];
+    for (const p of this.doors.values()) {
+      if (p.value === p.meta) continue;
+      p.value = Math.abs(p.meta - p.value) < 0.05 ? p.meta : p.value + Math.sign(p.meta - p.value) * 0.05;
+      changes = true;
+      closes ||= p.value === 0 && blocksLight(p.h);
+    }
+    if (!changes) return;
+    this.placeDoors();
+    if (closes) this.spreadLight();
+  }
+
+  private placeDoors() {
+    for (const { id, h, rect, value } of this.doors.values()) {
+      const p = this.house.doors.get(id)!;
+      // If it opens by itself to let someone through, it opens fully even if it brushes something: otherwise they would go through the glass
+      const more = (i: number) => (this.aloneOnes.has(id) && p.limits![i] ? 90 / p.limits![i] : 1);
+      // The leaf waits for its blind to go up
+      const step = p.limits && value ? panels(h).map(({ u0, u1 }, i) => more(i) * (1 - stretch(Math.max(0, ...this.blindsOf(rect, [u0, u1]).map((e) => e.value)), 0, BLIND_COVERS))) : undefined;
+      p.set(THREE.MathUtils.smoothstep(value, 0, 1), step);
+    }
+    this.showDoors();
+    this.newShadows();
+    this.repaint();
+  }
+
+  private showDoors() {
+    const inside = this.viewMode === 'interior';
+    for (const [id, p] of this.house.doors) {
+      const { value } = this.doors.get(id)!;
+      if (p.blocks) p.group.visible = inside || value < 0.5;
+      if (p.behind) p.behind.visible = inside && value > 0;
+    }
+  }
+
+  /** How far each leaf turns with the furniture there is now */
+  private measureTurns() {
+    let changes = false;
+    for (const { id, m, h } of this.doors.values()) {
+      const { limits } = this.house.doors.get(id)!;
+      if (!limits) continue;
+      freeTurns(this.home, this.withFurniture ? this.layout : null, this.withFixtures, m, h).forEach((g, i) => {
+        changes ||= limits[i] !== g;
+        limits[i] = g;
+      });
+    }
+    if (changes) this.placeDoors();
+  }
+
+  /** Closed doors change how far daylight and lamp light reach */
+  private spreadLight() {
+    this.map = dayMap(withDoorsClosed(this.home, this.closedOnes()));
+    this.placeBlinds();
+    this.wire();
+  }
+
+  private animateBlinds() {
+    let changes = false;
+    for (const e of this.blinds.values()) {
+      if (e.value === e.meta) continue;
+      const step = e.meta - e.value;
+      e.value = Math.abs(step) < 0.03 ? e.meta : e.value + Math.sign(step) * 0.03;
+      changes = true;
+    }
+    if (changes) this.placeBlinds();
+  }
+
+  private placeBlinds() {
+    for (const { m, value } of this.blinds.values()) {
+      const g = this.house.furniture.getObjectByName(m.id)!;
+      const long = Math.max(0.001, value * ((m.y ?? 0) - (m.end as number)));
+      g.getObjectByName('fabric')!.scale.y = long;
+      g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
+    }
+    blendDay(this.map, this.map.windows.map((w) => (this.withFurniture ? aperture(w, [...this.blinds.values()]) : 1)), this.day);
+    setDay(this.map, this.day);
+    this.illuminate();
+    this.openBalconyDoors();
+    if ([...this.doors.values()].some((p) => p.value && isGlazed(p.h))) this.placeDoors();
+    this.newShadows();
+    this.repaint();
+  }
+
+  /** Ambient light by time and place. What comes in through each window is spread by the shading. */
+  private illuminate() {
+    const inside = this.viewMode === 'interior';
+    const day = stretch(this.elevation, -7, 9);
+    dayMinimum(inside ? 0.07 : THREE.MathUtils.lerp(0.35, 0.5, day));
+    // The eye adapts: in a dark place you see a little lighter
+    const here = inside ? Math.min(1, dayAt(this.map, this.day, this.foot)) : 1;
+    const lamp = this.lights.some((l) => l.room === this.zone?.id && this.litOnes.has(l.id));
+    this.light = EXPOSURE * (1 + (lamp ? 0.15 : 0.7) * (1 - here) * day);
+    this.ambience.color.set('#8fa3d6').lerp(new THREE.Color('#ffffff'), day);
+    this.ambience.hemisphere = THREE.MathUtils.lerp(0.3, inside ? 1.25 : 1.3, day);
+    this.ambience.surroundings = THREE.MathUtils.lerp(0.06, inside ? 0.6 : 0.62, day);
+    this.house?.ceilings.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material.userData.ceiling) o.material.emissiveIntensity = CEILING_GLOW * day;
+    });
+    if (!inside) {
+      this.scene.background = this.backgroundTone.clone().lerp(new THREE.Color('#1d2126'), 0.85 * (1 - day));
+      this.adapt(1);
+    }
+    this.repaint();
+  }
+
+  /** Brings ambient light closer to its target; with 1 it gets there at once */
+  private adapt(k: number) {
+    this.render.toneMappingExposure += (this.light - this.render.toneMappingExposure) * k;
+    this.hemisphere.intensity += (this.ambience.hemisphere - this.hemisphere.intensity) * k;
+    this.scene.environmentIntensity += (this.ambience.surroundings - this.scene.environmentIntensity) * k;
+    this.hemisphere.color.lerp(this.ambience.color, k);
+    this.repaint();
+  }
+
+  setHour(day: Day, min: number) {
+    const e = this.home.site;
+    const date = moment(day, min);
+    this.elevation = this.home.underground ? 40 : sunPosition(date, e.latitude, e.longitude).elevation;
+    const strength = this.home.underground ? 0 : stretch(this.elevation, -0.5, 14);
+    this.sun.position.set(...towardsSun(date, e)).multiplyScalar(28).add(this.center);
+    this.sun.intensity = 3.2 * strength;
+    this.sun.color.set('#ff9d57').lerp(new THREE.Color('#fff0d8'), stretch(this.elevation, 0, 28));
+    this.floorShade.opacity = 0.16 * strength;
+    this.sky?.dispose();
+    this.sky = landscape(this.elevation);
+    this.byHour();
+    this.refresh();
+    this.adapt(1);
+  }
+
+  private recomputePassage() {
+    this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
+    // The leaf of the entrance door only takes up room when open; you do not go out to the landing
+    for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(openLeaf(p.m, p.h));
+    this.recomputeBoxes();
+    if (this.viewMode !== 'interior' || !this.zone) return;
+    // If something new takes the walker's place, they are moved without leaving the room
+    const p = setAside(this.foot, this.obstructions());
+    const before = zoneAt(this.foot, this.home)?.id;
+    this.locate(before && zoneAt(p, this.home)?.id !== before ? setAside(this.zone.view.pos, this.obstructions()) : p);
+  }
+
+  /** The fixed obstacles plus the blinds that block a way out right now */
+  private obstructions(): Rect[] {
+    if (!this.withFurniture) return this.obstacles;
+    return [...this.obstacles, ...[...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m))];
+  }
+
+  /** What blocks the camera when it goes behind the walker */
+  private recomputeBoxes() {
+    const fixtureList: Box[] = [];
+    if (this.withFixtures)
+      for (const q of this.home.fixtures) {
+        const g = this.house.fixtures.getObjectByName(q.id) ?? this.house.ceilings.getObjectByName(q.id);
+        if (!g) continue;
+        const b = new THREE.Box3().setFromObject(g);
+        fixtureList.push({ rect: [b.min.x, b.min.z, b.max.x, b.max.z], y0: b.min.y, y1: b.max.y });
+      }
+    this.boxes = boxesOf(this.home, this.withFurniture ? this.layout : null, fixtureList, this.closedOnes());
+  }
+
+  /** How far the camera can go from someone at p, along a unit direction */
+  private opening(p: Point, y: number, dir: Point3, farOff: number) {
+    const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m).map((rect) => ({ rect, y0: 0, y1: e.m.y ?? 0 }))) : [];
+    const ceiling = (x: number, z: number) => this.home.rooms.find((e) => e.id === zoneAt([x, z], this.home)?.id)?.ceiling ?? Infinity;
+    return zoomOut([p[0], y, p[1]], dir, farOff, [...this.boxes, ...blinds], ceiling);
+  }
+
+  /** The same, right behind someone facing `turn` */
+  private behindOf = (p: Point, turn: number, bob: number, farOff: number, y = LOOK_HEIGHT) =>
+    this.opening(p, y, [Math.sin(turn) * Math.cos(bob), -Math.sin(bob), Math.cos(turn) * Math.cos(bob)], farOff);
+
+  get third() {
+    return this.inThird;
+  }
+
+  /** Switches between seeing through the walker's eyes and from behind */
+  seenFromOutside(yes: boolean) {
+    if (yes === this.inThird) return;
+    this.inThird = yes;
+    this.bearing = this.turn;
+    if (yes && !this.person) {
+      this.person = new Person();
+      this.scene.add(this.person.group);
+    }
+    this.person!.setDown();
+    if (this.viewMode === 'interior') this.bobTarget = yes ? THIRD_BOB : BOB;
+    this.placeCamera();
+  }
+
+  /** Inside the house, the balcony door you reach opens by itself if its blind allows it, and closes as you leave */
+  private openBalconyDoors() {
+    if (this.posing) return;
+    const [x, z] = this.foot;
+    const { x: cx, z: cz } = this.camera.position;
+    for (const { id, h, rect } of this.doors.values()) {
+      if (h.type !== 'balcony-door') continue;
+      const farOff = ([px, pz]: Point) => Math.hypot(Math.max(rect[0] - px, 0, px - rect[2]), Math.max(rect[1] - pz, 0, pz - rect[3]));
+      // With the camera behind, it stays open while it is between it and the walker
+      const between = this.separates > 0 && [0.25, 0.5, 0.75, 1].some((t) => farOff([x + (cx - x) * t, z + (cz - z) * t]) < 0.2);
+      const nearby = this.viewMode === 'interior' && (farOff([x, z]) < CAN_OPEN || between) && this.openable(id, true);
+      if (nearby === this.beside.has(id)) continue;
+      // Only on arriving or leaving: if it is closed by hand meanwhile, it stays closed
+      if (nearby) {
+        this.beside.add(id);
+        if (this.doors.get(id)!.meta) continue;
+        this.aloneOnes.add(id);
+        this.openDoors([id], true, true);
+      } else {
+        this.beside.delete(id);
+        if (this.aloneOnes.delete(id)) this.openDoors([id], false, true);
+      }
+    }
+  }
+
+  private moveOn(dt: number) {
+    if (this.viewMode === 'dollhouse' && this.gait.turn) {
+      const { target } = this.orbit;
+      this.camera.position.sub(target).applyAxisAngle(new THREE.Vector3(0, 1, 0), -this.gait.turn * dt * 1.2).add(target);
+      this.repaint();
+    }
+    if (this.viewMode !== 'interior') return;
+    const [x, z] = this.foot;
+    this.moveSelf(dt);
+    this.accompany(this.foot[0] - x, this.foot[1] - z, dt);
+  }
+
+  /** The body walks what has been covered and the camera goes behind */
+  private accompany(dx: number, dz: number, dt: number) {
+    if (this.bobTarget !== null) {
+      const lacks = this.bobTarget - this.bob;
+      this.bob += lacks * Math.min(1, dt * 8);
+      if (Math.abs(lacks) < 0.003) this.bobTarget = null;
+      this.orient();
+    }
+    const wants = this.inThird ? this.behind : 0;
+    if (this.query !== wants) {
+      this.query += (wants - this.query) * Math.min(1, dt * 8);
+      if (Math.abs(wants - this.query) < 0.01) this.query = wants;
+      this.placeCamera(dt);
+    }
+    if (!this.query) return;
+    const advance = Math.hypot(dx, dz);
+    if (advance > dt * 0.15) {
+      const lacks = Math.atan2(-dx, -dz) - this.bearing;
+      this.bearing += Math.atan2(Math.sin(lacks), Math.cos(lacks)) * Math.min(1, dt * 10);
+    }
+    if (this.person!.walk(advance, dt) || this.separates < this.fits || Math.abs(this.squeeze - this.stuck) > 0.003) this.placeCamera(dt);
+  }
+
+  /** How far the camera fits right now; it comes closer at once so as not to go through anything and moves away little by little */
+  private fits = 0;
+  private placeCamera(dt = 0) {
+    if (this.viewMode !== 'interior') return;
+    const g = this.turn;
+    let pivot = this.foot;
+    let y = EYE_HEIGHT;
+    this.fits = 0;
+    if (this.query) {
+      const k = Math.min(1, dt * 7);
+      this.squeeze = 1 - stretch(this.behindOf(this.foot, g, this.bob, this.query), 0.5, 1.5);
+      this.stuck += (this.squeeze - this.stuck) * k;
+      y = THREE.MathUtils.lerp(LOOK_HEIGHT, EYE_HEIGHT, this.stuck);
+      // If it does not fit behind, it looks over the shoulder with more room
+      const free = (side: number) => this.opening(this.foot, y, [Math.cos(g) * side, 0, -Math.sin(g) * side], OVER_SHOULDER);
+      let side = this.shoulder < 0 ? -1 : 1;
+      if (free(side) < 0.25 && free(-side) > free(side) + 0.1) side = -side;
+      const spot = free(side);
+      this.shoulder += ((this.inThird ? side * spot * this.stuck : 0) - this.shoulder) * k;
+      this.shoulder = THREE.MathUtils.clamp(this.shoulder, -free(-1), free(1));
+      pivot = [this.foot[0] + Math.cos(g) * this.shoulder, this.foot[1] - Math.sin(g) * this.shoulder];
+      this.fits = this.behindOf(pivot, g, this.bob, this.query, y);
+    }
+    const d = this.fits;
+    this.separates = d <= this.separates ? d : Math.min(d, this.separates + Math.max(0.004, (d - this.separates) * Math.min(1, dt * 6)));
+    const c = Math.cos(this.bob) * this.separates;
+    this.camera.position.set(pivot[0] + Math.sin(g) * c, y - Math.sin(this.bob) * this.separates, pivot[1] + Math.cos(g) * c);
+    if (this.person) {
+      this.person.group.position.set(this.foot[0], 0, this.foot[1]);
+      this.person.group.rotation.y = this.bearing;
+      this.person.opacity(this.query ? stretch(Math.hypot(c, this.shoulder), 0.28, 0.42) : 0);
+    }
+    this.openBalconyDoors();
+    this.repaint();
+  }
+
+  private moveSelf(dt: number) {
+    const lacks = Math.abs(this.light - this.render.toneMappingExposure) + Math.abs(this.ambience.hemisphere - this.hemisphere.intensity);
+    if (lacks > 0.003) this.adapt(Math.min(1, dt * 6));
+    const { forward, right, turn, hurry } = this.gait;
+    if (forward || right || turn) this.stop();
+    if (this.path) return this.follow(dt);
+    if (turn) {
+      this.turn -= turn * dt * 1.7;
+      this.orient();
+    }
+    const l = Math.hypot(forward, right);
+    if (l < 0.05) return;
+    const v = (STEP * (hurry ? 1.8 : 1) * dt) / Math.max(1, l);
+    const [s, c] = [Math.sin(this.turn), Math.cos(this.turn)];
+    this.locate(walk(this.foot, (-s * forward + c * right) * v, (-c * forward - s * right) * v, this.obstructions()));
+  }
+
+  /** Walks to a point and opens the doors on the way. Returns false if it cannot be reached. */
+  goToPoint(end: Point, lookAt?: Point): boolean {
+    if (this.viewMode !== 'interior') return false;
+    const [x, z] = this.foot;
+    // Closed doors do not count, because they will open; lowered blinds do
+    const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m)) : [];
+    const obs = [...obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures), ...blinds];
+    const points = route([x, z], end, obs, this.home);
+    if (!points) return false;
+    const stretches = [[x, z] as Point, ...points];
+    const crosses = (r: Rect) => stretches.some((b, i) => {
+      if (!i) return false;
+      const a = stretches[i - 1];
+      for (let k = 0; k <= 40; k++) if (Math.abs(a[0] + ((b[0] - a[0]) * k) / 40 - (r[0] + r[2]) / 2) < (r[2] - r[0]) / 2 + 0.05 && Math.abs(a[1] + ((b[1] - a[1]) * k) / 40 - (r[1] + r[3]) / 2) < (r[3] - r[1]) / 2 + 0.05) return true;
+      return false;
+    });
+    this.openDoors(this.home.walls.flatMap((m) => (m.openings ?? []).filter((h) => (h.type === 'door' || h.type === 'gate') && crosses(openingRect(m, h))).map((h) => h.id)), true);
+    this.path = { points, lookAt, standing: 0 };
+    const last = points[points.length - 1];
+    this.meta.position.set(last[0], 0.03, last[1]);
+    this.meta.visible = true;
+    this.repaint();
+    return true;
+  }
+
+  private stop() {
+    if (!this.path) return;
+    this.path = null;
+    this.meta.visible = false;
+    this.repaint();
+  }
+
+  private follow(dt: number) {
+    const r = this.path!;
+    const [x, z] = this.foot;
+    const p = r.points[0] ?? r.lookAt;
+    if (!p) return this.stop();
+    const [dx, dz] = [p[0] - x, p[1] - z];
+    const l = Math.hypot(dx, dz);
+    const bearing = Math.atan2(-dx, -dz);
+    if (this.inThird) this.skew(r.points.length && l > 0.15 ? bearing : null, dt);
+    const wants = bearing + (this.inThird && r.points.length ? this.skewness : 0);
+    const lacks = Math.atan2(Math.sin(wants - this.turn), Math.cos(wants - this.turn));
+    if (l > 0.15 || !r.points.length) this.turn += lacks * Math.min(1, dt * 4);
+    this.orient();
+    if (!r.points.length) {
+      this.bearing += Math.atan2(Math.sin(bearing - this.bearing), Math.cos(bearing - this.bearing)) * Math.min(1, dt * 5);
+      if (Math.abs(lacks) < 0.02) this.stop();
+      return;
+    }
+    if (l < 0.06) return void r.points.shift();
+    // When turning a corner it slows down so as not to walk sideways
+    const v = Math.min(l, STEP * 1.5 * dt * Math.max(0.15, Math.cos(this.inThird ? bearing - this.bearing : lacks)));
+    this.locate(walk([x, z], (dx / l) * v, (dz / l) * v, this.obstructions()));
+    const advance = Math.hypot(this.foot[0] - x, this.foot[1] - z);
+    r.standing = advance < v * 0.2 ? r.standing + dt : 0;
+    if (r.standing > 0.7) this.stop();
+  }
+
+  /** Twists the camera towards where there is more room behind someone walking by themselves */
+  private skew(bearing: number | null, dt: number) {
+    if (bearing === null) return;
+    let [best, note] = [0, -Infinity];
+    for (const w of [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9]) {
+      const n = this.behindOf(this.foot, bearing + w, this.bob, this.behind) - 0.9 * Math.abs(w) - 0.5 * Math.abs(w - this.skewness);
+      if (n > note) [best, note] = [w, n];
+    }
+    this.skewness += (best - this.skewness) * Math.min(1, dt * 4);
+  }
+
+  private locate([x, z]: Point) {
+    this.foot = [x, z];
+    this.placeCamera();
+    const zone = zoneAt([x, z], this.home);
+    if (!zone || zone.id === this.zone?.id) return;
+    this.zone = zone;
+    this.illuminate();
+    this.onZoneChange(zone);
+  }
+
+  private beam(x: number, y: number) {
+    const c = this.canvas.getBoundingClientRect();
+    const r = new THREE.Raycaster();
+    r.setFromCamera(new THREE.Vector2(((x - c.left) / c.width) * 2 - 1, 1 - ((y - c.top) / c.height) * 2), this.camera);
+    return r;
+  }
+
+  /** The first thing seen at a point of the screen */
+  private lowUnit = (x: number, y: number): THREE.Object3D | null => this.hit(x, y)?.object ?? null;
+
+  private hit(x: number, y: number, isValid0: (o: THREE.Object3D) => boolean = () => true) {
+    const limit = this.cut();
+    const isVisible = (o: THREE.Object3D | null): boolean => !o || (o.visible && isVisible(o.parent));
+    // In plan view, what hangs does not hide what is below
+    const hung = (o: THREE.Object3D | null): boolean => !!o && ((this.item(o.name)?.y ?? 0) > 1.3 || hung(o.parent));
+    const isValid = (o: THREE.Object3D) => isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
+    return this.beam(x, y).intersectObject(this.house.root, true).find((h) => isValid(h.object) && h.point.y <= limit + 0.3) ?? null;
+  }
+
+  private tap(x: number, y: number) {
+    const hit = this.hit(x, y);
+    let o = hit?.object ?? null;
+    // With the blind up, below it you tap the window
+    if (hit && o?.name === 'tap') {
+      let g: THREE.Object3D | null = o;
+      while (g && !this.blinds.has(g.name)) g = g.parent;
+      const e = g && this.blinds.get(g.name);
+      if (e && e.meta < BLIND_COVERS && hit.point.y < (e.m.y ?? 0) - 0.12) o = this.hit(x, y, (q) => q.name !== 'tap')?.object ?? o;
+    }
+    const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
+    // From inside, tapping a lamp turns it on or off
+    const l = this.viewMode === 'interior' && !this.redesigning ? light(o) : null;
+    if (l) return this.turnOn([l], !this.litOnes.has(l));
+    const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
+    const p = door(o);
+    if (p) return this.openDoors([p], this.doors.get(p)!.meta === 0);
+    while (o && !this.item(o.name)) o = o.parent;
+    // Tapping the floor, or a rug, walks there
+    if (this.viewMode === 'interior' && hit && hit.point.y < 0.06 && (!o || flatShape(this.item(o.name)!))) {
+      if (this.chosen) return this.choose(null);
+      if (!this.goToPoint([hit.point.x, hit.point.z])) this.onUnreachable();
+      return;
+    }
+    if (!this.withFurniture) return;
+    if (!o) return this.choose(null);
+    // Blinds are tapped from inside to move them; the rest is chosen
+    const e = this.blinds.get(o.name);
+    if (!e) return this.choose(o.name === this.chosen ? null : o.name);
+    e.meta = e.meta > 0.5 ? 0 : 1;
+    this.closeCovered();
+    this.onBlindsMove();
+  }
+
+  /** There is no path to where you tapped */
+  onUnreachable: () => void = () => {};
+
+  private change(viewMode: Mode) {
+    this.stop();
+    const prior = this.viewMode;
+    this.viewMode = viewMode;
+    this.orbit.enabled = viewMode !== 'interior';
+    if (this.person) this.person.group.visible = viewMode === 'interior' && this.query > 0;
+    if (this.cutaway && (prior === 'interior') !== (viewMode === 'interior')) this.raise();
+    else this.refresh();
+  }
+
+  /** Part of the screen covered by the controls, to frame the house in what is left free */
+  marginBox = { above: 0, below: 0 };
+
+  /** Brings the view closer (k < 1) or further (k > 1) */
+  approach(k: number) {
+    if (this.viewMode === 'interior' && this.inThird) this.behind = THREE.MathUtils.clamp(this.behind * k, BEHIND_MIN, BEHIND_MAX);
+    else if (this.viewMode === 'interior') this.lens(THREE.MathUtils.clamp(this.camera.fov * k, 35, 85));
+    else {
+      const { target, minDistance, maxDistance } = this.orbit;
+      const d = this.camera.position.clone().sub(target);
+      this.camera.position.copy(target).add(d.setLength(THREE.MathUtils.clamp(d.length() * k, minDistance, maxDistance)));
+    }
+    this.repaint();
+  }
+
+  model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
+
+  /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
+  portray(view: 'dollhouse' | 'plan' | { pos: Point; lookAt: Point }, width: number, height: number, withX?: { style: Style; layout: Layout }): Promise<Blob | null> {
+    const before = { viewMode: this.viewMode, zone: this.zone, turn: this.turn, bob: this.bob, marginBox: this.marginBox, style: this.style, layout: this.layout, chosen: this.chosen, litOnes: this.litOnes, foot: this.foot, query: this.query, separates: this.separates, stuck: this.stuck, shoulder: this.shoulder };
+    const camera = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov, white: this.orbit.target.clone(), turns: this.orbit.enableRotate };
+    const { onZoneChange, onPick, onPaint } = this;
+    this.onZoneChange = this.onPaint = this.onPick = () => {};
+    this.posing = true;
+    // Images are of the house: made with nobody inside
+    this.query = this.separates = 0;
+    this.choose(null);
+    if (withX) this.dressUp(withX.style, withX.layout);
+    this.render.setPixelRatio(1);
+    this.render.setSize(width, height, false);
+    this.camera.aspect = width / height;
+    this.marginBox = { above: 0, below: 0 };
+    if (typeof view === 'string') {
+      this[view]();
+      this.adapt(1);
+    } else {
+      this.change('interior');
+      this.lens(56);
+      const [x, z] = setAside(view.pos, this.obstructions());
+      this.foot = [x, z];
+      this.zone = zoneAt([x, z], this.home);
+      // In a dark room its lights are turned on, as a photographer would
+      if (dayAt(this.map, this.day, [x, z]) < 0.45) this.litOnes = new Set([...this.litOnes, ...this.lights.filter((l) => zoneNumber(this.home)(l.room) === zoneNumber(this.home)(this.zone?.id ?? '')).map((l) => l.id)]);
+      this.giveLight();
+      this.adapt(1);
+      this.turn = Math.atan2(x - view.lookAt[0], z - view.lookAt[1]);
+      this.bob = -0.09;
+      this.orient();
+      this.camera.position.y = 1.45;
+    }
+    this.realism.finished(this.camera, 8);
+    const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/jpeg', 0.9));
+    // Everything goes back to its place before it can be seen
+    this.litOnes = before.litOnes;
+    if (withX) this.dressUp(before.style, before.layout);
+    this.change(before.viewMode);
+    Object.assign(this, { zone: before.zone, turn: before.turn, bob: before.bob, marginBox: before.marginBox, foot: before.foot, query: before.query, separates: before.separates, stuck: before.stuck, shoulder: before.shoulder });
+    this.camera.position.copy(camera.p);
+    this.camera.quaternion.copy(camera.q);
+    this.camera.fov = camera.fov;
+    this.orbit.target.copy(camera.white);
+    this.orbit.enableRotate = camera.turns;
+    if (this.viewMode === 'interior') this.placeCamera();
+    this.giveLight();
+    this.refresh();
+    this.adapt(1);
+    this.posing = false;
+    this.choose(before.chosen);
+    Object.assign(this, { onZoneChange, onPick, onPaint });
+    this.measure();
+    return r;
+  }
+
+  /** PNG image of what is on show, without the frame of the chosen item */
+  photo(): Promise<Blob | null> {
+    const frame = this.frame.visible;
+    this.frame.visible = false;
+    const [w, h] = [this.canvas.width, this.canvas.height];
+    // At least 2400 pixels wide, even if the screen is small
+    const k = Math.max(1, 2400 / Math.max(w, h));
+    this.render.setPixelRatio(1);
+    this.render.setSize(Math.round(w * k), Math.round(h * k), false);
+    this.realism.finished(this.camera, 24);
+    const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/png'));
+    this.frame.visible = frame;
+    this.measure();
+    return r;
+  }
+
+  /** Where the walker is and where they look, or null from outside */
+  spot() {
+    const [x, z] = this.foot;
+    return this.viewMode === 'interior' ? { x, z, turn: this.turn } : null;
+  }
+
+  /** Places the camera in a direction at the exact distance for the whole house to fit. */
+  private frameView(heading: THREE.Vector3) {
+    const dir = heading.normalize();
+    const goal = this.center.clone();
+    let d = 40;
+    const height = this.canvas.clientHeight || 1;
+    const [lidAbove, lidBelow] = [this.marginBox.above / height, this.marginBox.below / height];
+    for (let i = 0; i < 6; i++) {
+      this.camera.position.copy(goal).addScaledVector(dir, d);
+      this.camera.lookAt(goal);
+      this.camera.updateMatrixWorld();
+      const p = this.outline.map((c) => c.clone().project(this.camera));
+      const [x0, x1] = [Math.min(...p.map((q) => q.x)), Math.max(...p.map((q) => q.x))];
+      const [y0, y1] = [Math.min(...p.map((q) => q.y)), Math.max(...p.map((q) => q.y))];
+      const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * d;
+      const e = this.camera.matrixWorld.elements;
+      goal.addScaledVector(new THREE.Vector3(e[0], e[1], e[2]), ((x0 + x1) / 2) * t * this.camera.aspect);
+      goal.addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), ((y0 + y1) / 2 - lidBelow + lidAbove) * t);
+      d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2 / (1 - lidAbove - lidBelow)) / 0.94;
+    }
+    // The centre of rotation stays at floor level
+    goal.addScaledVector(dir, -goal.y / dir.y);
+    this.orbit.maxDistance = Math.max(45, d * 1.5);
+    this.orbit.target.copy(goal);
+    this.camera.position.copy(goal).addScaledVector(dir, d);
+    this.orbit.update();
+    this.repaint();
+  }
+
+  private lens(fov: number) {
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dollhouse() {
+    this.change('dollhouse');
+    this.lens(38);
+    this.orbit.enableRotate = true;
+    this.orbit.maxPolarAngle = Math.PI * 0.47;
+    this.frameView(new THREE.Vector3(-0.22, 0.98, 0.62));
+  }
+
+  plan() {
+    this.change('plan');
+    this.lens(16);
+    this.orbit.enableRotate = false;
+    this.frameView(new THREE.Vector3(0, 1, 0.0001));
+  }
+
+  enter(z: Zone) {
+    this.zone = z;
+    this.change('interior');
+    this.lens(68);
+    const [x, zz] = z.view.pos;
+    this.turn = this.bearing = Math.atan2(-(z.view.lookAt[0] - x), -(z.view.lookAt[1] - zz));
+    this.bob = this.inThird ? THIRD_BOB : BOB;
+    this.bobTarget = null;
+    this.query = this.inThird ? this.behind : 0;
+    this.person?.setDown();
+    const p = this.spotAt(z);
+    this.separates = this.inThird ? this.behindOf(p, this.turn, this.bob, this.query) : 0;
+    this.stuck = 1 - stretch(this.separates, 0.5, 1.5);
+    this.shoulder = this.skewness = 0;
+    this.locate(p);
+    this.illuminate();
+    this.adapt(1);
+    this.orient();
+  }
+
+  /** Where to stand in a room. In third person you move forward just enough for the camera to fit behind. */
+  spotAt(z: Zone): Point {
+    const { pos, lookAt } = z.view;
+    const obs = this.obstructions();
+    if (!this.inThird) return setAside(pos, obs);
+    const turn = Math.atan2(pos[0] - lookAt[0], pos[1] - lookAt[1]);
+    let best: { p: Point; d: number } | null = null;
+    for (let t = 0; t <= 0.7; t += 0.05) {
+      const p = setAside([pos[0] + (lookAt[0] - pos[0]) * t, pos[1] + (lookAt[1] - pos[1]) * t], obs);
+      if (zoneAt(p, this.home)?.id !== z.id || Math.hypot(...setAside(p, obs).map((q, i) => q - p[i])) > 0.002) continue;
+      const d = this.behindOf(p, turn, THIRD_BOB, this.behind);
+      if (!best || d > best.d + 0.05) best = { p, d };
+      if (d > this.behind * 0.85) break;
+    }
+    return best?.p ?? setAside(pos, obs);
+  }
+
+  private orient() {
+    this.camera.rotation.set(this.bob, this.turn, 0, 'YXZ');
+    this.placeCamera();
+  }
+
+  /** Moves the chosen item with finger or mouse. Registered before the orbit so that it can stop it. Returns what happens when a control is grabbed. */
+  private dragFurniture(): (e: PointerEvent, handle: Handle) => void {
+    const el = this.canvas;
+    let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean } | null = null;
+    const beam = (e: PointerEvent) => this.beam(e.clientX, e.clientY).ray;
+    const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.item(o.name) ? o.name : ownerPiece(o.parent)) : null);
+    const grab = (e: PointerEvent, m: Furniture, move: (e: PointerEvent) => void, onTap?: () => void) => {
+      a = { id: e.pointerId, x: e.clientX, y: e.clientY, m, move, onTap, moved: false };
+      el.setPointerCapture(e.pointerId);
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+
+    /** Grabs the item itself, if it is what is under the cursor */
+    const body = (e: PointerEvent): boolean => {
+      const m = this.chosen && this.item(this.chosen);
+      const like = m && driving(m);
+      if (!m || !like || a || !this.withFurniture || ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id) return false;
+      const tap = this.beam(e.clientX, e.clientY).intersectObject(this.group(m.id)!, true)[0]?.point;
+      if (!tap) return false;
+      const grip = tap.clone().sub(this.group(m.id)!.position);
+      if (like === 'wall') {
+        grip.applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(m.turn));
+        grip.z += m.size[1] / 2;
+        grab(e, m, (q) => {
+          const s = this.onWall(m, beam(q), grip);
+          if (s) this.probe(this.tryOut(m, s));
+        });
+      } else if (like === 'on')
+        grab(e, m, (q) => {
+          const s = this.onSurface(m, beam(q), grip);
+          if (s) this.probe(this.tryOut(m, s));
+        });
+      else {
+        const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -tap.y);
+        grab(e, m, (q) => {
+          const p = beam(q).intersectPlane(plan, new THREE.Vector3());
+          if (!p || p.distanceTo(this.center) > 30) return;
+          const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
+          this.probe(this.tryOut(m, { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room }));
+        });
+      }
+      return true;
+    };
+
+    const joystick = (e: PointerEvent, handle: Handle) => {
+      const m = this.chosen && this.item(this.chosen);
+      if (!m || a || e.button > 0) return;
+      e.stopPropagation();
+      if (handle !== 'rotate') {
+        // Point on the item's vertical nearest to the cursor's ray
+        const height = (q: PointerEvent) => {
+          const { origin: o, direction: d } = beam(q);
+          const k = 1 - d.y * d.y;
+          const [x, z] = [o.x - m.center[0], o.z - m.center[1]];
+          return k < 0.01 ? null : o.y - (d.y * (x * d.x + z * d.z)) / k;
+        };
+        const start = height(e);
+        grab(e, m, (q) => {
+          const y = height(q);
+          if (y !== null && start !== null) this.probeHeight(m.y! + y - start);
+        }, () => {
+          this.probeHeight(m.y! + (handle === 'raise' ? 0.05 : -0.05));
+          this.release();
+        });
+        return;
+      }
+      // Where the ring passes in front of the item, the item rules
+      if ((e.target as Element).closest('.handle') === null && body(e)) return;
+      const y = this.level(m.room) + (m.y ?? 0);
+      const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
+      const bearing = (q: PointerEvent) => {
+        const p = beam(q).intersectPlane(plan, new THREE.Vector3());
+        return p && THREE.MathUtils.radToDeg(Math.atan2(p.x - m.center[0], p.z - m.center[1]));
+      };
+      // Almost edge-on, the ring does not show the angle: it turns by moving sideways
+      const onEdge = Math.abs(new THREE.Vector3(m.center[0], y, m.center[1]).sub(this.camera.position).normalize().y) < 0.25;
+      const start = onEdge ? null : bearing(e);
+      grab(e, m, (q) => {
+        const g = start === null ? (q.clientX - e.clientX) * 0.7 : (bearing(q) ?? start) - start;
+        this.probeTurn(withSnap(m.turn + g));
+      });
+    };
+
+    el.addEventListener('pointerdown', (e) => void (e.button > 0 || body(e)), { capture: true, signal: this.last.signal });
+    el.addEventListener('pointermove', (e) => {
+      if (!a || e.pointerId !== a.id) return;
+      e.stopImmediatePropagation();
+      // A finger tap always shakes a little
+      if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return;
+      a.moved = true;
+      if (this.chosen === a.m.id) a.move(e);
+    }, { capture: true, signal: this.last.signal });
+    const last = (e: PointerEvent) => {
+      if (!a || e.pointerId !== a.id) return;
+      e.stopImmediatePropagation();
+      const { moved, onTap } = a;
+      a = null;
+      if (e.type === 'pointercancel') {
+        this.discard();
+        this.onRelease([], []);
+      } else if (moved) this.release();
+      else onTap?.();
+    };
+    el.addEventListener('pointerup', last, { capture: true, signal: this.last.signal });
+    el.addEventListener('pointercancel', last, { capture: true, signal: this.last.signal });
+    return joystick;
+  }
+
+  private lookAround() {
+    const el = this.canvas;
+    const { signal } = this.last;
+    let finger: { id: number; x: number; y: number } | null = null;
+    let trip = 0;
+    el.addEventListener('pointerdown', (e) => {
+      if (finger) return;
+      trip = 0;
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (this.viewMode === 'interior') el.setPointerCapture(e.pointerId);
+    }, { signal });
+    el.addEventListener('pointermove', (e) => {
+      if (!finger || finger.id !== e.pointerId) return;
+      const k = THREE.MathUtils.degToRad(this.camera.fov) / el.clientHeight;
+      trip += Math.abs(e.clientX - finger.x) + Math.abs(e.clientY - finger.y);
+      this.rotate((e.clientX - finger.x) * k, (e.clientY - finger.y) * k);
+      finger = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    }, { signal });
+    const release = () => (finger = null);
+    el.addEventListener('pointerup', (e) => {
+      if (finger?.id !== e.pointerId) return;
+      if (finger && trip < 6) this.tap(e.clientX, e.clientY);
+      release();
+    }, { signal });
+    el.addEventListener('pointercancel', release, { signal });
+    el.addEventListener('wheel', (e) => {
+      if (this.viewMode !== 'interior') return;
+      e.preventDefault();
+      if (this.inThird) return this.approach(Math.exp(e.deltaY * 0.001));
+      this.lens(THREE.MathUtils.clamp(this.camera.fov + e.deltaY * 0.03, 35, 85));
+      this.repaint();
+    }, { passive: false, signal });
+  }
+
+  rotate(dx: number, dy: number) {
+    if (this.viewMode !== 'interior') return;
+    this.turn += dx;
+    if (dy) this.bobTarget = null;
+    this.bob = THREE.MathUtils.clamp(this.bob + dy, -1.3, this.inThird ? 0.5 : 1.3);
+    this.orient();
+  }
+
+  /** Screen position (0..1) of a point of the house, or null if it is behind. */
+  projectOnto(x: number, y: number, z: number): [number, number] | null {
+    const p = new THREE.Vector3(x, y, z).project(this.camera);
+    return p.z > 1 ? null : [(p.x + 1) / 2, (1 - p.y) / 2];
+  }
+}

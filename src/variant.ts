@@ -1,0 +1,284 @@
+import { t } from './i18n';
+import { FINISHABLE } from './finish';
+import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
+import { DATA } from './data';
+import { withLoad, driving, problems } from './fitting';
+import { SPACES } from './spaces';
+import { existing } from './existing';
+import { isExtendable } from './extendable';
+import { withFixed } from './fixture-changes';
+import { floorOf } from './materials';
+import { turning } from './move';
+import { combinable, unfold, incompatible } from './proposals';
+import type { MaterialDef, Layout, DerivedLayout, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
+
+export const FLOORS = MATERIALS.filter((m) => m.appliesTo.includes('floor'));
+
+export const PALETTES: Palette[] = DATA.palettes;
+/** Print with the person's own image: it is not in the catalogue */
+export const SHEET: CatalogPiece = { id: 'print', name: t('Your own print'), type: 'picture', size: [0.5, 0.03, 0.7], frame: '#1b1b1b' };
+const BUILT_IN = [...DATA.catalog.furniture, ...DATA.catalog.pictures];
+/** First what is already in the house, then the rest */
+const TODO = [...existing(SPACES, BUILT_IN), ...BUILT_IN];
+export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture');
+export const PICTURE_CATALOG = TODO.filter((p) => p.type === 'picture');
+const PIECES = new Map([...FURNITURE_CATALOG, ...PICTURE_CATALOG, SHEET].map((p) => [p.id, p]));
+/** Colours that can be changed on each item */
+export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['ceiling', t('Ceiling')]];
+
+/** Which palette colour each type of item takes */
+const FROM_PALETTE: Record<string, [string, number][]> = {
+  'modular-sofa': [['color', 1]], 'straight-sofa': [['color', 1]], easychair: [['color', 4]], armchair: [['color', 4]], 'reclined-armchair': [['color', 4]], pouf: [['color', 4]], chair: [['color', 3]],
+  bed: [['cover', 2]], 'made-bed': [['cover', 2]], rug: [['color', 2]], 'round-rug': [['color', 2]], table: [['legs', 5]], 'round-table': [['legs', 5]], 'tv-unit': [['color', 5]],
+};
+
+/** Piece added from the web: which catalogue piece it comes from and where it is */
+export interface New {
+  id: string;
+  from: string;
+  room: string;
+  center: Point;
+  turn: number;
+  y?: number;
+  name?: string;
+  size?: Furniture['size'];
+  /** Own print, embedded and shrunk */
+  image?: string;
+  /** Chair added when opening a table: it goes with its other chairs and is dressed like one of them */
+  cluster?: string;
+  like?: string;
+}
+export const mount = (n: New): Furniture => {
+  const { category: _, ...p } = PIECES.get(n.from)!;
+  return { ...p, ...n } as unknown as Furniture;
+};
+
+/** What has changed from the current house. It never touches the measurements of the home. */
+export interface Variant {
+  id: string;
+  name: string;
+  /** Starting style */
+  style: string;
+  /** Chosen layout proposals, which can go together. Empty: as it is now. */
+  proposals: string[];
+  /** Palette that changes painted walls and upholstery throughout the house */
+  palette?: string;
+  /** By room: its own style and what was chosen for each surface */
+  rooms: Record<string, { style?: string } & Partial<Record<Surface, Placed>>>;
+  /** By item: only the changed properties */
+  furniture: Record<string, Partial<Furniture>>;
+  added?: New[];
+  /** Which space it belongs to. Variants of the home do not have it. */
+  space?: string;
+}
+/** Space of a variant just read */
+export const spaceOf = (x: unknown) => ((x as Partial<Variant> | null)?.space === 'garage' ? 'garage' : 'home');
+
+export const inWhite = (style = 'current'): Variant => ({ id: '', name: '', style, proposals: [], rooms: {}, furniture: {} });
+
+/** Inner rooms affected by "the whole house": painted ones for walls, wooden ones for floors */
+export const painted = (base: Style) => Object.keys(base.rooms).filter((id) => base.materials[base.rooms[id].wall ?? '']?.type === 'plain');
+export const wooden = (base: Style) => Object.keys(base.rooms).filter((id) => base.materials[base.rooms[id].floor].type === 'wood');
+/** Rooms where "the whole house" changes a surface. Without wooden floors, as in the garage, all the inner ones. */
+export function range(s: Surface, base: Style, v: Home): string[] {
+  if (s === 'wall') return painted(base);
+  if (s === 'floor') return wooden(base).length ? wooden(base) : v.rooms.map((e) => e.id);
+  return withPiece(s, v.fixtures);
+}
+
+/** What a style or a palette replaces on an item: its colours and its material */
+const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
+export const dropLook = (m: Partial<Furniture>) => LOOK_KEYS.forEach((k) => delete m[k]);
+/** Leaves only the looks of what was changed on an item */
+const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]]));
+
+/** What worktops and fronts are like when only their colour is changed */
+const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
+/** Starting material of a surface, if the finishes of the house do not give it */
+export const defOf = (e: Style, id: string, s: Surface): MaterialDef => (s === 'floor' && e.rooms[id] ? floorOf(e, id) : e.materials[e.rooms[id]?.[s] ?? '']) ?? PLAINS[s] ?? { type: 'plain', color: '#e9e7e1' };
+
+
+/** Back to today's layout: no proposals and no moved furniture. What was added stays if it fits. */
+export function withoutProposals(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]): Setting {
+  const before = collisions(goes, v, dist, proposals);
+  goes.proposals = [];
+  const additions = new Set(goes.added?.map((n) => n.id));
+  for (const [id, m] of Object.entries(goes.furniture)) if (!additions.has(id)) goes.furniture[id] = onlyColors(m);
+  return { replaced: [], ...reposition(goes, before, v, dist, proposals) };
+}
+
+/** What had to be touched so that everything still fits */
+export interface Setting {
+  /** Proposals that left because they collided with the chosen one */
+  replaced: string[];
+  /** Furniture moved by hand that has gone back to its place */
+  returned: number;
+  /** Added pieces that no longer fit */
+  outside: number;
+}
+
+/** Puts or removes a proposal. It respects colours and moved furniture that is not in the way. */
+export function toggleProposal(goes: Variant, id: string, v: Home, dist: Layout, proposals: DerivedLayout[]): Setting {
+  const before = collisions(goes, v, dist, proposals);
+  const p = proposals.find((x) => x.id === id)!;
+  const placed = goes.proposals.includes(id);
+  const matching = placed ? [p] : proposals.filter((q) => goes.proposals.includes(q.id) && incompatible(v, dist, q, p));
+  goes.proposals = goes.proposals.filter((x) => !matching.some((q) => q.id === x));
+  if (!placed) goes.proposals.push(id);
+  // What a proposal moves goes where it says
+  for (const q of [p, ...matching])
+    for (const m of [...Object.keys(q.furniture ?? {}), ...(q.added ?? []).map((n) => n.id)]) {
+      const c = goes.furniture[m];
+      if (c) goes.furniture[m] = { ...onlyColors(c), ...(c.removed === true && { removed: true }) };
+    }
+  return { replaced: placed ? [] : matching.map((q) => q.name), ...reposition(goes, before, v, dist, proposals) };
+}
+
+/** Chairs added when opening a table leave if the table goes back to its starting length */
+function withoutDiners(goes: Variant, d: Layout) {
+  const openOnes = new Set(d.furniture.filter((m) => isExtendable(m) && goes.furniture[m.id]?.size).map((m) => m.cluster));
+  const leftOver = (goes.added ?? []).filter((n) => n.cluster && !openOnes.has(n.cluster));
+  if (!leftOver.length) return;
+  goes.added = goes.added!.filter((n) => !leftOver.includes(n));
+  for (const n of leftOver) delete goes.furniture[n.id];
+}
+/** Furniture of a variant where it is, without styles */
+const placedOnes = (goes: Variant, d: Layout) => [...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...goes.furniture[m.id] })).filter((m) => !m.removed);
+/** What collides, by item */
+function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]) {
+  const d = unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id)));
+  const all = placedOnes(goes, d);
+  const work = withFixed(v, d);
+  return { all, problems: new Map(all.map((m) => [m.id, problems(m, all, work)])) };
+}
+/** Puts back what was moved by hand and now collides, with its cluster and what it carries, and removes added pieces that no longer fit */
+function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Home, dist: Layout, proposals: DerivedLayout[]) {
+  let [returned, outside] = [0, 0];
+  for (;;) {
+    withoutDiners(goes, dist);
+    const { all, problems: now } = collisions(goes, v, dist, proposals);
+    const newItem = (id: string) => !!goes.added?.some((n) => n.id === id);
+    const moved = (id: string) => !newItem(id) && ['center', 'turn', 'room', 'size', 'y'].some((k) => k in (goes.furniture[id] ?? {}));
+    const badOnes = all.filter((m) => (newItem(m.id) || moved(m.id)) && now.get(m.id)!.some((p) => !before.problems.get(m.id)?.includes(p)));
+    // First the house's own goes back; that way added pieces only leave if they really do not fit
+    const comeBack = badOnes.filter((m) => !newItem(m.id)).flatMap((m) => [...withLoad(m, all), ...all.filter((q) => q.cluster && q.cluster === m.cluster)]).filter((m) => moved(m.id));
+    if (comeBack.length) {
+      const ids = new Set(comeBack.map((m) => m.id));
+      for (const id of ids) goes.furniture[id] = onlyColors(goes.furniture[id]);
+      returned += ids.size;
+    } else if (badOnes.length) {
+      const m = badOnes[0].id;
+      goes.added = goes.added!.filter((n) => n.id !== m);
+      delete goes.furniture[m];
+      outside++;
+    } else return { returned, outside };
+  }
+}
+
+export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: Variant, proposals: DerivedLayout[] = []): { style: Style; layout: Layout } {
+  const style = structuredClone(base);
+  /** Changes a surface over what it already has. A tiled wall whose colour alone changes is still tiled. */
+  const set = (id: string, s: Surface, { material, color, turn, herringbone }: Placed) => {
+    const e = style.rooms[id];
+    // Terraces only have a floor
+    if (!e || (s !== 'floor' && !e.wall)) return;
+    const whichOne = material ? MATERIAL.get(material) : undefined;
+    const turned = turn !== undefined || herringbone !== undefined;
+    if (!whichOne && color === undefined && !turned) return;
+    const { joint, ...def } = whichOne?.def ?? defOf(style, id, s);
+    const key = whichOne && color === undefined && !turned ? whichOne.id : [whichOne?.id ?? e[s] ?? s, color ?? '', turn ?? '', herringbone ?? ''].join('|');
+    // The joint went with the previous colour
+    style.materials[key] = { ...def, ...(color === undefined ? joint && { joint } : { color }), ...(turn !== undefined && { turn }), ...(herringbone !== undefined && { herringbone }) };
+    e[s] = key;
+  };
+  const wall = (id: string, color: string) => set(id, 'wall', { color });
+  const floor = (id: string, material: string) => set(id, 'floor', { material });
+  const styleOf = (id?: string) => derived.find((x) => x.id === id);
+  /** Finishes of a style in the rooms that meet a condition */
+  const dressUp = (from: DerivedStyle | undefined, touches: (id: string) => boolean) => {
+    const { painted: all, ...afew } = from?.walls ?? {};
+    const { wood, ...others } = from?.floors ?? {};
+    if (all) for (const id of painted(base).filter(touches)) wall(id, all);
+    for (const [id, c] of Object.entries(afew)) if (touches(id)) wall(id, c);
+    if (wood) for (const id of wooden(base).filter(touches)) floor(id, wood);
+    for (const [id, s] of Object.entries(others)) if (touches(id)) floor(id, s);
+    for (const [s, { all: material, ...theirHouses }] of [['worktop', from?.worktops ?? {}], ['fronts', from?.fronts ?? {}]] as ['worktop' | 'fronts', Record<string, string>][]) {
+      if (material) for (const id of Object.keys(base.rooms).filter(touches)) set(id, s, { material });
+      for (const [id, m] of Object.entries(theirHouses)) if (touches(id)) set(id, s, { material: m });
+    }
+  };
+  const itsOwn = (id: string) => goes.rooms[id]?.style;
+  const palette = PALETTES.find((p) => p.id === goes.palette);
+  dressUp(styleOf(goes.style), (id) => !itsOwn(id));
+  if (palette) for (const id of painted(base)) if (!itsOwn(id)) wall(id, palette.colors[0]);
+  for (const id of Object.keys(style.rooms)) if (itsOwn(id)) dressUp(styleOf(itsOwn(id)), (q) => q === id);
+  for (const [id, { style: _, ...c }] of Object.entries(goes.rooms)) for (const [s, p] of Object.entries(c)) set(id, s as Surface, p);
+  dist = unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id)));
+  const furniture = [...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
+    const room = goes.furniture[m.id]?.room ?? m.room;
+    const from = styleOf(itsOwn(room) ?? goes.style);
+    const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => !k.startsWith('legs') || /^#/.test(String(m[k]))).map(([k, i]) => [k, palette.colors[i]])) : {};
+    return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id] } as Furniture;
+  }).filter((m) => !m.removed);
+  return { style, layout: { ...dist, furniture } };
+}
+
+const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
+
+/** Drops from a saved variant what no longer exists in the house. */
+export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLayout[] = []): Variant | null {
+  if (!x || typeof x !== 'object') return null;
+  const o = x as Partial<Variant>;
+  if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
+  const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+  const r: Variant = { ...(spaceOf(o) === 'garage' && { space: 'garage' }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40) };
+  const placement = (s: Surface, x: unknown): Placed | undefined => {
+    const { material, color: tone, turn, herringbone } = (x ?? {}) as Placed;
+    const p: Placed = {
+      ...(typeof material === 'string' && MATERIAL.get(material)?.appliesTo.includes(s) && { material }),
+      ...(color(tone) && { color: tone }), ...([0, 45, 90].includes(turn!) && { turn }),
+      ...(s === 'floor' && typeof herringbone === 'boolean' && { herringbone }),
+    };
+    return Object.keys(p).length ? p : undefined;
+  };
+  for (const e of [...v.rooms, ...v.terraces]) {
+    const c = o.rooms?.[e.id];
+    if (!c || e.shared) continue;
+    const openAir = v.terraces.includes(e);
+    const q: Variant['rooms'][string] = { ...(!openAir && typeof c.style === 'string' && c.style.length < 40 && { style: c.style }) };
+    for (const s of openAir ? (['floor'] as const) : (['floor', 'wall', 'worktop', 'fronts'] as const)) {
+      const p = placement(s, c[s]);
+      if (p) q[s] = p;
+    }
+    if (!openAir || q.floor) r.rooms[e.id] = q;
+  }
+  const numb = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
+  r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, proposals);
+  if (PALETTES.some((p) => p.id === o.palette)) r.palette = o.palette;
+  const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
+  const size = (q: unknown): q is Furniture['size'] => Array.isArray(q) && q.length === 3 && q.every((n) => numb(n) && n > 0 && n < 5);
+  const pointAt = (q: unknown): q is Point => Array.isArray(q) && q.length === 2 && q.every(numb);
+  const elevation = (n: unknown) => numb(n) && (n as number) >= 0 && (n as number) < v.clearHeight;
+  const added = (Array.isArray(o.added) ? o.added : []).slice(0, 60).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && PIECES.has(n.from) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
+  if (added.length)
+    r.added = added.map((n) => ({
+      id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
+      ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(n.from === 'print' && { image: n.image }),
+      ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
+    }));
+  for (const m of [...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []).map(mount)]) {
+    const c = o.furniture?.[m.id] as Partial<Furniture> | undefined;
+    if (!c) continue;
+    const q: Partial<Furniture> = {};
+    for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
+    if (FINISHABLE.has(m.type) && MATERIAL.get(String(c.finish))?.appliesTo.includes('item')) q.finish = c.finish;
+    if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
+    if (['wall', 'on'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
+    if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
+    if (numb(c.turn)) q.turn = turning(c.turn!);
+    if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
+    if (c.removed === true) q.removed = true;
+    r.furniture[m.id] = q;
+  }
+  return r;
+}

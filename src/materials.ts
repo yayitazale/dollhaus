@@ -1,0 +1,422 @@
+import * as THREE from 'three';
+import type { MaterialDef, Style } from './types';
+
+function random(seed: number) {
+  let a = seed;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const tone = (color: string, d: number) => {
+  const c = new THREE.Color(color);
+  const h = { h: 0, s: 0, l: 0 };
+  c.getHSL(h, THREE.SRGBColorSpace);
+  return `#${c.setHSL(h.h, h.s, THREE.MathUtils.clamp(h.l + d, 0, 1), THREE.SRGBColorSpace).getHexString()}`;
+};
+
+function canvas(w: number, h: number) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return { c, g: c.getContext('2d')! };
+}
+
+interface Drawing {
+  color: HTMLCanvasElement;
+  relief: HTMLCanvasElement;
+  /** Real size the texture covers, in metres */
+  measurement: [number, number];
+}
+
+function stains(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, n: number, r: () => number, strength: number) {
+  for (let i = 0; i < n; i++) {
+    const cx = x + r() * w;
+    const cy = y + r() * h;
+    const rad = (0.15 + r() * 0.5) * Math.min(w, h);
+    const gr = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+    const t = r() > 0.5 ? '255,255,255' : '0,0,0';
+    gr.addColorStop(0, `rgba(${t},${strength * r()})`);
+    gr.addColorStop(1, `rgba(${t},0)`);
+    g.fillStyle = gr;
+    g.fillRect(x, y, w, h);
+  }
+}
+
+/** How many pieces fit in the pattern: with few the repeat shows, and with many it loses detail. Even numbers, so that staggered ones match. */
+const howMany = (side: number, metres: number, max: number) => 2 * Math.round(Math.min(max, Math.max(4, metres / side)) / 2);
+
+function pieces(d: MaterialDef, joint: number, staggered: boolean): Drawing {
+  const [pw, ph] = d.piece ?? [0.6, 0.6];
+  const [rows, cols] = d.type === 'brick' ? [16, 4] : [howMany(ph, 2, 16), howMany(pw, 2, 12)];
+  const changes = d.variation ?? 0.03;
+  const measurement: [number, number] = [pw * cols, ph * rows];
+  const esc = 1024 / Math.max(...measurement);
+  const [W, H] = measurement.map((m) => Math.round(m * esc));
+  const a = canvas(W, H);
+  const b = canvas(W, H);
+  const r = random(7);
+  a.g.fillStyle = d.joint ?? tone(d.color, -0.15);
+  a.g.fillRect(0, 0, W, H);
+  b.g.fillStyle = '#000';
+  b.g.fillRect(0, 0, W, H);
+  const j = Math.max(1, joint * esc);
+  for (let f = 0; f < rows; f++)
+    for (let c = -1; c < cols; c++) {
+      const x = (c + (staggered && f % 2 ? 0.5 : 0)) * pw * esc + j / 2;
+      const y = f * ph * esc + j / 2;
+      const w = pw * esc - j;
+      const h = ph * esc - j;
+      // The piece that crosses the edge repeats the same on both sides
+      const rp = random(f * 101 + ((c + cols) % cols));
+      a.g.save();
+      a.g.beginPath();
+      a.g.rect(x, y, w, h);
+      a.g.clip();
+      a.g.fillStyle = tone(d.color, (rp() - 0.5) * changes);
+      a.g.fillRect(x, y, w, h);
+      if (d.type === 'tile') stains(a.g, x, y, w, h, 14, rp, 0.045);
+      a.g.restore();
+      b.g.fillStyle = `rgb(${[0, 0, 0].map(() => 215 + Math.floor(r() * 25)).join()})`;
+      b.g.fillRect(x, y, w, h);
+    }
+  return { color: a.c, relief: b.c, measurement };
+}
+
+/** A plank or a board, with its grain along it */
+function plank(a: CanvasRenderingContext2D, d: MaterialDef, [x, y, lw, lh]: number[], r: () => number, changes: number, grain: number, strength: number) {
+  a.save();
+  a.beginPath();
+  a.rect(x, y, lw, lh);
+  a.clip();
+  a.fillStyle = tone(d.color, (r() - 0.5) * changes);
+  a.fillRect(x, y, lw, lh);
+  stains(a, x, y, lw, lh, 6, r, 0.06);
+  for (let i = 0; i < grain; i++) {
+    const y0 = y + r() * lh;
+    const amp = r() * 5;
+    const phase = r() * 6;
+    a.strokeStyle = r() > 0.35 ? `rgba(58,36,18,${(0.04 + r() * 0.13) * strength})` : `rgba(255,230,195,${r() * 0.1 * strength})`;
+    a.lineWidth = 0.6 + r() * 2;
+    a.beginPath();
+    for (let k = 0; k <= 16; k++) a.lineTo(x + (k / 16) * lw, y0 + Math.sin(phase + k * 0.45) * amp);
+    a.stroke();
+  }
+  a.restore();
+}
+
+/** Floor of a room. Planks run as in the house unless the material says otherwise. */
+export function floorOf(e: Style, id: string): MaterialDef {
+  const { floor, turn } = e.rooms[id];
+  const d = e.materials[floor];
+  return turn && d.type === 'wood' && d.turn === undefined ? { ...d, turn } : d;
+}
+
+/** Pieces that can go in herringbone: twice as long as wide, or more */
+export function elongated(d: MaterialDef) {
+  const m = d.type === 'wood' ? (d.plank ?? [1.38, 0.19]) : d.type === 'tile' || d.type === 'brick' ? d.piece : undefined;
+  return !!m && m[0] / m[1] > 1.99;
+}
+
+/**
+ * Herringbone: each piece meets the side of the next at a right angle. It is drawn with straight pieces and `turnOf` puts it
+ * at 45 degrees. The width is adjusted just enough to fit a whole number of times in the length, so the pattern matches.
+ */
+function herringbone(d: MaterialDef): Drawing {
+  const isWood = d.type === 'wood';
+  let [long, width] = (isWood ? d.plank : d.piece) ?? [1.38, 0.19];
+  // Long planks are not laid in herringbone: short ones are used, as in real parquet. A tile is not cut.
+  if (isWood && !d.joint) long = Math.min(long, Math.max(0.6, width * 3));
+  const n = Math.round(long / width);
+  width = long / n;
+  const timesOver = Math.max(1, Math.round(1.2 / long));
+  const side = 2 * long * timesOver;
+  const L = 2048;
+  const esc = L / side;
+  const a = canvas(L, L);
+  const b = canvas(L, L);
+  const j = d.joint || !isWood ? Math.max(2, 0.004 * esc) : 1.6;
+  a.g.fillStyle = d.joint ?? (isWood ? tone(d.color, -0.2) : tone(d.color, -0.15));
+  a.g.fillRect(0, 0, L, L);
+  b.g.fillStyle = '#000';
+  b.g.fillRect(0, 0, L, L);
+  const changes = d.variation ?? (isWood ? 0.08 : 0.03);
+  const [w, h] = [long * esc, width * esc];
+  const piece = (x: number, y: number, vertical: boolean, seed: number) => {
+    const [pw, ph] = vertical ? [h, w] : [w, h];
+    // The one crossing an edge repeats the same on the other side
+    for (const dx of [-L, 0, L]) for (const dy of [-L, 0, L]) {
+      const [px, py] = [(x % L) + dx, (y % L) + dy];
+      if (px >= L || py >= L || px + pw <= 0 || py + ph <= 0) continue;
+      const r = random(seed);
+      const box = [j / 2, j / 2, w - j, h - j];
+      for (const g of [a.g, b.g]) {
+        g.save();
+        g.translate(px, py);
+        if (vertical) g.transform(0, 1, 1, 0, 0, 0);
+      }
+      if (isWood) plank(a.g, d, box, r, changes, 45, 1);
+      else {
+        a.g.beginPath();
+        a.g.rect(box[0], box[1], box[2], box[3]);
+        a.g.clip();
+        a.g.fillStyle = tone(d.color, (r() - 0.5) * changes);
+        a.g.fillRect(box[0], box[1], box[2], box[3]);
+        stains(a.g, box[0], box[1], box[2], box[3], 14, r, 0.045);
+      }
+      b.g.fillStyle = '#ddd';
+      b.g.fillRect(box[0], box[1], box[2], box[3]);
+      a.g.restore();
+      b.g.restore();
+    }
+  };
+  for (let q = 0; q < timesOver; q++)
+    for (let k = 0; k < 2 * n * timesOver; k++) {
+      const [x, y] = [k * h + 2 * q * w, k * h];
+      piece(x, y, false, k * 101 + q * 13 + 1);
+      piece(x + w, y + h - w + L, true, k * 101 + q * 13 + 57);
+    }
+  return { color: a.c, relief: b.c, measurement: [side, side] };
+}
+
+/** Degrees the finished pattern is turned */
+const turnOf = (d: MaterialDef) => (d.turn ?? 0) + (d.herringbone && elongated(d) ? 45 : 0);
+
+function wood(d: MaterialDef): Drawing {
+  const veneer = d.type === 'veneer';
+  const [long, width] = veneer ? [2.6, 0.45] : (d.plank ?? [1.38, 0.19]);
+  const rows = veneer ? 4 : 10;
+  // A board has softer grain than a plank
+  const strength = veneer ? 0.5 : 1;
+  const changes = d.variation ?? (veneer ? 0.02 : 0.08);
+  const measurement: [number, number] = [long * 2, width * rows];
+  const W = 2048;
+  const H = Math.round((W * measurement[1]) / measurement[0]);
+  const a = canvas(W, H);
+  const b = canvas(W, H);
+  b.g.fillStyle = '#000';
+  b.g.fillRect(0, 0, W, H);
+  const lh = H / rows;
+  const lw = W / 2;
+  const offsets = [0, 0.37, 0.71, 0.18, 0.55, 0.88, 0.29, 0.63, 0.08, 0.46];
+  for (let f = 0; f < rows; f++)
+    for (let c = -1; c < 2; c++) {
+      const x = (c + offsets[f]) * lw;
+      const y = f * lh;
+      const r = random(f * 31 + ((c + 2) % 2) * 7 + 3);
+      plank(a.g, d, [x, y, lw, lh], r, changes, veneer ? 160 : 70, strength);
+      if (veneer) {
+        b.g.fillStyle = '#ddd';
+        b.g.fillRect(x, y, lw, lh);
+        continue;
+      }
+      a.g.strokeStyle = d.joint ?? 'rgba(40,25,14,.5)';
+      a.g.lineWidth = d.joint ? 5 : 1.6;
+      a.g.strokeRect(x, y, lw, lh);
+      b.g.fillStyle = '#ddd';
+      b.g.fillRect(x + 1, y + 1, lw - 2, lh - 2);
+    }
+  return { color: a.c, relief: b.c, measurement };
+}
+
+/** Exposed concrete: soft stains and, with `piece`, the marks of the formwork boards */
+function concrete(d: MaterialDef): Drawing {
+  const measurement: [number, number] = d.piece ? [d.piece[0] * 2, d.piece[1] * 4] : [4, 4];
+  const [W, H] = [1024, Math.round((1024 * measurement[1]) / measurement[0])];
+  const a = canvas(W, H);
+  const b = canvas(W, H);
+  const r = random(11);
+  a.g.fillStyle = d.color;
+  a.g.fillRect(0, 0, W, H);
+  b.g.fillStyle = '#ccc';
+  b.g.fillRect(0, 0, W, H);
+  // Each stain repeats on the other side so that the texture matches
+  for (let i = 0; i < 70; i++) {
+    const [x, y, rad, k, light] = [r() * W, r() * H, (0.04 + r() * 0.16) * W, 0.03 + r() * 0.06, r() > 0.5];
+    for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) {
+      const [cx, cy] = [x + dx, y + dy];
+      if (cx + rad < 0 || cx - rad > W || cy + rad < 0 || cy - rad > H) continue;
+      const t = a.g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      t.addColorStop(0, `rgba(${light ? '255,255,255' : '40,34,26'},${k})`);
+      t.addColorStop(1, 'rgba(0,0,0,0)');
+      a.g.fillStyle = t;
+      // Only the square of the stain: filling the whole canvas for each one takes seconds
+      a.g.fillRect(Math.floor(cx - rad), Math.floor(cy - rad), Math.ceil(2 * rad) + 2, Math.ceil(2 * rad) + 2);
+    }
+  }
+  for (let i = 0; i < 2600; i++) {
+    a.g.fillStyle = `rgba(${r() > 0.5 ? '255,255,255' : '30,28,24'},${0.05 + r() * 0.1})`;
+    a.g.fillRect(r() * W, r() * H, 1 + r() * 2, 1 + r() * 2);
+  }
+  if (d.piece) for (let f = 0; f < 4; f++) {
+    for (const [g, c] of [[a.g, 'rgba(60,54,46,.35)'], [b.g, '#666']] as const) {
+      g.fillStyle = c;
+      g.fillRect(0, (f * H) / 4, W, 2.5);
+      g.fillRect(((f % 2) * W) / 2 + W / 4, (f * H) / 4, 2, H / 4);
+    }
+  }
+  return { color: a.c, relief: b.c, measurement };
+}
+
+/** Marble, granite and terrazzo: a continuous pattern and, if tiled, its joints on top */
+function stones(d: MaterialDef): Drawing {
+  const measurement: [number, number] = d.piece ? [d.piece[0] * 4, d.piece[1] * 4] : [2.4, 2.4];
+  const [W, H] = [1024, Math.round((1024 * measurement[1]) / measurement[0])];
+  const m = W / measurement[0];
+  const a = canvas(W, H);
+  const b = canvas(W, H);
+  const r = random(17);
+  const g = a.g;
+  g.fillStyle = d.color;
+  g.fillRect(0, 0, W, H);
+  b.g.fillStyle = '#ddd';
+  b.g.fillRect(0, 0, W, H);
+  /** Repeats a stroke across the edges so that the pattern matches */
+  const matchUp = (f: () => void) => {
+    for (const dx of [-W, 0, W]) for (const dy of [-H, 0, H]) {
+      g.save();
+      g.translate(dx, dy);
+      f();
+      g.restore();
+    }
+  };
+  const light = new THREE.Color(d.color).getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace).l > 0.45;
+  if (d.type === 'marble') {
+    for (let i = 0; i < 26; i++) {
+      const pts: [number, number][] = [[r() * W, r() * H]];
+      const bearing = 0.5 + r() * 0.5;
+      for (let k = 0; k < 14; k++) {
+        const [x, y] = pts[k];
+        pts.push([x + Math.cos(bearing) * (0.03 + r() * 0.07) * m, y + Math.sin(bearing) * (0.03 + r() * 0.07) * m + (r() - 0.5) * 0.05 * m]);
+      }
+      const [thick, strength] = i < 7 ? [0.012 * m, 0.13] : [0.002 * m + r(), 0.28];
+      matchUp(() => {
+        g.strokeStyle = light ? `rgba(110,108,106,${strength})` : `rgba(226,222,214,${strength})`;
+        g.lineWidth = thick;
+        g.lineJoin = 'round';
+        g.filter = i < 7 ? 'blur(4px)' : 'none';
+        g.beginPath();
+        for (const p of pts) g.lineTo(...p);
+        g.stroke();
+      });
+    }
+  } else if (d.type === 'granite') {
+    const tones = [tone(d.color, 0.12), tone(d.color, 0.22), tone(d.color, -0.1), tone(d.color, 0.05)];
+    for (let i = 0; i < 26000; i++) {
+      g.fillStyle = tones[Math.floor(r() * 4)];
+      const l = (0.0015 + r() * 0.004) * m;
+      g.fillRect(r() * W, r() * H, l, l);
+    }
+  } else {
+    const tones = [tone(d.color, -0.35), tone(d.color, -0.2), '#a9754f', '#8c8f8a', tone(d.color, 0.1), '#c7a27c'];
+    for (let i = 0; i < 1500; i++) {
+      const [x, y, l, turn, color] = [r() * W, r() * H, (0.004 + r() * 0.011) * m, r() * 6.3, tones[Math.floor(r() * tones.length)]];
+      const sides = Array.from({ length: 5 }, () => 0.6 + r() * 0.5);
+      const nearby = x < 40 || y < 40 || x > W - 40 || y > H - 40;
+      const chunk = () => {
+        g.fillStyle = color;
+        g.beginPath();
+        sides.forEach((k, j) => g.lineTo(x + Math.cos(turn + j * 1.257) * l * k, y + Math.sin(turn + j * 1.257) * l * k));
+        g.fill();
+      };
+      if (nearby) matchUp(chunk);
+      else chunk();
+    }
+  }
+  if (d.piece) {
+    const j = Math.max(2, 0.003 * m);
+    for (const [q, c] of [[a.g, d.joint ?? tone(d.color, -0.15)], [b.g, '#000']] as const) {
+      q.fillStyle = c;
+      for (let k = 0; k < 4; k++) {
+        q.fillRect((k * W) / 4, 0, j, H);
+        q.fillRect(0, (k * H) / 4, W, j);
+      }
+    }
+  }
+  return { color: a.c, relief: b.c, measurement };
+}
+
+function draw(d: MaterialDef): Drawing {
+  if (d.herringbone && elongated(d)) return herringbone(d);
+  if (d.type === 'wood' || d.type === 'veneer') return wood(d);
+  if (d.type === 'concrete') return concrete(d);
+  if (d.type === 'marble' || d.type === 'granite' || d.type === 'terrazzo') return stones(d);
+  return d.type === 'brick' ? pieces(d, 0.012, true) : pieces(d, 0.004, !!d.staggered);
+}
+
+/** Swatch of a material to choose it: a piece `metres` wide, with its turn */
+const swatches = new Map<string, string>();
+export function swatchOf({ name: _, ...d }: MaterialDef, metres = 1.6): string {
+  const k = `${metres}${JSON.stringify(d)}`;
+  if (!swatches.has(k)) {
+    const { c, g } = canvas(240, 150);
+    g.fillStyle = d.color;
+    g.fillRect(0, 0, c.width, c.height);
+    if (d.type !== 'plain') {
+      const { color, measurement } = draw(d);
+      const p = g.createPattern(color, 'repeat')!;
+      const esc = (c.width / metres) * (measurement[0] / color.width);
+      p.setTransform(new DOMMatrix().rotate(-turnOf(d)).scale(esc));
+      g.imageSmoothingQuality = 'high';
+      g.fillStyle = p;
+      g.fillRect(0, 0, c.width, c.height);
+    } else if (d.metal || (d.roughness ?? 1) < 0.4) {
+      const b = g.createLinearGradient(0, 0, c.width, c.height);
+      [[0.2, 0], [0.45, 0.4], [0.6, 0]].forEach(([t, o]) => b.addColorStop(t, `rgba(255,255,255,${o})`));
+      g.fillStyle = b;
+      g.fillRect(0, 0, c.width, c.height);
+    }
+    swatches.set(k, c.toDataURL('image/jpeg', 0.85));
+  }
+  return swatches.get(k)!;
+}
+
+function texture(c: HTMLCanvasElement, measurement: [number, number], srgb: boolean, turn: number) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1 / measurement[0], 1 / measurement[1]);
+  t.rotation = THREE.MathUtils.degToRad(turn);
+  t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+const done = new Map<string, THREE.MeshStandardMaterial>();
+/** Beyond this, the least recently used are released: trying colours makes many */
+const MAX_DONE = 60;
+/**
+ * Creates the material of a style definition. The house's UVs are in metres; loose pieces take them from `projectOnto`.
+ * What is clipped with the walls (`piece`) does not share material with the house.
+ */
+export function createMaterial({ name: _, ...d }: MaterialDef, use: 'house' | 'piece' = 'house'): THREE.MeshStandardMaterial {
+  // Drawing a texture is slow: the same definition reuses the material
+  const k = `${use}${JSON.stringify(d)}`;
+  const m = done.get(k) ?? newMaterial(d);
+  done.delete(k);
+  done.set(k, m);
+  if (done.size > MAX_DONE) {
+    const [oldOne, q] = done.entries().next().value!;
+    done.delete(oldOne);
+    // If it is still seen somewhere, Three.js uploads it again by itself
+    q.map?.dispose();
+    q.bumpMap?.dispose();
+    q.dispose();
+  }
+  return m;
+}
+
+const ROUGHNESS: Record<MaterialDef['type'], number> = { plain: 0.92, wood: 0.55, veneer: 0.55, tile: 0.5, brick: 0.9, concrete: 0.9, marble: 0.35, granite: 0.35, terrazzo: 0.45 };
+function newMaterial(d: MaterialDef): THREE.MeshStandardMaterial {
+  const finish = { roughness: d.roughness ?? ROUGHNESS[d.type], metalness: d.metal ?? 0 };
+  if (d.type === 'plain') return new THREE.MeshStandardMaterial({ color: d.color, ...finish });
+  const dib = draw(d);
+  return new THREE.MeshStandardMaterial({
+    map: texture(dib.color, dib.measurement, true, turnOf(d)),
+    bumpMap: texture(dib.relief, dib.measurement, false, turnOf(d)),
+    bumpScale: d.type === 'brick' ? 3 : 0.6,
+    ...finish,
+  });
+}

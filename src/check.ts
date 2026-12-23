@@ -1,0 +1,240 @@
+import type { Data } from './data';
+import { assess } from './evaluate';
+import { withFixed } from './fixture-changes';
+import { CATALOG } from './fixtures';
+import { FURNITURE } from './furniture';
+import { area, axisOf, inRect, inside, planRects, verticalFaces } from './geometry';
+import { flatShape, heights } from './fitting';
+import { unfold } from './proposals';
+import type { Space } from './spaces';
+import type { Home, Layout, Point, Zone } from './types';
+import { apply, inWhite } from './variant';
+import { obstacles, RADIUS, setAside, zoneAt } from './walk';
+
+/** What is wrong in the files of a house, said so that whoever has written them, a person or an AI, can put it right */
+export interface Mistake {
+  file: string;
+  what: string;
+}
+
+type Shape = 'number' | 'string' | 'point' | 'rect' | 'polygon' | 'points' | 'size' | 'view';
+const isNumbers = (x: unknown, n: number) => Array.isArray(x) && x.length === n && x.every((v) => typeof v === 'number' && Number.isFinite(v));
+const IS: Record<Shape, [(x: unknown) => boolean, string]> = {
+  number: [(x) => typeof x === 'number' && Number.isFinite(x), 'a number'],
+  string: [(x) => typeof x === 'string' && x !== '', 'a text'],
+  point: [(x) => isNumbers(x, 2), 'a point, [x, z]'],
+  rect: [(x) => isNumbers(x, 4) && (x as number[])[0] < (x as number[])[2] && (x as number[])[1] < (x as number[])[3], '[x0, z0, x1, z1] in metres, with x0 < x1 and z0 < z1'],
+  polygon: [(x) => Array.isArray(x) && x.length >= 3 && x.every((p) => isNumbers(p, 2)), 'a list of three or more points, [x, z]'],
+  points: [(x) => Array.isArray(x) && x.length > 0 && x.every((p) => isNumbers(p, 2)), 'a list of points, [x, z]'],
+  size: [(x) => isNumbers(x, 3) && (x as number[]).every((v) => v > 0), '[width, depth, height] in metres'],
+  view: [(x) => isNumbers((x as Zone['view'])?.pos, 2) && isNumbers((x as Zone['view'])?.lookAt, 2), '{ "pos": [x, z], "lookAt": [x, z] }'],
+};
+const WALL: Record<string, Shape> = { id: 'string', type: 'string', rect: 'rect' };
+const OPENING: Record<string, Shape> = { id: 'string', type: 'string', from: 'number', to: 'number', sill: 'number', lintel: 'number' };
+const ZONE: Record<string, Shape> = { id: 'string', name: 'string', surface: 'number', polygon: 'polygon', view: 'view' };
+const FIXTURE: Record<string, Shape> = { id: 'string', type: 'string', room: 'string', rect: 'rect' };
+const LIGHT: Record<string, Shape> = { id: 'string', name: 'string', room: 'string', points: 'points', elevation: 'number', strength: 'number' };
+const ITEM: Record<string, Shape> = { id: 'string', name: 'string', type: 'string', room: 'string', center: 'point', size: 'size', turn: 'number' };
+const WALL_TYPES = ['facade', 'partition', 'pillar', 'shaft', 'party-wall'];
+const OPENING_TYPES = ['window', 'balcony-door', 'door', 'entrance', 'gate'];
+/** The lists the engine goes through without asking whether they are there */
+const LISTS = ['walls', 'rooms', 'terraces', 'bulkheads', 'fixtures', 'lights', 'neighbours', 'railings', 'dividers', 'roof', 'slab'] as const;
+
+const cm = (m: number) => `${Math.round(m * 100)} cm`;
+const at = ([x, z]: Point) => `[${x.toFixed(2)}, ${z.toFixed(2)}]`;
+const edges = (p: Point[]) => p.map((a, i) => [a, p[(i + 1) % p.length]] as const);
+const perimeter = (p: Point[]) => edges(p).reduce((t, [a, b]) => t + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+
+/** Shape of what is written: what is missing or is not what it should be */
+function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', what: string) => void) {
+  const look = (file: 'data' | 'layout', where: string, x: unknown, shape: Record<string, Shape>) => {
+    for (const [k, s] of Object.entries(shape)) if (!IS[s][0]((x as Record<string, unknown>)?.[k])) say(file, `${where}: “${k}” has to be ${IS[s][1]}`);
+  };
+  const nameOf = (list: string, x: { id?: string }, i: number) => (x?.id ? `${list} “${x.id}”` : `${list}[${i}]`);
+  const oneOf = (where: string, k: string, x: unknown, valid: string[]) => { if (!valid.includes(x as string)) say('data', `${where}: “${k}” is “${x}” and has to be one of ${valid.join(', ')}`); };
+  for (const k of LISTS) if (!Array.isArray(home[k])) say('data', `“${k}” has to be a list, even if it is empty`);
+  if (!IS.rect[0](home.map)) say('data', `“map” has to be ${IS.rect[1]}: the house with some margin`);
+  if (!IS.point[0](home.framing?.center) || !IS.polygon[0](home.framing?.outline)) say('data', '“framing” has to be { "center": [x, z], "outline": [[x, z], …] }');
+  const s = home.site;
+  if (!s || !IS.number[0](s.latitude) || !IS.number[0](s.longitude) || !IS.number[0](s.planUpAzimuth) || Math.abs(s.latitude) > 90 || Math.abs(s.longitude) > 180) say('data', '“site” needs “latitude”, “longitude” and “planUpAzimuth”, in degrees');
+  home.walls?.forEach((m, i) => {
+    const where = nameOf('walls', m, i);
+    look('data', where, m, WALL);
+    oneOf(where, 'type', m.type, WALL_TYPES);
+    m.openings?.forEach((h, j) => {
+      look('data', `${where}, ${nameOf('openings', h, j)}`, h, OPENING);
+      oneOf(`${where}, ${nameOf('openings', h, j)}`, 'type', h.type, OPENING_TYPES);
+    });
+  });
+  home.rooms?.forEach((z, i) => look('data', nameOf('rooms', z, i), z, { ...ZONE, ceiling: 'number' }));
+  home.terraces?.forEach((z, i) => look('data', nameOf('terraces', z, i), z, ZONE));
+  home.fixtures?.forEach((q, i) => {
+    look('data', nameOf('fixtures', q, i), q, FIXTURE);
+    oneOf(nameOf('fixtures', q, i), 'front', q.front, ['N', 'S', 'E', 'W']);
+  });
+  home.lights?.forEach((l, i) => look('data', nameOf('lights', l, i), l, LIGHT));
+  layout.furniture?.forEach((m, i) => look('layout', nameOf('furniture', m, i), m, ITEM));
+}
+
+/** Walls, openings and rooms fit together as in a real house */
+function checkPlan(v: Home, say: (what: string) => void) {
+  const zones: Zone[] = [...v.rooms, ...v.terraces];
+  const ids = [...v.walls, ...v.walls.flatMap((m) => m.openings ?? []), ...zones, ...v.fixtures, ...v.lights].map((x) => x.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
+
+  for (const m of v.walls) {
+    const [from, to] = axisOf(m) === 'x' ? [m.rect[0], m.rect[2]] : [m.rect[1], m.rect[3]];
+    let end = from;
+    for (const h of [...(m.openings ?? [])].sort((a, b) => a.from - b.from)) {
+      const where = `opening “${h.id}” of wall “${m.id}”`;
+      if (h.from < from || h.to > to) say(`${where} goes from ${h.from} to ${h.to}, outside the wall, which goes from ${from} to ${to}. “from” and “to” are coordinates of the plan, not distances along the wall`);
+      if (h.to <= h.from) say(`${where}: “to” has to be greater than “from”`);
+      if (h.from < end && end > from) say(`${where} overlaps the previous one`);
+      if (h.lintel <= h.sill || h.lintel > v.clearHeight) say(`${where}: “lintel” (${h.lintel}) has to be above “sill” (${h.sill}) and not above “clearHeight” (${v.clearHeight})`);
+      if (!h.name) say(`${where} has no “name”, and it is shown in the list of doors and windows`);
+      if (h.hinges && h.leaves && h.hinges.length !== h.leaves) say(`${where}: “hinges” needs one value per leaf (${h.leaves})`);
+      end = h.to;
+    }
+  }
+
+  for (const z of zones) {
+    const real = area(z.polygon);
+    // Tiles take up to 2.5 cm of each wall, and what a plan says rarely counts them. On terraces it may count the railing or not
+    const slack = v.rooms.includes(z as never) ? Math.max(real * 0.02, perimeter(z.polygon) * 0.025) : real * 0.08;
+    if (Math.abs(real - z.surface) > slack) say(`“${z.id}”: its polygon measures ${real.toFixed(2)} m² and “surface” says ${z.surface}. One of the two is wrong`);
+    if (!inside(z.view.pos, z.polygon)) say(`“${z.id}”: “view.pos” ${at(z.view.pos)} is outside the room`);
+  }
+
+  // Each room, closed by walls all around, except where it opens onto another one
+  const faces = verticalFaces(v);
+  for (const r of v.rooms) {
+    const long = faces.filter((c) => c.finish === r.id && c.y1 === v.clearHeight).reduce((t, c) => t + c.u1 - c.u0, 0);
+    let shared = 0;
+    for (const o of zones) if (o !== r) for (const [a, b] of edges(r.polygon)) for (const [c, d] of edges(o.polygon)) for (const k of [0, 1] as const) {
+      const j = (1 - k) as 0 | 1;
+      if (Math.abs(a[k] - b[k]) < 0.01 && Math.abs(c[k] - d[k]) < 0.01 && Math.abs(a[k] - c[k]) < 0.01) shared += Math.max(0, Math.min(Math.max(a[j], b[j]), Math.max(c[j], d[j])) - Math.max(Math.min(a[j], b[j]), Math.min(c[j], d[j])));
+    }
+    const open = perimeter(r.polygon) - shared - long;
+    if (Math.abs(open) > 0.05) say(open > 0 ? `“${r.id}” has ${cm(open)} of its outline with no wall. Its polygon has to follow the faces of the walls exactly, and corners need a wall too` : `“${r.id}” has ${cm(-open)} of wall more than its outline: two walls overlap or its polygon does not follow them`);
+  }
+
+  // A room that goes into a wall or into another room
+  const [X0, Z0, X1, Z1] = v.map;
+  const seen = new Set<string>();
+  for (let x = X0; x < X1; x += 0.05) for (let z = Z0; z < Z1; z += 0.05) {
+    const p: Point = [x + 0.0123, z + 0.0123];
+    const here = zones.filter((q) => inside(p, q.polygon));
+    if (here.length > 1 && !seen.has(here[0].id + here[1].id)) {
+      seen.add(here[0].id + here[1].id);
+      say(`“${here[0].id}” and “${here[1].id}” overlap around ${at(p)}`);
+    }
+    const wall = here.length && v.walls.find((m) => inRect(p, [m.rect[0] + 0.015, m.rect[1] + 0.015, m.rect[2] - 0.015, m.rect[3] - 0.015]));
+    if (wall && !seen.has(here[0].id + wall.id)) {
+      seen.add(here[0].id + wall.id);
+      say(`“${here[0].id}” goes into the wall “${wall.id}” around ${at(p)}`);
+    }
+  }
+
+  for (const q of v.fixtures) {
+    if (!CATALOG[q.type]) say(`fixture “${q.id}”: there is no type “${q.type}”. There are: ${Object.keys(CATALOG).join(', ')}`);
+    const zone = zones.find((z) => z.id === q.room);
+    if (!zone) say(`fixture “${q.id}”: there is no room “${q.room}”`);
+    else if (!inside([(q.rect[0] + q.rect[2]) / 2, (q.rect[1] + q.rect[3]) / 2], zone.polygon)) say(`fixture “${q.id}” is outside “${q.room}”`);
+  }
+  for (const l of v.lights) {
+    const zone = zones.find((z) => z.id === l.room);
+    if (!zone) say(`light “${l.id}”: there is no room “${l.room}”`);
+    else for (const p of l.points) if (!inside(p, zone.polygon) && !v.rooms.some((r) => r.lightsWith === l.room && inside(p, r.polygon))) say(`light “${l.id}”: the point ${at(p)} is outside “${l.room}”`);
+  }
+  if (!v.rooms.some((r) => r.id === v.entrance)) say(`“entrance” says “${v.entrance}”, which is not a room`);
+  if (!v.walls.some((m) => m.openings?.some((h) => h.type === 'entrance' || h.type === 'gate'))) say('there is no way in: some wall needs an opening of type “entrance” (or “gate” in a garage)');
+}
+
+function checkStyle(space: Space, say: (what: string) => void) {
+  const { style, data: v, layout } = space;
+  const zones = [...v.rooms, ...v.terraces];
+  if (!style.materials[style.facade]) say(`“facade” says “${style.facade}”, which is not in “materials”`);
+  for (const k of ['doors', 'windows', 'skirting'] as const) if (!style.joinery?.[k]) say(`“joinery” needs the colour of “${k}”`);
+  for (const z of zones) {
+    const r = style.rooms[z.id];
+    if (!r) say(`“rooms” needs “${z.id}”`);
+    else for (const [k, id] of Object.entries({ floor: r.floor, ...(v.rooms.includes(z as never) && { wall: r.wall, ceiling: r.ceiling }) })) if (!style.materials[id ?? '']) say(`“rooms”, “${z.id}”: “${k}” says “${id}”, which is not in “materials”`);
+  }
+  for (const id of Object.keys(style.rooms)) if (!zones.some((z) => z.id === id)) say(`“rooms” has “${id}”, which is not in the plan`);
+  for (const x of space.derived) {
+    const known = new Set(['painted', 'wood', 'all', ...zones.map((z) => z.id)]);
+    for (const k of ['walls', 'floors', 'worktops', 'fronts'] as const) for (const id of Object.keys(x[k] ?? {})) if (!known.has(id)) say(`style “${x.id}”, “${k}”: there is no room “${id}”`);
+    for (const id of Object.keys(x.furniture ?? {})) if (!layout.furniture.some((m) => m.id === id)) say(`style “${x.id}”: there is no item “${id}”`);
+    const { style: made } = apply(style, space.derived, layout, inWhite(x.id));
+    for (const [id, z] of Object.entries(made.rooms)) for (const m of [z.floor, z.wall, z.worktop, z.fronts]) if (m && !made.materials[m]) say(`style “${x.id}”, “${id}”: there is no material “${m}” in the library`);
+  }
+}
+
+/** The furniture fits, doors open and every room can be walked to */
+function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false) {
+  const zones = [...v0.rooms, ...v0.terraces];
+  const ids = d.furniture.map((m) => m.id);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
+  let known = true;
+  for (const m of d.furniture) {
+    if (!FURNITURE[m.type]) { known = false; say(`“${m.id}”: there is no type “${m.type}”. There are: ${Object.keys(FURNITURE).join(', ')}`); }
+    if (!zones.some((z) => z.id === m.room)) { known = false; say(`“${m.id}”: there is no room “${m.room}”`); }
+  }
+  if (!known) return;
+  const report = assess(v0, d);
+  for (const [id, why] of Object.entries(report.problems)) say(`“${id}”: ${why.join(', ')}`);
+  for (const r of report.trips) if (r.metres === null) say(`there is no way on foot for “${r.name}”. If the item or fixture it names exists, something is in the way`);
+
+  const v = withFixed(v0, d);
+  // A proposal may put something there: whoever walks in is set aside
+  if (own) for (const z of zones) for (const m of d.furniture) if (!flatShape(m) && heights(m)[0] < 1.7 && m.type !== 'pergola' && planRects(m).some((r) => inRect(z.view.pos, r))) say(`the view of “${z.id}” is inside “${m.id}”: move “view.pos”`);
+  // The floor a person fits on, in 5 cm squares, filled from where the walk starts
+  const obs = obstacles(v, d);
+  const step = 0.05;
+  const fits = ([x, z]: Point) => !obs.some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)) < RADIUS - 0.001);
+  const start = setAside((v.rooms.find((r) => r.id === v.entrance) ?? v.rooms[0]).view.pos, obs);
+  const corners = zones.flatMap((z) => z.polygon);
+  const [left, top, right, bottom] = [Math.min(...corners.map((p) => p[0])), Math.min(...corners.map((p) => p[1])), Math.max(...corners.map((p) => p[0])), Math.max(...corners.map((p) => p[1]))];
+  const seen = new Set<string>();
+  const arrives = new Set<string>();
+  const queue: [number, number][] = [[0, 0]];
+  while (queue.length) {
+    const [i, j] = queue.pop()!;
+    const p: Point = [start[0] + i * step, start[1] + j * step];
+    if (seen.has(`${i},${j}`) || p[0] < left || p[0] > right || p[1] < top || p[1] > bottom) continue;
+    seen.add(`${i},${j}`);
+    if (!fits(p)) continue;
+    const zone = zoneAt(p, v);
+    if (zone) arrives.add(zone.id);
+    queue.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+  }
+  for (const z of zones) if (!arrives.has(z.id)) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
+}
+
+/** Everything that is wrong in a house. Empty if it is ready to be opened. */
+export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { data: string; style: string; layout: string }>): Mistake[] {
+  const r: Mistake[] = [];
+  const attempt = (file: string, f: (say: (what: string) => void) => void) => {
+    try {
+      f((what) => r.push({ file, what }));
+    } catch (err) {
+      r.push({ file, what: `it could not be checked to the end: ${(err as Error).message}` });
+    }
+  };
+  for (const space of Object.values(data.spaces) as Space[]) {
+    const f = files[space.id];
+    const before = r.length;
+    checkShape(space.data, space.layout, (file, what) => r.push({ file: f[file], what }));
+    // With something badly written, the rest would only say the same in a more confusing way
+    if (r.length > before) continue;
+    attempt(f.data, (say) => checkPlan(space.data, say));
+    attempt(f.style, (say) => checkStyle(space, say));
+    attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true));
+    for (const p of space.proposals) attempt(`layouts, “${p.id}”`, (say) => {
+      for (const id of Object.keys(p.furniture ?? {})) if (!space.layout.furniture.some((m) => m.id === id)) say(`there is no item “${id}”`);
+      if (!p.reason) say('“reason” is missing: what is gained and what is lost, in one or two sentences');
+      checkLayout(space.data, unfold(space.layout, p), say);
+    });
+  }
+  return r;
+}

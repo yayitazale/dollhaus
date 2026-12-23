@@ -1,0 +1,14 @@
+# At home, on your own network: docker compose up -d, and open http://localhost:8080
+# From outside, through Tailscale: docs/tailscale.md
+name: dollhaus
+
+services:
+  dollhaus:
+    image: ghcr.io/yayitazale/dollhaus:latest
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8080}:8080"
+    volumes:
+      # Users, saved designs and your houses (data/houses/<name>)
+      - ./data:/data

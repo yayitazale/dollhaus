@@ -1,0 +1,149 @@
+// Reads a house and the library from their files, and puts them in the web. Used by the server, Vite and the tests.
+import { readdir, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+/** A house or library file that is missing or badly written. The message says which one and why. */
+export class BadData extends Error {}
+
+const wrong = (file, why) => {
+  throw new BadData(`${file}: ${why}`);
+};
+const SPACES = ['home', 'garage'];
+/** Path inside the folder of the house, without leaving it */
+const PATH = /^(?!.*\.\.)[\w-][\w./-]*\.json$/;
+/** What each file has to bring for the web to start */
+const BRINGS = {
+  data: ['rooms', 'terraces', 'walls', 'fixtures', 'entrance', 'clearHeight'],
+  style: ['id', 'name', 'materials', 'rooms'],
+  layout: ['id', 'name', 'furniture'],
+};
+const LIBRARY = {
+  finishes: ['walls', 'woods', 'stones'],
+  catalog: ['furniture', 'pictures'],
+  materials: null,
+  palettes: null,
+};
+
+async function readJson(file) {
+  let text;
+  try {
+    text = await readFile(file, 'utf8');
+  } catch (err) {
+    wrong(file, err.code === 'ENOENT' ? 'does not exist' : `cannot be read (${err.code})`);
+  }
+  try {
+    return JSON.parse(text);
+  } catch (err) {
+    wrong(file, `is not valid JSON. ${err.message}`);
+  }
+}
+/** `keys`: those it must have, or null if it is a list */
+function requireId(x, keys, file) {
+  if (!keys) return Array.isArray(x) ? x : wrong(file, 'has to be a list');
+  if (!x || typeof x !== 'object' || Array.isArray(x)) wrong(file, 'has to be an object');
+  const missing = keys.filter((k) => x[k] === undefined);
+  return missing.length ? wrong(file, `${missing.map((k) => `“${k}”`).join(', ')} missing`) : x;
+}
+/** Those that start from another, in name order */
+async function derivedFrom(folder) {
+  const names = await readdir(folder).catch((err) => (err.code === 'ENOENT' ? [] : wrong(folder, `cannot be read (${err.code})`)));
+  const all = await Promise.all(names.filter((n) => n.endsWith('.json')).sort().map(async (n) => requireId(await readJson(join(folder, n)), ['id', 'name'], join(folder, n))));
+  return all.filter((x) => x.base);
+}
+
+/** The files `house.json` names, with their path inside the folder */
+async function readCard(folder) {
+  const file = join(folder, 'house.json');
+  const card = requireId(await readJson(file), ['spaces'], file);
+  requireId(card.spaces, null, `${file}, “spaces”`);
+  for (const e of card.spaces) {
+    requireId(e, ['id', 'name', 'title', 'current', 'whole', ...Object.keys(BRINGS)], `${file}, “spaces”`);
+    if (!SPACES.includes(e.id)) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')}`);
+    for (const k of Object.keys(BRINGS)) if (!PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
+  }
+  const ids = card.spaces.map((e) => e.id);
+  if (!ids.includes('home')) wrong(file, 'the “home” space is missing');
+  if (new Set(ids).size < ids.length) wrong(file, 'a space is repeated');
+  return card;
+}
+
+/** A space as the web wants it. Derived styles and layouts go with the space they start from. */
+async function readSpace(folder, card, derived, proposals) {
+  const e = { ...card };
+  for (const [k, keys] of Object.entries(BRINGS)) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: proposals.filter((x) => x.base === e.layout.id) };
+}
+
+/**
+ * Everything the web needs from a house.
+ * `house`: folder with its `house.json`. `libraries`: folders with the shared files; for each one, the first found is used.
+ */
+export async function readData({ house, libraries }) {
+  const card = await readCard(house);
+  const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
+  const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals)])));
+
+  const first = async (name) => {
+    for (const b of libraries) {
+      const thereIs = await readdir(join(b, name, '..')).catch(() => []);
+      if (thereIs.includes(name.split('/').at(-1))) return join(b, name);
+    }
+    return null;
+  };
+  const library = Object.fromEntries(await Promise.all(Object.entries(LIBRARY).map(async ([k, keys]) => {
+    const file = (await first(`${k}.json`)) ?? join(libraries.at(-1), `${k}.json`);
+    return [k, requireId(await readJson(file), keys, file)];
+  })));
+
+  // Meshes are heavy: only those of the furniture in the house are sent
+  const furniture = Object.values(spaces).flatMap((e) => [e.layout, ...e.proposals].flatMap((d) => [...(d.base ? [] : d.furniture), ...(d.added ?? []), ...(d.retired ?? [])]));
+  const models = {};
+  for (const type of new Set([...furniture, ...library.catalog.furniture].map((m) => m.type))) {
+    const file = /^[\w-]+$/.test(type) && (await first(`models/${type}.json`));
+    if (file) models[type] = requireId(await readJson(file), ['data', 'unit', 'parts'], file);
+  }
+  return { spaces, ...library, models };
+}
+
+/**
+ * The houses in some folders, each in its own, which gives its id. If one is in several, the first is used, whole.
+ * The name is that of its house.json; if it cannot be read, the id, so that it is seen to exist and opening it says what is wrong.
+ */
+export async function listHouses(folders) {
+  const houses = new Map();
+  for (const c of folders)
+    for (const d of await readdir(c, { withFileTypes: true }).catch(() => []))
+      if ((d.isDirectory() || d.isSymbolicLink()) && /^[a-z0-9][a-z0-9-]{0,31}$/.test(d.name) && !houses.has(d.name)) houses.set(d.name, join(c, d.name));
+  const list = await Promise.all([...houses].map(async ([id, folder]) => {
+    const name = await readJson(join(folder, 'house.json')).then((x) => x?.name, () => null);
+    return { id, folder, name: typeof name === 'string' && name ? name : id };
+  }));
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** The languages of the web besides English, each in `<code>.json`. For each one, the first found is used. */
+export async function readLocales(folders) {
+  const locales = {};
+  for (const c of folders)
+    for (const n of (await readdir(c).catch(() => [])).filter((x) => /^[a-z]{2,3}(-[A-Z]{2})?\.json$/.test(x)).sort())
+      locales[n.slice(0, -5)] ??= requireId(await readJson(join(c, n)), ['name', 'texts'], join(c, n));
+  return locales;
+}
+
+/** Just enough to draw the small plan of a house, or null if it cannot be read */
+export async function planOf(folder) {
+  try {
+    const { spaces } = await readCard(folder);
+    const v = await readJson(join(folder, spaces.find((e) => e.id === 'home').data));
+    return { zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.map((m) => m.rect) };
+  } catch {
+    return null;
+  }
+}
+
+const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;
+/** The web with that data inside. Without "<", nothing in it can close the tag. */
+export function withData(html, data) {
+  if (!GAP.test(html)) throw new Error('The web has no place for the data of the house');
+  return html.replace(GAP, (_, opens, closes) => opens + JSON.stringify(data).replaceAll('<', '\\u003c') + closes);
+}

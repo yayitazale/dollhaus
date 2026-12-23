@@ -1,0 +1,246 @@
+import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
+import type { Layout, Opening, Furniture, Point, Rect, Home } from './types';
+
+/** A point light comes from */
+export interface Spotlight {
+  at: [number, number, number];
+  color: string;
+  strength: number;
+  /** 1 if it only shines downwards */
+  below: number;
+}
+/** What a switch turns on */
+export interface Light {
+  id: string;
+  name: string;
+  room: string;
+  spotlights: Spotlight[];
+}
+
+const WARM = '#ffd5a3';
+const NEUTRAL = '#ffe6c9';
+
+/** What light each type of lamp gives: points in proportion to its size, colour, strength and whether it only goes down */
+const LAMPS: Record<string, { points: [number, number][]; color: string; strength: number; below: number }> = {
+  'ceiling-light': { points: [[0, -0.6]], color: WARM, strength: 5, below: 0 },
+  'linear-lamp': { points: [[-0.3, -0.5], [0.3, -0.5]], color: WARM, strength: 1.6, below: 1 },
+  'ellipse-lamp': { points: [[0, 1.4]], color: '#ff9a3d', strength: 0.7, below: 0 },
+  'floor-lamp': { points: [[0, 0.6]], color: WARM, strength: 1.4, below: 0 },
+  'shade-lamp': { points: [[0, 0.88]], color: WARM, strength: 2.2, below: 0 },
+  'table-lamp': { points: [[0, 1.1]], color: WARM, strength: 0.9, below: 0 },
+  'reading-lamp': { points: [[0.3, 0.86]], color: WARM, strength: 1.1, below: 0 },
+  'ceiling-lamp': { points: [[0, 1]], color: WARM, strength: 1.8, below: 0 },
+  'wall-light': { points: [[0, 0]], color: WARM, strength: 0.6, below: 0 },
+  spotlights: { points: [[0, -0.2]], color: NEUTRAL, strength: 5, below: 1 },
+};
+export const isLamp = (m: Furniture) => m.type in LAMPS;
+
+/** All the lights: the fixed ones of the house and the lamps of a layout */
+export function lightsOf(v: Home, d: Layout): Light[] {
+  const fixedOnes = v.lights.map((l) => ({
+    id: l.id,
+    name: l.name,
+    room: l.room,
+    spotlights: l.points.map(([x, z]): Spotlight => ({ at: [x, l.elevation - 0.04, z], color: l.cool ? '#e6f3ff' : NEUTRAL, strength: l.strength, below: l.downward === false ? 0 : 1 })),
+  }));
+  const furniture = d.furniture.filter(isLamp).map((m) => {
+    const t = LAMPS[m.type];
+    const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
+    const spotlights = t.points.map(([u, h]): Spotlight => ({
+      at: [m.center[0] + u * m.size[0] * cos, (m.y ?? 0) + Math.max(-0.1, h * m.size[2]), m.center[1] - u * m.size[0] * sine],
+      color: t.color, strength: t.strength, below: t.below,
+    }));
+    return { id: m.id, name: m.name, room: m.room, spotlights };
+  });
+  return [...furniture, ...fixedOnes];
+}
+
+/** Blocks that stop the light in plan. Doors are open and balcony doors are made of glass. */
+function solids(v: Home): Rect[] {
+  const r: Rect[] = [];
+  for (const m of v.walls) {
+    for (const t of stretches(m, v.clearHeight)) if (t.y0 === 0 && t.y1 === v.clearHeight) r.push(t.rect);
+    for (const h of m.openings ?? []) if (h.type === 'entrance') r.push(openingRect(m, h));
+  }
+  return r;
+}
+
+/** Those that stop the light when closed. Stained glass and windows let it through, and none comes from the landing. */
+export const blocksLight = (h: Opening) => (h.type === 'door' || h.type === 'gate') && !h.stainedGlass;
+/** The house with those doors closed, as far as light goes */
+export const withDoorsClosed = (v: Home, closedOnes: ReadonlySet<string>): Home => ({
+  ...v,
+  walls: v.walls.map((m) => (m.openings?.some((h) => closedOnes.has(h.id) && blocksLight(h)) ? { ...m, openings: m.openings.filter((h) => !closedOnes.has(h.id) || !blocksLight(h)) } : m)),
+});
+
+/** Distance at which a ray enters a rectangle, or Infinity */
+function collision(x: number, z: number, dx: number, dz: number, [x0, z0, x1, z1]: Rect) {
+  const [ax, bx] = dx ? [(x0 - x) / dx, (x1 - x) / dx] : x > x0 && x < x1 ? [-Infinity, Infinity] : [Infinity, Infinity];
+  const [az, bz] = dz ? [(z0 - z) / dz, (z1 - z) / dz] : z > z0 && z < z1 ? [-Infinity, Infinity] : [Infinity, Infinity];
+  const a = Math.max(Math.min(ax, bx), Math.min(az, bz));
+  const b = Math.min(Math.max(ax, bx), Math.max(az, bz));
+  return b > Math.max(a, 0) ? Math.max(a, 0) : Infinity;
+}
+
+export const ANGLES = 1024;
+/** For each spotlight, the inverse of the distance to the first wall in each direction. With the inverse, a straight wall interpolates without steps. */
+export function silhouettes(v: Home, spotlights: Spotlight[]): Float32Array {
+  const walls = [...solids(v), ...v.walls.flatMap((m) => (m.openings ?? []).filter((h) => h.type === 'window').map((h) => openingRect(m, h)))];
+  const r = new Float32Array(ANGLES * spotlights.length);
+  spotlights.forEach(({ at: [x, , z] }, f) => {
+    // A spotlight can be against the wall or within its thickness: that wall does not block it
+    const m = walls.filter((q) => !inRect([x, z], q));
+    for (let i = 0; i < ANGLES; i++) {
+      const a = ((i + 0.5) / ANGLES) * 2 * Math.PI - Math.PI;
+      const [dx, dz] = [Math.cos(a), Math.sin(a)];
+      let l = 50;
+      for (const q of m) l = Math.min(l, collision(x, z, dx, dz, q));
+      r[f * ANGLES + i] = 1 / Math.max(l, 0.02);
+    }
+  });
+  return r;
+}
+
+/** Rooms with no wall between them share their light: `lightsWith` says with which one */
+export const zoneNumber = (v: Home) => (id: string) => {
+  const as = v.rooms.find((e) => e.id === id)?.lightsWith ?? id;
+  return 1 + v.rooms.findIndex((e) => e.id === as);
+};
+
+export const CELL = 0.1;
+export interface DayMap {
+  x0: number;
+  z0: number;
+  width: number;
+  height: number;
+  windows: (Span & { layer: Float32Array })[];
+  /** Room number of each cell, with rooms that share light together; 0 in walls and outside */
+  zones: Uint8Array;
+  /** 1 where it is open air */
+  air: Float32Array;
+}
+
+/** How much skylight reaches each point of the house through each window, counting the bounce in its room. */
+export function dayMap(v: Home): DayMap {
+  const [x0, z0, x1, z1] = v.map;
+  const [width, height] = [Math.round((x1 - x0) / CELL), Math.round((z1 - z0) / CELL)];
+  const n = width * height;
+  const walls = solids(v);
+  const pointAt = (i: number): Point => [x0 + ((i % width) + 0.5) * CELL, z0 + (Math.floor(i / width) + 0.5) * CELL];
+  const inWall = v.walls.map((m) => m.rect);
+  // A partition thinner than a cell could slip between two: it is treated as if it filled it
+  const fineOnes = inWall.flatMap(([a, b, c, d]): Rect[] => {
+    const [gx, gz] = [c - a, d - b].map((g) => Math.max(0, CELL + 1e-6 - g) / 2);
+    return Math.min(c - a, d - b) < CELL - 1e-6 ? [[a - gx, b - gz, c + gx, d + gz]] : [];
+  });
+  const steps = v.walls.flatMap((m) => (m.openings ?? []).filter((h) => h.type === 'door').map((h) => openingRect(m, h)));
+  if (v.underground) {
+    const zones = Uint8Array.from({ length: n }, (_, i) => 1 + v.rooms.findIndex((e) => inside(pointAt(i), e.polygon)));
+    return { x0, z0, width, height, windows: [], zones, air: new Float32Array(n) };
+  }
+  /** -2 open air, -1 wall, -3 doorway, or the index of the room */
+  const zone = Int16Array.from({ length: n }, (_, i) => {
+    const p = pointAt(i);
+    const e = v.rooms.findIndex((q) => inside(p, q.polygon));
+    if (steps.some((r) => inRect(p, r))) return -3;
+    if (fineOnes.some((r) => inRect(p, r))) return -1;
+    return e >= 0 ? e : inWall.some((r) => inRect(p, r)) || v.excluded?.some((r) => inRect(p, r)) ? -1 : -2;
+  });
+  const free = (i: number) => zone[i] >= 0 || zone[i] === -3;
+  const neighbours = (i: number) => [i % width ? i - 1 : i, (i + 1) % width ? i + 1 : i, i >= width ? i - width : i, i < n - width ? i + width : i];
+  // Free cells and their four neighbours; where there is a wall, the cell itself
+  const freeOnes = Int32Array.from({ length: n }, (_, i) => i).filter(free);
+  const sides = new Int32Array(freeOnes.length * 4);
+  freeOnes.forEach((i, k) => neighbours(i).forEach((j, q) => (sides[4 * k + q] = free(j) ? j : i)));
+  const soften = (a: Float32Array<ArrayBuffer>, timesOver: number) => {
+    for (; timesOver; timesOver--) {
+      const s = new Float32Array(n);
+      for (let k = 0, q = 0; k < freeOnes.length; k++, q += 4) s[freeOnes[k]] = (a[freeOnes[k]] * 2 + a[sides[q]] + a[sides[q + 1]] + a[sides[q + 2]] + a[sides[q + 3]]) / 6;
+      a = s;
+    }
+    return a;
+  };
+  const layerOf = (rect: Rect, h: Opening, alongX: boolean) => {
+    const direct = new Float32Array(n);
+    const M = 5;
+    const long = (h.to - h.from) / M;
+    const middle = alongX ? (rect[1] + rect[3]) / 2 : (rect[0] + rect[2]) / 2;
+    for (let i = 0; i < n; i++) {
+      if (!free(i)) continue;
+      const [x, z] = pointAt(i);
+      for (let k = 0; k < M; k++) {
+        const u = h.from + (k + 0.5) * long;
+        const [dx, dz] = alongX ? [u - x, middle - z] : [middle - x, u - z];
+        const l = Math.hypot(dx, dz);
+        if (walls.some((q) => collision(x, z, dx / l, dz / l, q) < l - 0.01)) continue;
+        direct[i] += ((h.lintel - h.sill) * long * Math.abs(alongX ? dz : dx)) / l / (l * l + 0.8);
+      }
+    }
+    // Bounce: each room spreads part of what it gets, and it slips through the doors
+    const plus = v.rooms.map(() => [0, 0]);
+    for (let i = 0; i < n; i++) if (zone[i] >= 0) (plus[zone[i]][0] += direct[i]), plus[zone[i]][1]++;
+    const bounce = soften(Float32Array.from({ length: n }, (_, i) => (zone[i] >= 0 ? plus[zone[i]][0] / plus[zone[i]][1] : 0)), 60);
+    const soft = soften(direct, 14);
+    let layer = Float32Array.from({ length: n }, (_, i) => (free(i) ? soft[i] * 0.45 + bounce[i] * 0.85 : 0));
+    // Walls take the value of the next cell so that filtering does not darken the corners
+    for (let k = 0; k < 2; k++) {
+      const s = layer.slice();
+      for (let i = 0; i < n; i++)
+        if (zone[i] === -1 && !layer[i]) {
+          const q = neighbours(i).map((j) => layer[j]).filter(Boolean);
+          if (q.length) s[i] = q.reduce((a, b) => a + b) / q.length;
+        }
+      layer = s;
+    }
+    return layer;
+  };
+  const windows = v.walls.flatMap((m) =>
+    (m.openings ?? []).filter((h) => h.type === 'window' || h.type === 'balcony-door').map((h) => ({ rect: openingRect(m, h), y0: h.sill, y1: h.lintel, layer: layerOf(openingRect(m, h), h, axisOf(m) === 'x') })));
+  const numbers = zoneNumber(v);
+  const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
+  return { x0, z0, width, height, windows, zones, air: Float32Array.from(zone, (z) => (z === -2 ? 1 : 0)) };
+}
+
+/** Opening of a window: its plan and the heights where it starts and ends */
+export interface Span {
+  rect: Rect;
+  y0: number;
+  y1: number;
+}
+/** What share of the width [a, b] of a window a blind covers, if it is one of its own */
+export function covers(rect: Rect, m: Furniture, stretch?: [number, number]): number {
+  const alongX = rect[2] - rect[0] > rect[3] - rect[1];
+  const [a, b] = stretch ?? (alongX ? [rect[0], rect[2]] : [rect[1], rect[3]]);
+  const [q] = planRects(m);
+  const farOff = alongX ? Math.max(rect[1] - q[3], q[1] - rect[3]) : Math.max(rect[0] - q[2], q[0] - rect[2]);
+  if (farOff > 0.3) return 0;
+  const [c, d] = alongX ? [q[0], q[2]] : [q[1], q[3]];
+  return Math.max(0, Math.min(b, d) - Math.max(a, c)) / (b - a);
+}
+
+/** Share of the light each window lets through according to its blinds */
+export function aperture({ rect, y0, y1 }: Span, blinds: { m: Furniture; value: number }[]): number {
+  let covered = 0;
+  for (const { m, value } of blinds) {
+    const part = covers(rect, m);
+    if (!part) continue;
+    // The fabric may not reach the bottom, and light still comes in there
+    const low = (m.y ?? 0) - value * ((m.y ?? 0) - (m.end as number));
+    const height = Math.min(1, Math.max(0, y1 - low) / (y1 - y0));
+    covered += part * height * (m.opaque ? 0.98 : 0.5);
+  }
+  return 1 - Math.min(1, covered);
+}
+
+/** Merges the windows into one map, from 0 (no light) to 1.5 */
+export function blendDay(map: DayMap, apertures: number[], destination = new Float32Array(map.air.length)): Float32Array<ArrayBuffer> {
+  destination.set(map.air);
+  map.windows.forEach(({ layer }, k) => {
+    for (let i = 0; i < layer.length; i++) destination[i] += layer[i] * apertures[k];
+  });
+  return destination;
+}
+export function dayAt(map: DayMap, values: Float32Array, [x, z]: Point): number {
+  const [i, j] = [Math.floor((x - map.x0) / CELL), Math.floor((z - map.z0) / CELL)];
+  return i < 0 || j < 0 || i >= map.width || j >= map.height ? 1 : values[j * map.width + i];
+}

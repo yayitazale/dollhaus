@@ -1,0 +1,14 @@
+{
+  "id": "garage",
+  "name": "Garage finishes",
+  "materials": {
+    "white-paint": { "type": "plain", "color": "#e4e2dc" },
+    "concrete-floor": { "name": "Garage concrete", "type": "concrete", "color": "#96938d" }
+  },
+  "joinery": { "doors": "#5b6b62", "windows": "#5b6b62", "skirting": "#5b6b62" },
+  "facade": "white-paint",
+  "rooms": {
+    "garage": { "floor": "concrete-floor", "wall": "white-paint", "ceiling": "white-paint", "skirting": false },
+    "driveway": { "floor": "concrete-floor" }
+  }
+}

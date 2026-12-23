@@ -1,0 +1,102 @@
+import { heights, driving, flatShape, problems, lids } from './fitting';
+import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
+import type { Furniture, Point, Home } from './types';
+import { zoneAt } from './walk';
+
+const cache = new WeakMap<Home, Face[]>();
+/** Whole wall stretches, from floor to ceiling, where something can be hung or placed */
+export function panePieces(v: Home): Face[] {
+  if (!cache.has(v)) cache.set(v, verticalFaces(v).filter((c) => c.y0 === 0 && c.y1 === v.clearHeight && v.rooms.some((e) => e.id === c.finish)));
+  return cache.get(v)!;
+}
+
+const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' | 'z', Record<number, number>>;
+/** What makes no sense in the middle of a room */
+const WALL_ONLY = new Set(['bookcase', 'dresser', 'floor-mirror']);
+/** What goes head-on into its parking space and never across it */
+const VEHICLE = new Set(['car', 'motorbike', 'smart-2', 'microlino', 'microverdi', 'scooter']);
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+
+/** The item with its back on a stretch, centred on `u` or as near as it fits. Null if the stretch is narrow. */
+export function onPane(m: Furniture, c: Face, u: number, y = m.y): Furniture | null {
+  const [w, d] = m.size;
+  if (c.u1 - c.u0 < w) return null;
+  const t = mm(Math.min(Math.max(u, c.u0 + w / 2), c.u1 - w / 2));
+  const s = mm(c.pos + c.normal * (d / 2 + 0.002));
+  return { ...m, center: c.axis === 'x' ? [t, s] : [s, t], turn: TURN[c.axis][c.normal], room: c.finish, ...(y !== undefined && { y: mm(y) }) };
+}
+
+/** Between which heights something fixed to a room's wall can go */
+export function heightMargin(m: Furniture, v: Home): [number, number] {
+  const ceiling = v.rooms.find((e) => e.id === m.room)?.ceiling ?? v.clearHeight;
+  return [0.1, Math.max(0.1, mm(ceiling - m.size[2] - 0.02))];
+}
+
+/** Which way `u` grows on a stretch, seen from the front */
+export const direction = (c: Face) => (c.axis === 'x' ? c.normal : -c.normal) as 1 | -1;
+
+/** From above, the wall place nearest to a point of the floor */
+export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home): Furniture | null {
+  let best: { d: number; q: Furniture } | null = null;
+  for (const c of panePieces(v)) {
+    const [u, s] = c.axis === 'x' ? [x, z] : [z, x];
+    // The other side of the wall is always further away than this one
+    const outside = (s - c.pos) * c.normal;
+    const d = Math.hypot(Math.max(c.u0 - u, 0, u - c.u1), outside < 0 ? outside * 2 : outside);
+    if (best && d >= best.d) continue;
+    const q = onPane(m, c, u);
+    if (q) best = { d, q };
+  }
+  return best && best.d < 0.8 ? best.q : null;
+}
+
+/** Height of a picture: its centre at eye level unless told otherwise, and always below the ceiling */
+export function pictureHeight(m: Furniture, v: Home, room: string, center = 1.5) {
+  const ceiling = v.rooms.find((e) => e.id === room)!.ceiling;
+  return Math.min(Math.max(center - m.size[2] / 2, 0.1), ceiling - m.size[2] - 0.05);
+}
+
+/** First free place in a room for something new, as near as possible to a point and without landing on whoever is looking */
+export function findSpot(m: Furniture, room: string, nearby: Point, all: Furniture[], v: Home, person?: Point): Furniture | null {
+  const farOff = (q: Furniture) => Math.hypot(q.center[0] - nearby[0], q.center[1] - nearby[1]);
+  const on = (q: Furniture) => !!person && planRects(q).some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - person[0], 0, person[0] - x1), Math.max(z0 - person[1], 0, person[1] - z1)) < 0.5);
+  const first = (spots: Furniture[]) => spots.sort((a, b) => farOff(a) - farOff(b)).find((q) => !on(q) && !problems(q, all, v).length) ?? null;
+  const picture = m.type === 'picture';
+  const hung = driving(m) === 'wall';
+  if (m.y && !hung) {
+    // What stands on furniture at home is left on another piece with room for it or, failing that, on the floor
+    const spots: Furniture[] = [];
+    for (const { height, outlines: lid } of lids(all, v).filter((t) => t.height < 1.35))
+      for (const c of lid) {
+        const [x0, z0, x1, z1] = envelope(c);
+        for (let x = x0; x <= x1; x += 0.05)
+          for (let z = z0; z <= z1; z += 0.05)
+            for (const turn of [0, 90, 180, 270]) {
+              const q = { ...m, room, center: [mm(x), mm(z)] as Point, turn, y: mm(height) };
+              if (zoneAt(q.center, v)?.id === room && outlines(q).every((p) => fitsIn(p, c))) spots.push(q);
+            }
+      }
+    const s = first(spots);
+    if (s) return s;
+    m = { ...m, y: 0 };
+  }
+  if (hung || m.againstWall) {
+    const spots: Furniture[] = [];
+    for (const c of panePieces(v).filter((q) => q.finish === room))
+      for (let u = c.u0; u <= c.u1; u += 0.1) {
+        const q = onPane(m, c, u, picture ? pictureHeight(m, v, room) : undefined);
+        if (q) spots.push(q);
+      }
+    // A picture is not put behind something that hides it
+    const covered = (q: Furniture) => picture && all.some((o) => o.type !== 'picture' && !flatShape(o) && heights(o)[1] > q.y! + 0.1 && heights(o)[0] < heights(q)[1] && Math.hypot(o.center[0] - q.center[0], o.center[1] - q.center[1]) < 0.5);
+    const s = first(spots.filter((q) => !covered(q)));
+    if (s || hung || WALL_ONLY.has(m.type)) return s;
+  }
+  const poly = [...v.rooms, ...v.terraces].find((z) => z.id === room)!.polygon;
+  const [xs, zs] = [poly.map((p) => p[0]), poly.map((p) => p[1])];
+  const spots: Furniture[] = [];
+  for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.1)
+    for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.1)
+      if (zoneAt([x, z], v)?.id === room) for (const turn of m.size[0] === m.size[1] || VEHICLE.has(m.type) ? [0] : [0, 90]) spots.push({ ...m, room, center: [mm(x), mm(z)], turn });
+  return first(spots);
+}

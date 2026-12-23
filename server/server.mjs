@@ -1,0 +1,232 @@
+// Gives each person their houses and keeps the variants, one per file, so that everyone who enters a house sees the same ones.
+import { createServer } from 'node:http';
+import { lchown, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { openAccess, Failure } from './access.mjs';
+import { withData, BadData, readData, readLocales, listHouses, planOf } from './house.mjs';
+
+const MAX_BYTES = 256 * 1024;
+const VARIANT_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+async function readVariants(data) {
+  const names = (await readdir(data).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => n.endsWith('.json')).sort();
+  const readOnes = await Promise.all(names.map(async (n) => {
+    try {
+      return JSON.parse(await readFile(join(data, n), 'utf8'));
+    } catch (err) {
+      // A damaged or just deleted variant must not hide the others
+      if (err.code !== 'ENOENT') console.error(`Cannot read ${n}:`, err.message);
+      return null;
+    }
+  }));
+  return readOnes.filter((v) => v !== null);
+}
+
+async function body(req) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
+  const chunks = [];
+  let total = 0;
+  for await (const t of req) {
+    total += t.length;
+    if (total > MAX_BYTES) throw new Failure(413, 'The variant is too big');
+    chunks.push(t);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new Failure(400, 'The JSON is not valid');
+  }
+}
+
+const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
+const COOKIE = 'dollhaus_session';
+const cardOf = (req) => /(?:^|;\s*)dollhaus_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
+
+/**
+ * `web`: folder with index.html. `houses` and `library` and `locales`: what the image brings.
+ * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`) are kept. The `houses` of each
+ * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
+ * have `library` and `locales` files, which replace those of the image one by one.
+ */
+export async function createApp({ web, data, houses, library, locales, ...options }) {
+  const html = await readFile(join(web, 'index.html'), 'utf8');
+  const account = await readFile(new URL('account.html', import.meta.url), 'utf8');
+  const i18n = await readFile(new URL('i18n.mjs', import.meta.url), 'utf8');
+  await mkdir(data, { recursive: true });
+  const access = await openAccess(data, options);
+
+  // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
+  const all = async () => {
+    const own = await listHouses([join(data, 'houses')]);
+    return own.length ? own : listHouses([houses]);
+  };
+  const openHouse = ({ folder }) => readData({ house: folder, libraries: [join(data, 'library'), library] });
+  /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
+  const languages = () => readLocales([join(data, 'locales'), locales]).catch((err) => {
+    console.error(err.message);
+    return {};
+  });
+  // A badly written file shows in the logs at start-up, without waiting for someone to enter
+  for (const c of await all()) await openHouse(c).catch((err) => console.error(`Cannot open “${c.id}”. ${err.message}`));
+
+  const sendAccountPage = async (res, code, x) => {
+    const nonce = randomBytes(16).toString('base64');
+    res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
+    res.end(withData(account, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
+  };
+  const goTo = (res, a) => res.writeHead(302, { location: a, 'cache-control': 'no-store' }).end();
+  const json = (res, code, d) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(d));
+  /** The cookie only travels over HTTPS if you logged in over HTTPS, as with Tailscale; the local network may not have it */
+  const withSession = (req, res, token) => {
+    const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? access.duration : 0}${secure}`);
+    res.writeHead(204).end();
+  };
+
+  async function attendVariants(req, res, house, rest, permission) {
+    const folder = join(data, 'variants', house);
+    if (rest === '') {
+      if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
+      return json(res, 200, await readVariants(folder));
+    }
+    const id = rest.slice(1);
+    if (!VARIANT_ID.test(id)) throw new Failure(400, 'The identifier is not valid');
+    if (req.method !== 'PUT' && req.method !== 'DELETE') throw new Failure(405, 'Method not allowed');
+    if (permission !== 'save') throw new Failure(403, 'In this house you can see the designs, but not change them');
+    const file = join(folder, `${id}.json`);
+    if (req.method === 'PUT') {
+      const v = await body(req);
+      if (v?.id !== id) throw new Failure(400, 'The identifier does not match');
+      await mkdir(folder, { recursive: true });
+      // Written separately and renamed: a power cut does not leave a variant half done
+      const temporary = join(folder, `${id}.${randomUUID()}.tmp`);
+      await writeFile(temporary, JSON.stringify(v));
+      await rename(temporary, file);
+    } else await rm(file, { force: true });
+    return res.writeHead(204).end();
+  }
+
+  /** What administrators do. What it returns goes to the web along with the updated list. */
+  const ADMIN = {
+    'PUT users :id': async (id, x) => void (await access.saveUser(id, x)),
+    'DELETE users :id': async (id) => void (await access.removeUser(id)),
+    'POST users :id link': (id) => access.passwordLink(id),
+    'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x)),
+    'DELETE groups :id': async (id) => void (await access.removeGroup(id)),
+    'POST invitations': (_, x, me) => access.invite(me.id, x),
+    'POST invitations :id': (id) => access.renewInvitation(id),
+    'DELETE invitations :id': async (id) => void (await access.removeInvitation(id)),
+    'POST changes': async (_, x) => void (await access.changeMany(x.changes)),
+  };
+
+  /** What is asked for without being in any house: log in, log out, the password and administration */
+  async function attendApi(req, res, path) {
+    if (req.method === 'POST' && path === '/api/set-up') return withSession(req, res, await access.setUp(await body(req)));
+    if (req.method === 'POST' && path === '/api/enter') return withSession(req, res, await access.enter(await body(req)));
+    // The secret part of the link goes after the hash sign: the browser does not send it when opening the page, and a chat preview does not use it up
+    if (req.method === 'POST' && path === '/api/link') {
+      const { houses: theirHouses, ...x } = await access.viewLink((await body(req))?.token);
+      return json(res, 200, { ...x, ...(theirHouses && { houses: (await all()).filter((c) => theirHouses.includes(c.id)).map((c) => c.name) }) });
+    }
+    if (req.method === 'POST' && path === '/api/link/use') return withSession(req, res, await access.redeemLink((await body(req)) ?? {}));
+    const me = await access.who(cardOf(req));
+    if (!me) throw new Failure(401, 'Your session has ended. Log in again.');
+    if (req.method === 'POST' && path === '/api/leave') {
+      await body(req);
+      await access.leave(cardOf(req));
+      return withSession(req, res, '');
+    }
+    if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
+    if (!path.startsWith('/api/admin/')) throw new Failure(404, 'It does not exist');
+    if (!me.admin) throw new Failure(403, 'Only for administrators');
+    const [what, id = '', more = ''] = path.slice('/api/admin/'.length).split('/');
+    const perform = ADMIN[[req.method, what, id && ':id', more].filter(Boolean).join(' ')];
+    if (!perform) throw new Failure(404, 'It does not exist');
+    const x = req.method === 'DELETE' ? null : ((await body(req)) ?? {});
+    return json(res, 200, { ...(await perform(id, x, me)), ...(await access.listAll()) });
+  }
+
+  async function attend(req, res) {
+    const { pathname: path, search } = new URL(req.url, 'http://localhost');
+    const read = req.method === 'GET' || req.method === 'HEAD';
+    if (path === '/health') return res.writeHead(200).end('ok');
+    if (path.startsWith('/api/')) return attendApi(req, res, path);
+
+    if (path === '/i18n.mjs' && read) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(i18n);
+    if (path === '/invitation' && read) return sendAccountPage(res, 200, { view: 'link' });
+
+    const [, house, inside] = /^\/houses\/([a-z0-9-]+)(\/.*)?$/.exec(path) ?? [];
+    const isPage = ['/', '/account', '/admin'].includes(path) || (house && (!inside || inside === '/'));
+    const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
+    if (!isPage && rest === undefined) throw new Failure(404, 'It does not exist');
+    if (isPage && !read) throw new Failure(405, 'Method not allowed');
+
+    const me = await access.who(cardOf(req));
+    if (!me) {
+      if (!isPage) throw new Failure(401, 'Your session has ended. Log in again.');
+      return (await access.notSetUp()) ? sendAccountPage(res, 200, { view: 'setUp' }) : sendAccountPage(res, 401, { view: 'enter' });
+    }
+    const myHouses = (await all()).filter((c) => me.permission(c.id));
+    const withAccount = async (x) => ({ ...x, me: { id: me.id, name: me.name, admin: me.admin }, houses: await Promise.all(myHouses.map(async ({ id, name, folder }) => ({ id, name, permission: me.permission(id), plan: await planOf(folder) }))) });
+    if (house) {
+      // The same if it does not exist as if it is not theirs: that way nobody learns which houses there are
+      const c = myHouses.find((x) => x.id === house);
+      if (!c && !isPage) throw new Failure(404, 'It does not exist');
+      if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
+      if (!isPage) return attendVariants(req, res, house, rest, me.permission(house));
+      if (!inside) return goTo(res, `/houses/${house}/${search}`);
+      try {
+        const houseData = await openHouse(c);
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house) } });
+        return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
+      } catch (err) {
+        if (!(err instanceof BadData)) throw err;
+        console.error(`Cannot open “${house}”. ${err.message}`);
+        return sendAccountPage(res, 500, await withAccount({ view: 'houses', notice: `“${c.name}” cannot be opened because a file is missing or badly written.`, broken: true, ...(me.admin && { detail: err.message }) }));
+      }
+    }
+    if (path === '/' && myHouses.length === 1) return goTo(res, `/houses/${myHouses[0].id}/${search}`);
+    if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
+    if (!me.admin) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));
+    return sendAccountPage(res, 200, await withAccount({ view: 'admin', ...(await access.listAll()) }));
+  }
+
+  return createServer((req, res) => {
+    attend(req, res).catch((err) => {
+      const ours = err instanceof Failure || err instanceof BadData;
+      if (!(err instanceof Failure)) console.error(err);
+      if (res.headersSent) return res.destroy();
+      res.writeHead(err instanceof Failure ? err.code : 500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', connection: 'close' });
+      res.end(JSON.stringify({ error: ours ? err.message : 'Server error' }));
+    });
+  });
+}
+
+/**
+ * The container starts as root so that Unraid can put Tailscale in it ("Use Tailscale") and so that the data folder
+ * works whoever owns it. Here the folder is given to the `node` user, and it carries on as that user before serving anyone.
+ */
+async function dropRoot(data) {
+  if (process.getuid?.() !== 0) return;
+  const ID_NODE = 1000;
+  await mkdir(data, { recursive: true });
+  // Only what is written here: the state of Tailscale, which is next to it, still belongs to root
+  const inside = async (c) => (await readdir(join(data, c), { recursive: true }).catch(() => [])).map((n) => join(data, c, n));
+  const written = (await readdir(data)).filter((n) => /\.(json|tmp)$/.test(n) || n === 'access' || n === 'variants').map((n) => join(data, n));
+  written.push(...(await inside('access')), ...(await inside('variants')));
+  for (const r of [data, ...written]) await lchown(r, ID_NODE, ID_NODE);
+  process.setgroups([ID_NODE]);
+  process.setgid(ID_NODE);
+  process.setuid(ID_NODE);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const portNo = Number(process.env.PORT ?? 8080);
+  const data = process.env.DATA ?? 'data';
+  if (process.env.DROP_ROOT) await dropRoot(data);
+  const server = await createApp({ web: process.env.WEB ?? 'dist', data, houses: process.env.HOUSES ?? 'houses', library: process.env.LIBRARY ?? 'library', locales: process.env.LOCALES ?? 'locales' });
+  server.listen(portNo, () => console.log(`Dollhaus on port ${portNo}`));
+  for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeIdleConnections(); });
+}

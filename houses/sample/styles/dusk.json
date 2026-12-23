@@ -1,0 +1,21 @@
+{
+  "id": "dusk",
+  "name": "Dusk",
+  "base": "current",
+  "walls": { "painted": "#c9bfb2", "bedroom": "#7f8b93", "study": "#8a9384" },
+  "floors": { "wood": "walnut" },
+  "worktops": { "all": "granite" },
+  "fronts": { "all": "walnut-veneer" },
+  "furniture": {
+    "sofa": { "color": "#4f5b66" },
+    "rug-living-room": { "color": "#a5876b" },
+    "coffee-table": { "color": "#5f4433" },
+    "dining-table": { "color": "#684733" },
+    "bed": { "color": "#5f4433", "cover": "#8f7d6e" },
+    "desk": { "color": "#684733" },
+    "chair-1": { "color": "#33475a" },
+    "chair-2": { "color": "#33475a" },
+    "chair-3": { "color": "#33475a" },
+    "chair-4": { "color": "#33475a" }
+  }
+}

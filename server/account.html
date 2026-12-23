@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Dollhaus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#c6ccc3, #24282a);
+  --panel: light-dark(#fffefa, #2b2f30);
+  --ink: light-dark(#262c27, #eef0ea);
+  --muted: light-dark(#5f6a62, #a9b2ab);
+  --line: light-dark(#e6e4db, #3f4546);
+  --pine: light-dark(#174d3c, #8fcfb4);
+  --on-pine: light-dark(#ffffff, #10241c);
+  --tint: light-dark(#dfece4, #334840);
+  --warn: light-dark(#a8321f, #ff9d86);
+  --floor: light-dark(#e9dfcd, #4a463e);
+  --open-air: light-dark(#d9e2dc, #39433f);
+  --wall: light-dark(#3a453f, #c9d0ca);
+  --shadow: 0 4px 23px rgb(40 32 22 / 0.12), 0 1px 4px rgb(39 30 20 / 0.08);
+}
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 Figtree, system-ui, sans-serif; overflow-x: clip; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; border-radius: 12px; }
+button:disabled { opacity: 0.45; cursor: default; }
+:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(25px, 4.4vw, 34px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 20px; font-weight: 650; }
+.icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.note { color: var(--muted); font-size: 14px; }
+.error { color: var(--warn); font-weight: 550; }
+.tile { background: var(--panel); border-radius: 18px; box-shadow: var(--shadow); }
+.button { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; border-radius: 13px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+.button:hover:enabled { background: var(--tint); }
+.button.primary { background: var(--pine); color: var(--on-pine); box-shadow: none; }
+.button.primary:hover:enabled { background: color-mix(in srgb, var(--pine) 86%, #000); }
+.button.remove { color: var(--warn); }
+.round { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
+.round:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+label.field { display: grid; gap: 5px; font-weight: 600; font-size: 15px; }
+label.field input { width: 100%; min-height: 46px; padding: 0 13px; font-weight: 400; font-size: 16px; background: transparent; border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent); border-radius: 12px; }
+form { display: grid; gap: 16px; }
+
+/* Plan of a house */
+.plan { display: block; width: 100%; height: 100%; }
+.plan polygon { fill: var(--floor); }
+.plan .open-air { fill: var(--open-air); }
+.plan rect { fill: var(--wall); }
+
+/* Log in, first user and houses */
+.narrowest { max-width: 440px; margin: 0 auto; padding: max(28px, 12vh) 16px 48px; display: grid; gap: 20px; }
+.narrowest .tile { padding: 22px; }
+.middle { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 28px; }
+.doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.doors a { display: grid; gap: 14px; padding: 18px; color: inherit; text-decoration: none; }
+.doors a:hover { background: var(--tint); }
+.doors .slot { height: 120px; }
+.doors strong { display: block; font-size: 18px; font-weight: 650; }
+
+.above { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.above > div { display: flex; align-items: center; gap: 6px; }
+/* Administration panel: menu on one side and, on the other, a table or a card */
+.panel { height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
+.menu { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px 12px; overflow-y: auto; }
+.menu .mark { padding: 4px 12px 16px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.menu h2 { padding: 18px 12px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.menu button { flex: none; width: 100%; min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; text-align: start; font-weight: 550; border-radius: 10px; }
+.menu button:hover { background: color-mix(in srgb, var(--panel) 45%, transparent); }
+.menu button[aria-current] { background: var(--panel); color: var(--pine); font-weight: 650; }
+.menu button small { margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.menu .me { margin-top: auto; padding-top: 16px; }
+.menu .me button { min-height: 52px; }
+.menu .me .face { width: 32px; height: 32px; font-size: 14px; }
+.menu .me .note { display: block; font-weight: 400; }
+.leaf { margin: 10px 10px 10px 0; background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; }
+.title-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px 28px 0; min-height: 64px; }
+.title-bar h1 { flex: 1; font-size: 26px; }
+.opens-menu { display: none; }
+.tools { position: sticky; left: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 28px 14px; min-height: 76px; }
+.tools .search { width: 300px; }
+.tools .search input, .tools .button { min-height: 40px; }
+.tools .search .icon { top: 10px; }
+.tools .button { padding: 0 14px; font-size: 15px; }
+.tools > strong { min-width: 150px; font-variant-numeric: tabular-nums; }
+.cards small { font-size: 13px; opacity: 0.75; margin-left: 4px; }
+
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th { position: sticky; top: 0; z-index: 2; padding: 0 12px; height: 40px; text-align: start; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--panel); box-shadow: inset 0 -1px var(--line); white-space: nowrap; }
+th button { min-height: 40px; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; border-radius: 6px; }
+th button:hover, th[aria-sort] button { color: var(--ink); }
+th .icon { width: 14px; height: 14px; opacity: 0; }
+th[aria-sort] .icon { opacity: 1; }
+th[aria-sort='descending'] .icon { rotate: 180deg; }
+td { overflow-wrap: anywhere; padding: 8px 12px; height: 56px; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { padding-left: 28px; }
+th:last-child, td:last-child { padding-right: 28px; }
+td.number, th.number { width: 100px; font-variant-numeric: tabular-nums; }
+.check-cell { width: 58px; }
+.check-cell + * { padding-left: 4px; }
+td input[type=checkbox], th input[type=checkbox] { display: block; width: 18px; height: 18px; margin: 0; accent-color: var(--pine); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+tbody tr.chosen { background: var(--tint); }
+.who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.who .slot { width: 46px; height: 36px; flex: none; }
+.who button { font-weight: 600; text-align: start; border-radius: 6px; }
+.who .note { display: block; }
+.only-mobile { display: none !important; }
+.veneer { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 14px; font-weight: 550; background: color-mix(in srgb, var(--ink) 7%, transparent); white-space: nowrap; }
+.veneer { margin: 2px 6px 2px 0; }
+.veneer.pine { background: var(--tint); color: var(--pine); }
+.veneer.warn { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); }
+.veil { display: none; position: fixed; inset: 0; z-index: 20; background: rgb(20 28 24 / 0.4); }
+.no-nothing { padding: 48px 28px; text-align: center; }
+
+.card { max-width: 1120px; padding: 20px 28px 40px; }
+.breadcrumbs { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 15px; color: var(--muted); }
+.breadcrumbs button { font-weight: 550; border-radius: 6px; }
+.breadcrumbs button:hover { color: var(--ink); text-decoration: underline; }
+.breadcrumbs > .icon { width: 14px; height: 14px; rotate: 180deg; }
+.head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 12px 0 22px; }
+.head .slot { width: 104px; height: 76px; flex: none; }
+.head .face { width: 56px; height: 56px; font-size: 22px; }
+.head .text { flex: 1; min-width: 170px; }
+.head h1 { font-size: 26px; overflow-wrap: anywhere; }
+.tabs { display: flex; gap: 24px; margin-bottom: 22px; border-bottom: 1px solid var(--line); }
+.tabs button { min-height: 44px; font-weight: 550; color: var(--muted); border-radius: 0; box-shadow: inset 0 0 transparent; }
+.tabs [aria-selected='true'] { color: var(--pine); font-weight: 650; box-shadow: inset 0 -2px var(--pine); }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px 48px; align-items: start; }
+.columns > div { display: grid; gap: 28px; }
+
+.strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; padding: 4px; border-radius: 13px; background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.strip button { min-height: 38px; padding: 0 4px; font-size: 15px; white-space: nowrap; font-weight: 550; border-radius: 10px; line-height: 1.1; }
+.strip [aria-pressed='true'], .strip [aria-selected='true'] { background: var(--panel); color: var(--pine); font-weight: 650; box-shadow: 0 1px 4px rgb(0 0 0 / 0.16); }
+.search { position: relative; display: block; }
+.search { background: var(--panel); border-radius: 12px; }
+.search .icon { position: absolute; left: 12px; top: 12px; color: var(--muted); }
+.search input { width: 100%; min-height: 44px; padding: 0 12px 0 40px; font-size: 16px; background: transparent; border: 1px solid color-mix(in srgb, var(--muted) 40%, transparent); border-radius: 12px; }
+.cards { display: flex; flex-wrap: wrap; gap: 6px; }
+.cards button { min-height: 32px; padding: 0 12px; font-size: 14px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.cards [aria-pressed='true'] { background: var(--tint); color: var(--pine); font-weight: 600; box-shadow: none; }
+.row { width: 100%; display: flex; align-items: center; gap: 12px; text-align: start; padding: 8px; min-height: 56px; border-radius: 12px; }
+button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.row > .text { flex: 1; }
+.row strong { display: block; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.row .text .note { display: block; }
+.row .slot { width: 46px; height: 38px; flex: none; }
+.row input[type=checkbox] { width: 21px; height: 21px; margin: 0 2px; flex: none; accent-color: var(--pine); }
+.face { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 650; font-size: 15px; color: #fff; background: var(--c); }
+.face.pending { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.face.group { border-radius: 12px; background: var(--tint); color: var(--pine); }
+.part > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.part h3 { font-size: 17px; font-weight: 650; }
+.part .row { padding-inline: 0; border-radius: 0; border-top: 1px solid var(--line); }
+.part .row .link { font-weight: 600; text-align: start; border-radius: 6px; }
+.part .row .link:hover { text-decoration: underline; }
+.part > .search { margin: 4px 0 10px; }
+.empty { padding: 16px 0; border-top: 1px solid var(--line); }
+.permission { min-width: 124px; min-height: 40px; flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 600; font-size: 15px; border-radius: 12px; }
+.permission .icon { width: 18px; height: 18px; }
+.permission .icon:last-child { margin-left: auto; width: 15px; height: 15px; }
+.permission.view { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.permission.save { background: var(--tint); color: var(--pine); }
+button.permission:hover { filter: brightness(0.95); }
+.names { padding: 0 0 14px 50px; display: flex; flex-wrap: wrap; gap: 6px; }
+.names button { min-height: 32px; padding: 0 12px; font-size: 14px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.names button:hover { background: var(--tint); }
+
+/* Choose a permission */
+#menu { position: fixed; z-index: 30; width: min(290px, calc(100vw - 24px)); padding: 8px; }
+#menu p { padding: 6px 10px 8px; }
+#menu button { width: 100%; display: flex; align-items: center; gap: 12px; padding: 9px 10px; text-align: start; }
+#menu button:hover:enabled, #menu button:focus-visible { background: var(--tint); }
+#menu strong { display: block; font-weight: 600; }
+#menu .yes { margin-left: auto; color: var(--pine); }
+#menu .outside { color: var(--warn); }
+
+/* Give access to several at once, and add */
+dialog { width: min(480px, calc(100vw - 24px)); max-height: min(720px, calc(100dvh - 24px)); padding: 0; border: 0; color: inherit; background: var(--panel); border-radius: 20px; box-shadow: var(--shadow); overflow: hidden; }
+dialog::backdrop { background: rgb(20 28 24 / 0.4); }
+dialog > div { max-height: inherit; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+dialog > div > header { display: flex; align-items: center; gap: 10px; padding: 14px 12px 10px 20px; }
+dialog > div > header h2 { flex: 1; }
+dialog .body { overflow-y: auto; padding: 0 20px 20px; }
+dialog .eligible { padding: 0 12px 8px; }
+dialog .before { padding: 0 8px 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; display: grid; gap: 8px; }
+dialog .prior { padding: 2px 8px 14px; }
+dialog footer { display: grid; gap: 12px; padding: 14px 20px 18px; border-top: 1px solid var(--line); }
+.switch-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; text-align: start; }
+.switch-row > .text { flex: 1; }
+.switch-row strong { display: block; font-weight: 600; }
+.switch-row i { width: 46px; height: 28px; flex: none; border-radius: 14px; background: color-mix(in srgb, var(--ink) 24%, transparent); position: relative; transition: background 0.15s; }
+.switch-row i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate 0.15s; }
+.switch-row[aria-checked='true'] i { background: var(--pine); }
+.switch-row[aria-checked='true'] i::after { translate: 18px 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.link-ready { display: flex; gap: 8px; margin: 14px 0; }
+.link-ready input { flex: 1; min-width: 0; min-height: 44px; padding: 0 13px; font-size: 15px; background: var(--tint); border: 0; border-radius: 12px; text-overflow: ellipsis; }
+.with-button { position: relative; display: block; }
+.with-button input { padding-right: 52px !important; }
+.with-button button { position: absolute; right: 2px; top: 2px; width: 42px; height: 42px; display: grid; place-items: center; color: var(--muted); }
+.with-button [aria-pressed='true'] { color: var(--pine); }
+label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
+
+label.language { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: var(--muted); font-size: 14px; }
+label.language select { min-height: 38px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+
+#done { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50% 0; max-width: calc(100vw - 24px); width: max-content; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--ink); color: var(--panel); border-radius: 15px; min-height: 52px; }
+#done button { min-height: 38px; padding: 0 14px; font-weight: 650; background: color-mix(in srgb, var(--panel) 18%, transparent); }
+#done.error { background: var(--warn); }
+
+@media (max-width: 1080px) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 820px) {
+  .panel { grid-template-columns: minmax(0, 1fr); }
+  .opens-menu { display: grid; margin-left: -10px; }
+  .menu { display: none; position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(290px, 84vw); background: var(--bg); box-shadow: var(--shadow); }
+  .with-menu .menu { display: flex; }
+  .with-menu .veil { display: block; }
+  .menu button { min-height: 46px; }
+  .leaf { margin: 0; border-radius: 0; box-shadow: none; }
+  .title-bar { padding: 12px 16px 0; }
+  .title-bar h1 { font-size: 24px; }
+  .tools { padding: 12px 16px; }
+  .tools .search { width: 100%; }
+  .extra-col { display: none; }
+  .only-mobile { display: block !important; }
+  th:first-child, td:first-child { padding-left: 16px; }
+  .check-cell { width: 44px; }
+  .card { padding: 12px 16px 32px; }
+  .head { gap: 12px; margin: 8px 0 18px; }
+  .head .slot { width: 76px; height: 60px; }
+  .head .face { width: 46px; height: 46px; font-size: 18px; }
+  .head h1 { font-size: 22px; }
+  .head .text { min-width: 120px; }
+  .head .primary { width: 100%; }
+  .permission { min-width: 112px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="body"></main>
+<script type="application/json" id="data"></script>
+<script type="module">
+import { NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
+const D = JSON.parse(document.getElementById('data').textContent);
+const LANGUAGE = 'dollhaus:language';
+const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
+const TEXTS = D.locales[LANG]?.texts ?? {};
+const t = translator(TEXTS);
+document.documentElement.lang = LANG;
+if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
+const body = document.getElementById('body');
+const goTo = (path) => location.assign(path);
+// The same appearance chosen in the house
+try {
+  const t = { light: 'light', dark: 'dark' }[localStorage.getItem('dollhaus:theme')];
+  if (t) document.documentElement.dataset.theme = t;
+} catch { /* Without storage, the one of the device */ }
+
+/** Creates an element. Texts always go in as text, never as HTML. */
+function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) if (k.includes('-') || k === 'role') e.setAttribute(k, v); else if (v !== undefined) e[k] = v;
+  e.append(...children.flat().filter((h) => h !== null && h !== undefined && h !== false));
+  return e;
+}
+function svg(tag, attributeList, ...children) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attributeList)) e.setAttribute(k, v);
+  e.append(...children);
+  return e;
+}
+const STROKES = {
+  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.200a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.600z',
+  pencil: 'M5 19l.9-3.900L15.8 5.200a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.700L8.9 18.100zM14 7l3 3',
+  keyIcon: 'M8 11.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.400zM10.7 12.6 19 4.300M15.5 7.800l2.7 2.7',
+  magnifier: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', below: 'M6 9l6 6 6-6',
+  group: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-3.4 2.5-5.5 6-5.5s6 2.1 6 5.5M16 5.3a3 3 0 0 1 0 5.5M17.5 13.8c2.2.6 3.5 2.4 3.5 5.2',
+  house: 'M4 11l8-6.5L20 11v8.500a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5zM10 20v-6h4v6', person: 'M12 4.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c0-3.6 3-6 7-6s7 2.4 7 6', menu: 'M4 7h16M4 12h16M4 17h16',
+  no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
+};
+const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
+/** Plan of a house, with what the server sends: zones, terraces and walls */
+function plan(c) {
+  const p = c.plan;
+  if (!p) return svg('svg', { class: 'plan', viewBox: '0 0 10 10', 'aria-hidden': 'true' }, svg('polygon', { points: '1,5 5,1.5 9,5 9,9 1,9' }));
+  const all = [...p.zones, ...p.air].flat();
+  const [xs, zs] = [0, 1].map((k) => all.map((q) => q[k]));
+  const [x, z] = [Math.min(...xs) - 0.3, Math.min(...zs) - 0.3];
+  const polygon = (kind) => (q) => svg('polygon', { points: q.join(' '), class: kind });
+  return svg('svg', { class: 'plan', viewBox: `${x} ${z} ${Math.max(...xs) + 0.3 - x} ${Math.max(...zs) + 0.3 - z}`, 'aria-hidden': 'true' },
+    ...p.air.map(polygon('open-air')), ...p.zones.map(polygon('')), ...p.walls.map(([a, b, c2, d]) => svg('rect', { x: a, y: b, width: c2 - a, height: d - b })));
+}
+
+async function request(method, path, x) {
+  const r = await fetch(path, { method: method, headers: { 'content-type': 'application/json' }, ...(x && { body: JSON.stringify(x) }) }).catch(() => null);
+  if (!r) throw new Error(t('Cannot reach the server. Check the connection.'));
+  const d = r.status === 204 ? null : await r.json().catch(() => null);
+  if (!r.ok) throw new Error((d?.error && translateAnswer(t, TEXTS, d.error)) ?? t('The server answered {0}', r.status));
+  return d;
+}
+/** Form that submits, says if something fails and does not allow submitting twice */
+function form(children, button, submit) {
+  const state = el('p', { className: 'error', role: 'status', hidden: true });
+  const b = el('button', { className: 'button primary', textContent: button });
+  const f = el('form', {}, ...children, state, el('div', { className: 'buttons' }, b));
+  const say = (t, wrong = true) => {
+    state.textContent = t;
+    state.className = wrong ? 'error' : 'note';
+    state.hidden = !t;
+  };
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    b.disabled = true;
+    say('');
+    try {
+      await submit(Object.fromEntries(new FormData(f)), say, f);
+    } catch (err) {
+      say(err.message);
+    }
+    b.disabled = false;
+  });
+  return f;
+}
+const field = (label, name, props = {}) => el('label', { className: 'field' }, label, el('input', { name, id: `c-${name}`, required: true, ...props }));
+const username = (props = {}) => field(t('Username'), 'id', { autocomplete: 'username', autocapitalize: 'none', spellcheck: false, pattern: '[a-z0-9][a-z0-9\\-]*', title: t('Lowercase letters without accents, numbers and hyphens'), maxLength: 32, ...props });
+const password = (label, name, props = {}) => field(label, name, { type: 'password', autocomplete: 'current-password', maxLength: 200, ...props });
+/** It can be seen while typing, so there is no need to ask for it twice */
+function newPassword(label, name) {
+  const c = password(label, name, { autocomplete: 'new-password', minLength: 8 });
+  const i = c.querySelector('input');
+  const view = el('button', { type: 'button', 'aria-label': t('Show the password'), 'aria-pressed': 'false', onclick: () => {
+    i.type = i.type === 'password' ? 'text' : 'password';
+    view.setAttribute('aria-pressed', String(i.type === 'text'));
+  } }, icon('eye'));
+  const box = el('span', { className: 'with-button' });
+  i.replaceWith(box);
+  box.append(i, view);
+  return c;
+}
+
+// ---------- Who can enter each house ----------
+const LEVELS = ['', 'view', 'save'];
+const PERMISSION = {
+  view: { short: t('View'), long: t('View only'), what: t('Walks around and tries out changes, without saving them'), icon: 'eye' },
+  save: { short: t('Save'), long: t('View and save'), what: t('Also saves, changes and deletes designs'), icon: 'pencil' },
+};
+const level = (p) => LEVELS.indexOf(p ?? '');
+const COLORS = ['#a35f44', '#4c6f88', '#8d6a1f', '#617a52', '#84516f', '#34506b', '#9a4b52'];
+/** Those with an unused invitation are listed with the people: they can already be given houses and groups */
+const typeOf = (x) => (x.end ? 'invitations' : 'users');
+const face = (u) => {
+  const e = el('span', { className: `face ${u.end ? 'pending' : ''}`, textContent: u.name.trim()[0]?.toUpperCase() ?? '?', 'aria-hidden': 'true' });
+  e.style.setProperty('--c', COLORS[[...u.id].reduce((t, c) => t + c.charCodeAt(0), 0) % COLORS.length]);
+  return e;
+};
+const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' ? el('span', { className: 'face group' }, icon('group')) : el('span', { className: 'slot' }, plan(x)));
+const plainText = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const slug = (t) => plainText(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '');
+/** Every word searched for has to be somewhere */
+const matchesQuery = (q, ...texts) => {
+  const t = plainText(texts.join(' '));
+  return plainText(q).split(/\s+/).every((p) => t.includes(p));
+};
+const byName = (a, b) => a.name.localeCompare(b.name, LANG, { numeric: true });
+const countOf = (n, one, several) => `${n} ${t(n === 1 ? one : several)}`;
+
+const all = () => [...D.users, ...D.invitations].sort(byName);
+const members = (g) => all().filter((u) => u.groups?.includes(g.id));
+/** What their groups give them in a house: the highest permission and the group it comes from */
+function byGroup(u, house) {
+  let r = { permission: '', group: null };
+  for (const g of D.groups) if (u.groups?.includes(g.id) && level(g.houses?.[house]) > level(r.permission)) r = { permission: g.houses[house], group: g };
+  return r;
+}
+/** What they can do in a house and whether it comes from a group */
+function effective(type, x, house) {
+  const itsOwn = x.houses?.[house] ?? '';
+  if (type === 'groups') return { permission: itsOwn };
+  if (x.admin) return { permission: 'save', admin: true };
+  const from = byGroup(x, house);
+  return level(from.permission) >= level(itsOwn) && from.permission ? from : { permission: itsOwn };
+}
+const housesOf = (type, x) => D.houses.filter((c) => effective(type, x, c.id).permission);
+const whoEnters = (c) => D.users.filter((u) => effective('users', u, c.id).permission);
+
+/** Where you are: section, open card and tab; and in the list, the search, the filter, the order (column and whether reversed) and the marked rows */
+const E = { type: 'houses', id: null, tab: 0, query: {}, filterBy: null, order: null, markedOnes: new Set(), inside: {} };
+let closeMenu = () => {};
+let toastTimer;
+function say(text, undo, error) {
+  document.getElementById('done')?.remove();
+  clearTimeout(toastTimer);
+  const e = el('div', { id: 'done', role: 'status', className: error ? 'error' : '' }, el('span', { textContent: text }), undo ? el('button', { textContent: t('Undo'), onclick: () => { e.remove(); undo(); } }) : el('span'));
+  document.body.append(e);
+  toastTimer = setTimeout(() => e.remove(), 8000);
+}
+const pathOf = (type, id) => `/api/admin/${type}/${id}`;
+/** Asks for a change, says so and repaints. Returns whether it went well. */
+async function perform(method, path, x, text, undo) {
+  try {
+    Object.assign(D, await request(method, path, x));
+    if (text) say(text, undo);
+    return true;
+  } catch (err) {
+    say(err.message, null, true);
+    return false;
+  } finally {
+    paint();
+  }
+}
+/**
+ * Permissions and groups, one or many at once: all are saved or none, and they are undone together.
+ * Each change is { type, id, house, permission } or { type, id, group, here }.
+ */
+function change(changes, text) {
+  const reversed = changes.map((c) => (c.house ? { ...c, permission: D[c.type].find((x) => x.id === c.id).houses?.[c.house] ?? '' } : { ...c, here: !!D[c.type].find((x) => x.id === c.id).groups?.includes(c.group) }));
+  return perform('POST', '/api/admin/changes', { changes }, text, () => perform('POST', '/api/admin/changes', { changes: reversed }, t('Undone.')));
+}
+const changeOf = (type, x, c, p) => ({ type, id: x.id, house: c.id, permission: type !== 'groups' && p === byGroup(x, c.id).permission ? '' : p });
+
+/** Someone's permission in a house, which is changed or removed by tapping it */
+function pill(type, x, c) {
+  const { permission, admin } = effective(type, x, c.id);
+  if (admin) return el('span', { className: 'note', textContent: t('Administrator') });
+  const b = el('button', { className: `permission ${permission}`, 'aria-label': t('{0} in {1}: {2}. Change', x.name, c.name, PERMISSION[permission].long), onclick: () => choose(b, type, x, c) }, icon(PERMISSION[permission].icon), PERMISSION[permission].short, icon('below'));
+  return b;
+}
+function choose(button, type, x, c) {
+  closeMenu();
+  const from = type === 'groups' ? { permission: '' } : byGroup(x, c.id);
+  const { permission } = effective(type, x, c.id);
+  const option = (name, what, stroke, yes, off, f, kind = '') => el('button', { className: kind, 'aria-pressed': String(yes), disabled: off, onclick: () => { closeMenu(); if (!yes) f(); } }, icon(stroke), el('span', {}, el('strong', { textContent: name }), what && el('span', { className: 'note', textContent: what })), yes && el('span', { className: 'yes' }, icon('ok')));
+  const m = el('div', { id: 'menu', className: 'tile', role: 'dialog', 'aria-label': `${x.name} at ${c.name}` },
+    el('p', { className: 'note', textContent: `${x.name} at ${c.name}` }),
+    Object.entries(PERMISSION).map(([p, { long, what, icon: drawing }]) => option(long, what, drawing, p === permission, level(p) < level(from.permission), () => change([changeOf(type, x, c, p)], t('{0}: {1} in {2}.', x.name, long.toLowerCase(), c.name)))),
+    from.permission ? el('p', { className: 'note', textContent: t('The group {0} gives them “{1}”. To take it away, remove them from the group.', from.group.name, PERMISSION[from.permission].long.toLowerCase()) }) : option(t('Remove access'), null, 'no', false, false, () => change([changeOf(type, x, c, '')], t('{0} can no longer enter {1}.', x.name, c.name)), 'outside'));
+  document.body.append(m);
+  const r = button.getBoundingClientRect();
+  m.style.left = `${Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, r.right - m.offsetWidth))}px`;
+  m.style.top = `${r.bottom + 6 + m.offsetHeight > innerHeight ? Math.max(12, r.top - m.offsetHeight - 6) : r.bottom + 6}px`;
+  const outside = (e) => !m.contains(e.target) && closeMenu();
+  const key = (e) => {
+    if (e.key === 'Escape') { closeMenu(); button.focus(); }
+    const b = [...m.querySelectorAll('button:enabled')];
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (step) { e.preventDefault(); b[(b.indexOf(document.activeElement) + step + b.length) % b.length].focus(); }
+  };
+  addEventListener('pointerdown', outside, true);
+  addEventListener('keydown', key);
+  addEventListener('scroll', closeMenu, true);
+  closeMenu = () => {
+    m.remove();
+    removeEventListener('pointerdown', outside, true);
+    removeEventListener('keydown', key);
+    removeEventListener('scroll', closeMenu, true);
+    closeMenu = () => {};
+  };
+  m.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
+}
+
+function openDialog(title, ...children) {
+  const d = el('dialog', { 'aria-label': title }, el('div', {}, el('header', {}, el('h2', { textContent: title }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: () => d.close() }, icon('close'))), ...children));
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (e) => e.target === d && d.close());
+  document.body.append(d);
+  d.showModal();
+  return d;
+}
+const searchBox = (what, value, f, props = {}) => {
+  const i = el('input', { type: 'search', placeholder: what, 'aria-label': what, value: value, autocomplete: 'off', ...props });
+  i.addEventListener('input', () => f(i.value));
+  return el('label', { className: 'search' }, icon('magnifier'), i);
+};
+const strip = (options, placed, f, name) => {
+  const t = el('div', { className: 'strip', role: 'group', 'aria-label': name }, options.map(([id, textContent]) => el('button', { type: 'button', textContent, 'aria-pressed': String(id === placed), onclick: () => {
+    for (const b of t.children) b.setAttribute('aria-pressed', 'false');
+    [...t.children][options.findIndex(([q]) => q === id)].setAttribute('aria-pressed', 'true');
+    f(id);
+  } })));
+  return t;
+};
+/**
+ * Choose several from a list with a search box. `options`: { type, x, sub }. With `withPermission`, what they can do is chosen too.
+ * `f` receives the chosen ones and the permission. `before` goes on top; with `optional` it can go on with nothing chosen.
+ */
+function pickMany(title, options, withPermission, button, f, { before, placedSet = [], optional, footerContent, what = t('Search'), hint } = {}) {
+  const yes = new Set(options.filter((o) => placedSet.includes(o.x)));
+  let q = '';
+  let permission = 'view';
+  const list = el('div');
+  const several = el('button', { type: 'button' });
+  const ok = el('button', { className: 'button primary' });
+  const matching = () => options.filter((o) => matchesQuery(q, o.x.name, o.x.id, o.sub ?? ''));
+  const tally = () => {
+    const s = matching();
+    const present = s.length > 0 && s.every((o) => yes.has(o));
+    several.textContent = present ? t('Clear the selection') : q ? t('Select what was found ({0})', s.length) : t('Select all ({0})', s.length);
+    several.hidden = !s.length;
+    several.onclick = () => { for (const o of s) if (present) yes.delete(o); else yes.add(o); set(); };
+    ok.disabled = !yes.size && !optional;
+    ok.textContent = button(yes.size);
+  };
+  const set = () => {
+    list.replaceChildren(...matching().map((o) => el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: yes.has(o), onchange: (e) => { if (e.target.checked) yes.add(o); else yes.delete(o); tally(); } }), badge(o.type, o.x), el('span', { className: 'text' }, el('strong', { textContent: o.x.name }), o.sub && el('span', { className: 'note', textContent: o.sub })))));
+    if (!list.children.length) list.append(el('p', { className: 'note', style: 'padding: 16px 8px', textContent: options.length ? t('There is nobody and nothing with that name.') : t('They are all in already.') }));
+    tally();
+  };
+  const d = openDialog(title, el('div', { className: 'body eligible' }, before && el('div', { className: 'prior' }, before), el('div', { className: 'before' }, searchBox(what, '', (v) => { q = v; set(); }), el('div', { className: 'cards' }, several)), list),
+    el('footer', {}, hint && el('p', { className: 'note', textContent: hint }), withPermission && strip(Object.entries(PERMISSION).map(([k, p]) => [k, p.long]), permission, (p) => (permission = p), t('What they can do')), ok, footerContent?.(() => d.close())));
+  ok.onclick = async () => {
+    ok.disabled = true;
+    if (await f([...yes], permission)) d.close();
+    else ok.disabled = false;
+  };
+  set();
+}
+
+const deadline = (i) => (i.end < Date.now() ? t('Invitation expired') : t('Invitation sent · expires in {0}', countOf(Math.ceil((i.end - Date.now()) / 86_400_000), t('day'), t('days'))));
+const SUB = {
+  houses: (c) => countOf(whoEnters(c).length, 'person', 'people'),
+  users: (u) => (u.admin ? t('Administrator') : housesOf('users', u).length ? countOf(housesOf('users', u).length, 'house', 'houses') : t('No houses')) + (u.id === D.me.id ? t(' · You') : ''),
+  invitations: deadline,
+  groups: (g) => `${countOf(members(g).length, 'person', 'people')} · ${countOf(housesOf('groups', g).length, 'house', 'houses')}`,
+};
+const veneer = (textContent, kind = '') => el('span', { className: `veneer ${kind}`, textContent });
+const chips = (l) => l.sort(byName).map((g) => veneer(g.name));
+const groupsOf = (u) => D.groups.filter((g) => u.groups?.includes(g.id));
+
+/**
+ * The sections of the panel. A new one is added here: this gives it its place in the menu, its table, its search box and its cards.
+ * `list`: what there is. `columns`: { title, cell, order, kind }; the first one is the name and is already there. `filters`: { name, passes }.
+ * `action`: the button at the top. `batch`: what is done with several marked rows. `card`: tabs of each thing, by its type.
+ * `body`: instead of the table, another way of showing what there is.
+ */
+const SECTIONS = {
+  houses: {
+    name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses,
+    columns: [
+      { title: t('People'), cell: (c) => whoEnters(c).length, order: (c) => whoEnters(c).length, kind: 'number' },
+      { title: t('Groups'), cell: (c) => chips(D.groups.filter((g) => g.houses?.[c.id])) },
+    ],
+    batch: [[t('Give access'), (l) => giveAccess(l)]],
+    card: { houses: [[t('Access'), houseCard]] },
+  },
+  users: {
+    name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf,
+    columns: [
+      { title: t('Username'), cell: (u) => el('span', { className: 'note', textContent: u.end ? '' : u.id }), order: (u) => (u.end ? '' : u.id) },
+      { title: t('Houses'), cell: (u) => (u.admin ? t('All') : housesOf(typeOf(u), u).length), order: (u) => (u.admin ? Infinity : housesOf(typeOf(u), u).length), kind: 'number' },
+      { title: t('Groups'), cell: (u) => chips(groupsOf(u)), order: (u) => groupsOf(u).map((g) => g.name).join() },
+      { title: t('Status'), cell: (u) => (u.end ? veneer(u.end < Date.now() ? t('Invitation expired') : t('Invited'), u.end < Date.now() ? 'warn' : '') : u.admin ? veneer(t('Administrator'), 'pine') : null), order: (u) => (u.end ? 2 : u.admin ? 1 : 3) },
+    ],
+    filters: [{ name: t('Invited'), passes: (u) => u.end }, { name: t('No houses'), passes: (u) => !housesOf(typeOf(u), u).length }, { name: t('Administrators'), passes: (u) => u.admin }],
+    action: [t('Invite'), () => invite()],
+    batch: [[t('Give houses'), (l) => giveHouses(l)], [t('Add to groups'), (l) => giveGroups(l)]],
+    card: { users: [[t('Access'), personCard]], invitations: [[t('Access'), personCard]] },
+  },
+  groups: {
+    name: t('Groups'), one: t('Group'), icon: 'group', group: t('Access'), list: () => D.groups,
+    columns: [
+      { title: t('People'), cell: (g) => members(g).length, order: (g) => members(g).length, kind: 'number' },
+      { title: t('Houses'), cell: (g) => housesOf('groups', g).length, order: (g) => housesOf('groups', g).length, kind: 'number' },
+    ],
+    empty: t('A group gives the same houses to several people at once.'),
+    action: [t('Add group'), () => newGroup()],
+    batch: [[t('Give houses'), (l) => giveHouses(l)]],
+    card: { groups: [[t('Access'), groupCard]] },
+  },
+};
+/** An invitation shares its list with the people: the + keeps it from being taken for a user */
+const keyOf = (x) => (x.end ? `+${x.id}` : x.id);
+const section = () => SECTIONS[E.type];
+const typeAt = (x) => section().type?.(x) ?? E.type;
+
+/** Where you are goes in the address: the back button and reloading work */
+function readRoute() {
+  const [type, id, tab] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const ok = Object.hasOwn(SECTIONS, type);
+  Object.assign(E, { type: ok ? type : 'houses', id: (ok && id) || null, tab: Number(tab) || 0, inside: {} });
+}
+function navigate(type, id = null, tab = 0) {
+  if (type !== E.type) Object.assign(E, { filterBy: null, order: null, markedOnes: new Set() });
+  Object.assign(E, { type, id, tab, inside: {} });
+  history.pushState(null, '', `#${[type, id, tab || null].filter((x) => x !== null).join('/')}`);
+  document.querySelector('.panel')?.classList.remove('with-menu');
+  paint();
+}
+const open = (type, id) => navigate(type === 'invitations' ? 'users' : type, type === 'invitations' ? `+${id}` : id);
+
+function menu() {
+  const parts = Object.groupBy(Object.entries(SECTIONS), ([, s]) => s.group ?? '');
+  return el('nav', { className: 'menu', 'aria-label': t('Sections') }, el('div', { className: 'mark', textContent: NAME }),
+    Object.entries(parts).map(([title, l]) => [title && el('h2', { textContent: title }), ...l.map(([k, s]) => {
+      const b = el('button', { onclick: () => navigate(k) }, icon(s.icon), s.name, el('small', { textContent: s.howMany?.() ?? s.list().length }));
+      if (k === E.type) b.setAttribute('aria-current', 'page');
+      return b;
+    })]).flat(),
+    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('My houses and my account') })))));
+}
+const menuButton = () => el('button', { className: 'round opens-menu', 'aria-label': t('Menu'), onclick: () => document.querySelector('.panel').classList.toggle('with-menu') }, icon('menu'));
+
+/** What there is in a section, with its search box and its filters */
+function listing() {
+  const s = section();
+  const spot = el('div');
+  const bar = el('div', { className: 'tools' });
+  const matching = () => {
+    const order = s.columns?.[E.order?.[0]]?.order;
+    const l = s.list().filter((x) => matchesQuery(E.query[E.type] ?? '', x.name, x.end ? '' : x.id, s.text?.(x) ?? '') && (!E.filterBy || s.filters.find((f) => f.name === E.filterBy).passes(x))).sort(byName);
+    if (order) l.sort((a, b) => { const [p, q] = [order(a), order(b)]; return typeof p === 'number' ? (p === q ? 0 : p - q) : p.localeCompare(q, LANG); });
+    return E.order?.[1] ? l.reverse() : l;
+  };
+  const putBar = () => {
+    const l = s.list().filter((x) => E.markedOnes.has(keyOf(x)));
+    bar.replaceChildren(...(l.length ? [el('strong', { textContent: t('{0} selected', l.length) }), ...s.batch.map(([name, f]) => el('button', { className: 'button', textContent: name, onclick: () => f(l) })), el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => { E.markedOnes.clear(); set(); } })]
+      : [searchBox(t('Search in: {0}', s.name.toLowerCase()), E.query[E.type] ?? '', (v) => { E.query[E.type] = v; putRows(); }, { id: 'search' }),
+        s.filters && el('div', { className: 'cards' }, s.filters.map((f) => el('button', { 'aria-pressed': String(f.name === E.filterBy), onclick: () => { E.filterBy = E.filterBy === f.name ? null : f.name; set(); } }, f.name, el('small', { textContent: s.list().filter(f.passes).length }))))].filter(Boolean)));
+  };
+  const putRows = () => {
+    const l = matching();
+    spot.replaceChildren(l.length ? (s.body ?? table)(l, s, set) : el('p', { className: 'note no-nothing', textContent: E.query[E.type] || E.filterBy ? t('Nothing matches that search.') : s.empty ?? t('There is nothing yet.') }));
+  };
+  const set = () => { putBar(); putRows(); };
+  set();
+  return [el('header', { className: 'title-bar' }, menuButton(), el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', onclick: s.action[1] }, icon('plus'), s.action[0])), bar, spot];
+}
+function table(rows, s, set) {
+  const columns = [{ title: s.one, order: true }, ...s.columns];
+  const markAs = (l, yes) => { for (const x of l) if (yes) E.markedOnes.add(keyOf(x)); else E.markedOnes.delete(keyOf(x)); set(); };
+  const checkboxFor = (name, l) => {
+    const n = l.filter((x) => E.markedOnes.has(keyOf(x))).length;
+    return el('input', { type: 'checkbox', 'aria-label': name, checked: n === l.length, indeterminate: n > 0 && n < l.length, onclick: (e) => e.stopPropagation(), onchange: (e) => markAs(l, e.target.checked) });
+  };
+  return el('table', {}, el('thead', {}, el('tr', {}, s.batch && el('th', { className: 'check-cell' }, checkboxFor(t('Select all'), rows)), columns.map((c, i) => {
+    const placed = (E.order?.[0] ?? -1) === i - 1;
+    const th = el('th', { className: `${c.kind ?? ''} ${i ? 'extra-col' : ''}`, scope: 'col' }, c.order ? el('button', { onclick: () => { E.order = [i - 1, placed && !E.order?.[1]]; set(); } }, c.title, icon('below')) : c.title);
+    if (placed) th.setAttribute('aria-sort', E.order?.[1] ? 'descending' : 'ascending');
+    return th;
+  }))), el('tbody', {}, rows.map((x) => el('tr', { className: E.markedOnes.has(keyOf(x)) ? 'chosen' : '', onclick: () => (s.open ? s.open(x) : navigate(E.type, keyOf(x))) },
+    s.batch && el('td', { className: 'check-cell', onclick: (e) => e.stopPropagation() }, checkboxFor(t('Select {0}', x.name), [x])),
+    el('td', {}, el('div', { className: 'who' }, s.badge?.(x) ?? badge(typeAt(x), x), el('span', {}, el('button', { textContent: x.name }), el('span', { className: 'note only-mobile', textContent: s.sub?.(x) ?? SUB[typeAt(x)]?.(x) ?? '' })))),
+    s.columns.map((c) => el('td', { className: `${c.kind ?? ''} extra-col` }, c.cell(x)))))));
+}
+
+/** The card of a house, a person or a group */
+function card(x) {
+  const s = section();
+  const type = typeAt(x);
+  const tabs = s.card[type];
+  const [, paints] = tabs[E.tab] ?? tabs[0];
+  return el('div', { className: 'card' },
+    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, menuButton(), el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), x.name),
+    head(type, x),
+    tabs.length > 1 && el('div', { className: 'tabs', role: 'tablist' }, tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, keyOf(x), i) }))),
+    paints(x, type));
+}
+const columns = (wide, side) => el('div', { className: 'columns' }, el('div', {}, ...wide.filter(Boolean)), el('div', {}, ...side.filter(Boolean)));
+const ACTION = { houses: (c) => el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')) };
+const SUBTITLE = { houses: (c) => t('{0} can enter', SUB.houses(c)), users: (u) => t('Username {0}', u.id) };
+const head = (type, x) => el('header', { className: 'head' }, badge(type, x), el('div', { className: 'text' }, el('h1', { textContent: x.name }), el('p', { className: 'note', textContent: (SUBTITLE[type] ?? SUB[type])(x) })), ACTION[type]?.(x));
+
+/** A part of the card. With many rows it has its own search box. */
+function part(title, button, rows, empty) {
+  const cont = el('div');
+  const set = () => cont.replaceChildren(...(rows.length ? rows.filter((f) => matchesQuery(E.inside[title] ?? '', f.text)).map((f) => f.e) : [el('p', { className: 'note empty', textContent: empty })]));
+  set();
+  return el('section', { className: 'part' }, el('header', {}, el('h3', { textContent: title + (rows.length ? ` (${rows.length})` : '') }), button && el('button', { className: 'button', onclick: button[1] }, icon('plus'), button[0])),
+    rows.length > 8 && searchBox(t('Search in: {0}', title.toLowerCase()), E.inside[title] ?? '', (v) => { E.inside[title] = v; set(); }), cont);
+}
+const rowOf = (type, x, sub, ...end) => ({ text: x.name, e: el('div', { className: 'row' }, badge(type, x), el('span', { className: 'text' }, el('button', { className: 'link', textContent: x.name, onclick: () => open(type, x.id) }), sub && el('span', { className: 'note', textContent: sub })), ...end) });
+
+// Give access, to one or to many. Only what someone lacks is offered, and nobody loses what they already had.
+const someOf = (l, one, several) => (l.length === 1 ? l[0].name : countOf(l.length, one, several));
+const missing = (pairList, p) => pairList.filter(([type, x, c]) => level(effective(type, x, c.id).permission) < level(p)).map(([type, x, c]) => changeOf(type, x, c, p));
+/** If what was chosen changes nothing it says so, without asking the server */
+const give = (changes, text) => (changes.length ? change(changes, text) : (say(t('They already had it.')), true));
+function giveAccess(cs) {
+  const lacks = (type, x) => cs.some((c) => !effective(type, x, c.id).permission);
+  const where = someOf(cs, 'house', 'houses');
+  return pickMany(t('Give access to {0}', where), [...D.groups.filter((g) => lacks('groups', g)).sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group of {0}', countOf(members(x).length, 'person', 'people')) })), ...all().filter((u) => lacks(typeOf(u), u)).map((x) => ({ type: typeOf(x), x, sub: x.end && t('Invitation sent') }))],
+    true, (n) => (n ? t('Give access to {0}', n) : t('Choose someone')), (l, p) => give(missing(l.flatMap((o) => cs.map((c) => [o.type, o.x, c])), p), l.length === 1 ? t('{0} can now enter {1}.', l[0].x.name, where) : t('{0} more can now enter {1}.', l.length, where)),
+    { footerContent: (close) => el('button', { className: 'button', onclick: () => { close(); invite(cs); } }, t('Invite someone new')) });
+}
+function giveHouses(xs) {
+  const l = xs.filter((x) => !x.admin);
+  if (!l.length) return say(t('Administrators can already enter them all.'));
+  const who = someOf(l, ...(typeAt(l[0]) === 'groups' ? ['group', 'groups'] : ['person', 'people']));
+  return pickMany(t('Houses for {0}', who), D.houses.filter((c) => l.some((x) => !effective(typeAt(x), x, c.id).permission)).sort(byName).map((c) => ({ type: 'houses', x: c })), true, (n) => (n ? t('Give {0}', countOf(n, 'house', 'houses')) : t('Choose one')),
+    (o, p) => give(missing(l.flatMap((x) => o.map((c) => [typeAt(x), x, c.x])), p), `${who}: ${countOf(o.length, t('more house'), t('more houses'))}.`));
+}
+function giveGroups(l) {
+  const who = someOf(l, 'person', 'people');
+  return pickMany(t('Groups for {0}', who), D.groups.filter((g) => l.some((u) => !u.groups?.includes(g.id))).sort(byName).map((x) => ({ type: 'groups', x, sub: SUB.groups(x) })), false, (n) => (n ? t('Add to {0}', countOf(n, 'group', 'groups')) : t('Choose one')),
+    (o) => give(l.flatMap((u) => o.filter((g) => !u.groups?.includes(g.x.id)).map((g) => ({ type: typeOf(u), id: u.id, group: g.x.id, here: true }))), t('{0}: in {1}.', who, countOf(o.length, t('more group'), t('more groups')))));
+}
+/** The houses of a person or a group */
+const theirHouses = (type, x) => part(t('Houses'), x.admin ? null : [t('Give houses'), () => giveHouses([x])],
+  x.admin ? [] : housesOf(type, x).sort(byName).map((c) => rowOf('houses', c, effective(type, x, c.id).group && t('Through the group {0}', effective(type, x, c.id).group.name), pill(type, x, c))),
+  x.admin ? t('Administrator: can enter them all and save designs.') : t('Cannot enter any yet.'));
+const switchRow = (title, sub, yes, f, off) => el('button', { type: 'button', className: 'switch-row', role: 'switch', 'aria-checked': String(yes), disabled: !!off, onclick: f }, el('span', { className: 'text' }, el('strong', { textContent: title }), sub && el('span', { className: 'note', textContent: sub })), el('i'));
+/** Deleting asks for confirmation in the same button */
+const erase = (type, x, what) => el('button', { className: 'button remove', textContent: what, onclick: (e) => {
+  const b = e.currentTarget;
+  if (b.dataset.sure) return perform('DELETE', pathOf(type, x.id), null, type === 'invitations' ? t('Invitation for {0} cancelled. Its link no longer works.', x.name) : t('{0}: deleted.', x.name));
+  b.dataset.sure = 'yes';
+  b.textContent = t('Sure? {0}', what);
+} });
+const renameItem = (type, x) => el('button', { className: 'button', textContent: t('Change the name'), onclick: () => {
+  const d = openDialog(t('Change the name'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { value: x.name, maxLength: 60, autocomplete: 'off' })], t('Save'), async (v) => {
+    if (await perform('PUT', pathOf(type, x.id), { ...x, name: v.name }, t('Name saved.'))) d.close();
+  })));
+} });
+/** The link to send, which is only shown now */
+function showLink(title, token, explanation) {
+  const url = `${location.origin}/invitation#${token}`;
+  const box = el('input', { value: url, readOnly: true, 'aria-label': t('Link'), onfocus: (e) => e.target.select() });
+  const duplicate = el('button', { className: 'button primary', textContent: t('Copy'), onclick: async () => {
+    // Without HTTPS, on the home network, the browser does not allow copying like this: the selection is used
+    box.select();
+    const ok = await (navigator.clipboard?.writeText(url).then(() => true, () => false) ?? document.execCommand('copy'));
+    duplicate.textContent = ok ? t('Copied') : t('Copy it by hand');
+  } });
+  const d = openDialog(title, el('div', { className: 'body' }, el('p', { textContent: explanation }), el('div', { className: 'link-ready' }, box, duplicate), el('p', { className: 'note', textContent: t('It works only once. After you close this window it is not shown again, but you can always create another one.') })));
+  duplicate.focus();
+  return d;
+}
+/** Creates a link on the server. Returns its answer, or nothing if it fails. */
+async function requestLink(path, x = {}) {
+  try {
+    const { token, id, ...rest } = await request('POST', path, x);
+    Object.assign(D, rest);
+    return { token, id };
+  } catch (err) {
+    say(err.message, null, true);
+    return null;
+  }
+}
+const SEVEN_DAYS = t('Send it however you like. When they open it, they choose their username and password. It expires in 7 days.');
+/** Invite someone new, already with their houses and groups or with nothing yet */
+function invite(placedSet = []) {
+  const name = field(t('Name'), 'name', { maxLength: 60, autocomplete: 'off', autofocus: true });
+  const i = name.querySelector('input');
+  pickMany(t('Invite someone'), [...[...D.groups].sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group with {0}', countOf(housesOf('groups', x).length, 'house', 'houses')) })), ...[...D.houses].sort(byName).map((x) => ({ type: 'houses', x }))], true, () => t('Create link'), async (l, p) => {
+    if (!i.value.trim()) {
+      i.reportValidity();
+      return false;
+    }
+    const r = await requestLink('/api/admin/invitations', { name: i.value, groups: l.filter((o) => o.type === 'groups').map((o) => o.x.id), houses: Object.fromEntries(l.filter((o) => o.type === 'houses').map((o) => [o.x.id, p])) });
+    if (!r) return false;
+    open('invitations', r.id);
+    showLink(t('Link for {0}', i.value.trim()), r.token, SEVEN_DAYS);
+    return true;
+  }, { before: name, placedSet, optional: true, what: t('Search groups and houses'), hint: t('In the houses you choose they can do this (in those of a group, what the group says):') });
+}
+const insert = (g, u, here) => change([{ type: typeOf(u), id: u.id, group: g.id, here }], here ? t('{0}: now in {1}.', u.name, g.name) : t('{0}: no longer in {1}.', u.name, g.name));
+const extract = (what, f) => el('button', { className: 'round', 'aria-label': what, title: what, onclick: f }, icon('close'));
+
+const theirGroups = (u) => {
+  const itsOnes = groupsOf(u).sort(byName);
+  return part(t('Groups'), D.groups.length > itsOnes.length && [t('Add'), () => giveGroups([u])], itsOnes.map((g) => rowOf('groups', g, countOf(housesOf('groups', g).length, 'house', 'houses'), extract(t('Remove from {0}', g.name), () => insert(g, u, false)))), t('Not in any.'));
+};
+function houseCard(c) {
+  const groups = D.groups.filter((g) => g.houses?.[c.id]).sort(byName);
+  // Those who already enter through a group with the same permission are shown inside their group
+  const looseOnes = all().filter((u) => !u.admin && u.houses?.[c.id] && !effective(typeOf(u), u, c.id).group);
+  return columns([
+    groups.length > 0 && part(t('Groups'), null, groups.map((g) => {
+      const { e, text } = rowOf('groups', g, null, pill('groups', g, c));
+      const from = members(g);
+      e.querySelector('.text').append(el('button', { className: 'note', textContent: t('{0}: see who', countOf(from.length, 'person', 'people')), 'aria-expanded': 'false', onclick: (ev) => {
+        const n = e.nextElementSibling;
+        n.hidden = !n.hidden;
+        ev.currentTarget.setAttribute('aria-expanded', String(!n.hidden));
+      } }));
+      return { text: [text, ...from.map((u) => u.name)].join(' '), e: el('div', {}, e, el('div', { className: 'names', hidden: true }, from.map((u) => el('button', { textContent: u.name, onclick: () => open(typeOf(u), u.id) })))) };
+    })),
+    part(t('People'), null, looseOnes.map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : byGroup(u, c.id).permission && t('More than through {0}', byGroup(u, c.id).group.name), pill(typeOf(u), u, c))), groups.length ? t('Nobody else, apart from the groups.') : t('Nobody can enter yet.')),
+  ], [
+    part(t('Administrators'), null, D.users.filter((u) => u.admin).sort(byName).map((u) => rowOf('users', u, t('Can enter all the houses')))),
+    el('button', { className: 'button', onclick: () => goTo(`/houses/${c.id}/`) }, t('Open the house')),
+  ]);
+}
+function personCard(u, type) {
+  const me = u.id === D.me.id;
+  return columns([theirHouses(type, u)], [theirGroups(u), ...(type === 'invitations' ? [
+    el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Create another link'), onclick: async () => {
+      const r = await requestLink(pathOf(type, u.id));
+      paint();
+      if (r) showLink(t('Link for {0}', u.name), r.token, t('{0} The previous one no longer works.', SEVEN_DAYS));
+    } }), erase(type, u, t('Cancel the invitation'))),
+  ] : [
+    switchRow(t('Administrator'), me ? t('This is you: someone else has to take it away from you') : t('Can enter all the houses and decides who else can'), !!u.admin, () => perform('PUT', pathOf(type, u.id), { ...u, admin: !u.admin }, u.admin ? t('{0} is no longer an administrator.', u.name) : `${u.name} administra.`, () => perform('PUT', pathOf(type, u.id), u, t('Undone.'))), me),
+    el('div', { className: 'buttons' }, renameItem(type, u),
+      !me && el('button', { className: 'button', textContent: t('Forgot their password'), onclick: async () => {
+        const r = await requestLink(`${pathOf(type, u.id)}/link`);
+        if (r) showLink(t('Link for {0}', u.name), r.token, t('Send it to them. When they open it, they set a new password. Until then, the old one still works. It expires in 24 hours.'));
+      } }),
+      !me && erase(type, u, t('Delete'))),
+  ])]);
+}
+function groupCard(g) {
+  return columns([theirHouses('groups', g)], [
+    part(t('People'), [t('Add'), () => pickMany(t('People for {0}', g.name), all().filter((u) => !u.groups?.includes(g.id)).map((x) => ({ type: typeOf(x), x, sub: SUB[typeOf(x)](x) })), false, (n) => (n ? t('Add {0}', countOf(n, 'person', 'people')) : t('Choose someone')), (l) => change(l.map((o) => ({ type: o.type, id: o.x.id, group: g.id, here: true })), t('{0} in {1}.', countOf(l.length, t('more person'), t('more people')), g.name)))],
+      members(g).map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : u.admin && t('Administrator: can already enter them all'), extract(t('Take {0} out', u.name), () => insert(g, u, false)))), t('There is nobody yet.')),
+    el('div', { className: 'buttons' }, renameItem('groups', g), erase('groups', g, t('Delete the group'))),
+  ]);
+}
+
+function newGroup() {
+  const d = openDialog(t('Add a group'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { maxLength: 60, autocomplete: 'off', autofocus: true })], t('Add'), async (x) => {
+    const id = slug(x.name);
+    if (!id) throw new Error(t('The name needs a letter or a number'));
+    Object.assign(D, await request('PUT', pathOf('groups', id), { name: x.name, houses: {}, isNew: true }));
+    d.close();
+    open('groups', id);
+  })));
+}
+const VIEWS = {
+  enter() {
+    document.title = `${t('Log in')} · ${NAME}`;
+    body.className = 'narrowest';
+    return [el('h1', { textContent: NAME }), el('div', { className: 'tile' }, form([username({ autofocus: true }), password(t('Password'), 'password')], t('Log in'), async (x) => {
+      await request('POST', '/api/enter', { ...x, id: x.id.trim().toLowerCase() });
+      location.reload();
+    }))];
+  },
+  setUp() {
+    document.title = `${t('First user')} · ${NAME}`;
+    body.className = 'narrowest';
+    return [
+      el('h1', { textContent: t('Create the first user') }),
+      el('p', { textContent: t('This will be the administrator, who decides who can enter and which houses. The code is in the container logs.') }),
+      el('div', { className: 'tile' }, form([field(t('Code'), 'code', { autocomplete: 'off', autofocus: true }), field(t('Name'), 'name', { autocomplete: 'name', maxLength: 60 }), username(), newPassword(t('Password, 8 characters or more'), 'password')], t('Create'), async (x) => {
+        await request('POST', '/api/set-up', x);
+        goTo('/admin');
+      })),
+    ];
+  },
+  /** For whoever opens a link: they create their user, or set another password if they forgot it */
+  link() {
+    document.title = `${t('Invitation')} · ${NAME}`;
+    body.className = 'narrowest';
+    const token = location.hash.slice(1);
+    const use = async (x) => {
+      await request('POST', '/api/link/use', { ...x, token });
+      goTo('/');
+    };
+    const spot = el('div', { style: 'display: contents' });
+    request('POST', '/api/link', { token }).then((i) => {
+      if (i.username) return [el('h1', { textContent: t('Hello, {0}', i.name) }), el('p', { textContent: t('Choose a new password. You will have to log in again on your other devices.') }),
+        el('div', { className: 'tile' }, form([username({ value: i.username, readOnly: true }), newPassword(t('New password, 8 characters or more'), 'password')], t('Save and log in'), use))];
+      const name = field(t('Your name'), 'name', { autocomplete: 'name', maxLength: 60, value: i.name });
+      const id = username({ value: slug(i.name), oninput: (e) => (e.target.value = e.target.value.toLowerCase()) });
+      id.append(el('small', { textContent: t('Lowercase letters without accents, numbers and hyphens. You will use it to log in.') }));
+      const houses = i.houses.length > 4 ? countOf(i.houses.length, 'house', 'houses') : new Intl.ListFormat(LANG).format(i.houses);
+      return [el('h1', { textContent: t('Create your user') }), el('p', { textContent: t('{0} invites you to {1}.', i.from ?? t('The administrator'), houses || NAME) }),
+        el('div', { className: 'tile' }, form([name, id, newPassword(t('Password, 8 characters or more'), 'password')], t('Create and log in'), use))];
+    }).catch((err) => [el('h1', { textContent: t('It cannot be opened') }), el('p', { textContent: err.message }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('I already have a user'), onclick: () => goTo('/') }))]).then((h) => spot.replaceChildren(...h));
+    return [spot];
+  },
+  houses() {
+    document.title = `${t('Houses and account')} · ${NAME}`;
+    body.className = 'middle';
+    const change = el('div', { className: 'tile', hidden: true, style: 'padding: 20px' }, form([el('input', { type: 'text', name: 'username', autocomplete: 'username', value: D.me.id, hidden: true }), password(t('Current password'), 'current'), newPassword(t('New password, 8 characters or more'), 'fresh')], t('Change'), async (x, sayHere, f) => {
+      await request('POST', '/api/password', x);
+      f.reset();
+      sayHere(t('Password changed. You will have to log in again on your other devices.'), false);
+    }));
+    return [
+      el('div', { className: 'above' }, el('h1', { textContent: t('Hello, {0}', D.me.name) }), D.me.admin && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration'))),
+      D.notice && el('div', { className: 'tile', style: 'padding: 20px' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
+      D.houses.length > 8 && searchBox(t('Search for a house'), '', (q) => { for (const a of body.querySelectorAll('.doors a')) a.hidden = !matchesQuery(q, a.querySelector('strong').textContent); }),
+      D.houses.length ? el('div', { className: 'doors' }, D.houses.map((c) => el('a', { className: 'tile', href: `/houses/${c.id}/` }, el('div', { className: 'slot' }, plan(c)), el('span', {}, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: PERMISSION[c.permission].long }))))) : el('p', { textContent: t('You do not have any houses yet. Ask the administrator for one.') }),
+      el('div', { className: 'buttons' },
+        el('button', { className: 'button', textContent: t('Change the password'), onclick: () => (change.hidden = !change.hidden) }),
+        el('button', { className: 'button', textContent: t('Log out'), onclick: async () => {
+          await request('POST', '/api/leave', {}).catch(() => {});
+          goTo('/');
+        } })),
+      change,
+    ];
+  },
+  admin() {
+    body.className = 'panel';
+    const x = E.id && section().list().find((q) => keyOf(q) === E.id);
+    document.title = `${x ? x.name : section().name} · ${NAME}`;
+    return [menu(), el('div', { className: 'veil', onclick: () => body.classList.remove('with-menu') }), el('div', { className: 'leaf' }, ...(x ? [card(x)] : listing()))];
+  },
+};
+/** Out of administration, which already has its menu, the language goes at the bottom */
+function languagePicker() {
+  const languages = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
+  if (D.view === 'admin' || languages.length < 2) return null;
+  return el('label', { className: 'language' }, t('Language'), el('select', { onchange: (e) => {
+    try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
+    location.reload();
+  } }, languages.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG }))));
+}
+/** Repaints without losing the place or what is being typed */
+function paint() {
+  const where = `${E.type}/${E.id}/${E.tab}`;
+  const height = body.dataset.where === where ? document.querySelector('.leaf')?.scrollTop : 0;
+  const inSearch = document.activeElement?.id === 'search';
+  body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
+  body.dataset.where = where;
+  if (height) document.querySelector('.leaf').scrollTop = height;
+  if (inSearch) document.getElementById('search')?.focus();
+}
+if (D.view === 'admin') {
+  readRoute();
+  addEventListener('popstate', () => { readRoute(); paint(); });
+}
+// Another link pasted in the same tab does not reload the page by itself
+if (D.view === 'link') addEventListener('hashchange', () => location.reload());
+paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { HOUSES, LIBRARY, folderOf, houses } from '../scripts/folders.mjs';
+import { readData } from '../server/house.mjs';
+import { checkHouse } from '../src/check';
+import type { Data } from '../src/data';
+
+const read = async (house: string) => (await readData({ house: folderOf(house), libraries: [LIBRARY] })) as Data;
+const filesOf = (house: string) => Object.fromEntries((JSON.parse(readFileSync(`${folderOf(house)}/house.json`, 'utf8')) as { spaces: { id: string; data: string; style: string; layout: string }[] }).spaces.map((s) => [s.id, s]));
+const problems = (d: Data) => checkHouse(d, filesOf('sample')).map((p) => p.what);
+const sample = await read('sample');
+/** The problems of the sample house once something in it is broken */
+const broken = (how: (home: Data['spaces']['home']) => void) => {
+  const d = structuredClone(sample);
+  how(d.spaces.home);
+  return problems(d).join('\n');
+};
+
+describe('the houses of the repository', () => {
+  it.each(houses([HOUSES[1]]))('%s: everything fits', async (house) => {
+    expect(checkHouse(await read(house), filesOf(house))).toEqual([]);
+  });
+  it('each file of the library is valid and its ids are not repeated', () => {
+    for (const f of readdirSync(LIBRARY).filter((n) => n.endsWith('.json'))) {
+      const d = JSON.parse(readFileSync(`${LIBRARY}/${f}`, 'utf8'));
+      for (const list of Array.isArray(d) ? [d] : (Object.values(d).filter(Array.isArray) as { id?: string }[][])) {
+        const ids = list.map((x) => x.id).filter(Boolean);
+        expect(new Set(ids).size, f).toBe(ids.length);
+      }
+    }
+    expect(existsSync(`${LIBRARY}/models/car.json`)).toBe(true);
+  });
+});
+
+describe('the checker tells what is wrong', () => {
+  it('a piece of furniture that is on top of another', () => {
+    expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'armchair')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/armchair/i);
+  });
+  it('a room that is not closed', () => {
+    expect(broken((h) => { h.data.walls = h.data.walls.filter((w) => w.id !== 'hall-study'); })).toMatch(/study/i);
+  });
+  it('an opening that sticks out of its wall', () => {
+    expect(broken((h) => { h.data.walls.flatMap((w) => w.openings ?? []).find((o) => o.id === 'v-bedroom')!.to = 20; })).toMatch(/v-bedroom/);
+  });
+  it('a floor area that does not match what is drawn', () => {
+    expect(broken((h) => { h.data.rooms.find((r) => r.id === 'bedroom')!.surface = 30; })).toMatch(/bedroom/i);
+  });
+  it('a type of furniture or a material that does not exist', () => {
+    expect(broken((h) => { h.layout.furniture[0].type = 'spaceship'; })).toMatch(/spaceship/);
+    expect(broken((h) => { h.style.rooms.bedroom.floor = 'lava'; })).toMatch(/lava/);
+  });
+  it('a door that cannot be walked through', () => {
+    expect(broken((h) => { h.data.walls.find((w) => w.id === 'hallway-bathroom')!.openings = []; })).toMatch(/bathroom/i);
+  });
+});

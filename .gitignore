@@ -1,0 +1,7 @@
+node_modules
+dist/
+*.local
+.env
+# What belongs to each person: their houses, their plans and photos, and what the server saves
+/my-houses/
+/data/

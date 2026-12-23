@@ -1,0 +1,553 @@
+import { LANG, LANGUAGES, setLanguage, t } from './i18n';
+import './style.css';
+import { setUpChanges } from './editor';
+import { DATA } from './data';
+import { miniPlan } from './drawings';
+import { SPACES, type SpaceId } from './spaces';
+import { setUpGallery } from './gallery';
+import { icon, putIcons } from './icons';
+import { notify } from './notices';
+import { deliver } from './downloads';
+import { setUpTheme, type Theme } from './theme';
+import type { Opening, Zone } from './types';
+import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
+import { savedQuality, rememberQuality, type Quality } from './realism';
+import { Viewer, type Mode } from './viewer';
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
+
+function center(z: Zone): [number, number] {
+  if (z.label) return z.label;
+  const xs = z.polygon.map((p) => p[0]);
+  const zs = z.polygon.map((p) => p[1]);
+  return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...zs) + Math.max(...zs)) / 2];
+}
+
+/** The page as just loaded: changing space goes back to it, and its listeners go with its elements */
+const PARTS = ['view', 'panel', 'gallery', 'comparison'];
+const clean = new Map(PARTS.map((id) => [id, $(id).outerHTML]));
+/** The graphics card notice is given once, not on every change of space */
+let warned = false;
+/** Removes what is still listening outside those elements */
+let leave = () => {};
+
+function show(whichOne: SpaceId) {
+  leave();
+  for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
+  document.body.classList.remove('inside', 'redesigning', 'no-controls');
+  start(whichOne);
+}
+
+function start(whichOne: SpaceId) {
+  const space = SPACES[whichOne]!;
+  const home = space.data;
+  const zones: Zone[] = [...home.rooms, ...home.terraces];
+  const entrance = zones.find((z) => z.id === home.entrance)!;
+  const end = new AbortController();
+  const { signal } = end;
+  leave = () => end.abort();
+  putIcons();
+  document.body.dataset.space = whichOne;
+  $('title').textContent = (whichOne === 'home' && DATA.session?.house) || space.title;
+  $('menu-account').hidden = !DATA.session;
+  // The selector only makes sense if the house has a garage, and the car credit, if it carries its mesh
+  $('spaces').hidden = !('garage' in SPACES);
+  $('credit-car').hidden = !DATA.models.car;
+  for (const b of document.querySelectorAll<HTMLElement>('[data-space]:not(body)')) {
+    b.setAttribute('aria-pressed', String(b.dataset.space === whichOne));
+    b.addEventListener('click', () => b.dataset.space !== whichOne && show(b.dataset.space as SpaceId));
+  }
+  try {
+    const viewer = new Viewer($('canvas'), home, space.style, space.layout);
+    const changes = setUpChanges(viewer, space, (id) => enter(zones.find((z) => z.id === id)!));
+    const narrow = matchMedia('(max-width: 760px)');
+    let current: Zone | null = null;
+    signal.addEventListener('abort', () => {
+      changes.rememberPending();
+      viewer.turnOff();
+    });
+    if (whichOne === 'garage') {
+      // Underground there is no daylight; the rest speaks of the garage
+      for (const e of [...(home.underground ? ['open-light', 'row-auto'] : []), 'row-fixtures', 'row-names']) $(e).hidden = true;
+      $<HTMLInputElement>('show-names').checked = false;
+      $('lights-title').textContent = t('Garage lights');
+      $('menu-reset').querySelector('span')!.textContent = t('Back to the current garage');
+      $('reset').title = t('Back to the current garage');
+      $('reset').setAttribute('aria-label', t('Back to the current garage'));
+    }
+
+    const tags = [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.append(z.name, Object.assign(document.createElement('small'), { textContent: m2(z.surface) }));
+      b.addEventListener('click', () => enter(z));
+      $('tags').append(b);
+      return { b, c: center(z) };
+    });
+    const plan = miniPlan(home, zones);
+    $('map').append(plan.s);
+    viewer.onReady = () => ($('preparing').hidden = true);
+    viewer.onPaint = () => {
+      plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
+      const view = viewer.viewMode !== 'interior' && $<HTMLInputElement>('show-names').checked;
+      $('tags').hidden = !view;
+      if (!view) return;
+      const { clientWidth: W, clientHeight: H } = $('tags');
+      const placedSet: number[][] = [];
+      // From the largest room to the smallest; labels that do not fit are hidden rather than overlapped
+      for (const { b, c } of tags) {
+        const p = viewer.projectOnto(c[0], 0.1, c[1]);
+        b.hidden = !p;
+        if (!p) continue;
+        const [x, y, w, h] = [p[0] * W, p[1] * H, b.offsetWidth / 2 + 2, b.offsetHeight / 2 + 2];
+        b.hidden = placedSet.some((q) => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y) < q[3] + h);
+        if (b.hidden) continue;
+        placedSet.push([x, y, w, h]);
+        b.style.translate = `calc(${x}px - 50%) calc(${y}px - 50%)`;
+      }
+    };
+
+    const list = zones.map((z) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const n = document.createElement('span');
+      n.textContent = z.name;
+      const s = document.createElement('small');
+      s.textContent = m2(z.surface);
+      b.append(n, s);
+      b.addEventListener('click', () => enter(z));
+      const goTo = document.createElement('button');
+      goTo.type = 'button';
+      goTo.className = 'ico';
+      goTo.title = t('Walk there');
+      goTo.setAttribute('aria-label', t('Walk there: {0}', z.name));
+      goTo.append(icon('steps'));
+      goTo.addEventListener('click', () => walkTo(z));
+      const row = document.createElement('div');
+      row.append(b, goTo);
+      $('zones').append(row);
+      return { z, b };
+    });
+
+    // --- Popovers: only one open at a time ---
+    const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
+    function open(id: string | null) {
+      for (const b of buttons) {
+        const yes = b.dataset.opens === id;
+        b.setAttribute('aria-expanded', String(yes));
+        $(b.dataset.opens!).hidden = !yes;
+      }
+    }
+    const openButton = () => buttons.find((b) => b.getAttribute('aria-expanded') === 'true');
+    open(null);
+    for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));
+    document.addEventListener('pointerdown', (e) => {
+      const t = e.target as Element;
+      if (openButton() && !t.closest('.popover, [data-opens]')) open(null);
+    }, { signal });
+
+    // --- Redesign panel ---
+    const TABS = ['furniture', 'add', 'materials', 'layout', 'styles'].filter((p) => !$(`t-${p}`).hidden);
+    function tab(whichOne: string) {
+      for (const p of TABS) {
+        $(`t-${p}`).setAttribute('aria-selected', String(p === whichOne));
+        $(`t-${p}`).tabIndex = p === whichOne ? 0 : -1;
+        $(`s-${p}`).hidden = p !== whichOne;
+      }
+      document.querySelector('.body')!.scrollTop = 0;
+      $('row-where').hidden = whichOne === 'layout' || whichOne === 'styles';
+      if (whichOne === 'add') changes.chooseRoom();
+    }
+    function redesign(yes: boolean, whichOne?: string) {
+      $('panel').hidden = !yes;
+      document.body.classList.toggle('redesigning', yes);
+      viewer.redesigning = yes;
+      $('redesign').setAttribute('aria-expanded', String(yes));
+      if (whichOne) tab(whichOne);
+      open(null);
+      margins();
+    }
+    for (const [i, p] of TABS.entries()) {
+      $(`t-${p}`).addEventListener('click', () => tab(p));
+      $(`t-${p}`).addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!d) return;
+        const q = TABS[(i + d + TABS.length) % TABS.length];
+        tab(q);
+        $(`t-${q}`).focus();
+      });
+    }
+    tab('furniture');
+    for (const what of ['furniture', 'pictures'] as const) $(`more-${what}`).addEventListener('click', () => {
+      changes.offer(what);
+      tab('add');
+    });
+    $('redesign').addEventListener('click', () => redesign(true));
+    $('panel-close').addEventListener('click', () => redesign(false));
+    $('panel-save').addEventListener('click', () => {
+      open('p-variants');
+      $('variant-name').focus();
+    });
+    /** The house is framed in the space the bars leave */
+    function margins() {
+      viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 70) : 40 };
+    }
+    margins();
+    narrow.addEventListener('change', margins, { signal });
+
+    // --- Blinds ---
+    function rule() {
+      const e = viewer.blindsAt(viewer.viewMode === 'interior' ? current?.id : undefined);
+      // Inside a room, each one; from outside, all together
+      const groups = viewer.viewMode === 'interior' ? e.map((x) => ({ ids: [x.id], name: x.name, lowered: x.lowered })) : [{ ids: e.map((x) => x.id), name: t('All the blinds'), lowered: e.reduce((t, x) => t + x.lowered, 0) / e.length }].filter((g) => g.ids.length);
+      const active = $<HTMLInputElement>('show-furniture').checked;
+      $('blinds').replaceChildren(...groups.map((g) => {
+        const l = document.createElement('label');
+        const i = Object.assign(document.createElement('input'), { type: 'range', min: '0', max: '100', disabled: !active });
+        i.value = String(Math.round(g.lowered * 100));
+        i.addEventListener('input', () => viewer.lowerBlinds(Number(i.value) / 100, g.ids));
+        l.className = 'rule';
+        l.append(Object.assign(document.createElement('span'), { textContent: t('Lower: {0}', g.name.toLowerCase()) }), i);
+        return l;
+      }));
+      return e.length > 0 && active;
+    }
+    viewer.onBlindsMove = rule;
+    viewer.onZoneChange = (z) => {
+      if (current === z) return;
+      current = z;
+      markAs();
+    };
+
+    // --- Lights ---
+    function lamps() {
+      const theirHouses = (id: string) => viewer.lights.filter((l) => l.room === id);
+      // First, those of the current room
+      const order = [...zones].filter((z) => theirHouses(z.id).length).sort((a, b) => Number(b === current && viewer.viewMode === 'interior') - Number(a === current && viewer.viewMode === 'interior'));
+      const spotlight = (document.activeElement as HTMLElement | null)?.dataset.light;
+      $('lamps').replaceChildren(...order.flatMap((z) => [
+        Object.assign(document.createElement('h3'), { textContent: z.name }),
+        ...theirHouses(z.id).map((l) => {
+          const e = document.createElement('label');
+          const i = Object.assign(document.createElement('input'), { type: 'checkbox', checked: viewer.lit(l.id) });
+          i.dataset.light = l.id;
+          i.addEventListener('change', () => viewer.turnOn([l.id], i.checked));
+          e.append(i, l.name);
+          return e;
+        }),
+      ]));
+      if (spotlight) document.querySelector<HTMLElement>(`[data-light="${spotlight}"]`)?.focus();
+      $('open-lamps').setAttribute('aria-pressed', String(viewer.lights.some((l) => viewer.lit(l.id))));
+      changes.paint();
+    }
+    viewer.onLightsChange = lamps;
+    const all = (yes: boolean) => viewer.turnOn(viewer.lights.map((l) => l.id), yes);
+    $('all-on').addEventListener('click', () => all(true));
+    $('all-off').addEventListener('click', () => all(false));
+    $('auto-lights').addEventListener('change', (e) => (viewer.automatic = (e.target as HTMLInputElement).checked));
+
+    function markAs() {
+      const inside = viewer.viewMode === 'interior';
+      const view = inside && viewer.third ? 'third' : viewer.viewMode;
+      for (const m of ['interior', 'third', 'dollhouse', 'plan'] as const) $(`view-${m}`).setAttribute('aria-pressed', String(view === m));
+      for (const { z, b } of list) b.setAttribute('aria-pressed', String(inside && current === z));
+      $('where-am-i').textContent = inside && current ? current.name : space.whole;
+      $<HTMLInputElement>('show-cut').disabled = inside;
+      $<HTMLInputElement>('show-names').disabled = inside;
+      rule();
+      changes.inZone(inside ? (current?.id ?? null) : null);
+      document.body.classList.toggle('inside', inside);
+      stop();
+      lamps();
+      const touch = matchMedia('(pointer: coarse)').matches;
+      $('help').textContent = inside ? (touch ? t('Walk with the stick') : t('W A S D to walk, drag to look around')) : viewer.viewMode === 'plan' ? t('Drag to pan') : t('Drag to turn');
+    }
+    function enter(z: Zone) {
+      current = z;
+      viewer.enter(z);
+      open(null);
+      markAs();
+    }
+    viewer.onUnreachable = () => notify(t('You cannot walk there.'));
+    function walkTo(z: Zone) {
+      if (viewer.viewMode !== 'interior') enter(entrance);
+      open(null);
+      if (!viewer.goToPoint(viewer.spotAt(z), z.view.lookAt)) notify(t('There is no way there. A lowered blind may be closing it.'));
+    }
+    function fromAfar(m: Exclude<Mode, 'interior'>) {
+      viewer[m]();
+      markAs();
+    }
+    /** Walks in first or third person, from where you are or, if looking from outside, from the entrance */
+    function walkIn(third: boolean) {
+      viewer.seenFromOutside(third);
+      if (viewer.viewMode === 'interior') markAs();
+      else enter(entrance);
+    }
+    $('view-interior').addEventListener('click', () => walkIn(false));
+    $('view-third').addEventListener('click', () => walkIn(true));
+    $('map').addEventListener('click', () => fromAfar('plan'));
+    $('zoom-in').addEventListener('click', () => viewer.approach(0.85));
+    $('zoom-out').addEventListener('click', () => viewer.approach(1 / 0.85));
+    $('recenter').addEventListener('click', () => (viewer.viewMode === 'interior' ? enter(current!) : fromAfar(viewer.viewMode)));
+    $('view-dollhouse').addEventListener('click', () => fromAfar('dollhouse'));
+    $('view-plan').addEventListener('click', () => fromAfar('plan'));
+    $('show-cut').addEventListener('change', (e) => viewer.cutOff((e.target as HTMLInputElement).checked));
+    $('show-fixtures').addEventListener('change', (e) => viewer.fixtures((e.target as HTMLInputElement).checked));
+    $('show-furniture').addEventListener('change', (e) => {
+      viewer.furniture((e.target as HTMLInputElement).checked);
+      markAs();
+    });
+    $('show-names').addEventListener('change', () => viewer.repaint());
+    // Light: on arrival, that of this moment at the house; then also a typical day of each season
+    let now = inHouse(home.site, new Date());
+    const putNow = () => {
+      now = inHouse(home.site, new Date());
+      $<HTMLInputElement>('hour').value = String(now.min);
+    };
+    putNow();
+    let season: Season | 'now' = 'now';
+    const seasons = (Object.entries({ now: t('Now'), winter: t('Winter'), spring: t('Spring'), summer: t('Summer'), autumn: t('Autumn') }) as [Season | 'now', string][]).map(([id, textContent]) => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent });
+      b.dataset.season = id;
+      b.addEventListener('click', () => {
+        season = id;
+        if (id === 'now') putNow();
+        light();
+      });
+      $('seasons').append(b);
+      return { id, b };
+    });
+    function light() {
+      const e = season === 'now' ? now.day : seasonDay(home.site, season);
+      for (const { id, b } of seasons) b.setAttribute('aria-pressed', String(id === season));
+      const min = Number($<HTMLInputElement>('hour').value);
+      viewer.setHour(e, min);
+      $('clock').textContent = clock(min);
+      $('hour').setAttribute('aria-valuetext', clock(min));
+      const [sunrise, sunset] = sunriseAndSunset(e, home.site);
+      $('day').textContent = t('Sunrise at {0} and sunset at {1}', clock(sunrise), clock(sunset));
+    }
+    $('hour').addEventListener('input', light);
+    light();
+
+    // --- Doors ---
+    const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door';
+    const groups = [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p))], ['windows', [...viewer.doors.values()].filter(isWindow)]] as const;
+    function leaves() {
+      const spotlight = (document.activeElement as HTMLElement | null)?.dataset.door;
+      for (const [box, list] of groups) $(box).replaceChildren(...list.map((p) => {
+        const e = document.createElement('label');
+        const i = Object.assign(document.createElement('input'), { type: 'checkbox', checked: p.meta === 1 });
+        i.dataset.door = p.id;
+        i.addEventListener('change', () => viewer.openDoors([p.id], i.checked));
+        e.append(i, p.name.replace(/^(Puerta|Ventana) (del|de la) /, '').replace(/^./, (c) => c.toUpperCase()));
+        return e;
+      }));
+      if (spotlight) document.querySelector<HTMLElement>(`[data-door="${spotlight}"]`)?.focus();
+    }
+    viewer.onDoorsMove = leaves;
+    leaves();
+    viewer.onOpenFail = (name) => notify(t('{0}: there is no room to open it. Move the furniture in front of it.', name));
+    for (const [box, list] of groups) {
+      const ids = list.map((p) => p.id);
+      $(`${box}-yes`).addEventListener('click', () => viewer.openDoors(ids, true));
+      $(`${box}-no`).addEventListener('click', () => viewer.openDoors(ids, false));
+    }
+    $('with-windows').hidden = !groups[1][1].length;
+
+    // --- Menu ---
+    const language = $<HTMLSelectElement>('language');
+    language.append(...LANGUAGES.map(([id, name]) => new Option(name, id, false, id === LANG)));
+    language.addEventListener('change', () => setLanguage(language.value));
+    $('row-language').hidden = LANGUAGES.length < 2;
+    const themes = [...document.querySelectorAll<HTMLElement>('[data-set-theme]')];
+    const setTheme = setUpTheme((t) => themes.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setTheme === t))), signal);
+    for (const b of themes) b.addEventListener('click', () => setTheme(b.dataset.setTheme as Theme));
+    const QUALITIES: Record<Quality, string> = {
+      light: t('No contact shadows or reflections. The one that uses the least power.'),
+      auto: t('When you stop, the image sharpens on its own. If the device struggles, it is simplified while moving.'),
+      high: t('All the shadows while moving too, and more passes when you stop.'),
+    };
+    const NO_TILE = t('This browser is not using the graphics card, so the image is set to light. Turn on hardware acceleration in its settings.');
+    function quality(c: Quality) {
+      viewer.quality = c;
+      for (const b of document.querySelectorAll<HTMLElement>('[data-quality]')) b.setAttribute('aria-pressed', String(b.dataset.quality === c));
+      $('quality-note').textContent = c === 'auto' && viewer.withoutTile ? NO_TILE : QUALITIES[c];
+    }
+    for (const b of document.querySelectorAll<HTMLElement>('[data-quality]')) b.addEventListener('click', () => {
+      const c = b.dataset.quality as Quality;
+      quality(c);
+      rememberQuality(c);
+    });
+    quality(savedQuality());
+    if (viewer.withoutTile && !warned) notify(NO_TILE);
+    warned = true;
+    const menu = (id: string, f: () => void) => $(id).addEventListener('click', () => {
+      open(null);
+      f();
+    });
+    function hide(yes = !document.body.classList.contains('no-controls')) {
+      document.body.classList.toggle('no-controls', yes);
+      if (yes) {
+        redesign(false);
+        viewer.choose(null);
+      }
+    }
+    async function photo() {
+      const b = await viewer.photo();
+      if (b && (await deliver(`${whichOne === 'garage' ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
+    }
+    const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs);
+    menu('menu-gallery', gallery.openGallery);
+    menu('menu-two', gallery.openComparison);
+    menu('menu-account', () => location.assign('/account'));
+    menu('model', async () => {
+      notify(t('Preparing the model…'));
+      // Lets the notice paint before getting to work
+      await new Promise((f) => setTimeout(f, 60));
+      if (await deliver(whichOne === 'garage' ? 'garage.glb' : 'home.glb', await viewer.model3D())) notify(t('3D model saved.'));
+    });
+    menu('hide', () => hide(true));
+    $('show').addEventListener('click', () => hide(false));
+    $('complete').hidden = !document.fullscreenEnabled;
+    menu('complete', () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => notify(t('Full screen is not available here.'))));
+    menu('photo', photo);
+    menu('export', () => void changes.exportAll());
+    menu('open-design', () => $('file').click());
+    $('file').addEventListener('change', async (e) => {
+      const i = e.target as HTMLInputElement;
+      if (i.files?.[0]) await changes.open(i.files[0]);
+      i.value = '';
+    });
+    menu('menu-reset', () => changes.reset());
+
+    const keyboard = matchMedia('(any-hover: hover)').matches;
+    /** What it does, with which key and how it is done by touch */
+    const CONTROLS: [string, string, string][] = [
+      [t('Walk'), 'W A S D', keyboard ? t('or tap the floor') : t('stick or tap the floor')],
+      [t('Walk to a room'), '', t('footprints in the list')],
+      [t('Look around or turn'), 'Q E', 'drag'],
+      [t('Go faster'), t('Shift'), ''],
+      [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : t('pinch or + and −')],
+      [t('Go into a room'), '', t('the list at the top or its name')],
+      [t('Open a door or a window, turn on a lamp'), '', 'touch'],
+      [t('Change or move an item'), '', t('tap it and drag')],
+      [t('Turn an item'), '', t('tap it and drag the ring')],
+      [t('Move a picture up or down'), '', t('tap it and use the arrows')],
+      [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
+      [t('Floor plan'), 'P', ''],
+      [t('Dollhouse'), 'T', ''],
+      [t('Styles'), '1 2 3', ''],
+      [t('Redesign'), 'R', ''],
+      [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
+      [t('Save an image'), 'C', ''],
+      [t('Hide the controls'), 'H', ''],
+      [t('Go back'), t('Esc'), ''],
+    ];
+    $('controls').replaceChildren(...CONTROLS.filter(([, , tap]) => keyboard || (!!tap && !tap.startsWith(t('Ctrl')))).flatMap(([what, key, tap]) => {
+      const dd = document.createElement('dd');
+      if (key && keyboard) dd.append(Object.assign(document.createElement('kbd'), { textContent: key }));
+      if (tap) dd.append(tap);
+      return [Object.assign(document.createElement('dt'), { textContent: what }), dd];
+    }));
+    const SHORTCUTS: Record<string, () => void> = {
+      v: () => walkIn(viewer.viewMode === 'interior' ? !viewer.third : viewer.third),
+      p: () => fromAfar('plan'),
+      t: () => fromAfar('dollhouse'),
+      r: () => redesign(!!$('panel').hidden),
+      c: () => void photo(),
+      h: () => hide(),
+    };
+
+    // Keyboard: the physical key is checked so that W A S D works on any layout
+    const keys = new Set<string>();
+    const MOVE: Record<string, [keyof typeof viewer.gait, number]> = {
+      KeyW: ['forward', 1], KeyS: ['forward', -1], ArrowUp: ['forward', 1], ArrowDown: ['forward', -1],
+      KeyD: ['right', 1], KeyA: ['right', -1], ArrowRight: ['turn', 1], ArrowLeft: ['turn', -1], KeyE: ['turn', 1], KeyQ: ['turn', -1],
+    };
+    function applyKeys() {
+      const m = { forward: 0, right: 0, turn: 0 };
+      for (const t of keys) if (MOVE[t]) m[MOVE[t][0] as keyof typeof m] += MOVE[t][1];
+      Object.assign(viewer.gait, m, { hurry: keys.has('ShiftLeft') || keys.has('ShiftRight') });
+    }
+    function stop() {
+      keys.clear();
+      applyKeys();
+    }
+    addEventListener('keydown', (e) => {
+      if (document.querySelector('dialog[open]')) return;
+      if (e.key === 'Escape' && openButton()) return open(null);
+      if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
+      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text');
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        return e.shiftKey ? changes.redo() : changes.undo();
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === 'Escape') {
+        if (document.body.classList.contains('no-controls')) return hide(false);
+        if (!$('panel').hidden) return redesign(false);
+        return viewer.viewMode === 'interior' ? fromAfar('dollhouse') : undefined;
+      }
+      if (!e.repeat && /^[1-9]$/.test(e.key)) return changes.style(Number(e.key) - 1);
+      const shortcut = SHORTCUTS[e.key.toLowerCase()];
+      if (shortcut) return e.repeat ? undefined : shortcut();
+      const rotating = e.code === 'KeyQ' || e.code === 'KeyE';
+      if (viewer.viewMode === 'plan' || (viewer.viewMode === 'dollhouse' && !rotating)) return;
+      const inOrder = e.target instanceof HTMLInputElement && e.target.type === 'range' && e.code.startsWith('Arrow');
+      if (inOrder || !(e.code in MOVE || e.code.startsWith('Shift'))) return;
+      keys.add(e.code);
+      applyKeys();
+      if (e.code in MOVE) e.preventDefault();
+    }, { signal });
+    addEventListener('keyup', (e) => {
+      if (keys.delete(e.code)) applyKeys();
+    }, { signal });
+    addEventListener('blur', stop, { signal });
+
+    // Touch joystick
+    const joystick = $('joystick');
+    const ball = joystick.firstElementChild as HTMLElement;
+    let finger: number | null = null;
+    const carry = (e: PointerEvent) => {
+      const c = joystick.getBoundingClientRect();
+      const r = c.width / 2;
+      let [x, y] = [(e.clientX - c.left - r) / (r * 0.7), (e.clientY - c.top - r) / (r * 0.7)];
+      const l = Math.max(1, Math.hypot(x, y));
+      [x, y] = [x / l, y / l];
+      ball.style.translate = `${x * r * 0.6}px ${y * r * 0.6}px`;
+      Object.assign(viewer.gait, { forward: -y, right: x });
+    };
+    joystick.addEventListener('pointerdown', (e) => {
+      if (finger !== null) return;
+      finger = e.pointerId;
+      joystick.setPointerCapture(e.pointerId);
+      carry(e);
+    });
+    joystick.addEventListener('pointermove', (e) => e.pointerId === finger && carry(e));
+    for (const t of ['pointerup', 'pointercancel'] as const)
+      joystick.addEventListener(t, (e) => {
+        if (e.pointerId !== finger) return;
+        finger = null;
+        ball.style.translate = '';
+        stop();
+      });
+
+    const paintBackdrop = () => viewer.background(getComputedStyle(document.body).backgroundColor);
+    paintBackdrop();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paintBackdrop, { signal });
+    const theme = new MutationObserver(paintBackdrop);
+    theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+    signal.addEventListener('abort', () => theme.disconnect());
+    fromAfar('dollhouse');
+    if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
+  } catch (e) {
+    console.error(e);
+    $('help').textContent = t('3D could not start. Check that WebGL is turned on in the browser.');
+  }
+}
+
+start(new URLSearchParams(location.search).get('space') === 'garage' && 'garage' in SPACES ? 'garage' : 'home');

@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { SPACES } from '../src/spaces';
+import { addDimensions, boxOf, facadeDimensions, exterior, lights } from '../src/dimensions';
+import { outlines, envelope, doOverlap } from '../src/geometry';
+import type { Point, Zone } from '../src/types';
+
+const spaces = [['home', SPACES.home], ['garage', SPACES.garage!]] as const;
+const center = (z: Zone): Point => {
+  const [x0, y0, x1, y1] = envelope(z.polygon);
+  return z.label ?? [(x0 + x1) / 2, (y0 + y1) / 2];
+};
+const size = (id: string) => {
+  const z = SPACES.home.data.rooms.find((q) => q.id === id)!;
+  return lights(z).map((l) => Number((l.a - l.from).toFixed(2)));
+};
+
+describe('plan with dimensions', () => {
+  it('measures the house from outside, without the terraces', () => {
+    expect(exterior(SPACES.home.data)).toEqual([0, 0, 10.6, 8]);
+  });
+  it('a room that is not a rectangle has all its measurements', () => {
+    expect(size('living-room').sort()).toEqual([3.1, 3.6, 4.3, 5.2]);
+  });
+  for (const [name, { data: v, layout: d }] of spaces) {
+    const zones = [...v.rooms, ...v.terraces];
+    it(`${name}: the dimensions of each facade add up to the total`, () => {
+      const [x0, z0, x1, z1] = exterior(v);
+      for (const { side, chains } of facadeDimensions(v)) {
+        const total = side === 'above' || side === 'below' ? x1 - x0 : z1 - z0;
+        for (const { points } of chains) expect(points[points.length - 1].t - points[0].t, side).toBeCloseTo(total, 3);
+      }
+    });
+    it(`${name}: each room has a width and a length`, () => {
+      for (const z of v.rooms) expect(new Set(lights(z).map((l) => l.axis)).size, z.id).toBe(2);
+    });
+    it(`${name}: all the openings are there and no text covers another`, () => {
+      const { labels } = addDimensions(v, zones, center, d.furniture.flatMap((m) => outlines(m).map(envelope)));
+      const openings = v.walls.flatMap((m) => m.openings ?? []);
+      expect(labels.filter((r) => r.text.startsWith('h ') || r.text.includes('×')).length).toBe(openings.length);
+      for (const z of zones) expect(labels.filter((r) => r.kind === 'name').map((r) => r.text).join(' ')).toContain(z.name);
+      labels.forEach((r, i) => labels.slice(i + 1).forEach((q) => expect(doOverlap(boxOf(r), boxOf(q), 0.015), `${r.text} and ${q.text}`).toBe(false)));
+    });
+  }
+});

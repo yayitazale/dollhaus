@@ -1,0 +1,32 @@
+{
+  "walls": [
+    { "name": "Greige", "color": "#d3cec2" },
+    { "name": "Off-white", "color": "#efece4" },
+    { "name": "Sand", "color": "#d9c6a8" },
+    { "name": "Terracotta", "color": "#b9765a" },
+    { "name": "Sage", "color": "#a3ad95" },
+    { "name": "Forest green", "color": "#4f5f50" },
+    { "name": "Greyish blue", "color": "#8a9cab" },
+    { "name": "Night blue", "color": "#34455a" }
+  ],
+  "woods": [
+    { "name": "Bleached oak", "color": "#cbb797" },
+    { "name": "Light oak", "color": "#b89c78" },
+    { "name": "Medium oak", "color": "#8d7056" },
+    { "name": "Walnut", "color": "#5f4433" },
+    { "name": "Cherry", "color": "#8a4f33" },
+    { "name": "Grey", "color": "#8f8a83" },
+    { "name": "Wenge", "color": "#3b2f2a" },
+    { "name": "Black", "color": "#2a2826" }
+  ],
+  "stones": [
+    { "name": "White", "color": "#eceae5" },
+    { "name": "Ivory", "color": "#ddd3c0" },
+    { "name": "Sand", "color": "#c4b497" },
+    { "name": "Light grey", "color": "#b9b7b2" },
+    { "name": "Grey", "color": "#8d8c89" },
+    { "name": "Anthracite", "color": "#55555a" },
+    { "name": "Black", "color": "#2b2b2d" },
+    { "name": "Clay", "color": "#a86f52" }
+  ]
+}

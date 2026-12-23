@@ -1,0 +1,12 @@
+{
+  "id": "living-room-window",
+  "name": "Sofa by the window",
+  "base": "current",
+  "reason": "The sofa goes against the window wall and the middle of the living room is left clear. In exchange, the television is farther away.",
+  "furniture": {
+    "sofa": { "center": [0.9, 6.2] },
+    "rug-living-room": { "center": [2.3, 6.2] },
+    "coffee-table": { "center": [2.05, 6.2] },
+    "floor-lamp": { "center": [2.1, 7.44] }
+  }
+}

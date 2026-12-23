@@ -1,0 +1,56 @@
+import { t } from './i18n';
+import { PINNED, driving } from './fitting';
+import type { Space, Spaces } from './spaces';
+import type { Furniture, CatalogPiece } from './types';
+
+/** What does not go against a wall */
+const LOOSE = /^(table|round-table|coffee-table|pouf|stool|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const CATEGORIES: [RegExp, string][] = [
+  [/sofa$/, t('Sofas')],
+  [/^(easychair|pouf|stool)$|armchair$|(^|-)(chair|seat)$/, t('Seating')],
+  [/bed$/, t('Beds')],
+  [/^(nightstand|drawer-table|dresser)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
+  [/(table|desk)$/, t('Tables')],
+  [/(^|-)rug$/, t('Rugs')],
+  [/(lamp|wall-light)$/, t('Lamps')],
+  [/^plant$|mirror$/, t('Plants and mirrors')],
+];
+function categoryOf(m: Furniture, space: Space) {
+  if (m.type === 'car' || m.type === 'motorbike') return t('Vehicles');
+  if (space.id === 'garage') return t('Garage');
+  // The same type makes nightstands and desks
+  if (m.type === 'drawer-table' && m.size[0] >= 0.6) return t('Tables');
+  return CATEGORIES.find(([r]) => r.test(m.type))?.[1] ?? t('Accessories');
+}
+
+/** What tells one piece from another at a glance: neither its name nor its place */
+function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
+  const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, ...rest } = p;
+  return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/**
+ * The furniture, plants and pictures in the house today, as catalogue pieces. They come from the current layout, except what is
+ * built in or hangs from the ceiling, so an item changed there changes here. Repeats, or what `others` already draws, come up once.
+ */
+export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiece[] {
+  const views = new Set(otherOnes.map(look));
+  const r: { p: CatalogPiece; zone: string }[] = [];
+  for (const e of Object.values(spaces) as Space[])
+    for (const m of [...e.layout.furniture, ...(e.layout.retired ?? [])]) {
+      const key = look(m);
+      if (PINNED.has(m.type) || views.has(key)) continue;
+      views.add(key);
+      const { room, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
+      const held = driving(m) !== 'floor' && m.type !== 'picture';
+      r.push({
+        p: { ...rest, id: `${e.id}-${m.id}`, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && { againstWall: true }) },
+        zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === room)!.name.toLowerCase(),
+      });
+    }
+  // With the same name they could not be told apart: the room is added and, if needed, a number
+  const timesOver = (n: string, list: string[]) => list.filter((x) => x === n).length;
+  const names = [...otherOnes, ...r.map(({ p }) => p)].map((p) => p.name);
+  const longOnes = r.map(({ p, zone }) => (timesOver(p.name, names) > 1 ? `${p.name} (${zone})` : p.name));
+  return r.map(({ p }, i) => ({ ...p, name: timesOver(longOnes[i], longOnes) > 1 ? `${longOnes[i]} ${timesOver(longOnes[i], longOnes.slice(0, i + 1))}` : longOnes[i] }));
+}
