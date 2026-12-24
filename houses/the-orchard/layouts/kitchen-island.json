@@ -1,0 +1,62 @@
+{
+  "id": "kitchen-island",
+  "name": "Kitchen with an island",
+  "base": "current",
+  "reason": "Not by Voysey. An island with stools gives a second worktop in the middle of the room. In exchange, the kitchen table and its four chairs go, and all proper meals are in the dining room.",
+  "furniture": {
+    "kitchen-table": {"removed": true},
+    "kitchen-chair-1": {"removed": true},
+    "kitchen-chair-2": {"removed": true},
+    "kitchen-chair-3": {"removed": true},
+    "kitchen-chair-4": {"removed": true},
+    "lamp-kitchen": {"center": [6.75, 6.35]}
+  },
+  "added": [
+    {
+      "id": "island",
+      "name": "Kitchen island",
+      "type": "bar",
+      "room": "kitchen",
+      "center": [6.75, 6.35],
+      "size": [1.9, 0.95, 0.92],
+      "turn": 180,
+      "design": "island",
+      "color": "#5d7a62",
+      "top": "#e9e6df",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-1",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [6.15, 5.6],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 0,
+      "color": "#a77f4e",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-2",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [6.75, 5.6],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 0,
+      "color": "#a77f4e",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-3",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [7.35, 5.6],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 0,
+      "color": "#a77f4e",
+      "cluster": "island"
+    }
+  ]
+}

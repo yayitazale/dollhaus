@@ -120,6 +120,13 @@ describe('the checker', () => {
     expect(wrong((r) => delete r.ridge)).toContain('“ridge” has to be a number');
     expect(wrong((r) => Object.assign(r, { shape: 'flat', eaves: 2 }))).toContain('cannot be below “clearHeight”');
   });
+  it('finds a chimney with no roof around it, or that hardly comes out', () => {
+    const [x, z] = [(attic.pitchedRoofs![0].rect[0] + attic.pitchedRoofs![0].rect[2]) / 2, (attic.pitchedRoofs![0].rect[1] + attic.pitchedRoofs![0].rect[3]) / 2];
+    const chimney = (rect: Rect, top: number) => wrong((_, v) => { v.chimneys = [{ id: 'stack', rect, top }]; });
+    expect(chimney([x - 0.3, z - 0.3, x + 0.3, z + 0.3], topOf(attic) + 1)).toBe('');
+    expect(chimney([x - 0.3, z - 0.3, x + 0.3, z + 0.3], 1)).toMatch(/hardly comes out/);
+    expect(chimney([50, 50, 51, 51], 9)).toMatch(/does not come out of any/);
+  });
   it('finds windows out of their place', () => {
     expect(wrong((r) => (r.skylights![0].rect = [5, 3.2, 5.8, 4.2]))).toContain('crosses the ridge');
     expect(wrong((r) => (r.skylights![0].rect = [3.4, 1.1, 4.2, 2]))).toContain('not over a single room');

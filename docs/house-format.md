@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example, and `houses/red-cube` is a famous one with two floors: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, and there are three famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, and `houses/the-orchard`, with two floors and a roof of many slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -176,7 +176,8 @@ What is built in: kitchen, bathrooms, wardrobes, radiators.
 | `washbasin`, `wall-basin`, `wall-hung-basin` | `washbasin`: `item` (`oak`, `terracotta`), `basin`, `mirror`, `sideShelf` |
 | `toilet`, `bathtub`, `shower`, `towel-rail` | `shower`: `glass` |
 | `radiator`, `vertical-radiator`, `boiler`, `washer` | `radiator`: `height` |
-| `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets` |
+| `fireplace` | `color` of the chimneypiece, `tiles`: colour of the surround and the hearth. The hearth is part of `rect` |
+| `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets`. `lattice`: `vertical`, upright slats up to `end`, in `color` |
 | `stairs` | [Below](#stairs) |
 | `light-tube`, `duct`, `downpipe`, `gate-motor`, `sensor`, `alarm`, `stripes`, `charging-cable`, `car-charger` | For the garage |
 
@@ -234,6 +235,7 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 - The tiles are the material that `roof` names in the style. Without it, clay ones.
 - **A flat roof nobody walks on** is `flat`, with `eaves` at `clearHeight` or a little more. It is covered with gravel.
 - **A roof terrace** is not written here: it is one more floor, with its `elevation`, a terrace in `terraces`, its `railings` and the small room where the stairs come out. That room can have its own `flat` roof.
+- **Chimneys** go in `chimneys`, next to `pitchedRoofs`: `{ "id", "rect", "top", "color"?, "pots"? }`. `top` is the height of the stack, measured like `ridge`, and `pots` how many it has in a line. Without `color` they are like the façade.
 - There are no dormers. The older `roof` list only closes the home on top, to stop the light. It is not drawn under a `pitchedRoofs` one.
 
 | Example | Roof |

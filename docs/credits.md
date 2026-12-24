@@ -58,6 +58,30 @@ It has been drawn again from its published measurements and plans. None of the o
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
 - **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture and the proposal that turns a bedroom into an office.
 
+## The Crescent
+
+`houses/the-crescent` follows a bungalow that Sears, Roebuck and Co. sold by post, with its timber already cut, in the catalogues *Honor Bilt Modern Homes*. The catalogue does not name who designed it. It was published in 1925 and [1926](https://archive.org/details/honorbiltmodernh00sear), so it is in the public domain in the United States. In other countries, check it before selling anything made with it. Sears has no relation with this project.
+
+It has been drawn again from plan 13086A, 34 by 24 feet, which has the size of every room written on it. The plan is reproduced in [this article](https://www.searshouseseeker.com/2015/01/my-first-sears-crescent.html). None of its images is included.
+
+- **From the catalogue**: the rooms and their sizes, the doors and windows, the ceilings of 9 feet, the porch with its gable and its pairs of columns, the boarded walls, the green roof, and where the beds, the dining table and the buffet go.
+- **Estimated**: the heights of the windows and the slope of the roof, from the drawing of the front.
+- **Changed**: the columns are square, and the ceiling of the porch has no arch. The stairs to the basement and to the loft are now a side hall and a reading corner. The kitchen is fitted.
+- **Left out**: the basement, the front steps, the flower boxes and the piano.
+- **Ours**: the garage and its driveway. Sears sold garages apart, and this one is not theirs. Also the finishes and colours inside, the look of the furniture, the plants, the lamps, the sockets and switches, the place it stands in and all the proposals.
+
+## The Orchard
+
+`houses/the-orchard` follows the house that C. F. A. Voysey (1857–1941) built for his own family in Chorleywood, near London, in 1899 and 1900. He died more than 80 years ago. In countries where rights last longer, check it before selling anything made with it. The real house is still there and is somebody's home: this is not a plan of how it is now.
+
+It has been drawn again from the plans in Nikolaus Pevsner's article on Voysey in [*Elsevier's Geïllustreerd Maandschrift*](https://maandschrift.ewmagazine.nl/EGM/1940/01/19400101/EGM-19400101-0355/EGM-19400101-0355.pdf) (1940), page 349, and from the descriptions of [Historic England](https://historicengland.org.uk/listing/the-list/list-entry/1348234) and the [Voysey Society](https://www.voyseysociety.org/voysey/buildings/theorchard.html). None of the original drawings or photos is included. The plans are printed narrower than they are, so the sizes come from the feet and inches written on them.
+
+- **From Voysey**: the rooms of both floors, the doors, the bands of windows, the fireplaces, the hall paved in slate with its stairs behind upright slats, the white roughcast walls, and the green slate roof with four slopes, two gables on each side and large chimneys.
+- **Estimated**: the heights of the floors and windows, the slopes of the roof and the size of the chimneys.
+- **Changed**: the porch has a straight top, not a round arch. The passages to the scullery and to bedrooms 3 and 4 have square corners, not slanted ones. The coal store is a plain store, and the kitchen and scullery are fitted.
+- **Left out**: the bay added in 1913, the buttresses, the slits of the gables, the leaded glass and the loft.
+- **Ours**: the colours inside, the tiles, the furniture and where most of it goes, the plants, the lamps, the sockets and switches, and all the proposals.
+
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 
 ## A car model of your own

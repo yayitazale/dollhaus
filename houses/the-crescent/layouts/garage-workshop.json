@@ -1,0 +1,50 @@
+{
+  "id": "garage-workshop",
+  "name": "Garage as a workshop",
+  "base": "current",
+  "reason": "There are two benches, shelves and room for a motorbike. In exchange, the car has to sleep out in the driveway.",
+  "furniture": {"car": {"removed": true}},
+  "added": [
+    {
+      "id": "workshop-shelving",
+      "name": "Shelving",
+      "type": "pine-shelving",
+      "room": "garage",
+      "center": [13.87, 5],
+      "size": [0.89, 0.3, 2.26],
+      "turn": 270,
+      "contents": "boxes",
+      "color": "#d9b98a"
+    },
+    {
+      "id": "workshop-bench",
+      "name": "Second workbench",
+      "type": "workbench",
+      "room": "garage",
+      "center": [13.72, 7.7],
+      "size": [1.8, 0.6, 0.92],
+      "turn": 270,
+      "color": "#a9804f"
+    },
+    {
+      "id": "workshop-motorbike",
+      "name": "Motorbike",
+      "type": "custom-bike",
+      "room": "garage",
+      "center": [11.6, 7.2],
+      "size": [0.9, 2.3, 1.15],
+      "turn": 0,
+      "color": "#5f6f58"
+    },
+    {
+      "id": "workshop-stool",
+      "name": "Stool",
+      "type": "stool",
+      "room": "garage",
+      "center": [13.1, 7.7],
+      "size": [0.34, 0.34, 0.55],
+      "turn": 0,
+      "color": "#9c5236"
+    }
+  ]
+}

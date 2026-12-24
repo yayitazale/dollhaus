@@ -30,7 +30,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 ## How it is organised
 
-**Data**: `houses/` (the two examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
+**Data**: `houses/` (the examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
 
 **Server** (`server/`)
 

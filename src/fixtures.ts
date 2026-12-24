@@ -342,6 +342,25 @@ export const CATALOG: Record<string, Constructor> = {
     p.box(M.porcelain, 0, b, 0.12, 0.55, b, p.d - b);
     p.box(M.porcelain, p.w - b, p.w, 0.12, 0.55, b, p.d - b);
   },
+  /** Chimneypiece: a tiled surround under a shelf, with its hearth in front */
+  fireplace(p, e) {
+    const wood = mat((e.color as string | undefined) ?? '#f2f2ef', 0.55);
+    const tiles = mat((e.tiles as string | undefined) ?? '#4f6b5c', 0.3);
+    const hearth = Math.min(0.35, p.d * 0.6);
+    const f = p.d - hearth;
+    const [post, c, mouth] = [Math.min(0.14, p.w * 0.1), p.w / 2, Math.min(0.29, p.w * 0.22)];
+    p.box(tiles, 0, p.w, 0, 0.03, f, p.d);
+    for (const x of [0, p.w - post]) p.box(wood, x, x + post, 0, 1.12, 0, f);
+    p.box(wood, post, p.w - post, 0.98, 1.12, 0, f);
+    p.box(wood, -0.03, p.w + 0.03, 1.12, 1.17, 0, f + 0.08);
+    for (const [a, b] of [[post, c - mouth], [c + mouth, p.w - post]]) p.box(tiles, a, b, 0, 0.98, 0, f - 0.03);
+    p.box(tiles, c - mouth, c + mouth, 0.72, 0.98, 0, f - 0.03);
+    // The mouth, black with soot, with its grate and some logs
+    p.box(M.black, c - mouth, c + mouth, 0, 0.72, 0, 0.02);
+    for (let i = 0; i < 7; i++) p.box(M.graphite, c - 0.2 + i * 0.063, c - 0.18 + i * 0.063, 0.1, 0.24, f - 0.05, f - 0.035);
+    p.box(M.graphite, c - 0.22, c + 0.22, 0.09, 0.105, 0.03, f - 0.035);
+    for (const [y, z] of [[0.15, 0.3], [0.15, 0.7], [0.23, 0.5]]) p.cyl(M.terracotta, 0.04, 0.36, c, y, 0.03 + (f - 0.07) * z).rotation.z = Math.PI / 2;
+  },
   shower(p, e) {
     if (e.glass) {
       // Floor-level tray and glass screen hanging from a bar
@@ -479,7 +498,14 @@ export const CATALOG: Record<string, Constructor> = {
     p.cyl(M.steel, 0.02, 0.2, p.w / 2, 0.58, 0.14);
     p.box(M.moon, p.w / 2 - 0.23, p.w / 2 + 0.23, 1.15, 1.8, 0.005, 0.02);
   },
-  lattice(p) {
+  lattice(p, e) {
+    if (e.vertical) {
+      // Upright slats from the floor to `end`, such as those that close a staircase
+      const slat = mat((e.color as string | undefined) ?? '#a08361', 0.6);
+      const [end, n] = [(e.end as number | undefined) ?? 2.3, Math.max(2, Math.round(p.w / 0.11))];
+      for (let i = 0; i < n; i++) p.box(slat, ((p.w - 0.035) * i) / (n - 1), ((p.w - 0.035) * i) / (n - 1) + 0.035, 0, end, 0, p.d);
+      return;
+    }
     for (const x of [0, p.w - 0.05]) p.box(M.graphite, x, x + 0.05, -0.05, 2.45, 0, p.d);
     for (let y = 0.1; y < 2.42; y += 0.075) {
       const l = p.box(M.graphite, 0.05, p.w - 0.05, y, y + 0.055, p.d / 2 - 0.006, p.d / 2 + 0.006);

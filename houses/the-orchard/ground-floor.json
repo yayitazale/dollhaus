@@ -1,0 +1,595 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards. The garden, to the south, is at the top, and the front door, to the north, at the bottom.",
+  "source": "After the plans of The Orchard, Chorleywood, by C. F. A. Voysey (1857–1941), built in 1899 and 1900, as published in 1901 and again in Elsevier's Geïllustreerd Maandschrift of 1940, page 349. Sizes come from the feet and inches written on them; the rest is measured, to within 10 cm. Heights and roof slopes are estimated: see docs/credits.md.",
+  "clearHeight": 2.6,
+  "map": [-0.6, -0.6, 22.4, 9.6],
+  "site": {"latitude": 51.65, "longitude": -0.52, "planUpAzimuth": 180, "timeZone": "Europe/London"},
+  "framing": {"center": [10.7, 4.5], "outline": [[0, 0], [21.45, 0], [21.45, 8.97], [0, 8.97]]},
+  "slab": [[0, 0, 21.45, 8.97]],
+  "roof": [[0, 0, 21.45, 8.97]],
+  "neighbours": [],
+  "terraces": [
+    {
+      "id": "porch",
+      "name": "Porch",
+      "surface": 2.75,
+      "polygon": [[13.05, 7.45], [14.86, 7.45], [14.86, 8.97], [13.05, 8.97]],
+      "view": {"pos": [13.9, 8.6], "lookAt": [13.9, 6]}
+    }
+  ],
+  "bulkheads": [],
+  "lights": [],
+  "railings": [],
+  "dividers": [],
+  "entrance": "hall",
+  "walls": [
+    {
+      "id": "garden-side",
+      "type": "facade",
+      "rect": [0, 0, 21.45, 0.28],
+      "openings": [
+        {
+          "id": "v-store",
+          "name": "Store window",
+          "type": "window",
+          "from": 1.6,
+          "to": 2.2,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-bicycles",
+          "name": "Bicycle room window",
+          "type": "window",
+          "from": 3,
+          "to": 3.6,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-play-room",
+          "name": "Play room window",
+          "type": "window",
+          "from": 5.2,
+          "to": 7.75,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 4,
+          "hinges": ["from", "fixed", "fixed", "to"]
+        },
+        {
+          "id": "b-garden",
+          "name": "Garden door",
+          "type": "balcony-door",
+          "from": 9.36,
+          "to": 10.3,
+          "sill": 0,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["to"]
+        },
+        {
+          "id": "v-toilet",
+          "name": "Toilet window",
+          "type": "window",
+          "from": 11.3,
+          "to": 11.85,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-lavatory",
+          "name": "Cloakroom window",
+          "type": "window",
+          "from": 12.65,
+          "to": 14.2,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"]
+        },
+        {
+          "id": "v-dining-room",
+          "name": "Dining room window to the garden",
+          "type": "window",
+          "from": 16.85,
+          "to": 19.45,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 4,
+          "hinges": ["from", "fixed", "fixed", "to"]
+        }
+      ]
+    },
+    {
+      "id": "service-side",
+      "type": "facade",
+      "rect": [0, 0.28, 0.28, 8.69],
+      "openings": [
+        {
+          "id": "v-lobby",
+          "name": "Lobby window",
+          "type": "window",
+          "from": 2.75,
+          "to": 3.35,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "b-service",
+          "name": "Service door",
+          "type": "balcony-door",
+          "from": 4.3,
+          "to": 5.15,
+          "sill": 0,
+          "lintel": 2.1,
+          "leaves": 1,
+          "hinges": ["to"]
+        },
+        {
+          "id": "v-larder",
+          "name": "Larder window",
+          "type": "window",
+          "from": 6.8,
+          "to": 7.35,
+          "sill": 1.3,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "orchard-side",
+      "type": "facade",
+      "rect": [21.17, 0.28, 21.45, 8.69],
+      "openings": [
+        {
+          "id": "v-dining-side",
+          "name": "Dining room side window",
+          "type": "window",
+          "from": 2,
+          "to": 3,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "street-side",
+      "type": "facade",
+      "rect": [0, 8.69, 13.05, 8.97],
+      "openings": [
+        {
+          "id": "v-scullery",
+          "name": "Scullery window",
+          "type": "window",
+          "from": 2.4,
+          "to": 4.3,
+          "sill": 1.05,
+          "lintel": 2.15,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"]
+        },
+        {
+          "id": "v-kitchen",
+          "name": "Kitchen window",
+          "type": "window",
+          "from": 5.3,
+          "to": 7.85,
+          "sill": 1.05,
+          "lintel": 2.15,
+          "leaves": 4,
+          "hinges": ["from", "fixed", "fixed", "to"]
+        },
+        {
+          "id": "v-hall",
+          "name": "Hall window",
+          "type": "window",
+          "from": 10.2,
+          "to": 12.1,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"]
+        }
+      ]
+    },
+    {
+      "id": "street-side-2",
+      "type": "facade",
+      "rect": [14.86, 8.69, 21.45, 8.97],
+      "openings": [
+        {
+          "id": "v-study",
+          "name": "Study window",
+          "type": "window",
+          "from": 16.85,
+          "to": 19.5,
+          "sill": 0.95,
+          "lintel": 2.15,
+          "leaves": 4,
+          "hinges": ["from", "fixed", "fixed", "to"]
+        }
+      ]
+    },
+    {"id": "store-bicycles", "type": "partition", "rect": [2.57, 0.28, 2.67, 3.3]},
+    {
+      "id": "store-lobby",
+      "type": "partition",
+      "rect": [0.28, 2.28, 2.57, 2.4],
+      "openings": [{"id": "p-store", "name": "Store door", "type": "door", "from": 1.5, "to": 2.3, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": -1}]
+    },
+    {"id": "bicycles-scullery", "type": "partition", "rect": [2.57, 4.5, 4.5, 4.62]},
+    {
+      "id": "lobby-scullery",
+      "type": "partition",
+      "rect": [2.57, 4.62, 2.67, 5.6],
+      "openings": [
+        {
+          "id": "p-scullery",
+          "name": "Scullery door from the lobby",
+          "type": "door",
+          "from": 4.68,
+          "to": 5.42,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    },
+    {
+      "id": "lobby-larder",
+      "type": "partition",
+      "rect": [0.28, 5.48, 2.57, 5.6],
+      "openings": [{"id": "p-larder", "name": "Larder door", "type": "door", "from": 0.6, "to": 1.35, "sill": 0, "lintel": 2.05, "hinge": "from", "opens": 1}]
+    },
+    {"id": "larder-scullery", "type": "partition", "rect": [1.54, 5.6, 1.66, 8.69]},
+    {
+      "id": "service-kitchen",
+      "type": "partition",
+      "rect": [4.5, 0.28, 4.74, 8.69],
+      "openings": [
+        {
+          "id": "p-kitchen-scullery",
+          "name": "Door from the scullery to the kitchen",
+          "type": "door",
+          "from": 4.7,
+          "to": 5.56,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    },
+    {"id": "play-kitchen", "type": "partition", "rect": [4.74, 3.46, 9, 3.58]},
+    {"id": "kitchen-flue", "type": "shaft", "rect": [6, 3.58, 7.6, 4.05]},
+    {
+      "id": "kitchen-hall",
+      "type": "partition",
+      "rect": [9, 0.28, 9.24, 8.69],
+      "openings": [
+        {
+          "id": "p-play-room",
+          "name": "Play room door",
+          "type": "door",
+          "from": 1.45,
+          "to": 2.33,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        },
+        {"id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 4.35, "to": 5.2, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": -1}
+      ]
+    },
+    {"id": "hall-flue", "type": "shaft", "rect": [9.24, 5.62, 9.98, 8.69]},
+    {"id": "passage-toilet", "type": "partition", "rect": [10.42, 0.28, 10.52, 1.3]},
+    {"id": "toilet-stairs", "type": "partition", "rect": [10.42, 1.3, 12.4, 1.4]},
+    {
+      "id": "toilet-cloakroom",
+      "type": "partition",
+      "rect": [12.3, 0.28, 12.4, 1.3],
+      "openings": [{"id": "p-toilet", "name": "Toilet door", "type": "door", "from": 0.42, "to": 1.12, "sill": 0, "lintel": 2.05, "hinge": "from", "opens": 1}]
+    },
+    {"id": "stairs-cloakroom", "type": "partition", "rect": [11.7, 1.4, 11.9, 3.42]},
+    {
+      "id": "cloakroom-hall",
+      "type": "partition",
+      "rect": [11.9, 3.22, 14.86, 3.42],
+      "openings": [
+        {
+          "id": "p-cloakroom",
+          "name": "Cloakroom door",
+          "type": "door",
+          "from": 12.15,
+          "to": 12.95,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "hall-east",
+      "type": "partition",
+      "rect": [14.86, 0.28, 15.09, 8.69],
+      "openings": [
+        {
+          "id": "p-dining-room",
+          "name": "Dining room door",
+          "type": "door",
+          "from": 3.66,
+          "to": 4.56,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": 1
+        },
+        {"id": "p-study", "name": "Study door", "type": "door", "from": 5.3, "to": 6.18, "sill": 0, "lintel": 2.05, "hinge": "from", "opens": 1}
+      ]
+    },
+    {"id": "dining-study-1", "type": "partition", "rect": [15.09, 4.82, 17.06, 5.06]},
+    {"id": "dining-study-2", "type": "partition", "rect": [19.3, 4.82, 21.17, 5.06]},
+    {"id": "dining-flue", "type": "shaft", "rect": [17.06, 4.82, 19.3, 5.82]},
+    {"id": "hall-porch", "type": "partition", "rect": [12.8, 7.25, 13.05, 8.69]},
+    {
+      "id": "front-door",
+      "type": "facade",
+      "rect": [13.05, 7.25, 14.86, 7.45],
+      "openings": [
+        {
+          "id": "p-entrance",
+          "name": "Front door",
+          "type": "door",
+          "from": 13.45,
+          "to": 14.5,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": -1,
+          "color": "#6f8a72"
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "hall",
+      "name": "Hall",
+      "surface": 30.67,
+      "ceiling": 2.6,
+      "polygon": [
+        [9.24, 0.28],
+        [10.42, 0.28],
+        [10.42, 1.4],
+        [11.7, 1.4],
+        [11.7, 3.42],
+        [14.86, 3.42],
+        [14.86, 7.25],
+        [12.8, 7.25],
+        [12.8, 8.69],
+        [9.98, 8.69],
+        [9.98, 5.62],
+        [9.24, 5.62]
+      ],
+      "view": {"pos": [13.4, 5.2], "lookAt": [10.2, 6.8]},
+      "label": [12.3, 6]
+    },
+    {
+      "id": "dining-room",
+      "name": "Dining room",
+      "surface": 27.6,
+      "ceiling": 2.6,
+      "polygon": [[15.09, 0.28], [21.17, 0.28], [21.17, 4.82], [15.09, 4.82]],
+      "view": {"pos": [15.8, 3.9], "lookAt": [19.6, 1.6]}
+    },
+    {
+      "id": "study",
+      "name": "Study",
+      "surface": 20.37,
+      "ceiling": 2.6,
+      "polygon": [[15.09, 5.06], [17.06, 5.06], [17.06, 5.82], [19.3, 5.82], [19.3, 5.06], [21.17, 5.06], [21.17, 8.69], [15.09, 8.69]],
+      "view": {"pos": [15.9, 6.9], "lookAt": [19.6, 7]},
+      "label": [18.2, 7.3]
+    },
+    {
+      "id": "play-room",
+      "name": "Play room",
+      "surface": 13.55,
+      "ceiling": 2.6,
+      "polygon": [[4.74, 0.28], [9, 0.28], [9, 3.46], [4.74, 3.46]],
+      "view": {"pos": [8.3, 2.8], "lookAt": [5.6, 1]}
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "surface": 21.02,
+      "ceiling": 2.6,
+      "polygon": [[4.74, 3.58], [6, 3.58], [6, 4.05], [7.6, 4.05], [7.6, 3.58], [9, 3.58], [9, 8.69], [4.74, 8.69]],
+      "view": {"pos": [5.9, 4.45], "lookAt": [7.6, 8]},
+      "label": [6.6, 5]
+    },
+    {
+      "id": "scullery",
+      "name": "Scullery",
+      "surface": 10.57,
+      "ceiling": 2.6,
+      "polygon": [[2.67, 4.62], [4.5, 4.62], [4.5, 8.69], [1.66, 8.69], [1.66, 5.6], [2.67, 5.6]],
+      "view": {"pos": [3.9, 5.3], "lookAt": [2.8, 8.2]},
+      "label": [3.2, 7]
+    },
+    {
+      "id": "larder",
+      "name": "Larder",
+      "surface": 3.89,
+      "ceiling": 2.6,
+      "polygon": [[0.28, 5.6], [1.54, 5.6], [1.54, 8.69], [0.28, 8.69]],
+      "view": {"pos": [1.2, 6.1], "lookAt": [0.6, 8.3]}
+    },
+    {
+      "id": "service-lobby",
+      "name": "Service lobby",
+      "surface": 7.17,
+      "ceiling": 2.6,
+      "polygon": [[0.28, 2.4], [2.57, 2.4], [2.57, 3.3], [2.67, 3.3], [2.67, 4.5], [2.57, 4.5], [2.57, 5.48], [0.28, 5.48]],
+      "view": {"pos": [2, 4.9], "lookAt": [0.8, 3]}
+    },
+    {
+      "id": "bicycle-room",
+      "name": "Bicycle room",
+      "surface": 7.72,
+      "ceiling": 2.6,
+      "polygon": [[2.67, 0.28], [4.5, 0.28], [4.5, 4.5], [2.67, 4.5]],
+      "view": {"pos": [3.3, 4], "lookAt": [3.7, 1]},
+      "lightsWith": "service-lobby"
+    },
+    {
+      "id": "store",
+      "name": "Store",
+      "surface": 4.58,
+      "ceiling": 2.6,
+      "polygon": [[0.28, 0.28], [2.57, 0.28], [2.57, 2.28], [0.28, 2.28]],
+      "view": {"pos": [1.9, 1.9], "lookAt": [0.8, 0.7]}
+    },
+    {
+      "id": "cloakroom",
+      "name": "Cloakroom",
+      "surface": 8.14,
+      "ceiling": 2.6,
+      "polygon": [[12.4, 0.28], [14.86, 0.28], [14.86, 3.22], [11.9, 3.22], [11.9, 1.4], [12.4, 1.4]],
+      "view": {"pos": [12.8, 2.8], "lookAt": [14.2, 0.9]}
+    },
+    {
+      "id": "toilet",
+      "name": "Toilet",
+      "surface": 1.82,
+      "ceiling": 2.6,
+      "polygon": [[10.52, 0.28], [12.3, 0.28], [12.3, 1.3], [10.52, 1.3]],
+      "view": {"pos": [12, 0.8], "lookAt": [10.9, 0.8]}
+    }
+  ],
+  "bounds": [[[13.05, 8.97], [14.86, 8.97]]],
+  "fixtures": [
+    {
+      "id": "stairs",
+      "type": "stairs",
+      "room": "hall",
+      "rect": [10.55, 1.4, 11.7, 4.85],
+      "front": "S",
+      "shape": "straight",
+      "steps": 16,
+      "color": "#8b6a45"
+    },
+    {
+      "id": "stair-slats",
+      "type": "lattice",
+      "room": "hall",
+      "rect": [10.46, 1.45, 10.53, 4.8],
+      "front": "W",
+      "vertical": true,
+      "end": 2.6,
+      "color": "#8b6a45"
+    },
+    {
+      "id": "hall-fireplace",
+      "type": "fireplace",
+      "room": "hall",
+      "rect": [9.98, 6.1, 10.68, 7.7],
+      "front": "E",
+      "color": "#8b6a45",
+      "tiles": "#4f7a68"
+    },
+    {
+      "id": "dining-fireplace",
+      "type": "fireplace",
+      "room": "dining-room",
+      "rect": [17.35, 4.12, 19.05, 4.82],
+      "front": "N",
+      "color": "#8b6a45",
+      "tiles": "#6f8f84"
+    },
+    {
+      "id": "study-fireplace",
+      "type": "fireplace",
+      "room": "study",
+      "rect": [17.45, 5.82, 18.95, 6.5],
+      "front": "S",
+      "color": "#f1ede2",
+      "tiles": "#7a3b34"
+    },
+    {
+      "id": "play-room-fireplace",
+      "type": "fireplace",
+      "room": "play-room",
+      "rect": [6.15, 2.82, 7.45, 3.46],
+      "front": "N",
+      "color": "#f1ede2",
+      "tiles": "#4f7a68"
+    },
+    {
+      "id": "range",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [8.4, 5.69, 9, 8.69],
+      "front": "W",
+      "modules": ["drawers", "oven", "drawers", "plain", "plain"],
+      "widths": [0.6, 0.6, 0.6, 0.6, 0.6],
+      "plate": 0.62
+    },
+    {
+      "id": "kitchen-run",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [5.4, 8.09, 8.4, 8.69],
+      "front": "N",
+      "modules": ["plain", "plain", "dishwasher", "plain", "drawers"],
+      "sink": 1.5
+    },
+    {"id": "fridge", "type": "fridge", "room": "kitchen", "rect": [4.74, 8.05, 5.4, 8.69], "front": "E"},
+    {
+      "id": "scullery-sink",
+      "type": "base-units",
+      "room": "scullery",
+      "rect": [1.66, 8.09, 4.5, 8.69],
+      "front": "N",
+      "modules": ["washer", "plain", "plain", "drawers"],
+      "sink": 1.4
+    },
+    {"id": "scullery-boiler", "type": "boiler", "room": "scullery", "rect": [1.66, 6.4, 2.0, 6.85], "front": "E"},
+    {
+      "id": "basin",
+      "type": "washbasin",
+      "room": "cloakroom",
+      "rect": [14.39, 0.5, 14.86, 1.7],
+      "front": "W",
+      "item": "oak",
+      "basin": "white",
+      "mirror": "round"
+    },
+    {"id": "toilet-ground", "type": "toilet", "room": "toilet", "rect": [10.52, 0.6, 11.2, 0.97], "front": "E"}
+  ],
+  "measure": {
+    "routes": [
+      {"name": "Front door to the dining table", "from": {"entrance": "p-entrance"}, "to": {"item": "dining-table"}},
+      {"name": "Kitchen to the dining table", "from": {"fixture": "range"}, "to": {"item": "dining-table"}},
+      {"name": "Front door to the stairs", "from": {"entrance": "p-entrance"}, "to": {"fixture": "stairs"}}
+    ],
+    "fronts": ["range", "kitchen-run"],
+    "floor": ["kitchen", "study"]
+  }
+}

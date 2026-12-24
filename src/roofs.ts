@@ -5,6 +5,8 @@ import type { Home, PitchedRoof, Point, Rect, Room, Side } from './types';
 export const USEFUL_HEIGHT = 1.5;
 /** From the ceiling under the slope to the tiles, measured straight up */
 export const THICKNESS = 0.24;
+/** How far a chimney pot sticks out of the top */
+export const POT = 0.3;
 const OVERHANG = 0.4;
 const PARAPET = 0.3;
 const EPS = 1e-6;
@@ -70,7 +72,7 @@ export const ceilingAt = (v: Home, room: string | undefined, p: Point) => Math.m
 /** Free height over a whole outline */
 export const ceilingOver = (v: Home, room: string | undefined, all: Outline[]) => Math.min(...all.flat().map((p) => ceilingAt(v, room, p)));
 /** The highest point of the walls and roofs of a floor */
-export const topOf = (v: Home) => Math.max(v.clearHeight, ...roofsOf(v).map((r) => crestOf(r) + THICKNESS + parapetOf(r)));
+export const topOf = (v: Home) => Math.max(v.clearHeight, ...roofsOf(v).map((r) => crestOf(r) + THICKNESS + parapetOf(r)), ...(v.chimneys ?? []).map((c) => c.top + POT));
 
 /** The part of a convex outline where a slope is above 0 */
 function keep(p: Outline, s: Slope): Outline {

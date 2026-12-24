@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { equip } from './fixtures';
 import { mergeMeshes } from './merge';
 import { cellsOf, inside, verticalFaces, axisOf, stretches } from './geometry';
-import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, THICKNESS, type Piece } from './roofs';
+import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
 import { isLamp } from './lights';
 import { createMaterial, floorOf } from './materials';
@@ -512,6 +512,21 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         }
     }
     for (const s of skylights) skylight(batch, s);
+    const [clay, soot] = [plain('#a8654a', 0.85), plain('#1f1d1c', 1)].map(outdoors);
+    for (const { rect: [x0, z0, x1, z1], top, color, pots = 1 } of v.chimneys ?? []) {
+      // From the lowest slope under it, so that it does not hang in the air
+      const foot = Math.min(...corners([x0, z0, x1, z1]).map((p) => roofAt(v, p)));
+      const stack = color ? outdoors(plain(color, 0.9)) : wall;
+      batch.box(stack, x0, Number.isFinite(foot) ? foot + 0.02 : v.clearHeight, z0, x1, top - 0.08, z1);
+      batch.box(stack, x0 - 0.05, top - 0.08, z0 - 0.05, x1 + 0.05, top, z1 + 0.05);
+      const [w, d] = [x1 - x0, z1 - z0];
+      const r = Math.min(0.13, w / 3, d / 3, Math.max(w, d) / pots / 2.4);
+      for (let i = 0; i < pots; i++) {
+        const [x, z] = w > d ? [x0 + ((i + 0.5) * w) / pots, (z0 + z1) / 2] : [(x0 + x1) / 2, z0 + ((i + 0.5) * d) / pots];
+        batch.add(clay, new THREE.CylinderGeometry(r * 0.85, r, POT, 20).translate(x, top + POT / 2, z));
+        batch.add(soot, new THREE.CylinderGeometry(r * 0.65, r * 0.65, 0.01, 20).translate(x, top + POT, z));
+      }
+    }
     batch.dump(roof);
   }
 

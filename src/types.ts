@@ -112,6 +112,18 @@ export interface FixedLight {
 /** One end of a trip. `side`: only that side of the item, seen from its foot. */
 export type Spot = { entrance: string } | { balconyDoor: string } | { fixture: string } | { item: string; side?: 1 | -1 };
 
+/** Chimney stack that comes out of a roof. Below it there is nothing: the flue inside the home is a wall of the type `shaft`. */
+export interface Chimney {
+  id: string;
+  rect: Rect;
+  /** Height of its top, pots apart */
+  top: number;
+  /** If it is not like the outer walls */
+  color?: string;
+  /** How many pots, in a line. 1 without it. */
+  pots?: number;
+}
+
 /** Roof that is seen from outside, sloping or flat. Heights are those of its lower side, which is the ceiling where there is no other. */
 export interface PitchedRoof {
   id: string;
@@ -176,6 +188,7 @@ export interface Home {
   /** Flat roof, or what there is between this floor and the next */
   roof: Rect[];
   pitchedRoofs?: PitchedRoof[];
+  chimneys?: Chimney[];
 }
 
 export interface MaterialDef {

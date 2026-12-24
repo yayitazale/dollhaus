@@ -1,0 +1,15 @@
+{
+  "name": "The Crescent, Sears, 1925",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Home",
+      "title": "The Crescent",
+      "current": "The house in the catalogue",
+      "whole": "The whole house",
+      "data": "home.json",
+      "style": "styles/current.json",
+      "layout": "layouts/current.json"
+    }
+  ]
+}

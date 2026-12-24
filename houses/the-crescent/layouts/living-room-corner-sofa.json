@@ -1,0 +1,92 @@
+{
+  "id": "living-room-corner-sofa",
+  "name": "Living room with a corner sofa and television",
+  "base": "current",
+  "reason": "Five can sit and there is a television opposite the sofa. In exchange, the sideboard gives way to a low unit and there is no armchair in the middle.",
+  "furniture": {
+    "davenport": {"removed": true},
+    "living-armchair": {"removed": true},
+    "music-cabinet": {"removed": true},
+    "music-lamp": {"removed": true},
+    "plant-music": {"removed": true},
+    "library-table": {"center": [7.2, 5.05], "size": [0.9, 0.55, 0.4]},
+    "rug-living-room": {"center": [6.9, 5.0], "size": [2.6, 1.9, 0.014]}
+  },
+  "added": [
+    {
+      "id": "corner-sofa-corner",
+      "name": "Sofa: corner",
+      "type": "sofa-module",
+      "room": "living-room",
+      "center": [8.65, 3.97],
+      "size": [0.92, 0.92, 0.8],
+      "turn": 270,
+      "design": "plush",
+      "module": "corner",
+      "color": "#5f6f58",
+      "finish": "wool"
+    },
+    {
+      "id": "corner-sofa-back-1",
+      "name": "Sofa: long side",
+      "type": "sofa-module",
+      "room": "living-room",
+      "center": [7.84, 3.97],
+      "size": [0.7, 0.92, 0.8],
+      "turn": 0,
+      "design": "plush",
+      "module": "seat",
+      "color": "#5f6f58",
+      "finish": "wool"
+    },
+    {
+      "id": "corner-sofa-back-2",
+      "name": "Sofa: end",
+      "type": "sofa-module",
+      "room": "living-room",
+      "center": [7.05, 3.97],
+      "size": [0.88, 0.92, 0.8],
+      "turn": 0,
+      "design": "plush",
+      "module": "left-arm",
+      "color": "#5f6f58",
+      "finish": "wool"
+    },
+    {
+      "id": "corner-sofa-side",
+      "name": "Sofa: short side",
+      "type": "sofa-module",
+      "room": "living-room",
+      "center": [8.65, 4.87],
+      "size": [0.88, 0.92, 0.8],
+      "turn": 270,
+      "design": "plush",
+      "module": "right-arm",
+      "color": "#5f6f58",
+      "finish": "wool"
+    },
+    {
+      "id": "tv-unit",
+      "name": "Television unit",
+      "type": "tv-unit",
+      "room": "living-room",
+      "center": [4.0, 4.95],
+      "size": [1.6, 0.4, 0.5],
+      "turn": 90,
+      "design": "legs",
+      "color": "#6b4a32",
+      "legs": "#6b4a32"
+    },
+    {
+      "id": "television",
+      "name": "Television",
+      "type": "television",
+      "room": "living-room",
+      "center": [4.0, 4.95],
+      "size": [1.23, 0.08, 0.72],
+      "turn": 90,
+      "y": 0.5,
+      "feet": true
+    }
+  ]
+}
