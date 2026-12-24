@@ -1823,7 +1823,7 @@ export class Viewer {
     for (let i = 1; i < floors.length; i++) {
       const [lower, upper] = [floors[i - 1].space, floors[i].space];
       const gap = (upper.elevation ?? 0) - (lower.elevation ?? 0) - lower.data.clearHeight;
-      this.joints.push({ group: band(upper, gap), index: i, roof: false }, { group: exposedRoof(lower.data, upper.data), index: i - 1, roof: true });
+      this.joints.push({ group: band({ data: upper.data, style: floors[i].design().style }, gap), index: i, roof: false }, { group: exposedRoof(lower.data, upper.data), index: i - 1, roof: true });
     }
     for (const { group } of this.joints) {
       this.scene.add(group);
