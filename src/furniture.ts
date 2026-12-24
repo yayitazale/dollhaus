@@ -11,6 +11,7 @@ import { MODELS } from './models';
 import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from './office';
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
+import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
@@ -272,6 +273,8 @@ export const FURNITURE: Record<string, Constructor> = {
     p.add(new THREE.ExtrudeGeometry(s, { depth: p.d, bevelEnabled: false, curveSegments: 10 }), mat(m.color!, 0.5), p.w / 2, h / 2, 0);
   },
   'tv-unit'(p, m, h) {
+    const design = TV_UNITS[m.design as string];
+    if (design) return design(p, m, h);
     const c = mat(m.color!, 0.5);
     p.box(c, 0, p.w, 0.14, h - 0.02, 0, p.d);
     p.box(mat(text(m, 'tabletop', '#94785a'), 0.6), 0, p.w, h - 0.02, h, 0, p.d);
@@ -400,6 +403,8 @@ export const FURNITURE: Record<string, Constructor> = {
     p.add(new THREE.CylinderGeometry(r * 0.5, r * 0.56, 0.02, 36), leg, r, 0.01, r);
   },
   bookcase(p, m, h) {
+    const design = BOOKCASES[m.design as string];
+    if (design) return design(p, m, h);
     const mad = mat(m.color!, 0.6);
     const lib = ['#7b2f2a', '#d9d2c3', '#2f4a5b', '#c08a3e', '#3f4a3a', '#e8e4db'];
     const g = 0.022;
@@ -421,6 +426,8 @@ export const FURNITURE: Record<string, Constructor> = {
     }
   },
   dresser(p, m, h) {
+    const design = DRESSERS[m.design as string];
+    if (design) return design(p, m, h);
     const mad = mat(m.color!, 0.55);
     const cols = p.w > 1.2 ? 3 : 2;
     const rows = p.w > 1.2 ? 2 : 3;
@@ -567,6 +574,14 @@ export const FURNITURE: Record<string, Constructor> = {
     for (const x of [0, p.w - 0.03]) for (const z of [0, p.d - 0.03]) p.box(c, x, x + 0.03, 0, h, z, z + 0.03);
     p.cyl(M.steel, 0.01, 0.02, p.w / 2, h - 0.08, p.d + 0.008, true);
   },
+  sideboard: (p, m, h) => (SIDEBOARDS[m.design as string] ?? SIDEBOARDS.doors)(p, m, h),
+  'glass-cabinet': (p, m, h) => (GLASS_CABINETS[m.design as string] ?? GLASS_CABINETS.tall)(p, m, h),
+  'wall-glass-cabinet': GLASS_CABINETS.wall,
+  'wall-tv-unit': TV_UNITS.wall,
+  'coat-stand': COAT_RACKS.standing,
+  'wall-coat-rack': COAT_RACKS.wall,
+  /** Freestanding. `design`: its number of doors. */
+  wardrobe: (p, m, h) => (WARDROBES[m.design as string] ?? WARDROBES.two)(p, m, h),
   /** Hangs from the ceiling and can be moved. `design`: which one it is. */
   pendant: (p, m, h) => (PENDANTS[m.design as string] ?? PENDANTS.dome)(p, m, h),
   /** Drawers that stand on their own */

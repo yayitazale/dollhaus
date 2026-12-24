@@ -9,6 +9,7 @@ import type { Furniture } from './types';
 export const FINISHABLE = new Set([
   'table', 'coffee-table', 'round-table', 'drawer-table', 'nightstand', 'wall-nightstand', 'desk', 'tv-unit', 'panelled-unit', 'dresser', 'bookcase', 'built-in-bookcase',
   'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'drawer-unit', 'tall-cabinet', 'shoe-cabinet',
+  'sideboard', 'glass-cabinet', 'wall-glass-cabinet', 'wall-tv-unit', 'coat-stand', 'wall-coat-rack', 'wardrobe',
 ]);
 
 /** Items whose main colour is of fabric or leather */

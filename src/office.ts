@@ -16,7 +16,7 @@ const DRAWERS = 0.4;
 const WRITING = 0.74;
 
 /** Drawer fronts from `y0` to `y1`, one above the other, each with a slot to pull it */
-function fronts(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number, z: number, shares: number[]) {
+export function fronts(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number, z: number, shares: number[]) {
   const whole = shares.reduce((a, b) => a + b, 0);
   let y = y1;
   for (const s of shares) {
