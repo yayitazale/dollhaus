@@ -1,3 +1,4 @@
+import { isStairs, stairsOf } from './stairs';
 import type { Home, Layout, Point, Style, Zone } from './types';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -31,6 +32,24 @@ export function thumbnail(v: Home, e: Style, d: Layout) {
   );
 }
 
+/** The stairs of a plan: their steps and an arrow, up from the floor they start on and down from the one they reach */
+export function stairDrawings(v: Home) {
+  const line = (p: Point[]) => `M${p.map((q) => q.join(' ')).join('L')}`;
+  return v.fixtures.filter(isStairs).map((q) => {
+    const { outline, treads, path } = stairsOf(q);
+    const way = path.map((p) => p.at);
+    if (q.type === 'stairwell') way.reverse();
+    const [[x0, z0], [x, z]] = [way[way.length - 2], way[way.length - 1]];
+    const l = Math.hypot(x - x0, z - z0);
+    const [dx, dz] = [((x - x0) / l) * 0.18, ((z - z0) / l) * 0.18];
+    const wing = (s: number): Point => [x - dx - s * dz * 0.6, z - dz + s * dx * 0.6];
+    return svg('g', { class: 'stairs', fill: 'none' },
+      svg('path', { d: `${line(outline)}Z`, class: 'outline' }),
+      svg('path', { d: treads.map((t) => `${line(t.outline)}Z`).join('') }),
+      svg('path', { d: line(way) + line([wing(1), [x, z], wing(-1)]), class: 'way' }));
+  });
+}
+
 /** Small plan with the position and direction of the walker */
 export function miniPlan(v: Home, zones: Zone[]) {
   const pts = (p: Point[]) => p.map((q) => q.join()).join(' ');
@@ -41,6 +60,7 @@ export function miniPlan(v: Home, zones: Zone[]) {
   const s = svg('svg', { viewBox: `${x} ${z} ${Math.max(...xs) + 0.4 - x} ${Math.max(...zs) + 0.4 - z}`, 'aria-hidden': 'true' },
     ...pieces.values(),
     ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, class: 'wall' })),
+    ...stairDrawings(v),
     here);
   return {
     s,

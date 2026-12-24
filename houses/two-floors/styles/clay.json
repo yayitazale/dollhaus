@@ -1,0 +1,9 @@
+{
+  "id": "clay",
+  "name": "Clay",
+  "base": "current",
+  "walls": {"painted": "#d9c6b4", "bedroom": "#b98f78", "children-room": "#c9b48a"},
+  "floors": {"wood": "walnut"},
+  "fronts": {"all": "walnut-veneer"},
+  "furniture": {"sofa": {"color": "#8c5a44"}, "rug-living-room": {"color": "#cbb79c"}, "bed": {"color": "#5f4433", "cover": "#a9806c"}}
+}

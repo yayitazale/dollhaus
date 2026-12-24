@@ -24,7 +24,7 @@ export const isPart = (m: Furniture): m is Part => 'part' in m;
 const SIDES: Side[] = ['S', 'E', 'N', 'W'];
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** What belongs to the building and is not moved in a design */
-const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor']);
+const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell']);
 /** Fixtures that hang on a wall */
 const ON_WALL = new Set(['radiator', 'vertical-radiator', 'towel-rail', 'wall-units', 'pantry-cupboard', 'boiler', 'wall-basin', 'wall-hung-basin', 'folding-table', 'shelf-panel', 'charging-cable', 'car-charger', 'alarm']);
 /** Smallest opening, in metres */

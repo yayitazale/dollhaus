@@ -13,7 +13,7 @@ import { joinPlans, withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
 import { DATA, VIEW_ONLY } from './data';
-import type { Space, SpaceId } from './spaces';
+import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
@@ -71,6 +71,19 @@ async function shrink(f: File): Promise<{ image: string; size: Furniture['size']
 const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; savedOnes: Variant[]; unsaved: boolean }>();
 /** Whether something is left unsaved in another space */
 export const unsavedElsewhere = (here: SpaceId) => [...pendingOnes].some(([id, p]) => id !== here && p.unsaved);
+
+/** What a space looks like now, with its unfinished changes */
+export function designOf(e: Space) {
+  const goes = pendingOnes.get(e.id)?.goes ?? savedToday.get(e.id) ?? sharedFirst(e) ?? builtIn(e)[0];
+  return apply(e.style, e.derived, e.layout, goes, e.proposals);
+}
+/** With a link, the design each floor opens with */
+function sharedFirst(e: Space) {
+  const d = DATA.session?.shared?.find((x) => x.space === e.id);
+  return d && (d.variant ? sanitize(d.variant, e.data, e.layout, e.proposals) : builtIn(e).find((g) => g.id === d.id));
+}
+/** What was saved over today's design in the floors nobody has gone to yet */
+const savedToday = new Map<SpaceId, Variant>();
 
 /** Connects the finishes, chosen item and variants panels to the viewer. */
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) => void) {
@@ -1018,6 +1031,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const read = await a.read();
       const before = start();
       savedOnes = read.filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
+      for (const e of FLOORS) {
+        const own = (read as Variant[]).find((x) => x && spaceOf(x) === e.id && x.id === currentId(e.id));
+        const clean = own && sanitize(own, e.data, e.layout, e.proposals);
+        if (clean) savedToday.set(e.id, clean);
+        else savedToday.delete(e.id);
+      }
       store = a;
       arrive(before);
     })
@@ -1221,6 +1240,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     },
     async open(f: File) {
       const x = await f.text().then(JSON.parse).catch(() => null);
+      const theirs = x && FLOORS.length > 1 ? SPACES[spaceOf(x)] : null;
+      if (theirs && theirs !== space) return say(t('That design is for another floor: {0}. Go to it to open it.', theirs.name));
       if (x && spaceOf(x) !== space.id) return say(space.id === 'garage' ? t('That design is for the house. Switch to Home to open it.') : t('That design is for the garage. Switch to Garage to open it.'));
       const v = sanitize({ ...x, id: '', locked: false }, home, LAYOUT, PROPOSALS);
       if (!v) return say(t('That file is not a design for this house.'));

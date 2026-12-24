@@ -10,7 +10,7 @@ The result is a folder in `my-houses/<name>/`. No code is touched. Keep [the fil
 - **No personal details in the files.** No names, addresses or number plates. Give coordinates with two decimals.
 - **Do not make measurements up in silence.** Each one comes from the plan, from the person, or is an estimate. Write down which.
 - **Ask little and well.** Go ahead with a reasonable estimate, write it down, and ask at the end about those that matter, all together.
-- **Do not change the engine to make a home fit.** If the home has something it cannot do (another floor, a slanted wall), say so and draw the closest thing.
+- **Do not change the engine to make a home fit.** If the home has something it cannot do (a sloping roof, a slanted wall), say so and draw the closest thing.
 
 ## 1. Look at everything first
 
@@ -39,6 +39,13 @@ Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete
 4. **Rooms**, with their polygon along the inner faces of the walls and the `surface` the plan gives.
 5. **Openings.** The common heights: doors 2.03 to 2.1 m; windows from 0.9 to 2.1 or 2.3 m; in a kitchen or bathroom they start higher. Look at the photos to see which side the hinges are on.
 6. **The rest**: `map`, `slab`, `roof`, `framing`, `site`, `railings`.
+
+**If there are several floors**, each has its own plan file and its own entry in `house.json`, with its `elevation`. Copy `houses/two-floors` instead of `houses/sample`, and:
+
+- Use **one origin for all of them**. Look for what goes up straight through the house (outer walls, the stairs, a chimney, the pipes of the bathrooms) and check that it has the same coordinates on every plan. If the plans are drawn at different scales or do not line up, sort that out first.
+- Work out the thickness of the slab: height from floor to floor less the ceiling. If nobody knows it, 0.3 m.
+- Put the [stairs](house-format.md#stairs) on the floor they start from. The plan has their outline and an arrow that goes **up**: `front` is the side where the arrow begins. Count the steps on the plan or in a photo: there is one more riser than treads. The next floor's plan shows the same stairs, seen from above: do not write them again.
+- Look at the joined house and at each floor: `npm run views -- --views whole,apart`, and `--space <id>` for the rooms of another floor.
 
 Run the checker and do not go on until the plan is right:
 

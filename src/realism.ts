@@ -360,7 +360,7 @@ export class Realism {
     this.cover(this.sumPass, this.plus);
     render.autoClear = true;
     // The first passes are still grainy: they are blended with the starting image
-    this.meanPass.uniforms.parte.value = THREE.MathUtils.smoothstep(this.sample, 0, Math.min(10, total));
+    this.meanPass.uniforms.part.value = THREE.MathUtils.smoothstep(this.sample, 0, Math.min(10, total));
     this.cover(this.meanPass, null);
     return this.sample < total;
   }

@@ -354,6 +354,26 @@ describe('links that show a house without a user', () => {
     await request(ana, 'DELETE', '/houses/one/api/variants/b');
     expect(await state(guest, 'GET', `/view/${id}/`)).toBe(410);
   });
+  it('with several floors, only those it shows some design of are sent', async () => {
+    await rm(join(dir, 'houses', 'one'), { recursive: true });
+    await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
+    await save(ana, 'one', 'up', { id: 'up', name: 'Upstairs', space: 'first-floor' });
+    const all = await (await request(ana, 'GET', '/api/admin/designs/one')).json();
+    expect(all.map((x) => [x.place, x.space, x.id])).toEqual([
+      ['Ground floor', 'home', 'current'], ['Ground floor', 'home', 'empty'], ['First floor', 'first-floor', 'current-first-floor'], ['First floor', 'first-floor', 'empty'],
+      ['Ground floor', 'home', 'a'], ['Ground floor', 'home', 'b'], ['First floor', 'first-floor', 'up'],
+    ]);
+    const seen = async (designs) => {
+      const { token } = await create(ana, { designs });
+      const r = await open(token);
+      return dataOf(await request(cookieOf(r), 'GET', (await r.json()).path));
+    };
+    expect(Object.keys((await seen(HOME)).spaces)).toEqual(['home']);
+    const d = await seen([...HOME, { space: 'first-floor', id: 'up' }]);
+    expect(Object.keys(d.spaces)).toEqual(['home', 'first-floor']);
+    expect(d.session.shared.map((x) => x.id)).toEqual(['a', 'up']);
+    expect(await state(ana, 'POST', '/api/admin/links', { house: 'one', name: 'x', days: 7, designs: [...HOME, { space: 'whole', id: 'up' }] })).toBe(400);
+  });
   it("shows today's design as it is saved, or as the files of the house say", async () => {
     const { token, id } = await create(ana, { designs: [{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }] });
     const guest = cookieOf(await open(token));

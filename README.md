@@ -75,9 +75,9 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 
 ## What it does not do yet
 
-- One floor per home: no stairs or upper floors.
+- Several floors, joined by stairs, share the same origin and each has its own plan. There are no split levels, double heights or sloping roofs.
 - Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
-- Up to two spaces per home: the home and a garage.
+- Besides its floors, a home can have one garage, which is seen apart.
 
 > 🤖 This project has been developed together with [Claude](https://claude.ai).
 

@@ -1,4 +1,5 @@
 // Compares one or several layouts with the current one: npm run evaluate -- [id …]
+// Of another floor: --space <id>
 // To measure several proposals together, their ids separated by commas
 import { runnerImport } from 'vite';
 import { readData } from '../server/house.mjs';
@@ -6,7 +7,15 @@ import { LIBRARY, folderOf } from './folders.mjs';
 
 // HOUSE=<name or path> chooses the house. The engine looks for it and for the library where the web leaves them
 globalThis.houseData = await readData({ house: folderOf(), libraries: [LIBRARY] });
-const { data: home, layout: current, proposals } = globalThis.houseData.spaces.home;
+const args = process.argv.slice(2);
+const at = args.indexOf('--space');
+const [space] = at < 0 ? ['home'] : args.splice(at, 2).slice(1);
+const { module: { SPACES } } = await runnerImport('./src/spaces.ts');
+if (!SPACES[space]) {
+  console.error(`This house has no “${space}” space. There are: ${Object.keys(SPACES).join(', ')}`);
+  process.exit(1);
+}
+const { data: home, layout: current, proposals } = SPACES[space];
 const { module: { assess } } = await runnerImport('./src/evaluate.ts');
 const { module: { unfold } } = await runnerImport('./src/proposals.ts');
 const proposal = (id) => {
@@ -15,7 +24,7 @@ const proposal = (id) => {
   console.error(`There is no layout “${id}”. There are: ${proposals.map((x) => x.id).join(', ')}`);
   process.exit(1);
 };
-const all = [current, ...process.argv.slice(2).filter((i) => i !== current.id).map((i) => unfold(current, ...i.split(',').map(proposal)))];
+const all = [current, ...args.filter((i) => i !== current.id).map((i) => unfold(current, ...i.split(',').map(proposal)))];
 const inf = all.map((d) => assess(home, d));
 
 const row = (t, c) => console.log(t.padEnd(36) + c.map((x) => String(x).padStart(24)).join(''));

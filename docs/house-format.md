@@ -7,17 +7,18 @@ my-houses/flat/
   house.json              what the home is called and where its files are
   home.json               walls, openings, rooms and what is built in
   garage.json             the same for the garage, if there is one
+  first-floor.json        the same for another floor, if there is one
   styles/current.json     today's finishes
   styles/<id>.json        other styles: only what changes
   layouts/current.json    today's furniture
   layouts/<id>.json       proposals: only what changes
 ```
 
-`styles/garage.json` and `layouts/garage.json` are those of the garage.
+`styles/garage.json` and `layouts/garage.json` are those of the garage. `houses/two-floors` is an example with [several floors](#several-floors).
 
 - [Coordinates](#coordinates)
-- [house.json](#housejson)
-- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [fixtures](#fixtures), [lights](#lights)
+- [house.json](#housejson): [several floors](#several-floors)
+- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
 - [Styles](#styles)
 - [Layouts](#layouts)
 - [Kinds of furniture](#kinds-of-furniture)
@@ -59,7 +60,25 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
 }
 ```
 
-`id` is `home` (required) or `garage`. `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+`id` is `home` (required), `garage` or that of [another floor](#several-floors). `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+
+### Several floors
+
+Each floor is one more space, with its own plan and its own furniture:
+
+```json
+{
+  "id": "first-floor", "name": "First floor", "elevation": 2.9, "title": "Two-floor house",
+  "current": "Current first floor", "whole": "The whole first floor",
+  "data": "first-floor.json", "style": "styles/current.json", "layout": "layouts/first-floor.json"
+}
+```
+
+- `home` is the floor you arrive at. `elevation` is how high the floor of each of the others is above it, in metres: `clearHeight` plus the thickness of the slab, usually 2.7 to 3.1. It is negative in a basement, which also has `"underground": true` in its plan.
+- **All the plans share one origin**, so that a wall that goes up through the house has the same coordinates on every floor. The smaller floor does not start at 0 if it is set back.
+- The `id` can be any, except `whole`. It does not change once there are designs: each floor has its own.
+- Floors can share a style file: then its `rooms` has those of all of them. Layouts are one per floor, each with its own `id`.
+- `entrance` is where you start: on the other floors, the room where the stairs come out. `roof` is what is over that floor, `slab` what is under it, and `terraces` can be on top of the rooms below.
 
 ## home.json
 
@@ -157,7 +176,29 @@ What is built in: kitchen, bathrooms, wardrobes, radiators.
 | `toilet`, `bathtub`, `shower`, `towel-rail` | `shower`: `glass` |
 | `radiator`, `vertical-radiator`, `boiler`, `washer` | `radiator`: `height` |
 | `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets` |
+| `stairs` | [Below](#stairs) |
 | `light-tube`, `duct`, `downpipe`, `gate-motor`, `sensor`, `alarm`, `stripes`, `charging-cable`, `car-charger` | For the garage |
+
+### Stairs
+
+They are written once, on the floor they start from. The hole in the floor above, with its railing, comes out on its own (inside the program it is a fixture of the type `stairwell`: do not write it).
+
+```json
+{ "id": "stairs", "type": "stairs", "room": "hall", "rect": [4.6, 0.3, 7.2, 2.3], "front": "W", "shape": "u", "toward": "left", "steps": 16 }
+```
+
+| Field | |
+|---|---|
+| `rect` | What they take, seen from above |
+| `front` | Side of the **first step**, where you stand before going up |
+| `shape` | `straight` (without it, this one), `l` (a landing in the corner), `u` (there and back, with a landing) or `spiral` |
+| `toward` | In the ones that turn: `right` (without it, this one) or `left`, as seen going up |
+| `steps` | How many risers, counting the last one, onto the floor above. Without it, one every 18 cm |
+| `width` | In `l` and `u`: width of the flights |
+| `angle` | In `spiral`: how much they turn, in degrees. Without it, 270 |
+| `color` | Of everything but the treads, which are like the floor of the room |
+
+They come out opposite the first step if they are straight, to one side in `l`, and next to where they started in `u`. There has to be a room or a terrace there on the floor above, and nothing in the way at either end. Furniture up to the height of the steps can go under them.
 
 ### Lights
 

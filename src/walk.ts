@@ -1,4 +1,5 @@
 import { inside, axisOf, planRects, openingRect, stretches } from './geometry';
+import { fixtureRects } from './stairs';
 import { isOutlet } from './fitting';
 import { panels } from './windows';
 import type { Layout, Opening, Wall, Point, Rect, Home } from './types';
@@ -45,7 +46,7 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
   for (const b of v.railings) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const b of v.bounds ?? []) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const [a, b] of v.dividers) line(a, b, 0.06);
-  if (withFixtures) for (const q of v.fixtures) if (!q.onCeiling && !HUNG.has(q.type)) r.push(q.rect);
+  if (withFixtures) for (const q of v.fixtures) if (!q.onCeiling && !HUNG.has(q.type)) r.push(...fixtureRects(q));
   for (const m of d?.furniture ?? []) {
     const y = m.y ?? 0;
     if (m.type === 'blind' || m.type === 'curtain' || isOutlet(m) || y > STEP_HEIGHT || y + m.size[2] < 0.1) continue;

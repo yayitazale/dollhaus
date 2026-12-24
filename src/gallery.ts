@@ -4,7 +4,7 @@ import { deliver, forFile } from './downloads';
 import { assess, type Report } from './evaluate';
 import { toPng, planWithDimensions } from './plan';
 import type { Layout, Style, Point, Home, Zone } from './types';
-import type { Viewer } from './viewer';
+import type { View, Viewer } from './viewer';
 import { zip } from './zip';
 
 /** A design that can be put next to another */
@@ -32,9 +32,19 @@ function headings(window: HTMLElement) {
   };
 }
 
+/** A floor of the house, with its design as it is now */
+export interface Level {
+  id: string;
+  name: string;
+  home: Home;
+  zones: Zone[];
+  layout(): Layout;
+}
+type Take = { name: string; view: View };
+
 /** Catalogue shots: two in the living room and the terraces, and one in the others */
 function takes(zones: Zone[]) {
-  const r: { name: string; view: Parameters<Viewer['portray']>[0] }[] = [{ name: t('Overview'), view: 'dollhouse' }];
+  const r: Take[] = [{ name: t('Overview'), view: 'dollhouse' }];
   for (const z of zones) {
     const { pos, lookAt } = z.view;
     r.push({ name: z.name, view: { pos, lookAt } });
@@ -44,55 +54,95 @@ function takes(zones: Zone[]) {
   return r;
 }
 
-export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: (z: Zone) => Point, current: () => { name: string; layout: Layout }, designs: () => Design[]) {
+export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: (z: Zone) => Point, current: () => { name: string; layout: Layout }, designs: () => Design[], levels: Level[] = []) {
   for (const b of document.querySelectorAll<HTMLElement>('dialog [data-close]')) b.addEventListener('click', () => b.closest('dialog')!.close());
 
   // --- Catalogue images and plan ---
   const gallery = $<HTMLDialogElement>('gallery');
   const galleryUrl = headings(gallery);
   let filePaths: { name: string; data: Blob }[] = [];
-  async function openGallery() {
-    gallery.showModal();
+  /** Which floor is asked for, or all of them. Without floors, there is nothing to choose. */
+  const which = $<HTMLSelectElement>('gallery-floor');
+  which.hidden = levels.length < 2;
+  if (levels.length > 1) which.append(new Option(t('Whole house'), ''), ...levels.map((l) => new Option(l.name, l.id)));
+  which.addEventListener('change', () => void fill());
+  /** Each time something else is asked for, what was being done is left */
+  let order = 0;
+  let title = '';
+  async function fill() {
+    const mine = ++order;
+    const over = () => mine !== order || !gallery.open;
     filePaths = [];
     const all = $<HTMLButtonElement>('gallery-all');
     all.disabled = true;
-    const list = takes(zones);
     const lattice = $('gallery-photos');
-    const set = (name: string, wide: boolean) => {
+    lattice.replaceChildren();
+    const set = (name: string, wide: boolean, level?: Level) => {
       const f = create('figure', wide ? 'wide' : '');
       const picture = create('div', 'frame');
       const foot = create('figcaption');
       const b = create('button', 'link', t('Save'));
       b.type = 'button';
       b.disabled = true;
-      b.setAttribute('aria-label', t('Save: {0}', name));
+      b.setAttribute('aria-label', t('Save: {0}', level ? `${level.name}, ${name}` : name));
       foot.append(create('span', '', name), b);
       f.append(picture, foot);
       lattice.append(f);
       return (data: Blob, what: Element, ext: string) => {
-        const file = { name: `${String(filePaths.length + 1).padStart(2, '0')}-${forFile(name)}.${ext}`, data };
+        const file = { name: `${String(filePaths.length + 1).padStart(2, '0')}-${forFile(level ? `${level.name} ${name}` : name)}.${ext}`, data };
         filePaths.push(file);
         picture.append(what);
         b.disabled = false;
         b.addEventListener('click', async () => (await deliver(`house-${file.name}`, data)) && notify(t('Image saved.')));
       };
     };
-    lattice.replaceChildren();
-    const spots = [...list.map((t, i) => set(t.name, i === 0)), set(t('Dimensioned plan'), true)];
-    $('gallery-title').textContent = current().name;
-    for (const [i, t] of list.entries()) {
-      await opening();
-      if (!gallery.open) return;
-      const b = await viewer.portray(t.view, 1500, 1000);
-      if (b) spots[i](b, Object.assign(new Image(), { src: galleryUrl(b), alt: t.name }), 'jpg');
+    const jobs: (() => Promise<void>)[] = [];
+    const shoot = ({ name, view }: Take, wide: boolean, level?: Level) => {
+      const put = set(name, wide, level);
+      jobs.push(async () => {
+        // Tall as it is, the whole house has to fit in the wide frame
+        const [w, h] = view === 'whole' || view === 'apart' ? [1800, 900] : [1500, 1000];
+        const b = await viewer.portray(view, w, h, undefined, level?.id);
+        if (b && !over()) put(b, Object.assign(new Image(), { src: galleryUrl(b), alt: name }), 'jpg');
+      });
+    };
+    const draw = (v: Home, layout: Layout, z: Zone[], level?: Level) => {
+      const put = set(t('Dimensioned plan'), true, level);
+      jobs.push(async () => {
+        const plan = planWithDimensions(v, layout, z, center);
+        const b = await toPng(plan);
+        if (b && !over()) put(b, plan, 'png');
+      });
+    };
+    if (levels.length > 1) {
+      if (!which.value) {
+        shoot({ name: t('The whole house'), view: 'whole' }, true);
+        shoot({ name: t('With its floors apart'), view: 'apart' }, true);
+      }
+      for (const l of levels.filter((x) => !which.value || x.id === which.value)) {
+        if (!which.value) lattice.append(create('h3', '', l.name));
+        takes(l.zones).forEach((x, i) => shoot(x, i === 0, l));
+        draw(l.home, l.layout(), l.zones, l);
+      }
+    } else {
+      takes(zones).forEach((x, i) => shoot(x, i === 0));
+      draw(home, current().layout, zones);
     }
-    const plan = planWithDimensions(home, current().layout, zones, center);
-    const b = await toPng(plan);
-    if (b) spots[list.length](b, plan, 'png');
-    all.disabled = false;
+    title = levels.length < 2 ? current().name : levels.find((l) => l.id === which.value)?.name ?? t('The whole house');
+    $('gallery-title').textContent = title;
+    for (const job of jobs) {
+      await opening();
+      if (over()) return;
+      await job();
+    }
+    if (!over()) all.disabled = false;
+  }
+  function openGallery() {
+    gallery.showModal();
+    void fill();
   }
   $('gallery-all').addEventListener('click', async () => {
-    if (await deliver(`house-${forFile(current().name)}-images.zip`, await zip(filePaths))) notify(t('Images saved.'));
+    if (await deliver(`house-${forFile(title)}-images.zip`, await zip(filePaths))) notify(t('Images saved.'));
   });
 
   // --- Two designs side by side ---
@@ -152,5 +202,5 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       thereIs[Number(l.list.value)].use();
     });
   }
-  return { openGallery: () => void openGallery(), openComparison };
+  return { openGallery, openComparison };
 }

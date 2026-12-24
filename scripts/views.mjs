@@ -1,5 +1,5 @@
 // Takes pictures to review a house, a style or a layout. HOUSE=name says which house:
-// npm run views -- [--style id] [--layout id,id] [--views dollhouse,plan,living-room] (without it, those two and every room) [--output folder] [--space garage] [--hour 12:00] [--season spring]
+// npm run views -- [--style id] [--layout id,id] [--views dollhouse,plan,living-room] (without it, those two and every room) [--output folder] [--space garage] (or another floor) [--hour 12:00] [--season spring]
 // [--palette id] applies it on top of the style; [--variant file.json] opens a design exported from the web
 // [--quality high] waits for the refined image, with contact and lamp shadows; it takes much longer. Without it, the light one
 // Loose catalogue pieces, with their real size against the declared one: npm run views -- --pieces pouf,hills
@@ -87,6 +87,14 @@ try {
   }, [arg('season', 'spring'), String(h * 60 + m), arg('quality', 'light')]);
   for (const v of pieces ? [] : views) {
     if (v === 'dollhouse' || v === 'plan') await p.evaluate((id) => document.getElementById(`view-${id}`).click(), v);
+    // Houses with several floors: `whole`, and `apart` with some air between them
+    else if (v === 'whole' || v === 'apart') {
+      await p.evaluate((apart) => {
+        window.viewer.separate(apart);
+        document.querySelector('[data-space="whole"]').click();
+      }, v === 'apart');
+      await p.waitForTimeout(800);
+    }
     else await p.evaluate((id) => window.enter(id), v);
     await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     await p.waitForFunction(() => !window.viewer.refining, null, { timeout: 300000 });

@@ -1,3 +1,4 @@
+import { isStairs } from './stairs';
 import type { Layout, Fixture, FixtureChanges, FixedLight, Home, OpeningChange, PlanChanges, Point, Rect, Side } from './types';
 
 const QUARTERS: Record<Side, number> = { S: 0, E: 1, N: 2, W: 3 };
@@ -32,7 +33,7 @@ const withOpenings = (v: Home, openings: Record<string, OpeningChange>): Home =>
 export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   if (!d?.fixtures) return v;
   const { changes = {}, added = [], openings, lights: moved, none } = d.fixtures;
-  const before = [...(none ? [] : v.fixtures), ...added];
+  const before = [...(none ? v.fixtures.filter(isStairs) : v.fixtures), ...added];
   const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed);
   const lights = v.lights.map((l) => {
     const [a, b] = [before, fixtures].map((list) => list.find((q) => q.id === l.fixture));

@@ -3,7 +3,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { chmod, chown, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { BadData } from './house.mjs';
+import { BadData, isSpace } from './house.mjs';
 
 export class Failure extends Error {
   constructor(code, message) {
@@ -67,7 +67,7 @@ const permissions = (x, scope) => Object.fromEntries(Object.entries(x ?? {}).fil
 /** The designs a link shows, in order. The first one is what is seen on opening it. */
 const validDesigns = (x) => {
   const l = (Array.isArray(x) ? x : []).map((d) => ({ space: d?.space, id: d?.id }));
-  if (l.length > MAX_DESIGNS || !l.every((d) => ['home', 'garage'].includes(d.space) && typeof d.id === 'string' && VARIANT_ID.test(d.id))) throw new Failure(400, 'Those designs are not valid');
+  if (l.length > MAX_DESIGNS || !l.every((d) => isSpace(d.space) && typeof d.id === 'string' && VARIANT_ID.test(d.id))) throw new Failure(400, 'Those designs are not valid');
   if (!l.some((d) => d.space === 'home')) throw new Failure(400, 'Choose at least one design of the home');
   return l;
 };

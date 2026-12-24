@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equip } from './fixtures';
 import { mergeMeshes } from './merge';
-import { verticalFaces, axisOf, stretches } from './geometry';
+import { cellsOf, verticalFaces, axisOf, stretches } from './geometry';
+import { holes, openSides, toLocal, wellRailings } from './stairs';
 import { isLamp } from './lights';
 import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
 import { EDGE } from './walk';
 import { leafHeights, isGlazed, innerSide, FRAME, panels, HIGHLIGHT } from './windows';
-import type { Layout, Style, Opening, Wall, Point, Rect, Home } from './types';
+import type { Fixture, Layout, Style, Opening, Wall, Point, Rect, Home } from './types';
 
 export interface Leaf {
   group: THREE.Group;
@@ -114,6 +115,20 @@ function subtract(r: Rect, q: Rect): Rect[] {
   return ([[r[0], r[1], r[2], z0], [r[0], z1, r[2], r[3]], [r[0], z0, x0, z1], [x1, z0, r[2], z1]] as Rect[]).filter((c) => c[2] - c[0] > 0.001 && c[3] - c[1] > 0.001);
 }
 const corners = ([x0, z0, x1, z1]: number[]): Point[] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+
+/** A floor or a ceiling, with the gaps stairs go through */
+const withGaps = (poly: Point[], gaps: Rect[], y: number, above: boolean) => {
+  const own = gaps.filter((g) => cellsOf(poly, []).some((c) => Math.min(c[2], g[2]) - Math.max(c[0], g[0]) > 0.01 && Math.min(c[3], g[3]) - Math.max(c[1], g[1]) > 0.01));
+  if (!own.length) return horizontal(poly, y, above);
+  return mergeGeometries(cellsOf(poly, own).map((c) => horizontal(corners(c), y, above)));
+};
+const without = (r: Rect, gaps: Rect[]) => gaps.reduce((q, g) => q.flatMap((c) => subtract(c, g)), [r]);
+/** Stairs know which of their sides are in the air: there go the railings */
+function withRailings(q: Fixture, v: Home): Fixture {
+  if (q.type !== 'stairs' && q.type !== 'stairwell') return q;
+  const p = toLocal(q);
+  return { ...q, sides: q.type === 'stairs' ? openSides(q, v).map((s) => ({ ...s, a: p(s.a), b: p(s.b) })) : wellRailings(q, v).map(([a, b]) => ({ a: p(a), b: p(b), ya: 0, yb: 0 })) };
+}
 
 export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.clearHeight): House {
   const TERRACE_LEVEL = outsideLevel(v);
@@ -440,8 +455,9 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
 
   // --- Floors ---
   const floors = new Batch();
-  for (const e of v.rooms) floors.add(createMaterial(floorOf(style, e.id)), horizontal(e.polygon, 0, true));
-  for (const t of v.terraces) floors.add(createMaterial(floorOf(style, t.id)), horizontal(t.polygon, TERRACE_LEVEL, true));
+  const [wells, climbs] = [holes(v, 'stairwell'), holes(v, 'stairs')];
+  for (const e of v.rooms) floors.add(createMaterial(floorOf(style, e.id)), withGaps(e.polygon, wells, 0, true));
+  for (const t of v.terraces) floors.add(createMaterial(floorOf(style, t.id)), withGaps(t.polygon, wells, TERRACE_LEVEL, true));
   const threshold = createMaterial(floorOf(style, v.rooms[0].id));
   for (const wall of v.walls)
     for (const h of wall.openings ?? [])
@@ -451,10 +467,14 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         floors.add(h.type === 'balcony-door' ? m.concrete : threshold, horizontal(corners(r), 0, true));
       }
   for (const t of v.terraces) {
+    if (wells.length) {
+      for (const [x0, z0, x1, z1] of cellsOf(t.polygon, wells)) floors.box(m.concrete, x0, TERRACE_LEVEL - 0.245, z0, x1, TERRACE_LEVEL - 0.005, z1);
+      continue;
+    }
     const s = new THREE.Shape(t.polygon.map(([x, z]) => new THREE.Vector2(x, -z)));
     floors.add(m.concrete, new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, TERRACE_LEVEL - 0.245, 0));
   }
-  for (const r of v.slab) floors.box(m.concrete, r[0], TERRACE_LEVEL - 0.24, r[1], r[2], -0.01, r[3]);
+  for (const r of v.slab.flatMap((q) => without(q, wells))) floors.box(m.concrete, r[0], TERRACE_LEVEL - 0.24, r[1], r[2], -0.01, r[3]);
 
   // --- Railings and dividers ---
   const outside = new Batch();
@@ -485,12 +505,14 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   }
 
   // --- Ceilings ---
-  for (const e of v.rooms) above.add(ceilingMat(style.rooms[e.id].ceiling), horizontal(e.polygon, e.ceiling, false));
+  for (const e of v.rooms) above.add(ceilingMat(style.rooms[e.id].ceiling), withGaps(e.polygon, climbs, e.ceiling, false));
   for (const d of v.bulkheads) {
     const e = v.rooms.find((x) => x.id === d.room)!;
     above.box(ceilingMat(style.rooms[d.room].ceiling), d.rect[0], d.elevation, d.rect[1], d.rect[2], e.ceiling, d.rect[3]);
   }
-  for (const [x0, z0, x1, z1] of v.roof) above.box(m.concrete, x0, v.clearHeight + 0.01, z0, x1, v.clearHeight + 0.26, z1);
+  // Under another floor, without showing through it
+  const roofTop = v.clearHeight + Math.min(0.26, (v.gapAbove ?? 1) - 0.05);
+  for (const [x0, z0, x1, z1] of v.roof.flatMap((q) => without(q, climbs))) above.box(m.concrete, x0, v.clearHeight + 0.01, z0, x1, roofTop, z1);
   // The building next door makes room for the landing
   for (const { rect, start = TERRACE_LEVEL, height, color } of v.neighbours) for (const [x0, z0, x1, z1] of landings.reduce((q, r) => q.flatMap((c) => subtract(c, r)), [rect])) above.box(color ? plain(color, 0.9) : mat(style.facade), x0, start, z0, x1, height, z1);
   above.dump(ceilings);
@@ -520,7 +542,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   outside.dump(root);
   const ofPiece = (id?: string) => (id ? createMaterial(style.materials[id], 'piece') : undefined);
   const dress = (room: string) => ({ worktop: ofPiece(style.rooms[room]?.worktop), fronts: ofPiece(style.rooms[room]?.fronts) });
-  const fixtures = equip(v.fixtures.filter((e) => !e.onCeiling), dress);
+  const fixtures = equip(v.fixtures.filter((e) => !e.onCeiling).map((e) => withRailings(e, v)), dress, (room) => createMaterial(floorOf(style, room)));
   const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
   ceilings.add(onCeiling);
   for (const l of v.lights) if (l.fixture) glosses.set(l.id, takeOwnership((fixtures.getObjectByName(l.fixture) ?? ceilings.getObjectByName(l.fixture))!));

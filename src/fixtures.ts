@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat } from './paint';
 import { projectOnto } from './project-uv';
-import type { Fixture, Side } from './types';
+import { FLIGHT, localStairs } from './stairs';
+import type { Fixture, Point, Side } from './types';
 
 const std = (color: string, roughness = 0.5, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 export const M = {
@@ -35,6 +36,8 @@ const TURN: Record<Side, number> = { S: 0, E: Math.PI / 2, N: Math.PI, W: -Math.
 
 /** Materials chosen for the fixtures of a room */
 export interface Dressed {
+  /** The one the floor of the room is made of */
+  floor?: THREE.Material;
   worktop?: THREE.Material;
   fronts?: THREE.Material;
 }
@@ -45,6 +48,7 @@ export class Piece {
   constructor(public w: number, public d: number, private changedOnes: Dressed = {}) {}
   /** Material of the fronts or the worktop: the chosen one or, failing that, the usual one */
   front = (always: THREE.Material) => this.changedOnes.fronts ?? always;
+  floor = (always: THREE.Material) => this.changedOnes.floor ?? always;
   worktop = (always: THREE.Material) => this.changedOnes.worktop ?? always;
   add(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0) {
     const m = new THREE.Mesh(geo, mat);
@@ -535,14 +539,75 @@ export const CATALOG: Record<string, Constructor> = {
     p.box(M.graphite, 0.35, 0.375, 1.58, 2.5, 0, 0.025);
     p.box(M.graphite, 0.35, 0.375, 0.05, 1.36, 0, 0.025);
   },
+  stairs(p, e) {
+    flights(p, e);
+    railing(p, e);
+  },
+  stairwell(p, e) {
+    // The thickness of the floor, seen from the hole
+    const gap = (e.gap as number | undefined) ?? 0.3;
+    const { outline } = localStairs(e);
+    outline.forEach((a, i) => {
+      const b = outline[(i + 1) % outline.length];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      p.add(new THREE.BoxGeometry(l, gap + 0.01, 0.012), M.white, (a[0] + b[0]) / 2, -gap / 2 - 0.006, (a[1] + b[1]) / 2).rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    });
+    // The first steps down, for when the floor below is not on show
+    const below = new Piece(p.w, p.d);
+    below.g.name = BELOW;
+    below.g.position.y = -localStairs(e).rise;
+    flights(below, e, localStairs(e).rise * 0.55);
+    p.g.add(below.g);
+    railing(p, e);
+  },
   alarm(p) {
     p.box(std('#8e2a22'), 0, p.w, 1.85, 1.97, 0, p.d, 0.008);
     p.box(M.black, 0.025, p.w - 0.025, 1.875, 1.945, p.d, p.d + 0.003);
   },
 };
 
+/** Part of a stairwell that is only drawn when its floor is on its own */
+export const BELOW = 'below';
+
+/** Steps of a staircase and what holds them; `from`: only those within that distance of the top */
+function flights(p: Piece, e: Fixture, from = Infinity) {
+  const s = localStairs(e);
+  const body = std(typeof e.color === 'string' ? e.color : '#efece4', 0.8);
+  const steps = p.floor(M.oak);
+  const flat = (outline: Point[], y0: number, y1: number, mat: THREE.Material) => {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false });
+    p.add(g.rotateX(-Math.PI / 2).translate(0, y0, 0), mat);
+  };
+  const r = s.rise / (s.treads.length + 1);
+  for (const { outline, y } of s.treads) {
+    if (y < s.rise - from) continue;
+    flat(outline, y - 0.03, y, steps);
+    // Under a spiral one, only the riser; the others are a solid flight that leaves the floor free below
+    flat(outline, Math.max(0, y - (e.shape === 'spiral' ? 0.07 : r + FLIGHT)), y - 0.03, body);
+  }
+  if (e.shape !== 'spiral') return;
+  const [foot, end] = [Math.max(0, s.rise - from), s.rise + 0.9];
+  p.cyl(M.steel, 0.05, end - foot, p.w / 2, (foot + end) / 2, p.d / 2);
+}
+
+/** Handrail and uprights along the sides in the air */
+function railing(p: Piece, e: Fixture) {
+  const height = 0.95;
+  const bar = (a: THREE.Vector3, b: THREE.Vector3, g: number, mat: THREE.Material) => {
+    const l = a.distanceTo(b);
+    if (l < 0.01) return;
+    p.add(new THREE.BoxGeometry(l, g, g), mat, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
+  };
+  for (const { a, b, ya, yb } of (e.sides ?? []) as { a: Point; b: Point; ya: number; yb: number }[]) {
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.13));
+    const at = (k: number, h: number) => new THREE.Vector3(a[0] + ((b[0] - a[0]) * k) / n, ya + ((yb - ya) * k) / n + h, a[1] + ((b[1] - a[1]) * k) / n);
+    bar(at(0, height), at(n, height), 0.04, M.oak);
+    for (let k = 0; k <= n; k++) bar(at(k, 0), at(k, height), 0.014, M.graphite);
+  }
+}
+
 /** `dressed`: the materials chosen for each room */
-export function equip(list: Fixture[], dress: (room: string) => Dressed = () => ({})): THREE.Group {
+export function equip(list: Fixture[], dress: (room: string) => Dressed = () => ({}), floor?: (room: string) => THREE.Material): THREE.Group {
   const group = new THREE.Group();
   for (const e of list) {
     const [x0, z0, x1, z1] = e.rect;
@@ -551,7 +616,7 @@ export function equip(list: Fixture[], dress: (room: string) => Dressed = () => 
     const d = side ? x1 - x0 : z1 - z0;
     const create = CATALOG[e.type];
     if (!create) throw new Error(`Unknown type of fixture: ${e.type}`);
-    const selected = dress(e.room);
+    const selected: Dressed = { ...dress(e.room), ...(e.type === 'stairs' && floor && { floor: floor(e.room) }) };
     const p = new Piece(w, d, selected);
     create(p, e);
     for (const o of p.g.children) if (o instanceof THREE.Mesh && o.material.map && Object.values(selected).includes(o.material)) projectOnto(o);

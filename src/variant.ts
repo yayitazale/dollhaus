@@ -82,7 +82,10 @@ export interface Variant {
   space?: string;
 }
 /** Space of a variant just read */
-export const spaceOf = (x: unknown) => ((x as Partial<Variant> | null)?.space === 'garage' ? 'garage' : 'home');
+export const spaceOf = (x: unknown): string => {
+  const space = (x as Partial<Variant> | null)?.space;
+  return typeof space === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(space) ? space : 'home';
+};
 
 export const inWhite = (style = 'current'): Variant => ({ id: '', name: '', style, proposals: [], rooms: {}, furniture: {} });
 
@@ -106,12 +109,12 @@ export function startOf(base: Style, goes: Variant): Style {
 }
 
 /** Id today's design is saved with once it is changed. The variants of a house are kept together, so each space needs its own. */
-export const currentId = (space: Space['id']) => (space === 'garage' ? 'current-garage' : 'current');
+export const currentId = (space: Space['id']) => (space === 'home' ? 'current' : `current-${space}`);
 /** Designs every space has without anyone saving them: today's, as the files of the home say, and the empty one, which never changes */
 export function builtIn(space: Pick<Space, 'id' | 'current' | 'date' | 'bare'>): Variant[] {
   const day = space.date ? new Date(`${space.date}T12:00`) : null;
   const name = day && !Number.isNaN(day.getTime()) ? t('Current, {0}', day.toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: 'numeric' })) : space.current;
-  const own = space.id === 'garage' && { space: 'garage' };
+  const own = space.id !== 'home' && { space: space.id };
   return [
     ...(space.bare ? [] : [{ ...inWhite(), ...own, id: currentId(space.id), name }]),
     { ...inWhite(CEMENT), ...own, id: 'empty', name: t('Empty, in cement'), empty: true },
@@ -301,7 +304,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const o = x as Partial<Variant>;
   if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
   const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-  const r: Variant = { ...(spaceOf(o) === 'garage' && { space: 'garage' }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }) };
+  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }) };
   const placement = (s: Surface, x: unknown): Placed | undefined => {
     const { material, color: tone, turn, herringbone } = (x ?? {}) as Placed;
     const p: Placed = {

@@ -167,7 +167,10 @@ export async function createApp({ web, data, houses, library, locales, ...option
     const always = await designNames(c.folder);
     // Today's design has a file once it is changed, and it is already there
     const named = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
-    return [...always, ...named.map((v) => ({ space: v.space === 'garage' ? 'garage' : 'home', id: v.id, name: v.name.slice(0, 40) }))];
+    return [...always, ...named.map((v) => {
+      const { space, place } = always.find((x) => x.space === (v.space ?? 'home')) ?? { space: 'home' };
+      return { space, place, id: v.id, name: v.name.slice(0, 40) };
+    })];
   }
 
   /** What administrators of a house do in it. `scope` says which are theirs; whoever administers everything has none. */
@@ -225,8 +228,8 @@ export async function createApp({ web, data, houses, library, locales, ...option
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
       if (!shared.some((d) => d.space === 'home')) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
-      // The garage is only sent if the link shows some design of it
-      if (!shared.some((d) => d.space === 'garage')) delete houseData.spaces.garage;
+      // The garage and the other floors are only sent if the link shows some design of them
+      for (const id of Object.keys(houseData.spaces)) if (!shared.some((d) => d.space === id)) delete houseData.spaces[id];
       const text = withData(linkHtml, { ...houseData, locales: await languages(), session: { house: c.name, permission: 'view', shared } });
       return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
     } catch (err) {

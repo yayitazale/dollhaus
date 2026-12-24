@@ -1,0 +1,144 @@
+{
+  "id": "first-floor",
+  "name": "As it is now",
+  "furniture": [
+    {
+      "id": "bed",
+      "name": "Bed",
+      "type": "bed",
+      "room": "bedroom",
+      "center": [1.325, 5.75],
+      "size": [1.7, 2.05, 1],
+      "turn": 90,
+      "color": "#a98660",
+      "mattress": [1.6, 1.9],
+      "cover": "#c9bfb2"
+    },
+    {
+      "id": "nightstand-left",
+      "name": "Bedside table",
+      "type": "nightstand",
+      "room": "bedroom",
+      "center": [0.51, 6.87],
+      "size": [0.42, 0.4, 0.5],
+      "turn": 90,
+      "color": "#efece4"
+    },
+    {
+      "id": "lamp-left",
+      "name": "Bedside lamp",
+      "type": "table-lamp",
+      "room": "bedroom",
+      "center": [0.5, 6.87],
+      "size": [0.24, 0.24, 0.33],
+      "turn": 0,
+      "y": 0.5
+    },
+    {
+      "id": "rug-bedroom",
+      "name": "Rug",
+      "type": "rug",
+      "room": "bedroom",
+      "center": [3.1, 5.75],
+      "size": [1.6, 0.9, 0.015],
+      "turn": 90,
+      "color": "#b9b1a3"
+    },
+    {
+      "id": "dresser",
+      "name": "Dresser",
+      "type": "dresser",
+      "room": "bedroom",
+      "center": [5.67, 5.6],
+      "size": [1.4, 0.46, 0.8],
+      "turn": 270,
+      "color": "#a98660"
+    },
+    {
+      "id": "armchair",
+      "name": "Armchair",
+      "type": "armchair",
+      "room": "bedroom",
+      "center": [5.1, 6.6],
+      "size": [0.68, 0.74, 0.82],
+      "turn": 225,
+      "color": "#a35f44",
+      "legs": "#8a6544"
+    },
+    {
+      "id": "ceiling-light-bedroom",
+      "name": "Bedroom lamp",
+      "type": "ceiling-light",
+      "room": "bedroom",
+      "center": [3.1, 5.4],
+      "size": [0.45, 0.45, 0.3],
+      "turn": 0,
+      "y": 2.2,
+      "color": "#f0e3cb"
+    },
+    {
+      "id": "children-bed",
+      "name": "Bunk bed",
+      "type": "bed",
+      "room": "children-room",
+      "center": [8.36, 0.8],
+      "size": [1, 2.1, 1.65],
+      "turn": 90,
+      "color": "#d9c9ac",
+      "design": "bunk"
+    },
+    {
+      "id": "children-desk",
+      "name": "Desk",
+      "type": "table",
+      "room": "children-room",
+      "center": [9.78, 2.8],
+      "size": [1.1, 0.6, 0.74],
+      "turn": 270,
+      "color": "#d9c9ac",
+      "legs": "#efeeea"
+    },
+    {
+      "id": "children-chair",
+      "name": "Desk chair",
+      "type": "office-chair",
+      "room": "children-room",
+      "center": [9.2, 2.8],
+      "size": [0.6, 0.6, 0.95],
+      "turn": 90,
+      "color": "#c47a3c"
+    },
+    {
+      "id": "children-lamp",
+      "name": "Desk lamp",
+      "type": "table-lamp",
+      "room": "children-room",
+      "center": [9.9, 2.4],
+      "size": [0.2, 0.2, 0.33],
+      "turn": 0,
+      "y": 0.74
+    },
+    {
+      "id": "terrace-bench",
+      "name": "Terrace armchair",
+      "type": "armchair",
+      "room": "roof-terrace",
+      "center": [9.7, 6.6],
+      "size": [0.68, 0.74, 0.82],
+      "turn": 225,
+      "color": "#c9bfa9",
+      "legs": "#3f5560"
+    },
+    {
+      "id": "terrace-plant",
+      "name": "Small tree",
+      "type": "plant",
+      "room": "roof-terrace",
+      "center": [9.9, 4.3],
+      "size": [0.42, 0.42, 1.6],
+      "turn": 0,
+      "leaf": "tree",
+      "color": "#4a4c50"
+    }
+  ]
+}

@@ -11,6 +11,17 @@
 
 The button at the top left, with the name of the home, lists the rooms. Tap one to go into it, or its footprints to walk there. If the home has a garage, the car next to it takes you there.
 
+## Several floors
+
+If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
+
+- **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
+- **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right, separates them to look inside.
+
+Designs, layouts and the 3D model are of the floor you are on. **Images and plan** is of the whole house: at the top you can choose a single floor.
+
+![The two-floor example, whole and with its floors apart](images/floors.jpg)
+
 ![The floor plan view of the sample house](images/plan.jpg)
 
 The box at the bottom left has the plan and, under it, the rooms with their surface. Click a room to go into it, or its footprints to walk there:
@@ -56,6 +67,6 @@ There you can also hide the furniture, cut the walls and show the names of the r
 
 In the menu:
 
-- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together.
+- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together. With several floors, there is a plan of each one and two pictures of the whole house.
 - **Save an image** keeps what you are seeing.
 - **Download the 3D model** creates a `.glb` file, which programs such as Blender open.

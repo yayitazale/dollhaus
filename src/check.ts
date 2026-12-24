@@ -6,8 +6,9 @@ import { FURNITURE } from './furniture';
 import { area, axisOf, inRect, inside, planRects, verticalFaces } from './geometry';
 import { flatShape, heights } from './fitting';
 import { unfold } from './proposals';
-import type { Space } from './spaces';
-import type { Home, Layout, Point, Zone } from './types';
+import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
+import { isStairs, landing, stairsOf } from './stairs';
+import type { Fixture, Home, Layout, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
 import { obstacles, RADIUS, setAside, zoneAt } from './walk';
 
@@ -147,10 +148,42 @@ function checkPlan(v: Home, say: (what: string) => void) {
     else for (const p of l.points) if (!inside(p, zone.polygon) && !v.rooms.some((r) => r.lightsWith === l.room && inside(p, r.polygon))) say(`light “${l.id}”: the point ${at(p)} is outside “${l.room}”`);
   }
   if (!v.rooms.some((r) => r.id === v.entrance)) say(`“entrance” says “${v.entrance}”, which is not a room`);
-  if (!v.walls.some((m) => m.openings?.some((h) => h.type === 'entrance' || h.type === 'gate'))) say('there is no way in: some wall needs an opening of type “entrance” (or “gate” in a garage)');
+  if (!v.fixtures.some(isStairs) && !v.walls.some((m) => m.openings?.some((h) => h.type === 'entrance' || h.type === 'gate'))) say('there is no way in: some wall needs an opening of type “entrance” (or “gate” in a garage), or, on another floor, stairs have to reach it');
 }
 
-function checkStyle(space: Space, say: (what: string) => void) {
+/** Floors fit on top of each other, and stairs go from one to the next */
+function checkFloors(spaces: Spaces, say: (what: string) => void) {
+  const floors = floorsOf(spaces);
+  if (spaces.home.elevation) say('“home” is the floor the others are measured from: its “elevation” is 0, or nothing');
+  floors.forEach((e, i) => {
+    const above = floors[i + 1];
+    if (!above) return;
+    const gap = (above.elevation ?? 0) - (e.elevation ?? 0) - e.data.clearHeight;
+    if (gap < 0.1 || gap > MAX_GAP) say(`between “${e.id}” and “${above.id}” there are ${cm(gap)}: “elevation” is the height from floor to floor, that is, “clearHeight” (${e.data.clearHeight}) plus the thickness of the floor, from 0.2 to 0.4`);
+  });
+}
+
+/** The stairs of a floor. The space has already been linked with the one above. */
+function checkStairs({ data: v }: Space, above: Space | undefined, say: (what: string) => void) {
+  for (const q of v.fixtures.filter((x) => x.type === 'stairs')) {
+    const where = `stairs “${q.id}”`;
+    if (q.shape !== undefined && !['straight', 'l', 'u', 'spiral'].includes(q.shape as string)) { say(`${where}: “shape” is “${q.shape}” and has to be straight, l, u or spiral`); continue; }
+    if (q.toward !== undefined && !['left', 'right'].includes(q.toward as string)) say(`${where}: “toward” has to be left or right`);
+    if (!above) { say(`${where}: there is no floor above. Add it to “spaces” with its “elevation”`); continue; }
+    const s = stairsOf(q);
+    const riser = s.rise / (s.treads.length + 1);
+    if (riser < 0.12 || riser > 0.24) say(`${where}: each step is ${cm(riser)} high, and it is usually between 16 and 20. Look at “steps”`);
+    if (q.shape !== 'spiral') {
+      const deep = Math.min(...s.treads.flatMap(({ outline: [a, b, c] }) => [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])]));
+      if (deep < 0.17) say(`${where}: the steps are ${cm(deep)} deep and a foot does not fit. “rect” is too short, or there are too many “steps”`);
+    }
+    if (!inside(landing(s, 'foot'), v.rooms.find((r) => r.id === q.room)?.polygon ?? [])) say(`${where}: whoever is about to climb would be at ${at(landing(s, 'foot'))}, outside “${q.room}”. “front” is the side of the first step`);
+    if (![...above.data.rooms, ...above.data.terraces].some((z) => inside(landing(s, 'top'), z.polygon))) say(`${where}: they come out at ${at(landing(s, 'top'))}, where “${above.id}” has no room. Both floors have the same origin`);
+  }
+}
+
+/** `shared`: rooms and furniture of the other floors that use the same style */
+function checkStyle(space: Space, shared: { rooms: Set<string>; items: Set<string> }, say: (what: string) => void) {
   const { style, data: v, layout } = space;
   const zones = [...v.rooms, ...v.terraces];
   if (!style.materials[style.facade]) say(`“facade” says “${style.facade}”, which is not in “materials”`);
@@ -160,11 +193,11 @@ function checkStyle(space: Space, say: (what: string) => void) {
     if (!r) say(`“rooms” needs “${z.id}”`);
     else for (const [k, id] of Object.entries({ floor: r.floor, ...(v.rooms.includes(z as never) && { wall: r.wall, ceiling: r.ceiling }) })) if (!style.materials[id ?? '']) say(`“rooms”, “${z.id}”: “${k}” says “${id}”, which is not in “materials”`);
   }
-  for (const id of Object.keys(style.rooms)) if (!zones.some((z) => z.id === id)) say(`“rooms” has “${id}”, which is not in the plan`);
+  for (const id of Object.keys(style.rooms)) if (!shared.rooms.has(id)) say(`“rooms” has “${id}”, which is not in the plan`);
   for (const x of space.derived) {
-    const known = new Set(['painted', 'wood', 'all', ...zones.map((z) => z.id)]);
+    const known = new Set(['painted', 'wood', 'all', ...shared.rooms]);
     for (const k of ['walls', 'floors', 'worktops', 'fronts'] as const) for (const id of Object.keys(x[k] ?? {})) if (!known.has(id)) say(`style “${x.id}”, “${k}”: there is no room “${id}”`);
-    for (const id of Object.keys(x.furniture ?? {})) if (!layout.furniture.some((m) => m.id === id)) say(`style “${x.id}”: there is no item “${id}”`);
+    for (const id of Object.keys(x.furniture ?? {})) if (!shared.items.has(id)) say(`style “${x.id}”: there is no item “${id}”`);
     const { style: made } = apply(style, space.derived, layout, inWhite(x.id));
     for (const [id, z] of Object.entries(made.rooms)) for (const m of [z.floor, z.wall, z.worktop, z.fronts]) if (m && !made.materials[m]) say(`style “${x.id}”, “${id}”: there is no material “${m}” in the library`);
   }
@@ -209,6 +242,10 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
     if (zone) arrives.add(zone.id);
     queue.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
   }
+  for (const q of v.fixtures) if (q.type === 'stairs' || q.type === 'stairwell') {
+    const p = landing(stairsOf(q), q.type === 'stairs' ? 'foot' : 'top');
+    if (zones.some((z) => inside(p, z.polygon)) && !fits(p)) say(`something is in the way of the stairs “${q.stairs ?? q.id}”, at ${at(p)}`);
+  }
   for (const z of zones) if (!arrives.has(z.id)) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
 }
 
@@ -222,19 +259,42 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
       r.push({ file, what: `it could not be checked to the end: ${(err as Error).message}` });
     }
   };
-  for (const space of Object.values(data.spaces) as Space[]) {
+  /** Without a style or a layout, what is wrong with them comes from the plan */
+  const filesOf = (space: Space) => {
     const { data: plan, style = plan, layout = plan } = files[space.id];
-    const f = { data: plan, style, layout };
-    const before = r.length;
-    checkShape(space.data, space.layout, (file, what) => r.push({ file: f[file], what }));
-    // With something badly written, the rest would only say the same in a more confusing way
+    return { data: plan, style, layout };
+  };
+  const bad = new Set<string>();
+  for (const space of Object.values(data.spaces) as Space[]) {
+    checkShape(space.data, space.layout, (file, what) => {
+      bad.add(space.id);
+      r.push({ file: filesOf(space)[file], what });
+    });
     if (space.date !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(space.date) || Number.isNaN(Date.parse(space.date)))) r.push({ file: 'house.json', what: `“date” is “${space.date}” and has to be a day such as 2026-12-24` });
-    if (r.length > before) continue;
+  }
+  // With something badly written, the rest would only say the same in a more confusing way
+  let spaces = data.spaces;
+  if (!bad.size) attempt('house.json', (say) => {
+    checkFloors(spaces, say);
+    spaces = linkFloors(spaces);
+  });
+  const floors = floorsOf(spaces);
+  const all = Object.values(spaces) as Space[];
+  for (const space of all) {
+    if (bad.has(space.id)) continue;
+    const f = filesOf(space);
+    const twin = all.find((e) => e !== space && !e.bare && !space.bare && e.layout.id === space.layout.id);
+    if (twin) r.push({ file: f.layout, what: `its “id”, “${space.layout.id}”, is also that of the layout of “${twin.id}”, and proposals would not know which of the two they are for` });
+    if (!bad.size && floors.includes(space)) attempt(f.data, (say) => checkStairs(space, floors[floors.indexOf(space) + 1], say));
     attempt(f.data, (say) => checkPlan(space.data, say));
-    attempt(f.style, (say) => checkStyle(space, say));
+    const sharing = all.filter((e) => e.style.id === space.style.id && !bad.has(e.id));
+    const shared = { rooms: new Set(sharing.flatMap((e) => [...e.data.rooms, ...e.data.terraces].map((z) => z.id))), items: new Set(sharing.flatMap((e) => e.layout.furniture.map((m) => m.id))) };
+    attempt(f.style, (say) => checkStyle(space, shared, say));
     attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true, space.bare));
     for (const p of space.proposals) attempt(`layouts, “${p.id}”`, (say) => {
       for (const id of Object.keys(p.furniture ?? {})) if (!space.layout.furniture.some((m) => m.id === id)) say(`there is no item “${id}”`);
+      const stairs = (q: Partial<Fixture> & { id?: string }) => space.data.fixtures.some((x) => x.id === q.id && x.type.startsWith('stair')) || q.type === 'stairs';
+      if ([...Object.keys(p.fixtures?.changes ?? {}).map((id) => ({ id })), ...(p.fixtures?.added ?? [])].some(stairs)) say('a proposal cannot change the stairs, because the other floor would not know');
       if (!p.reason) say('“reason” is missing: what is gained and what is lost, in one or two sentences');
       checkLayout(space.data, unfold(space.layout, p), say);
     });

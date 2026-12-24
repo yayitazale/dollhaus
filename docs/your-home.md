@@ -49,6 +49,6 @@ Copy the folder to `data/houses/` on the server, without the plans and photos, a
 
 ## What cannot be drawn yet
 
-- One floor per home: no stairs or upper floors.
+- Several floors, joined by stairs, share the same origin and each has its own plan. There are no split levels, double heights or sloping roofs.
 - Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
-- Up to two spaces per home: the home and a garage.
+- Besides its floors, a home can have one garage, which is seen apart.
