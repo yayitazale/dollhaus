@@ -111,6 +111,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     ...(SPACES.garage ? [{ id: 'garage', name: SPACES.garage.name, sign: icon('car') }] : []),
   ];
   $('spaces').hidden = choices.length < 2;
+  $('spaces').classList.toggle('several', several);
   $('spaces').replaceChildren(...choices.map(({ id, name, sign }) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', title: name });
     b.dataset.space = id;

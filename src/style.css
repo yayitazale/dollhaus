@@ -75,6 +75,7 @@ canvas:active { cursor: grabbing; }
 #place { justify-self: start; display: flex; gap: 8px; }
 #spaces { display: flex; flex: none; }
 #spaces button { height: 100%; display: flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 14px; font-size: 15px; font-weight: 500; }
+#spaces.several span { display: none; }
 #spaces button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 #spaces button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
 #open-houses { display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 12px; text-align: start; }
