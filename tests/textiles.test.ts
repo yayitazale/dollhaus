@@ -87,3 +87,32 @@ describe('curtains', () => {
     expect(r.added![0].size).toEqual(m.size);
   });
 });
+
+describe('blinds', () => {
+  const blind = (id = 'sheer-blind', x: Partial<Furniture> = {}) => curtain(id, x);
+  it('its case goes over the window and its fabric comes down to the sill, or to the floor', () => {
+    const [w, door] = [pane('v-living-room'), pane('b-living-room')];
+    const a = hungOn(blind(), w, [], v);
+    expect(a.y).toBeGreaterThanOrEqual(w.lintel);
+    expect(a.end).toBeCloseTo(w.sill - 0.05);
+    expect(a.size[0]).toBeGreaterThanOrEqual(w.width);
+    expect(hungOn(blind(), door, [], v).end).toBeCloseTo(0.02);
+    expect(problems(a, [a], v)).toEqual([]);
+  });
+  it('a window can have a blind and a curtain, but not two blinds', () => {
+    const c = [pane('v-living-room'), pane('b-living-room')].map((w, i) => hungOn(curtain('curtain-pair', { id: `c${i}` }), w, [], v));
+    const all = [...c];
+    for (const id of ['a', 'b']) all.push(findSpot(blind('blackout-blind', { id }), 'living-room', [2, 6], all, v)!);
+    expect(all.slice(2).map((m) => paneOf(m, v)!.id).sort()).toEqual(['b-living-room', 'v-living-room']);
+    expect(findSpot(blind(), 'living-room', [2, 6], all, v)).toBeNull();
+  });
+  it('dragged, it is made again for the other window, and a saved design keeps how far down it comes', () => {
+    const m = hungOn(blind(), pane('b-living-room'), [], v);
+    const other = tryOut(m, { ...m, center: [0.6, 6.2] }, [m], v);
+    expect(other.problems).toEqual([]);
+    const [now] = other.movedOnes;
+    expect(now.end).toBeCloseTo(pane('v-living-room').sill - 0.05);
+    const saved = { id: 'x', name: 'x', style: 'current', proposals: [], rooms: {}, furniture: {}, added: [{ id: 'n-1', from: 'sheer-blind', room: now.room, center: now.center, turn: now.turn, y: now.y, end: now.end, size: now.size }] };
+    expect(sanitize(saved, v, layout)!.added![0]).toMatchObject({ y: now.y, end: now.end, size: now.size });
+  });
+});

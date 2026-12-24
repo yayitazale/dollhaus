@@ -21,6 +21,8 @@ An item cannot go through a wall or another item, or keep a door from opening. W
 
 **Add** has the catalogue: furniture, lamps, plants and pictures. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
 
+**Curtains and blinds** are made to measure for a window when you add them. Drag one to hang it on another window. While you redesign, **Lower** and **Raise** on the card of a blind move it; the rest of the time, tapping it does.
+
 ### Keep something where it is
 
 The padlock on the card of an item fixes it: it is not moved, turned or removed until you open it, and neither moving a table under it nor choosing a layout takes it away. Its colour can still be changed. The padlock is saved with the design.

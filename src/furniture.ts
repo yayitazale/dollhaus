@@ -551,7 +551,10 @@ export const FURNITURE: Record<string, Constructor> = {
     );
     fabric.name = 'fabric';
     fabric.castShadow = true;
-    p.box(mat(m.color!, 0.6), 0.02, p.w - 0.02, -0.025, 0, p.d / 2 - 0.01, p.d / 2 + 0.01).name = 'counterweight';
+    fabric.scale.y = trip;
+    const weight = p.box(mat(m.color!, 0.6), 0.02, p.w - 0.02, -0.025, 0, p.d / 2 - 0.01, p.d / 2 + 0.01);
+    weight.name = 'counterweight';
+    weight.position.y -= trip;
     // Invisible zone that takes the tap even when the blind is up
     const tap = p.add(new THREE.BoxGeometry(p.w, trip + h, p.d), new THREE.MeshBasicMaterial({ visible: false }), p.w / 2, (h - trip) / 2, p.d / 2);
     tap.name = 'tap';

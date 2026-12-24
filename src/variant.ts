@@ -44,6 +44,8 @@ export interface New {
   y?: number;
   name?: string;
   size?: Furniture['size'];
+  /** Height a blind comes down to */
+  end?: number;
   /** Own print, embedded and shrunk */
   image?: string;
   /** Chair added when opening a table: it goes with its other chairs and is dressed like one of them */
@@ -333,7 +335,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   if (added.length)
     r.added = added.map((n) => ({
       id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
-      ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(n.from === 'print' && { image: n.image }),
+      ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(elevation(n.end) && { end: n.end }), ...(n.from === 'print' && { image: n.image }),
       ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
     }));
   for (const m of [...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []).map(mount)]) {

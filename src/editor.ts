@@ -1,4 +1,4 @@
-import { isCurtain } from './curtains';
+import { onGlass } from './curtains';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
 import { openStore, type Store, Locked, NotAllowed, withLock } from './storage';
@@ -48,7 +48,7 @@ const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#171
 const GARAGE_TYPES = [t('Garage'), t('Vehicles')];
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
-const NO_CARD = new Set(['blind', 'split', 'outdoor-unit']);
+const NO_CARD = new Set(['split', 'outdoor-unit']);
 
 /** Image chosen by the person, shrunk to fit in the variant, with the size it would have on the wall */
 async function shrink(f: File): Promise<{ image: string; size: Furniture['size'] }> {
@@ -533,14 +533,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const others = isModule(piece) ? furniture.filter((q) => isModule(q) && q.room === zone && (q.design === piece.design || piece.module === 'pouf')) : [];
     const beside = others.find((q) => q.id === chosen?.id) ?? others.at(-1);
     const s = (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
-    if (!s && isCurtain(piece)) return say(t('There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
+    if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(isCurtain(piece) && { size: s.size }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(piece) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
       if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
+    // Half down, for it to be seen
+    if (piece.type === 'blind') viewer.lowerBlinds(0.5, [id]);
     viewer.choose(id);
-    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : isCurtain(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -696,6 +698,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   $('card-light').addEventListener('click', () => {
     const id = lampId(chosen!);
     viewer.turnOn([id], !viewer.lit(id));
+    paint();
+  });
+  $('card-blind').addEventListener('click', () => {
+    viewer.moveBlind(chosen!.id);
     paint();
   });
   $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
@@ -1047,7 +1053,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-hint').textContent = locked ? (ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
-            : isCurtain(m) ? t('Drag it to hang it on another window.')
+            : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
               : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
       const padlock = $('card-lock');
@@ -1056,7 +1062,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       padlock.title = locked ? t('Unlock') : t('Lock');
       padlock.setAttribute('aria-label', padlock.title);
       padlock.setAttribute('aria-pressed', String(locked));
-      if (like && KEYBOARD && !isCurtain(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
+      if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-remove').hidden = locked || isPart(m);
       $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
@@ -1086,6 +1092,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       }
       $('card-light').hidden = isPart(m) ? m.part !== 'light' : !isLamp(m);
       $('card-light').textContent = viewer.lit(lampId(m)) ? t('Turn off') : t('Turn on');
+      $('card-blind').hidden = m.type !== 'blind';
+      $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
