@@ -1,3 +1,4 @@
+import { freeWindow, isCurtain } from './curtains';
 import { heights, isOutlet, driving, flatShape, problems, lids, underCeiling } from './fitting';
 import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
 import { ceilingOver } from './roofs';
@@ -83,6 +84,7 @@ export function pictureHeight(m: Furniture, v: Home, room: string, center = 1.5)
 
 /** First free place in a room for something new, as near as possible to a point and without landing on whoever is looking */
 export function findSpot(m: Furniture, room: string, nearby: Point, all: Furniture[], v: Home, person?: Point): Furniture | null {
+  if (isCurtain(m)) return freeWindow(m, room, nearby, all, v);
   const farOff = (q: Furniture) => Math.hypot(q.center[0] - nearby[0], q.center[1] - nearby[1]);
   const on = (q: Furniture) => !!person && planRects(q).some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - person[0], 0, person[0] - x1), Math.max(z0 - person[1], 0, person[1] - z1)) < 0.5);
   const first = (spots: Furniture[]) => spots.sort((a, b) => farOff(a) - farOff(b)).find((q) => !on(q) && !problems(q, all, v).length) ?? null;

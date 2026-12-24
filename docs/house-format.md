@@ -357,8 +357,8 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
 | Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `surface`, `disc`, `panel`, `rail`) |
 | Sockets and switches | `socket` (`gangs`: 1 to 3; `design`: `usb`, `data`), `switch` (`gangs`: 1 to 3; `design`: `dimmer`) |
-| Rugs and textiles | `rug`, `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
-| On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
+| Rugs and textiles | `rug` (`design`: `blocks`, `border`, `arches`, with `colors`), `curtain` (`design`: `pair`, `sheer`), `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
+| On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
 | Terrace | `pergola`, `outdoor-unit` |
@@ -373,6 +373,8 @@ A `ceiling-fitting` goes against the ceiling in the same way. A `socket` or a `s
 
 `locked: true` keeps an item where it is until someone opens its padlock.
 
+A `curtain` hangs in front of a window: its `y` is where its bottom is, and its size includes the rod. The web makes it to measure for the window it is put on.
+
 Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
 
 `model` draws a specific product instead of the generic type: `vikhammer`, `nymane-table`, `vihals`, `markus`, `spelbredd`.
@@ -382,6 +384,7 @@ Every type takes `color`. The other options are colours, metres or `true`; `libr
 What all homes share, in `library/`:
 
 - `catalog.json`: furniture and pictures that can be added from the web. What is in the home today is added on its own.
+- `pictures/`: photos of works that are free to use, for the pictures of `catalog.json`. The picture says which with `image` (`name.jpg`), and whose it is with `credit`. All are listed in the [credits](credits.md).
 - `materials.json`: floors, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
 - `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
 - `finishes.json`: loose colours for walls, woods and stones.

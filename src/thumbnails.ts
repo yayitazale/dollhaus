@@ -117,6 +117,7 @@ export function thumbnailOf(m: Furniture): HTMLImageElement {
   const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, image, ...rest } = m;
   const key = JSON.stringify(rest);
   const list = (image as string | undefined) ?? doneOnes.get(key);
+  if (image && m.lozenge) img.className = 'lozenge';
   if (list) img.src = list;
   else {
     img.hidden = true;

@@ -1,3 +1,4 @@
+import { isCurtain, onWindow } from './curtains';
 import { driving, fixedHeights, flatShape, heights, heldOnes, isChair, isLow, lids, problems, underCeiling } from './fitting';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
@@ -41,7 +42,7 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 
 /** Tries an item in another place, turn or height */
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
-  const movedOnes = carry(m, underCeiling(a, v), all, whole);
+  const movedOnes = carry(m, isCurtain(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole);
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
 }

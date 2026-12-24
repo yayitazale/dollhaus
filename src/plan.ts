@@ -24,7 +24,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const v = withFixed(home, d);
   const points = (p: Point[]) => p.map((q) => q.join()).join(' ');
   // Furniture, faint: here the dimensions rule
-  const furniture = d.furniture.filter((m) => m.type !== 'blind' && (m.y ?? 0) < 1).flatMap((m) =>
+  const furniture = d.furniture.filter((m) => m.type !== 'blind' && m.type !== 'curtain' && (m.y ?? 0) < 1).flatMap((m) =>
     outlines(m).map((c) => ({ c, underneath: flatShape(m) || m.type === 'pergola', drawing: svg('polygon', { points: points(c), fill: flatShape(m) ? '#fbfaf7' : '#ffffff', stroke: '#d3d0c6', 'stroke-width': 0.012, ...(m.type === 'pergola' && { fill: 'none', 'stroke-dasharray': '0.12 0.08' }) }) })));
   furniture.sort((a, b) => Number(b.underneath) - Number(a.underneath));
   const fixtures = v.fixtures.filter((e) => !e.onCeiling && e.type !== 'stripes');

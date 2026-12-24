@@ -532,7 +532,10 @@ describe('the house is read from its files', () => {
     const { data: d, html } = await open('one');
     expect(d.palettes.map((p) => p.name)).toEqual(['</script><b>']);
     expect(html).not.toContain('<b>');
-    expect(d.catalog).toEqual(JSON.parse(await readFile(join(LIBRARY, 'catalog.json'), 'utf8')));
+    // The photos of the pictures travel inside the web
+    const own = JSON.parse(await readFile(join(LIBRARY, 'catalog.json'), 'utf8'));
+    for (const p of own.pictures) if (p.image) p.image = `data:image/jpeg;base64,${await readFile(join(LIBRARY, 'pictures', p.image), 'base64')}`;
+    expect(d.catalog).toEqual(own);
   });
   it.each([
     ['home.json', '{ "walls": [', 'JSON'],
