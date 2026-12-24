@@ -1,7 +1,7 @@
 {
   "name": "dollhaus",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Walk around, furnish and restyle your home in 3D, from files your AI can write",
   "license": "AGPL-3.0-only",
   "type": "module",
