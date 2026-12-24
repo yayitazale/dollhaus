@@ -84,7 +84,7 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   });
 }
 
-const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
+export const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
 /** How tall a table has to be for this chair to go under it */
 const roomFor = (chair: Furniture) => (chair.type === 'bar-stool' ? chair.size[2] * STOOL_SEAT + 0.12 : 0.65);
 /** What each table touches the floor with, in its own coordinates. A chair fits in between. */

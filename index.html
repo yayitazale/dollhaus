@@ -5,9 +5,57 @@
 <title>Dollhaus</title>
 <meta name="claude:search" content="Interactive 3D dollhouse of a home. Turn it, see its floor plan and walk into each room to look around, move the furniture and try out materials and styles.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<!-- What is seen while the rest arrives: it goes in the page itself, so as not to wait for anything -->
+<style>
+  :root { color-scheme: light dark; }
+  :root[data-early='light'], :root[data-theme='light'] { color-scheme: light; }
+  :root[data-early='dark'], :root[data-theme='dark'] { color-scheme: dark; }
+  #loading { --paper: light-dark(#f7f5f0, #1c1c1d); --tile: light-dark(#ffffff, #29292b); --edge: light-dark(#2a1a2e, #8f8a90); --bone: light-dark(#e6e1d8, #45454a); position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--paper); color: light-dark(#2a1a2e, #f5eee4); transition: opacity 0.35s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading > svg { width: 116px; height: 124px; }
+  #loading path { animation: arrive 2.4s ease-in-out infinite both; }
+  #loading path:nth-child(2) { animation-delay: 0.6s; }
+  #loading path:nth-child(3) { animation-delay: 0.2s; }
+  #loading path:nth-child(4) { animation-delay: 0.4s; }
+  #loading div { position: absolute; display: flex; align-items: center; justify-content: space-around; gap: 12px; box-sizing: border-box; height: 52px; padding: 0 14px; background: var(--tile); border: 1.5px solid var(--edge); border-radius: 10px; box-shadow: 3px 3px 0 light-dark(#2a1a2e, #000); }
+  #loading i { height: 12px; flex: 1; border-radius: 6px; background: var(--bone); animation: breathe 1.6s ease-in-out infinite; }
+  #loading .l-place { left: 20px; top: 20px; width: 200px; }
+  #loading .l-modes { left: 50%; top: 20px; width: 440px; translate: -50%; }
+  #loading .l-tools { right: 20px; top: 20px; width: 220px; }
+  #loading .l-map { left: 20px; bottom: 20px; width: 236px; height: 260px; flex-direction: column; align-items: stretch; padding: 16px 14px; }
+  #loading .l-map i { flex: none; }
+  #loading .l-map i:nth-child(2) { flex: 1; border-radius: 8px; }
+  #loading .l-side { right: 20px; top: 50%; width: 44px; height: 250px; translate: 0 -50%; flex-direction: column; padding: 14px 0; }
+  #loading .l-side i { flex: none; width: 18px; height: 18px; }
+  @keyframes arrive { 0%, 100% { opacity: 0.12; } 40%, 75% { opacity: 1; } }
+  @keyframes breathe { 50% { opacity: 0.45; } }
+  @media (max-width: 1160px) { #loading .l-modes { width: 230px; } }
+  @media (max-width: 760px) {
+    #loading .l-place { left: 10px; top: 10px; width: 156px; }
+    #loading .l-tools { right: 10px; top: 10px; width: 204px; }
+    #loading .l-modes { left: auto; right: 10px; top: 72px; width: 204px; translate: none; }
+    #loading .l-map { left: 10px; top: 124px; bottom: auto; width: 214px; height: 44px; }
+    #loading .l-map i:nth-child(n + 2) { display: none; }
+    #loading .l-side { right: 10px; top: 46%; }
+  }
+  @media (prefers-reduced-motion: reduce) { #loading * { animation: none; } }
+</style>
+<script>
+  // The appearance chosen on this device, before the program arrives to apply it. If the program fails, this screen does not stay in the way.
+  try { document.documentElement.dataset.early = localStorage.getItem('dollhaus:theme') ?? ''; } catch { /* Without storage, that of the device */ }
+  addEventListener('error', () => document.getElementById('loading')?.remove(), { once: true });
+</script>
 </head>
 <body>
+<div id="loading" aria-hidden="true">
+  <svg viewBox="6 4 52 56"><path fill="#e8492e" d="M8 6H29V20A11 11 0 0 0 18 31H8Z"/><path fill="#f7a823" d="M8 33H29V58H8V51H16V42H8Z"/><path fill="#0b6e78" fill-rule="evenodd" d="M31 6A26 26 0 0 1 56 31H31ZM40 15.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2Z"/><path fill="currentColor" d="M42 33H56A26 26 0 0 1 31 58V44A11 11 0 0 0 42 33Z"/></svg>
+  <div class="l-place"><i></i></div>
+  <div class="l-modes"><i></i><i></i><i></i><i></i></div>
+  <div class="l-tools"><i></i><i></i></div>
+  <div class="l-map"><i></i><i></i><i></i><i></i></div>
+  <div class="l-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</div>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <main id="view">
   <canvas id="canvas" tabindex="0" aria-label="3D model of the home"></canvas>
   <div id="tags"></div>
@@ -15,9 +63,10 @@
 
   <header id="above">
     <div id="place">
-      <button type="button" class="tile" id="open-rooms" data-opens="p-rooms" title="Choose a room">
+      <button type="button" class="tile" id="open-houses" data-opens="p-houses" title="Your houses">
       <span class="logo"></span>
-      <span class="who"><strong id="title">Dollhaus</strong><span><span id="where-am-i">The whole house</span><i data-i="below"></i></span></span>
+      <span class="who"><strong id="title">Dollhaus</strong><span id="subtitle">Dollhaus</span></span>
+      <i data-i="below"></i>
     </button>
     <div id="spaces" class="tile" role="group" aria-label="Space"></div>
     </div>
@@ -36,7 +85,11 @@
     </div>
   </header>
 
-  <button type="button" class="tile" id="map" title="See the floor plan" aria-label="See the floor plan"></button>
+  <section class="tile" id="map" aria-label="Rooms">
+    <button type="button" id="open-rooms" aria-expanded="false" aria-controls="rooms"><strong id="where-am-i">The whole house</strong><small id="surface"></small><i data-i="below"></i></button>
+    <button type="button" id="mini-plan" title="See the floor plan" aria-label="See the floor plan"></button>
+    <nav id="rooms" aria-label="Rooms" hidden></nav>
+  </section>
 
   <div id="side" class="tile">
     <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i></button>
@@ -82,7 +135,14 @@
     <p class="note warn" id="card-warn" role="status"></p>
   </section>
 
-  <section class="tile popover" id="p-rooms" aria-label="Rooms" hidden><nav id="zones"></nav></section>
+  <section class="tile popover" id="p-houses" aria-label="Your houses" hidden>
+    <nav class="menu" id="houses"></nav>
+    <div class="menu">
+      <hr>
+      <a href="/admin" id="to-admin"><i data-i="key"></i><span>Administration</span></a>
+      <a href="/account"><i data-i="person"></i><span>Your account</span></a>
+    </div>
+  </section>
   <section class="tile popover" id="p-variants" aria-label="Saved variants" hidden>
     <h2>Saved variants</h2>
     <form id="save">
@@ -98,7 +158,6 @@
       <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
     </div>
     <div class="menu">
-      <button type="button" id="menu-account" hidden><i data-i="person"></i><span>Houses and account</span></button>
       <button type="button" data-opens="p-variants"><i data-i="mark"></i><span>Saved variants</span></button>
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>

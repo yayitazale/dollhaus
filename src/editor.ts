@@ -26,6 +26,7 @@ import { measuresOf, resize } from './resize';
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const KEYBOARD = matchMedia('(any-hover: hover)').matches;
 const DESK_HEIGHT = [0.65, 1.25];
 /** Maximum size of a variant: that of the server, with some margin */
 const MAX_VARIANT = 240_000;
@@ -515,11 +516,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   function notify(t: string) {
     $('card-warn').textContent = t;
   }
-  const reasonText = (p: string[], bigger = false) => {
+  const reasonText = (p: string[], when?: 'bigger' | 'further') => {
     const why = new Intl.ListFormat(LANG).format(p.slice(0, 2));
-    return bigger ? t('It does not fit any bigger: {0}.', why) : t('It does not fit like this: {0}.', why);
+    return when === 'bigger' ? t('It does not fit any bigger: {0}.', why) : when === 'further' ? t('It cannot go any further that way: {0}.', why) : t('It does not fit like this: {0}.', why);
   };
-  const place = (movedOnes: Furniture[]) => change('', (v) => {
+  const place = (movedOnes: Furniture[], key = '') => change(key, (v) => {
     for (const q of movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }) };
   });
   viewer.onPick = (m) => {
@@ -527,11 +528,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     notify('');
     paint();
   };
-  viewer.onRelease = (movedOnes, problems) => {
+  viewer.onRelease = (movedOnes, problems, withKeys) => {
     if (!movedOnes.length) paint();
-    if (problems.length) return notify(reasonText(problems));
+    if (problems.length) return notify(reasonText(problems, withKeys ? 'further' : undefined));
     notify('');
-    if (movedOnes.length) place(movedOnes);
+    if (movedOnes.length) place(movedOnes, withKeys ? `${chosen!.id}|keys` : '');
   };
   viewer.onProbe = measure;
   /** Updates the turn and height on the card */
@@ -592,7 +593,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
     const r = resize(m, size, shown().layout.furniture, home, viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i]));
+    if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i] ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
@@ -662,7 +663,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const k = Number((e.target as HTMLInputElement).value) / 100 / Math.max(w, h);
     const m: Furniture = { ...chosen!, size: [w * k, d, h * k].map((n) => Math.round(n * 1000) / 1000) as Furniture['size'], y: Math.max(0.05, Math.round((y! + (h - h * k) / 2) * 1000) / 1000) };
     const p = viewer.issuesOf(m);
-    if (p.length) return notify(reasonText(p, true));
+    if (p.length) return notify(reasonText(p, 'bigger'));
     notify('');
     change(`${id}|scale`, (v) => (v.furniture[id] = { ...v.furniture[id], size: m.size, y: m.y }));
   });
@@ -781,6 +782,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-name').textContent = m.name;
       const like = driving(m);
       $('card-hint').textContent = !like ? t('It is fixed in place.') : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.') : t('Drag it to move it and use the ring to turn it.');
+      if (like && KEYBOARD) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall';
       $('card-hang').hidden = like !== 'wall';
       measure(m);

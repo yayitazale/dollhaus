@@ -24,7 +24,7 @@ Designs, layouts and the 3D model are of the floor you are on.
 
 ![The floor plan view of the sample house](images/plan.jpg)
 
-Going to the bedroom on foot, from the list of rooms:
+The box at the bottom left has the plan and, under it, the rooms with their surface. Click a room to go into it, or its footprints to walk there:
 
 ![Going from the living room to the bedroom on foot](images/walk.gif)
 
@@ -39,6 +39,7 @@ Going to the bedroom on foot, from the list of rooms:
 | Open a door or window, turn on a lamp | Click on it | Tap it |
 | First or third person | `V` | Buttons at the top |
 | Dollhouse, floor plan | `T`, `P` | Buttons at the top |
+| Move the chosen item 1 cm, or 10 cm with `Shift` | Arrow keys | |
 | Redesign | `R` | Button at the top |
 | Save an image | `C` | Menu |
 | Hide the controls | `H` | Menu |

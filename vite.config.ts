@@ -17,9 +17,28 @@ const houseDataPlugin = (): Plugin => ({
   },
 });
 
+/** The program goes at the end of the page, not in its head: that way the loading screen is seen while it arrives */
+const programLastPlugin = (): Plugin => ({
+  name: 'program-last',
+  enforce: 'post',
+  generateBundle: {
+    order: 'post',
+    handler(_, bundle) {
+      const page = bundle['index.html'];
+      if (page?.type !== 'asset') return;
+      const html = String(page.source);
+      const from = html.indexOf('<script type="module"');
+      const to = html.indexOf('</script>', from) + '</script>'.length;
+      const rest = html.slice(0, from) + html.slice(to);
+      const end = rest.lastIndexOf('</body>');
+      page.source = `${rest.slice(0, end)}${html.slice(from, to)}\n${rest.slice(end)}`;
+    },
+  },
+});
+
 // All in a single HTML: it can be opened, sent or served with nothing else. With `--mode image` it has no data: the server adds it.
 export default defineConfig(({ mode }) => ({
-  plugins: [mode !== 'image' && houseDataPlugin(), viteSingleFile()],
+  plugins: [mode !== 'image' && houseDataPlugin(), viteSingleFile(), programLastPlugin()],
   build: { chunkSizeWarningLimit: 2000 },
   test: { setupFiles: 'tests/setup.ts' },
 }));

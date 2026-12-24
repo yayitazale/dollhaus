@@ -64,6 +64,10 @@ export function miniPlan(v: Home, zones: Zone[]) {
     here);
   return {
     s,
+    /** Marks the room that is being pointed at in the list */
+    point(zone: string | null) {
+      for (const [id, e] of pieces) e.classList.toggle('pointed', id === zone);
+    },
     /** turn in radians; null when looking from outside */
     locate(p: { x: number; z: number; turn: number } | null, zone: string | null) {
       here.setAttribute('visibility', p ? 'visible' : 'hidden');
