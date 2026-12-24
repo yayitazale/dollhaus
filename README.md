@@ -67,7 +67,7 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 | [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
 | [Languages](docs/languages.md) | English and Spanish today, and how to add yours |
 | [Contributing](CONTRIBUTING.md) | How the code is organised and how to send changes |
-| [Credits](docs/credits.md) | The car is somebody else's work |
+| [Credits](docs/credits.md) | Inspiration, products and brands, and the car |
 
 ## What it does not do yet
 
@@ -76,6 +76,10 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 - Up to two spaces per home: the home and a garage.
 
 > 🤖 This project has been developed together with [Claude](https://claude.ai).
+
+## Credits
+
+Dollhaus is inspired by [Petal Row Studio](https://petal-row-studio.openai.chatgpt.site/). It has no relation with it or with any of the brands named in the catalogue, and nobody pays for appearing in it. The furniture that looks like a real product is our own drawing: see [Credits](docs/credits.md).
 
 ## License
 

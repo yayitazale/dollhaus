@@ -12,7 +12,7 @@ Dollhaus is under the [AGPL-3.0](LICENSE). It uses the work of others, which kee
 | [Jost](https://github.com/indestructible-type/Jost), by Owen Earl | SIL Open Font License 1.1 | The letters of the logo with the name, as a drawing |
 | [Node.js](https://nodejs.org) and [Alpine Linux](https://alpinelinux.org) | MIT and others | The base of the Docker image |
 
-Everything else that is seen (furniture, textures, pictures and icons) is drawn by the code of this repository.
+Everything else that is seen (furniture, textures, pictures and icons) is drawn by the code of this repository. Some items look like real products, with no relation with their brands: see [Products and brands](docs/credits.md#products-and-brands).
 
 ## Only to build it
 
