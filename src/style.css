@@ -253,6 +253,9 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 .buttons button { min-height: 38px; padding: 4px 14px; border: 1px solid var(--line); font-size: 14px; font-weight: 550; }
 #card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 250px; padding: 10px 16px 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
+#card-usual { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#card-usual[hidden] { display: none; }
+#card-usual button { min-height: 32px; padding: 2px 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 550; }
 #card input[type='color'] { width: 44px; height: 30px; border-radius: 9px; border: 1px solid var(--line); }
 
 #row-language { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }

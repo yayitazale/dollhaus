@@ -1,0 +1,103 @@
+import { envelope, outlines } from './geometry';
+import { withLoad, problems } from './fitting';
+import type { Trial } from './move';
+import type { Furniture, Home, Point } from './types';
+
+type Limits = [number, number];
+type Size = Furniture['size'];
+
+/** What a bed adds around its mattress, in metres: on each side, at the head and at the foot */
+export const BED_FRAME: Record<string, { side: number; head: number; foot: number; width?: Limits }> = {
+  platform: { side: 0.12, head: 0.05, foot: 0.12 },
+  slats: { side: 0.04, head: 0.05, foot: 0.04 },
+  upholstered: { side: 0.05, head: 0.12, foot: 0.05 },
+  storage: { side: 0.03, head: 0.04, foot: 0.03 },
+  steel: { side: 0.04, head: 0.04, foot: 0.04 },
+  canopy: { side: 0.06, head: 0.06, foot: 0.06 },
+  daybed: { side: 0.03, head: 0.03, foot: 0.03, width: [0.8, 1.05] },
+  bunk: { side: 0.05, head: 0.05, foot: 0.05, width: [0.8, 1.2] },
+};
+const frameOf = (m: Furniture) => (m.type === 'bed' ? BED_FRAME[m.design as string] : undefined);
+
+export interface Measures {
+  /** Width, depth and height, or null for what does not change */
+  limits: [Limits, Limits | null, Limits | null];
+  step: number;
+  /** What the piece takes up besides what is being measured: a bed is measured by its mattress */
+  extra: [number, number];
+  mattress: boolean;
+  /** Usual widths, one tap away */
+  usual: number[];
+  /** The depth goes with the width */
+  round: boolean;
+}
+
+/** Between which measurements a piece can change, or null if it is made in only one size */
+export function measuresOf(m: Furniture): Measures | null {
+  const bed = frameOf(m);
+  if (bed) {
+    const width = bed.width ?? [0.8, 2];
+    return {
+      limits: [width, [1.9, 2.1], null], step: 0.05, extra: [bed.side * 2, bed.head + bed.foot], mattress: true, round: false,
+      usual: [0.9, 1.05, 1.35, 1.5, 1.6, 1.8, 2].filter((n) => n >= width[0] && n <= width[1]),
+    };
+  }
+  const plain = { step: 0.01, extra: [0, 0] as [number, number], mattress: false, usual: [], round: m.design === 'round' };
+  // A shop model is only sold in its size
+  if (m.type === 'nightstand' && !m.model) return { ...plain, limits: [[0.3, 0.7], plain.round ? null : [0.25, 0.6], [0.35, 0.75]] };
+  if (m.type === 'wall-nightstand') return { ...plain, limits: [[0.3, 0.9], [0.2, 0.45], [0.1, 0.35]] };
+  return null;
+}
+
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+/** How far from the bed a nightstand still belongs to it */
+const BESIDE = 0.25;
+
+/**
+ * Gives a piece another size. Its back stays where it was, what it carries stays on it, and the nightstands of a bed move aside.
+ * If it does not fit growing on both sides, it grows on one only.
+ */
+export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name?: (id: string) => string): Trial {
+  const r = (m.turn * Math.PI) / 180;
+  const [u, w]: [Point, Point] = [[Math.cos(r), -Math.sin(r)], [Math.sin(r), Math.cos(r)]];
+  const local = (q: Furniture): Point => {
+    const [x, z] = [q.center[0] - m.center[0], q.center[1] - m.center[1]];
+    return [x * u[0] + z * u[1], x * w[0] + z * w[1]];
+  };
+  const at = (q: Furniture, a: number, b: number, up = 0): Furniture => ({ ...q, center: [mm(q.center[0] + u[0] * a + w[0] * b), mm(q.center[1] + u[1] * a + w[1] * b)], ...(up && { y: mm((q.y ?? 0) + up) }) });
+  const [wide, deep, tall] = size.map((n, i) => n - m.size[i]);
+  const top = (m.y ?? 0) + m.size[2];
+
+  const load = withLoad(m, all).filter((q) => q.id !== m.id);
+  // The outline of each neighbour, from the middle of the bed
+  const beside = m.type !== 'bed' ? [] : all.flatMap((q) => {
+    if (!/nightstand$/.test(q.type) || q.room !== m.room) return [];
+    const [x, z] = local(q);
+    const box = envelope(outlines({ ...q, center: [0, 0], turn: q.turn - m.turn })[0]);
+    const gap = Math.abs(x) - (box[2] - box[0]) / 2 - m.size[0] / 2;
+    return gap > -0.05 && gap < BESIDE && Math.abs(z) < m.size[1] / 2 ? [{ side: Math.sign(x), with: withLoad(q, all) }] : [];
+  });
+
+  /** Everything as it ends up when the piece slides `s` metres along */
+  const slide = (s: number, aside: boolean): Trial => {
+    const movedOnes = [
+      { ...at(m, s, deep / 2), size },
+      ...load.map((q) => {
+        const [x, z] = local(q);
+        return at(q, s + x * (size[0] / m.size[0] - 1), deep / 2 + z * (size[1] / m.size[1] - 1), Math.abs((q.y ?? 0) - top) < 0.03 ? tall : 0);
+      }),
+      ...(aside ? beside.flatMap((n) => n.with.map((q) => at(q, s + (n.side * wide) / 2, 0))) : []),
+    ];
+    const after = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
+    const reasons = movedOnes.flatMap((q) => problems(q, after, v, name));
+    return { movedOnes, problems: [...new Set(reasons)] };
+  };
+  const first = slide(0, true);
+  if (!first.problems.length) return first;
+  for (const aside of beside.length ? [true, false] : [true])
+    for (const s of [0, wide / 2, -wide / 2]) {
+      const t = slide(s, aside);
+      if (!t.problems.length) return t;
+    }
+  return first;
+}

@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { FINISHABLE } from './finish';
+import { isFinishable } from './finish';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
 import { withLoad, driving, problems } from './fitting';
@@ -271,7 +271,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (!c) continue;
     const q: Partial<Furniture> = {};
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
-    if (FINISHABLE.has(m.type) && MATERIAL.get(String(c.finish))?.appliesTo.includes('item')) q.finish = c.finish;
+    if (isFinishable(m) && MATERIAL.get(String(c.finish))?.appliesTo.includes('item')) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
     if (['wall', 'on'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
