@@ -143,9 +143,7 @@ export interface Home {
 
 export interface MaterialDef {
   /** `veneer` is continuous wood, without planks: tabletops and doors */
-  type: 'plain' | 'wood' | 'veneer' | 'tile' | 'brick' | 'concrete' | 'marble' | 'granite' | 'terrazzo' | 'fabric' | 'leather';
-  /** What a fabric looks like up close */
-  weave?: 'linen' | 'wool' | 'boucle' | 'velvet' | 'corduroy';
+  type: 'plain' | 'wood' | 'veneer' | 'tile' | 'brick' | 'concrete' | 'marble' | 'granite' | 'terrazzo';
   /** In the finishes of a house, what the web calls it. Without a name it is not offered for other surfaces. */
   name?: string;
   color: string;
@@ -176,8 +174,7 @@ export interface Material {
   name: string;
   /** Group it comes under in the web */
   kind: string;
-  /** `item` is wood, stone and lacquer; `upholstery`, the fabric or leather of seats and beds */
-  appliesTo: (Surface | 'item' | 'upholstery')[];
+  appliesTo: (Surface | 'item')[];
   def: MaterialDef;
   /** For a shop product */
   mark?: string;

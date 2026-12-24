@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { finishOf } from './finish';
+import { isFinishable } from './finish';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
 import { withLoad, driving, problems } from './fitting';
@@ -28,7 +28,7 @@ export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('
 
 /** Which palette colour each type of item takes */
 const FROM_PALETTE: Record<string, [string, number][]> = {
-  sofa: [['color', 1]], 'modular-sofa': [['color', 1]], 'straight-sofa': [['color', 1]], easychair: [['color', 4]], armchair: [['color', 4]], 'reclined-armchair': [['color', 4]], pouf: [['color', 4]], chair: [['color', 3]],
+  'modular-sofa': [['color', 1]], 'straight-sofa': [['color', 1]], easychair: [['color', 4]], armchair: [['color', 4]], 'reclined-armchair': [['color', 4]], pouf: [['color', 4]], chair: [['color', 3]],
   bed: [['cover', 2]], 'made-bed': [['cover', 2]], rug: [['color', 2]], 'round-rug': [['color', 2]], table: [['legs', 5]], 'round-table': [['legs', 5]], 'tv-unit': [['color', 5]],
 };
 
@@ -271,8 +271,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (!c) continue;
     const q: Partial<Furniture> = {};
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
-    const kind = finishOf(m);
-    if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
+    if (isFinishable(m) && MATERIAL.get(String(c.finish))?.appliesTo.includes('item')) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
     if (['wall', 'on'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
