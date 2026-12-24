@@ -9,7 +9,7 @@ import { blendDay, dayAt, dayMap } from '../src/lights';
 import { MATERIAL, MATERIALS, turnList, withHerringbone, withPiece } from '../src/material-catalog';
 import { mat } from '../src/paint';
 import { projectOnto } from '../src/project-uv';
-import { unfold } from '../src/proposals';
+import { combinable, unfold } from '../src/proposals';
 import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
@@ -145,10 +145,22 @@ describe('the designs every home has', () => {
 
 describe('proposals', () => {
   it('fit alone and together, and everywhere can be reached', () => {
-    for (const x of [d, ...proposals.map((p) => unfold(d, p)), unfold(d, ...proposals)]) {
+    const ids = proposals.map((p) => p.id);
+    const together = [ids, [...ids].reverse()].map((list) => combinable(list, v, d, proposals));
+    expect(together.map((list) => list.length)).toEqual([3, 3]);
+    for (const x of [d, ...proposals.map((p) => unfold(d, p)), ...together.map((list) => unfold(d, ...proposals.filter((p) => list.includes(p.id))))]) {
       const r = assess(v, x);
       expect(r.problems, x.id).toEqual({});
       for (const q of r.trips) expect(q.metres, `${x.id}: ${q.name}`).not.toBeNull();
+    }
+  });
+  it('of two for the same room, the last one chosen replaces the other', () => {
+    const goes: Variant = { ...inWhite(), id: 'a', name: 'b' };
+    for (const [first, second] of [['kitchen-bar', 'kitchen-island'], ['study-guests', 'study-bedroom']]) {
+      goes.proposals = [];
+      toggleProposal(goes, first, v, d, proposals);
+      toggleProposal(goes, second, v, d, proposals);
+      expect(goes.proposals).toEqual([second]);
     }
   });
   it('one is put in and taken out, and what was moved and is not in the way stays', () => {

@@ -1,0 +1,13 @@
+{
+  "id": "kitchen-bar",
+  "name": "Kitchen with a breakfast bar",
+  "base": "current",
+  "reason": "A high bar in an L closes the kitchen a little and gives four places for breakfast, next to whoever cooks. In exchange, the kitchen is entered along one side only.",
+  "added": [
+    { "id": "corner-bar", "name": "Breakfast bar", "type": "bar", "design": "corner", "room": "kitchen", "center": [1.8, 2.35], "size": [1.8, 1.2, 1.06], "footprint": [[0, 0.75, 1.8, 1.2], [1.35, 0, 1.8, 0.75]], "turn": 0, "color": "#f3f1ec", "top": "#b08d62" },
+    { "id": "bar-stool-1", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [1.2, 3.1], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" },
+    { "id": "bar-stool-2", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [1.75, 3.1], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" },
+    { "id": "bar-stool-3", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [2.3, 3.1], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" },
+    { "id": "bar-stool-4", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [2.83, 2.05], "size": [0.42, 0.42, 0.9], "turn": 270, "color": "#a9845a", "legs": "#2a2a2b" }
+  ]
+}

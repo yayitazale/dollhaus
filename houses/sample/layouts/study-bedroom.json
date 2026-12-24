@@ -1,0 +1,17 @@
+{
+  "id": "study-bedroom",
+  "name": "Study as a bedroom",
+  "base": "current",
+  "reason": "The same room as a second bedroom, with a bed for two and a wardrobe. In exchange, there is nowhere left to work.",
+  "furniture": {
+    "desk": { "removed": true },
+    "desk-chair": { "removed": true },
+    "armchair": { "removed": true },
+    "plant-study": { "center": [5.75, 0.55] }
+  },
+  "added": [
+    { "id": "second-bed", "name": "Bed", "type": "bed", "design": "slats", "room": "study", "center": [9.25, 1.05], "size": [1.43, 2.09, 1.05], "turn": 270, "color": "#a9845a", "cover": "#c9d0cb" },
+    { "id": "second-wardrobe", "name": "Wardrobe", "type": "wardrobe", "design": "two", "room": "study", "center": [5.79, 1.9], "size": [1.2, 0.58, 2.1], "turn": 90, "color": "#efece4" },
+    { "id": "second-rug", "name": "Rug", "type": "rug", "room": "study", "center": [7.3, 1.5], "size": [1.6, 1.2, 0.015], "turn": 0, "color": "#b9b1a3" }
+  ]
+}

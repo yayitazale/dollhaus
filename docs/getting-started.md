@@ -30,7 +30,7 @@ npm install
 npm run dev
 ```
 
-The sample house is at <http://localhost:5173>, without users. This is also the way to see your home while your AI makes it.
+The sample house is at <http://localhost:5173>, without users. `HOUSE=red-cube npm run dev` opens the other example, the [Red Cube](credits.md#the-red-cube) that Farkas Molnár designed at the Bauhaus in 1922. This is also the way to see your home while your AI makes it.
 
 ## What next
 

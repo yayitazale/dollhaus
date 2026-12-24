@@ -10,7 +10,7 @@
       { "name": "Front door to sofa", "from": { "entrance": "p-entrance" }, "to": { "item": "sofa" } },
       { "name": "Kitchen to dining table", "from": { "fixture": "sink-worktop" }, "to": { "item": "dining-table" } },
       { "name": "Bed to bathroom", "from": { "item": "bed", "side": 1 }, "to": { "fixture": "toilet" } },
-      { "name": "Front door to desk", "from": { "entrance": "p-entrance" }, "to": { "item": "desk" } },
+      { "name": "Front door to the study", "from": { "entrance": "p-entrance" }, "to": { "item": "bookcase" } },
       { "name": "Sofa to terrace", "from": { "item": "sofa" }, "to": { "balconyDoor": "b-living-room" } }
     ],
     "fronts": ["wardrobe", "fridge", "hob-worktop"],
@@ -52,7 +52,6 @@
         { "id": "v-bedroom", "name": "Bedroom window", "type": "window", "from": 7, "to": 8.6, "sill": 0.9, "lintel": 2.3, "leaves": 2, "hinges": ["from", "to"] }
       ]
     },
-    { "id": "kitchen-living-room", "type": "partition", "rect": [0.3, 3.3, 3.9, 3.4] },
     { "id": "kitchen-hall", "type": "partition", "rect": [3.9, 0.3, 4, 3.4], "openings": [{ "id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 2.3, "to": 3.15, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": -1 }] },
     {
       "id": "living-room-hall",
@@ -80,7 +79,7 @@
   ],
   "rooms": [
     { "id": "living-room", "name": "Living room", "surface": 20.44, "ceiling": 2.5, "polygon": [[0.3, 3.4], [3.9, 3.4], [3.9, 4.6], [5.5, 4.6], [5.5, 7.7], [0.3, 7.7]], "view": { "pos": [4.7, 5.05], "lookAt": [1.9, 6.4] } },
-    { "id": "kitchen", "name": "Kitchen", "surface": 10.8, "ceiling": 2.5, "polygon": [[0.3, 0.3], [3.9, 0.3], [3.9, 3.3], [0.3, 3.3]], "view": { "pos": [3.6, 3], "lookAt": [1.2, 0.9] } },
+    { "id": "kitchen", "name": "Kitchen", "surface": 11.16, "ceiling": 2.5, "lightsWith": "living-room", "polygon": [[0.3, 0.3], [3.9, 0.3], [3.9, 3.4], [0.3, 3.4]], "view": { "pos": [3.6, 3], "lookAt": [1.2, 0.9] } },
     { "id": "hall", "name": "Hall", "surface": 9.18, "ceiling": 2.5, "polygon": [[4, 0.3], [5.4, 0.3], [5.4, 3.4], [8.4, 3.4], [8.4, 4.5], [4, 4.5]], "view": { "pos": [4.7, 0.7], "lookAt": [4.7, 3.9] } },
     { "id": "study", "name": "Study", "surface": 11.55, "ceiling": 2.5, "polygon": [[5.5, 0.3], [10.3, 0.3], [10.3, 1.8], [8.4, 1.8], [8.4, 3.3], [5.5, 3.3]], "view": { "pos": [8, 3], "lookAt": [6.2, 0.8] } },
     { "id": "bathroom", "name": "Bathroom", "surface": 4.68, "ceiling": 2.4, "polygon": [[8.5, 1.9], [10.3, 1.9], [10.3, 4.5], [8.5, 4.5]], "view": { "pos": [8.8, 4.2], "lookAt": [9.8, 2.4] } },

@@ -517,7 +517,7 @@ describe('the house is read from its files', () => {
     expect((await open('one')).state).toBe(404);
     const { data: d } = await open('mine');
     expect(Object.keys(d.spaces)).toEqual(['home', 'garage']);
-    expect(d.spaces.home.proposals.map((p) => p.id)).toEqual(['living-room-window', 'study-guests']);
+    expect(d.spaces.home.proposals.map((p) => p.id)).toEqual(['kitchen-bar', 'kitchen-island', 'living-room-window', 'study-bedroom', 'study-guests']);
     expect(d.locales.es.name).toBe('Español');
   });
   it('a language in the data folder is added, or replaces the one of the image, without a restart', async () => {

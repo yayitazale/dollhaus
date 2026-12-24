@@ -18,7 +18,7 @@ To try the server: `npm start`, and the code to create the first user is shown i
 
 - Code, data and documentation in English. Texts people read in the web go inside `t('…')` and in every file of `locales/`: see [Languages](docs/languages.md).
 - **The engine knows no home.** No measurements, ids or names of a particular home in `src/`. Data come from the page, through `src/data.ts`; do not import JSON from `houses/` or `library/`.
-- **No real homes, plans or photos** in the repository, in issues or in pull requests. Reproduce problems with the sample house.
+- **No real homes, plans or photos** in the repository, in issues or in pull requests. A historical design whose author's rights have ended may be drawn again, with its sources in [credits](docs/credits.md), but its original plans and photos stay out too. Reproduce problems with the sample house.
 - What is drawn is made by code. Do not add models or pictures of others without a license that allows it, and write it in [Credits](docs/credits.md).
 - Do not change or delete an `id` of the library, or the name of a field: homes and saved designs that already exist use them. If there is no other way, it is a `feat!`.
 - The server has no dependencies, and shows each person only their homes. `tests/server.test.mjs` checks it.
@@ -30,7 +30,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 ## How it is organised
 
-**Data**: `houses/` (the sample), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
+**Data**: `houses/` (the two examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
 
 **Server** (`server/`)
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
+import { BARS } from './kitchen-bar';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
 import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
@@ -417,6 +418,7 @@ export const FURNITURE: Record<string, Constructor> = {
     p.box(M.black, 0.06, p.w - 0.06, 0, 0.03, 0.06, p.d - 0.06);
   },
   'bar-stool': barStool,
+  bar: (p, m, h) => (BARS[m.design as string] ?? BARS.island)(p, m, h),
   'round-table'(p, m, h) {
     if (m.design === 'pedestal') return pedestal(p, m, h);
     const r = p.w / 2;
@@ -781,6 +783,12 @@ export const FURNITURE: Record<string, Constructor> = {
   pergola(p, m, h) {
     const c = mat(m.color!, 0.5, 0.2);
     const g = 0.08;
+    if (m.design === 'canopy') {
+      // Flat slab held by the facade, on two posts in front
+      p.box(c, 0, p.w, h - 0.18, h, 0, p.d);
+      for (const x of [0.03, p.w - g - 0.03]) p.box(mat((m.legs as string) ?? '#26262a', 0.5), x, x + g, 0, h - 0.18, p.d - g - 0.03, p.d - 0.03);
+      return;
+    }
     for (const x of [0, p.w - g]) {
       for (const z of [0, p.d - g]) p.box(c, x, x + g, 0, h - 0.12, z, z + g);
       p.box(c, x, x + g, h - 0.12, h, 0, p.d);

@@ -19,7 +19,7 @@
       "name": "Picture",
       "type": "picture",
       "room": "living-room",
-      "center": [1.7, 3.415],
+      "center": [4.7, 4.615],
       "size": [0.9, 0.03, 0.65],
       "turn": 0,
       "y": 1.3,

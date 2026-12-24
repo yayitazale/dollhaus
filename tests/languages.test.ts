@@ -23,7 +23,7 @@ function textsOfCode() {
 function textsOfData() {
   const r = new Set<string>();
   const note = (x: string) => (r.add(x), x);
-  for (const d of [...jsonIn(LIBRARY), ...houses([HOUSES[1]]).flatMap((h) => jsonIn(`${HOUSES[1]}/${h}`))]) translateData(structuredClone(d), note);
+  for (const d of [...jsonIn(LIBRARY), ...HOUSES.slice(1).flatMap((f) => houses([f]).flatMap((h) => jsonIn(`${f}/${h}`)))]) translateData(structuredClone(d), note);
   return r;
 }
 /** Names that are the same in every language, and the letters of a corner of the web */

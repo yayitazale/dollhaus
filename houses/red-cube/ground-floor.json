@@ -1,0 +1,344 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards. The garden is at the top and the street at the bottom.",
+  "source": "After the plans of “Der rote Würfel”, by Farkas Molnár (1897–1945), in “Staatliches Bauhaus in Weimar 1919–1923” (1923), pages 159 to 161. Measured on the plan, from its 10 m on each side, to within 5 or 10 cm. Heights: see docs/credits.md.",
+  "clearHeight": 3.8,
+  "site": {"latitude": 50.98, "longitude": 11.34, "planUpAzimuth": 180, "timeZone": "Europe/Berlin"},
+  "neighbours": [],
+  "bulkheads": [],
+  "lights": [],
+  "railings": [],
+  "dividers": [],
+  "entrance": "hall",
+  "map": [-0.5, -0.5, 12.3, 12],
+  "framing": {"center": [5.4, 5.4], "outline": [[0, 0], [10, 0], [11.8, 2.3], [11.8, 11.4], [4.2, 11.4], [0, 10]]},
+  "slab": [[0, 0, 10, 10]],
+  "roof": [[0, 0, 10, 10]],
+  "walls": [
+    {
+      "id": "garden-side",
+      "type": "facade",
+      "rect": [0, 0, 10, 0.4],
+      "openings": [
+        {
+          "id": "v-living-room",
+          "name": "Living room window",
+          "type": "window",
+          "from": 2.3,
+          "to": 4.7,
+          "sill": 1.1,
+          "lintel": 3.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-dining-room",
+          "name": "Dining room window",
+          "type": "window",
+          "from": 5.25,
+          "to": 7.65,
+          "sill": 1.1,
+          "lintel": 3.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "stairs-side",
+      "type": "facade",
+      "rect": [0, 0.4, 0.4, 9.6],
+      "openings": [
+        {
+          "id": "v-stairs",
+          "name": "Stairs window",
+          "type": "window",
+          "from": 5.3,
+          "to": 7.2,
+          "sill": 1.2,
+          "lintel": 3.75,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-small-bedroom",
+          "name": "Small bedroom window",
+          "type": "window",
+          "from": 7.55,
+          "to": 8.5,
+          "sill": 1.2,
+          "lintel": 3.5,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "kitchen-side",
+      "type": "facade",
+      "rect": [9.6, 0.4, 10, 9.6],
+      "openings": [
+        {
+          "id": "v-kitchen",
+          "name": "Kitchen window",
+          "type": "window",
+          "from": 5.3,
+          "to": 6.55,
+          "sill": 1.2,
+          "lintel": 3.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "b-kitchen",
+          "name": "Kitchen door to the garden",
+          "type": "balcony-door",
+          "from": 6.75,
+          "to": 7.45,
+          "sill": 0,
+          "lintel": 2.2,
+          "leaves": 1,
+          "hinges": ["to"]
+        }
+      ]
+    },
+    {
+      "id": "street-side",
+      "type": "facade",
+      "rect": [0, 9.6, 10, 10],
+      "openings": [
+        {"id": "p-entrance", "name": "Front door", "type": "entrance", "from": 4.45, "to": 5.5, "sill": 0, "lintel": 2.2, "hinge": "to", "opens": -1},
+        {
+          "id": "v-cloakroom",
+          "name": "Cloakroom window",
+          "type": "window",
+          "from": 6.2,
+          "to": 7.4,
+          "sill": 2.8,
+          "lintel": 3.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-toilet",
+          "name": "Toilet window",
+          "type": "window",
+          "from": 7.72,
+          "to": 8.28,
+          "sill": 2.8,
+          "lintel": 3.5,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-larder",
+          "name": "Larder window",
+          "type": "window",
+          "from": 8.6,
+          "to": 9.4,
+          "sill": 2.8,
+          "lintel": 3.5,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "middle",
+      "type": "partition",
+      "rect": [0.4, 4.9, 9.6, 5.2],
+      "openings": [
+        {
+          "id": "p-living-room",
+          "name": "Living room door",
+          "type": "door",
+          "from": 4.05,
+          "to": 4.75,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": -1
+        },
+        {
+          "id": "p-dining-room",
+          "name": "Dining room door",
+          "type": "door",
+          "from": 5.15,
+          "to": 5.85,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": -1
+        },
+        {
+          "id": "p-serving",
+          "name": "Door from the kitchen to the dining room",
+          "type": "door",
+          "from": 8.85,
+          "to": 9.5,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": -1
+        }
+      ]
+    },
+    {"id": "small-bedroom-stairs", "type": "partition", "rect": [0.4, 7.33, 3.95, 7.46]},
+    {
+      "id": "small-bedroom-hall",
+      "type": "partition",
+      "rect": [3.82, 7.46, 3.95, 9.6],
+      "openings": [
+        {
+          "id": "p-small-bedroom",
+          "name": "Small bedroom door",
+          "type": "door",
+          "from": 8.55,
+          "to": 9.2,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": 1
+        }
+      ]
+    },
+    {
+      "id": "hall-kitchen",
+      "type": "partition",
+      "rect": [5.95, 5.2, 6.07, 9.6],
+      "openings": [
+        {"id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 6.65, "to": 7.35, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1},
+        {"id": "p-cloakroom", "name": "Cloakroom door", "type": "door", "from": 8.6, "to": 9.25, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1}
+      ]
+    },
+    {"id": "chimney", "type": "shaft", "rect": [6.07, 5.2, 6.45, 5.45]},
+    {
+      "id": "kitchen-cloakroom",
+      "type": "partition",
+      "rect": [6.07, 8.16, 9.6, 8.28],
+      "openings": [{"id": "p-larder", "name": "Larder door", "type": "door", "from": 8.6, "to": 9.2, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1}]
+    },
+    {
+      "id": "cloakroom-toilet",
+      "type": "partition",
+      "rect": [7.51, 8.28, 7.63, 9.6],
+      "openings": [{"id": "p-toilet", "name": "Toilet door", "type": "door", "from": 8.32, "to": 8.92, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": -1}]
+    },
+    {"id": "toilet-larder", "type": "partition", "rect": [8.37, 8.28, 8.47, 9.6]}
+  ],
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "surface": 20.52,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 0.4], [4.96, 0.4], [4.96, 4.9], [0.4, 4.9]],
+      "view": {"pos": [4.4, 4.4], "lookAt": [1.2, 1.2]}
+    },
+    {
+      "id": "dining-room",
+      "name": "Dining room",
+      "surface": 20.88,
+      "ceiling": 3.8,
+      "polygon": [[4.96, 0.4], [9.6, 0.4], [9.6, 4.9], [4.96, 4.9]],
+      "view": {"pos": [5.5, 4.4], "lookAt": [8.4, 1.2]},
+      "lightsWith": "living-room"
+    },
+    {
+      "id": "hall",
+      "name": "Hall",
+      "surface": 16.36,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 5.2], [5.95, 5.2], [5.95, 9.6], [3.95, 9.6], [3.95, 7.33], [0.4, 7.33]],
+      "view": {"pos": [5, 8.2], "lookAt": [3, 5.8]}
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "surface": 10.35,
+      "ceiling": 3.8,
+      "polygon": [[6.45, 5.2], [9.6, 5.2], [9.6, 8.16], [6.07, 8.16], [6.07, 5.45], [6.45, 5.45]],
+      "view": {"pos": [8.6, 7.3], "lookAt": [6.6, 5.6]}
+    },
+    {
+      "id": "small-bedroom",
+      "name": "Small bedroom",
+      "surface": 7.32,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 7.46], [3.82, 7.46], [3.82, 9.6], [0.4, 9.6]],
+      "view": {"pos": [3.2, 8.9], "lookAt": [1, 7.9]}
+    },
+    {
+      "id": "cloakroom",
+      "name": "Cloakroom",
+      "surface": 1.9,
+      "ceiling": 3.8,
+      "polygon": [[6.07, 8.28], [7.51, 8.28], [7.51, 9.6], [6.07, 9.6]],
+      "view": {"pos": [6.4, 8.7], "lookAt": [7.3, 9.4]}
+    },
+    {
+      "id": "toilet",
+      "name": "Toilet",
+      "surface": 0.98,
+      "ceiling": 3.8,
+      "polygon": [[7.63, 8.28], [8.37, 8.28], [8.37, 9.6], [7.63, 9.6]],
+      "view": {"pos": [8, 8.55], "lookAt": [8, 9.5]}
+    },
+    {
+      "id": "larder",
+      "name": "Larder",
+      "surface": 1.49,
+      "ceiling": 3.8,
+      "polygon": [[8.47, 8.28], [9.6, 8.28], [9.6, 9.6], [8.47, 9.6]],
+      "view": {"pos": [8.9, 8.6], "lookAt": [9.2, 9.5]}
+    }
+  ],
+  "terraces": [
+    {
+      "id": "porch",
+      "name": "Covered terrace",
+      "surface": 24.5,
+      "polygon": [[10, 2.3], [11.8, 2.3], [11.8, 11.4], [4.2, 11.4], [4.2, 10], [10, 10]],
+      "view": {"pos": [11, 10.6], "lookAt": [6, 10.6]}
+    }
+  ],
+  "fixtures": [
+    {"id": "stairs", "type": "stairs", "room": "hall", "rect": [0.4, 5.2, 3.95, 7.33], "front": "E", "shape": "u", "toward": "left", "steps": 20},
+    {
+      "id": "kitchen-sink",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [6.45, 5.2, 7.65, 5.8],
+      "front": "S",
+      "modules": ["plain", "plain"],
+      "sink": true
+    },
+    {
+      "id": "kitchen-stove",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [6.07, 5.8, 6.67, 6.55],
+      "front": "E",
+      "modules": ["oven"],
+      "plate": 0.08
+    },
+    {
+      "id": "kitchen-shelf",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [6.45, 7.86, 8.5, 8.16],
+      "front": "N",
+      "modules": ["plain", "plain", "plain", "plain"]
+    },
+    {"id": "toilet-ground", "type": "toilet", "room": "toilet", "rect": [7.815, 8.92, 8.185, 9.6], "front": "N"}
+  ],
+  "measure": {
+    "routes": [
+      {"name": "Front door to the dining table", "from": {"entrance": "p-entrance"}, "to": {"item": "dining-table"}},
+      {"name": "Kitchen to the dining table", "from": {"fixture": "kitchen-stove"}, "to": {"item": "dining-table"}},
+      {"name": "Front door to the stairs", "from": {"entrance": "p-entrance"}, "to": {"fixture": "stairs"}}
+    ],
+    "fronts": ["kitchen-sink", "kitchen-stove"],
+    "floor": ["living-room", "dining-room"]
+  }
+}

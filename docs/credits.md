@@ -46,6 +46,18 @@ The other prints are drawings of our own. Copyright lasts longer in some countri
 
 Three pieces of the catalogue follow designs that are free because of their age: the bentwood café chair, after the No. 14 by Michael Thonet (1859), the batten chair, in the manner of those by Erich Dieckmann (around 1930, author died in 1944). And the flared pendant follows the lamp by Adolf Meyer for Zeiss Ikon (1929, the year he died). The ladder-back and Windsor chairs are traditional types without a known author. Other steel tube and shell furniture is of our own design.
 
+## The Red Cube
+
+`houses/red-cube` follows the house that Farkas Molnár (1897–1945) designed at the Bauhaus in Weimar in 1922 and showed in 1923, known as *Der rote Würfel*, the red cube. It was never built. The design is old enough to be free in the countries where rights last up to 80 years after the author's death. In others, check it before selling anything made with it.
+
+It has been drawn again from its published measurements and plans. None of the original drawings is included. The sources are *Staatliches Bauhaus in Weimar 1919–1923* (1923), pages 159 to 161, and András Ferkai's 2011 [thesis on Molnár](https://real-d.mtak.hu/658/), section 2.5. The [MoMA](https://www.moma.org/collection/works/154379) keeps one of the drawings.
+
+- **From Molnár**: the cube of 10 m, the rooms, the stairs, the height of the ceilings, the red outside with white and black, and where most of the furniture goes.
+- **Estimated**: the heights of the windows, measured on his perspectives.
+- **Changed**: some doors are wider, and the folding door between the living room and the dining room is an open gap.
+- **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
+- **Ours**: the finishes and colours inside, the lamps, the look of the furniture and the proposal that turns a bedroom into an office.
+
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 
 ## A car model of your own
