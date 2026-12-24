@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Bodywork, type Drawing, type Level, opening, print, soft, stain, step, stripe, TONES, type Tones, wheel } from './bodywork';
+import { Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { mat } from './paint';
 
@@ -29,6 +30,89 @@ interface Design {
   arch?: number;
   /** Height of the number plates: front and back */
   plates: [number, number];
+  /** How far in from the front and from the back they go, when something else sticks out more */
+  ends?: [number, number];
+  /** What is bolted on afterwards */
+  extras?: (e: Extras) => void;
+}
+
+/** Bolted parts, with the measurements of the design: x from the middle, height, and distance from the front */
+class Extras {
+  black = mat('#1a1b1d', 0.55);
+  accent: THREE.Material;
+  second: THREE.Material;
+  private q: Piece;
+  constructor(p: Piece, private design: Design, private name: string, private tones: Tones, [kx, ky, kz]: [number, number, number]) {
+    this.accent = mat(tones.accent, 0.5);
+    this.second = mat(tones.second, 0.5);
+    this.q = new Piece(design.size[0], design.size[1]);
+    this.q.g.position.set(p.w / 2, 0, p.d);
+    this.q.g.scale.set(kx, ky, kz);
+    p.g.add(this.q.g);
+  }
+  box(m: THREE.Material, x0: number, x1: number, y0: number, y1: number, front: number, back: number, r = 0) {
+    this.q.box(m, x0, x1, y0, y1, -back, -front, r);
+  }
+  tube(points: [number, number, number][], r: number, m: THREE.Material = this.black) {
+    const line = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, -z)), false, 'centripetal');
+    this.q.add(new THREE.TubeGeometry(line, points.length * 8, r, 10), m);
+  }
+  /** Rolled blanket, across, with its two straps */
+  roll(m: THREE.Material, x0: number, x1: number, y: number, z: number, r: number) {
+    this.q.cyl(m, r, x1 - x0, (x0 + x1) / 2, y, -z).rotation.z = Math.PI / 2;
+    for (const t of [0.22, 0.78]) this.q.cyl(this.black, r + 0.004, 0.03, x0 + (x1 - x0) * t, y, -z).rotation.z = Math.PI / 2;
+  }
+  /** Surfboard lying along the roof, with a stripe down the middle */
+  board(m: THREE.Material, stripe: THREE.Material, x: number, y: number, front: number, back: number, half: number) {
+    const long = (back - front) / 2;
+    const shape = (k: number, thick: number) => new THREE.SphereGeometry(1, 40, 16).scale(half * k, thick, long);
+    this.q.add(shape(1, 0.035), m, x, y, -front - long);
+    this.q.add(shape(0.14, 0.037), stripe, x, y, -front - long);
+  }
+  /** Round lamp facing forwards */
+  lamp(x: number, y: number, front: number, r: number) {
+    this.q.cyl(this.black, r, 0.05, x, y, -front - 0.025, true);
+    this.q.add(new THREE.SphereGeometry(r * 0.86, 28, 14).scale(1, 1, 0.3), mat('#f7dc9a', 0.12), x, y, -front);
+  }
+  bumper(front: number, back: number, y0: number, y1: number, half: number) {
+    this.box(this.black, -half, half, y0, y1, front, back, 0.035);
+  }
+  /** Flat wheel arches that stand out, and the axles behind them */
+  flares(side: number) {
+    const { wheel: r, axles, size: [W] } = this.design;
+    const arch = new THREE.Shape();
+    arch.absarc(0, 0, r + 0.115, -0.16, Math.PI + 0.16, false);
+    arch.absarc(0, 0, r + 0.04, Math.PI + 0.16, -0.16, true);
+    for (const z of axles) {
+      for (const s of [-1, 1]) {
+        const g = new THREE.ExtrudeGeometry(arch, { depth: 0.07, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 28 });
+        g.translate(0, 0, -0.035).rotateY(Math.PI / 2);
+        this.q.add(g, this.black, s * (W / 2 - side + 0.012), r, -z);
+      }
+      this.q.cyl(this.black, 0.05, W - 0.5, 0, r, -z).rotation.z = Math.PI / 2;
+    }
+  }
+  /** Spare wheel upright against the back */
+  spare(x: number, y: number, front: number, r: number) {
+    const e = 0.075;
+    this.q.add(new THREE.TorusGeometry(r - e, e, 16, 56).scale(1, 1, 1.25), mat('#1b1c1d', 0.92), x, y, -front - 0.09);
+    this.q.cyl(this.black, r - e, 0.1, x, y, -front - 0.09, true);
+    const face = print(`${this.name}-spare`, 2, 2, (g, t) => { g.translate(1, 1); this.design.face(g, t); }, this.tones, 300);
+    this.q.add(new THREE.CircleGeometry(r - 1.35 * e, 44), face, x, y, -front - 0.145).rotation.y = Math.PI;
+  }
+  /** Roof rack: a rail on feet, with slats across */
+  rack(front: number, back: number, half: number, y0: number, y1: number) {
+    const floor = y0 + 0.035;
+    for (const y of [floor, y1]) {
+      for (const s of [-1, 1]) this.tube([[s * half, y, front], [s * half, y, (front + back) / 2], [s * half, y, back]], 0.013);
+      for (const z of [front, back]) this.tube([[-half, y, z], [half, y, z]], 0.013);
+    }
+    for (let i = 0; i <= 5; i++) {
+      const z = front + ((back - front) * i) / 5;
+      for (const s of [-1, 1]) this.tube([[s * half, y0 - 0.05, z], [s * half, y1, z]], 0.011);
+      if (i && i < 5) this.box(this.black, -half, half, floor - 0.008, floor + 0.008, z - 0.03, z + 0.03);
+    }
+  }
 }
 
 export const disc = (g: CanvasRenderingContext2D, tone: string, x: number, y: number, r: number) => {
@@ -183,102 +267,130 @@ const SEDAN: Design = {
   face: FACES.rings, mirror: [1.0, 1.5, 0.15], plates: [0.37, 0.64],
 };
 
-/** Five-door off-roader: a tall box over dark arches, with a stepped waist and square lights */
+/** Five-door off-roader of the old school: an upright box on tall wheels, with round lights, a rack and the spare wheel on the door */
 const SUV: Design = {
-  size: [1.92, 4.5, 1.74], wheel: 0.375, axles: [0.86, 3.6], corner: 0.155, waist: 1.08,
+  size: [1.92, 4.33, 2.04], wheel: 0.41, axles: [0.86, 3.4], corner: 0.07, waist: 1.17, arch: 0.1,
   colors: { ceiling: '#f6efe2', accent: '#e8492e', second: '#f6efe2' },
   levels: [
-    [0.25, 0.14, 0.14, 0.09], [0.32, 0.04, 0.05, 0.035], [0.46, 0, 0, 0.004], [0.8, 0.005, 0, 0], [0.92, 0.03, 0.01, 0.006], [0.99, 0.12, 0.025, 0.018], [1.03, 0.55, 0.035, 0.03], [1.07, 0.98, 0.05, 0.05], [1.12, 1.16, 0.075, 0.075],
-    [1.3, 1.33, 0.14, 0.12], [1.5, 1.53, 0.22, 0.17], [1.63, 1.68, 0.29, 0.21], [1.69, 1.84, 0.38, 0.29], [1.725, 2.1, 0.7, 0.5], [1.737, 2.55, 1.3, 0.76], [1.74, 2.7, 1.79, 0.95],
+    [0.46, 0.24, 0.25, 0.14], [0.52, 0.17, 0.2, 0.1], [0.62, 0.15, 0.18, 0.085], [0.95, 0.15, 0.18, 0.08], [1.08, 0.16, 0.18, 0.084], [1.135, 0.2, 0.182, 0.094], [1.16, 0.6, 0.185, 0.102], [1.18, 1.2, 0.188, 0.11], [1.21, 1.38, 0.192, 0.118],
+    [1.4, 1.46, 0.205, 0.138], [1.64, 1.56, 0.225, 0.165], [1.74, 1.61, 0.25, 0.185], [1.79, 1.69, 0.31, 0.25], [1.815, 1.88, 0.51, 0.42], [1.827, 2.2, 0.93, 0.7], [1.83, 2.6, 1.73, 0.94],
   ],
   flank: (g, t) => {
-    // Dark skirt with straight arches
-    band(g, t.black, 0, 4.5, 0, 0.5);
-    for (const x of [0.86, 3.6]) stain(g, t.black, [[x - 0.56, 0.4], [x - 0.4, 0.89], [x + 0.4, 0.89], [x + 0.56, 0.4]], 0.05);
-    band(g, t.ceiling, 1.2, 4.5, 1.62, 2);
-    pane(g, t, [[1.42, 1.13], [1.72, 1.6, 0.05], [3.02, 1.6], [3.02, 1.13]], 0.03);
-    pane(g, t, [[3.14, 1.24], [3.14, 1.6], [4.12, 1.6, 0.06], [4.2, 1.24, 0.06]], 0.03);
-    for (const x of [2.28]) band(g, t.black, x - 0.035, x + 0.035, 1.13, 1.61);
-    // Vents of colour behind the back door
-    [t.accent, t.black, t.accent].forEach((tone, i) => stain(g, tone, [[3.3 + i * 0.13, 1.0], [3.38 + i * 0.13, 1.0], [3.46 + i * 0.13, 1.17], [3.38 + i * 0.13, 1.17]]));
-    seam(g, t, [1.36, 1.1], [1.36, 0.8], [1.42, 0.5]);
-    seam(g, t, [2.28, 1.12], [2.28, 0.8], [2.28, 0.4]);
-    seam(g, t, [3.1, 1.2], [3.1, 1.0], [3.06, 0.8], [3.0, 0.5]);
-    for (const x of [2.0, 2.82]) band(g, t.black, x, x + 0.18, 0.97, 1.01, 0.015);
-    band(g, t.red, 4.36, 4.5, 0.82, 1.06, 0.02);
-    band(g, t.black, 0, 0.13, 0.72, 0.93);
+    band(g, t.black, 0, 4.5, 0, 0.56);
+    band(g, t.ceiling, 1.2, 4.5, 1.72, 2.1);
+    for (const outline of [[[1.62, 1.26], [1.76, 1.66], [2.4, 1.66], [2.4, 1.26]], [[2.52, 1.26], [2.52, 1.66], [3.14, 1.66], [3.14, 1.26]], [[3.28, 1.26], [3.28, 1.66], [3.98, 1.66], [4.0, 1.26]]] as Shape[]) pane(g, t, outline, 0.05);
+    // Three stripes, one under another
+    [t.accent, t.second, t.black].forEach((tone, i) => band(g, tone, 0, 4.5, 1.045 - i * 0.045, 1.08 - i * 0.045));
+    seam(g, t, [1.5, 1.2], [1.5, 0.9], [1.5, 0.56]);
+    seam(g, t, [2.46, 1.7], [2.46, 1.0], [2.46, 0.56]);
+    seam(g, t, [3.21, 1.7], [3.21, 1.2], [3.2, 1.0], [3.0, 0.85], [2.9, 0.56]);
+    for (const x of [2.24, 2.98]) band(g, t.black, x, x + 0.15, 1.14, 1.175, 0.012);
+    // Exposed hinges and vents on the wing
+    for (const x of [1.51, 2.47]) for (const y of [0.72, 1.13]) band(g, t.black, x, x + 0.07, y, y + 0.045, 0.01);
+    for (let i = 0; i < 4; i++) band(g, t.joint, 1.3 + i * 0.045, 1.32 + i * 0.045, 0.78, 0.9, 0.01);
   },
   front: (g, t) => {
-    band(g, t.black, -1, 1, 0, 0.5);
-    band(g, t.metal, -0.42, 0.42, 0.3, 0.39, 0.03);
-    pane(g, t, [[-0.79, 1.13], [0.79, 1.13], [0.66, 1.62], [-0.66, 1.62]], 0.05);
-    band(g, t.ceiling, -1, 1, 1.65, 2);
-    band(g, t.black, -1, 1, 0.72, 0.935);
+    band(g, t.black, -1, 1, 0, 0.6);
+    pane(g, t, [[-0.74, 1.25], [0.74, 1.25], [0.69, 1.65], [-0.69, 1.65]], 0.05);
+    band(g, t.joint, -0.012, 0.012, 1.24, 1.66);
+    band(g, t.ceiling, -1, 1, 1.72, 2.1);
+    // Pale grille with rows of round holes between two round lights
+    band(g, t.second, -0.74, 0.74, 0.72, 1.06, 0.06);
     both(g, () => {
-      // Lights made of squares
-      for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) band(g, i === 2 ? t.accent : t.light, 0.78 - i * 0.1, 0.86 - i * 0.1, 0.745 + j * 0.09, 0.82 + j * 0.09, 0.008);
-      for (let i = 0; i < 3; i++) band(g, t.second, 0.02, 0.44, 0.76 + i * 0.056, 0.785 + i * 0.056);
+      for (const [tone, r] of [[t.black, 0.125], [t.metal, 0.112], [t.light, 0.1], [t.headlight, 0.055], [t.light, 0.032]] as const) disc(g, tone, 0.58, 0.89, r);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) disc(g, t.black, 0.052 + i * 0.104, 0.79 + j * 0.1, 0.036);
+      disc(g, t.black, 0.79, 0.89, 0.042);
+      disc(g, '#f7a823', 0.79, 0.89, 0.034);
     });
   },
   back: (g, t) => {
-    band(g, t.black, -1, 1, 0, 0.5);
-    band(g, t.metal, -0.42, 0.42, 0.3, 0.38, 0.03);
-    pane(g, t, [[-0.77, 1.17], [0.77, 1.17], [0.67, 1.6], [-0.67, 1.6]], 0.06);
-    band(g, t.ceiling, -1, 1, 1.65, 2);
+    band(g, t.black, -1, 1, 0, 0.6);
+    pane(g, t, [[-0.68, 1.26], [0.68, 1.26], [0.64, 1.64], [-0.64, 1.64]], 0.05);
+    band(g, t.ceiling, -1, 1, 1.72, 2.1);
     both(g, () => {
-      for (let i = 0; i < 3; i++) band(g, i === 1 ? t.second : t.red, 0.8, 0.89, 0.8 + i * 0.09, 0.875 + i * 0.09, 0.008);
-      seam(g, t, [0.76, 1.12], [0.74, 0.8], [0.74, 0.52]);
+      for (const [y, tone] of [[1.0, t.accent], [0.88, t.red], [0.76, t.light]] as const) { disc(g, t.black, 0.75, y, 0.053); disc(g, tone, 0.75, y, 0.043); }
+      seam(g, t, [0.65, 1.7], [0.65, 1.1], [0.65, 0.6]);
     });
-    band(g, t.accent, -0.74, 0.74, 1.05, 1.09);
   },
-  face: FACES.holes, mirror: [1.2, 1.4, 0.13], plates: [0.55, 0.68],
+  face: FACES.holes, mirror: [1.28, 1.52, 0.14], plates: [0.52, 0.51], ends: [0.02, 0.09],
+  extras: (e) => {
+    e.flares(0.085);
+    e.bumper(0.02, 0.17, 0.5, 0.64, 0.86);
+    e.bumper(4.12, 4.24, 0.5, 0.62, 0.86);
+    for (const s of [-1, 1]) e.lamp(s * 0.42, 0.71, 0.09, 0.075);
+    e.spare(0, 1.0, 4.14, 0.345);
+    e.rack(1.75, 3.95, 0.68, 1.83, 1.93);
+    for (const x of [-0.5, -0.17, 0.17, 0.5]) e.lamp(x, 1.955, 1.76, 0.07);
+    // Luggage: a case, a roll and two cans
+    e.box(e.accent, -0.55, 0.12, 1.875, 2.02, 2.9, 3.75, 0.04);
+    for (const z of [3.08, 3.57]) e.box(e.second, -0.555, 0.125, 1.87, 2.025, z - 0.02, z + 0.02, 0.008);
+    for (const z of [2.95, 3.3]) e.box(e.black, 0.24, 0.6, 1.875, 2.02, z, z + 0.28, 0.03);
+    e.roll(mat('#0b6e78', 0.85), -0.5, 0.5, 1.945, 2.55, 0.072);
+  },
 };
 
-/** Van: a single volume in two colours, split by a wave, with portholes */
+/** Off-road van of the old school: a single tall box in two colours, split by a wave, with portholes and a ladder to the rack */
 const VAN: Design = {
-  size: [1.94, 4.9, 1.98], wheel: 0.34, axles: [0.92, 3.78], corner: 0.21, waist: 1.9,
+  size: [1.96, 4.58, 2.42], wheel: 0.4, axles: [0.95, 3.58], corner: 0.1, waist: 2.1, arch: 0.11,
   colors: { ceiling: '#f6efe2', accent: '#f7a823', second: '#f6efe2' },
   levels: [
-    [0.2, 0.14, 0.12, 0.09], [0.28, 0.04, 0.04, 0.035], [0.44, 0, 0, 0.006], [0.75, 0.02, 0, 0], [0.98, 0.09, 0.005, 0.006], [1.15, 0.2, 0.015, 0.018], [1.35, 0.38, 0.03, 0.04], [1.55, 0.58, 0.055, 0.07], [1.72, 0.78, 0.1, 0.11],
-    [1.83, 0.96, 0.17, 0.165], [1.91, 1.2, 0.32, 0.27], [1.955, 1.55, 0.65, 0.45], [1.975, 2.0, 1.3, 0.7], [1.98, 2.5, 2.39, 0.96],
+    [0.46, 0.24, 0.25, 0.15], [0.52, 0.17, 0.2, 0.105], [0.64, 0.14, 0.18, 0.09], [1.05, 0.15, 0.175, 0.085], [1.24, 0.18, 0.175, 0.09], [1.34, 0.22, 0.18, 0.1], [1.6, 0.35, 0.19, 0.125], [1.86, 0.49, 0.215, 0.155],
+    [1.98, 0.58, 0.26, 0.2], [2.06, 0.74, 0.36, 0.29], [2.1, 1.02, 0.63, 0.46], [2.117, 1.5, 1.13, 0.7], [2.12, 2.4, 2.18, 0.97],
   ],
   flank: (g, t) => {
-    band(g, t.black, 0, 4.9, 0, 0.235);
-    stain(g, t.ceiling, [[-0.1, 0.62], [0.5, 0.62], [1.7, 1.12, 0.6], [5.1, 1.12], [5.1, 2.1], [-0.1, 2.1]]);
-    stripe(g, t.accent, 0.05, [[0, 0.6], [0.45, 0.6], [1.0, 0.82], [1.6, 1.09], [2.2, 1.095], [4.9, 1.095]]);
-    pane(g, t, [[0.52, 1.14], [0.94, 1.64, 0.1], [1.56, 1.64], [1.56, 1.24], [1.3, 1.14]], 0.05);
-    for (const x of [2.2, 3.05, 3.9]) { disc(g, t.joint, x, 1.44, 0.215); disc(g, t.metal, x, 1.44, 0.205); disc(g, t.glass, x, 1.44, 0.18); }
-    seam(g, t, [0.62, 1.12], [0.62, 0.95], [0.72, 0.8]);
-    seam(g, t, [1.66, 1.72], [1.66, 1.0], [1.66, 0.24]);
-    seam(g, t, [2.64, 1.72], [2.64, 1.0], [2.64, 0.24]);
-    band(g, t.joint, 2.64, 4.4, 0.93, 0.945);
-    for (const x of [1.42, 1.76]) band(g, t.metal, x - 0.02, x + 0.15, 0.98, 1.012, 0.013);
-    band(g, t.red, 4.76, 4.9, 0.66, 0.98, 0.03);
+    band(g, t.black, 0, 4.75, 0, 0.57);
+    stain(g, t.ceiling, [[-0.1, 0.82], [0.5, 0.82], [1.7, 1.24, 0.6], [5.1, 1.24], [5.1, 2.5], [-0.1, 2.5]]);
+    stripe(g, t.accent, 0.05, [[0, 0.8], [0.45, 0.8], [1.0, 0.98], [1.6, 1.21], [2.2, 1.215], [4.9, 1.215]]);
+    pane(g, t, [[0.5, 1.36], [0.7, 1.84], [1.42, 1.84], [1.42, 1.36]], 0.06);
+    band(g, t.joint, 0.86, 0.885, 1.36, 1.84);
+    for (const x of [2.02, 2.8, 3.58]) { disc(g, t.joint, x, 1.6, 0.225); disc(g, t.metal, x, 1.6, 0.215); disc(g, t.glass, x, 1.6, 0.185); }
+    seam(g, t, [0.46, 1.9], [0.46, 1.4], [0.5, 1.1]);
+    seam(g, t, [1.52, 1.95], [1.52, 1.2], [1.52, 0.57]);
+    seam(g, t, [2.42, 1.95], [2.42, 1.2], [2.42, 0.57]);
+    band(g, t.joint, 2.42, 4.2, 1.05, 1.068);
+    for (const x of [1.3, 1.62]) band(g, t.black, x, x + 0.16, 1.09, 1.125, 0.013);
+    for (const y of [0.75, 1.0]) band(g, t.black, 0.44, 0.52, y + 0.28, y + 0.32, 0.01);
   },
   front: (g, t) => {
-    band(g, t.black, -1, 1, 0, 0.24);
-    stain(g, t.ceiling, [[-1, 0.62], [1, 0.62], [1, 2.1], [-1, 2.1]]);
-    band(g, t.accent, -1, 1, 0.585, 0.635);
-    pane(g, t, [[-0.84, 1.08, 0.12], [0.84, 1.08, 0.12], [0.75, 1.72, 0.14], [-0.75, 1.72, 0.14]], 0.12);
-    // Two large round lights and a smile between them
-    both(g, () => { for (const [tone, r] of [[t.black, 0.15], [t.metal, 0.135], [t.light, 0.12], [t.headlight, 0.075], [t.light, 0.045]] as const) disc(g, tone, 0.62, 0.78, r); });
-    band(g, t.black, -0.4, 0.4, 0.745, 0.815, 0.034);
-    for (let i = 0; i < 5; i++) disc(g, t.accent, (i - 2) * 0.14, 0.78, 0.018);
-    band(g, t.black, -0.5, 0.5, 0.29, 0.35, 0.025);
+    band(g, t.black, -1, 1, 0, 0.6);
+    stain(g, t.ceiling, [[-1, 0.82], [1, 0.82], [1, 2.5], [-1, 2.5]]);
+    band(g, t.accent, -1, 1, 0.785, 0.835);
+    // Split windscreen
+    both(g, () => pane(g, t, [[0.025, 1.36], [0.79, 1.36], [0.74, 1.85], [0.025, 1.85]], 0.06));
+    both(g, () => {
+      for (const [tone, r] of [[t.black, 0.145], [t.metal, 0.13], [t.light, 0.116], [t.headlight, 0.07], [t.light, 0.04]] as const) disc(g, tone, 0.62, 1.03, r);
+      disc(g, t.black, 0.62, 0.71, 0.045);
+      disc(g, t.accent, 0.62, 0.71, 0.036);
+    });
+    for (let i = 0; i < 4; i++) band(g, t.black, -0.36, 0.36, 0.93 + i * 0.055, 0.96 + i * 0.055, 0.014);
   },
   back: (g, t) => {
-    band(g, t.black, -1, 1, 0, 0.24);
-    band(g, t.ceiling, -1, 1, 1.12, 2.1);
-    band(g, t.accent, -1, 1, 1.07, 1.12);
-    pane(g, t, [[-0.76, 1.24], [0.76, 1.24], [0.7, 1.68], [-0.7, 1.68]], 0.11);
-    seam(g, t, [0, 1.74], [0, 1.0], [0, 0.3]);
-    band(g, t.metal, 0.05, 0.08, 0.9, 1.04, 0.01);
+    band(g, t.black, -1, 1, 0, 0.6);
+    band(g, t.ceiling, -1, 1, 1.24, 2.5);
+    band(g, t.accent, -1, 1, 1.19, 1.24);
     both(g, () => {
-      band(g, t.black, 0.74, 0.92, 0.64, 1.0, 0.08);
-      for (const [y, tone] of [[0.92, t.red], [0.82, t.accent], [0.72, t.red]] as const) disc(g, tone, 0.83, y, 0.045);
+      pane(g, t, [[0.05, 1.4], [0.7, 1.4], [0.67, 1.84], [0.05, 1.84]], 0.07);
+      for (const [y, tone] of [[1.0, t.accent], [0.88, t.red], [0.76, t.light]] as const) { disc(g, t.black, 0.77, y, 0.055); disc(g, tone, 0.77, y, 0.045); }
     });
+    seam(g, t, [0, 1.94], [0, 1.0], [0, 0.6]);
   },
-  face: FACES.quarters, mirror: [1.16, 0.66, 0.12], plates: [0.44, 0.5],
+  face: FACES.quarters, mirror: [1.42, 0.62, 0.13], plates: [0.52, 0.51], ends: [0.02, 0.1],
+  extras: (e) => {
+    e.flares(0.085);
+    e.bumper(0.02, 0.17, 0.5, 0.64, 0.88);
+    e.bumper(4.36, 4.48, 0.5, 0.62, 0.88);
+    for (const s of [-1, 1]) e.lamp(s * 0.4, 0.72, 0.09, 0.08);
+    e.spare(0.36, 1.02, 4.4, 0.33);
+    e.rack(0.95, 4.2, 0.7, 2.12, 2.22);
+    for (const x of [-0.45, 0, 0.45]) e.lamp(x, 2.25, 0.96, 0.078);
+    for (const x of [-0.62, -0.32]) e.tube([[x, 0.72, 4.44], [x, 1.9, 4.46], [x, 2.22, 4.38], [x, 2.24, 4.18]], 0.013);
+    for (let i = 0; i < 6; i++) e.tube([[-0.62, 0.8 + i * 0.22, 4.445], [-0.32, 0.8 + i * 0.22, 4.445]], 0.01);
+    // A surfboard and a chest
+    e.board(mat('#0b6e78', 0.35), e.second, -0.32, 2.215, 1.1, 3.45, 0.26);
+    e.box(e.accent, 0.08, 0.6, 2.165, 2.38, 2.7, 3.5, 0.04);
+    for (const z of [2.87, 3.33]) e.box(e.black, 0.075, 0.605, 2.16, 2.385, z - 0.02, z + 0.02, 0.008);
+    e.roll(mat('#e8492e', 0.85), 0.06, 0.62, 2.25, 2.4, 0.082);
+  },
 };
 
 /** Five-door hatchback: the everyday one, with a long window and oval lights */
@@ -335,11 +447,12 @@ const drawn = (name: string, design: Design): Constructor => (p, m, h) => {
   const [kx, kz, ky] = [w / W, d / L, h / H];
   const tones: Tones = { ...TONES, ...design.colors, paint: m.color!, ...(m.ceiling ? { ceiling: m.ceiling as string } : {}) };
   const r = design.wheel * ky;
+  const roof = design.levels[design.levels.length - 1][0] * ky;
   const axles = design.axles.map((z) => d - z * kz);
   const far = (z: number, y: number) => Math.min(...axles.map((e) => Math.hypot(z - e, y - r)));
   const body = new Bodywork(p, {
     levels: design.levels.map(([y, front, back, side]): Level => [y * ky, d - front * kz, back * kz, Math.max(0.01, c - side * kx)]),
-    corner: (y) => design.corner + 0.1 * soft(0.55 * h, 0.8 * h, y), waist: design.waist * ky, cut: [50, 42],
+    corner: (y) => design.corner + 0.1 * soft(0.55 * roof, 0.8 * roof, y), waist: design.waist * ky, cut: [50, 42],
     // Fenders that stand out a little
     relief: (z, y) => (y > design.waist * ky ? 0 : 0.012 * Math.exp(-(((far(z, y) - r - 0.05) / 0.12) ** 2))),
   });
@@ -362,12 +475,12 @@ const drawn = (name: string, design: Design): Constructor => (p, m, h) => {
     paint(g, t);
     g.restore();
   };
-  body.dressUp(print(`${name}-flank`, d, h, flank, tones), print(`${name}-front`, w, h, end(design.front), tones), print(`${name}-back`, w, h, end(design.back), tones));
+  body.dressUp(print(`${name}-flank`, d, roof, flank, tones), print(`${name}-front`, w, roof, end(design.front), tones), print(`${name}-back`, w, roof, end(design.back), tones));
 
   // Dark base, seen through the arches and from below
   const dark = Object.assign(mat('#0d0e0f', 0.95).clone(), { side: THREE.DoubleSide });
   const [low, high] = [design.levels[0][0] * ky, Math.min(0.75, design.waist * 0.72) * ky];
-  p.box(dark, 0.34, w - 0.34, low, high, 0.2, d - 0.3, 0.04);
+  p.box(dark, 0.34, w - 0.34, low, high, design.levels[0][2] * kz + 0.02, d - 0.3, 0.04);
   p.box(dark, 0.1, w - 0.1, low, r + 0.12, axles[1] + r + 0.05, axles[0] - r - 0.05, 0.03);
   const size = r * 1.5;
   const face = print(`${name}-rim`, size, size, (g, t) => {
@@ -392,8 +505,10 @@ const drawn = (name: string, design: Design): Constructor => (p, m, h) => {
   // Blank number plates
   const plate = mat('#e9eaea', 0.5);
   const [front, back] = design.plates.map((y) => y * ky);
-  p.box(plate, c - 0.25, c + 0.25, front, front + 0.1, d - 0.03, d + 0.004, 0.003);
-  p.box(plate, c - 0.25, c + 0.25, back, back + 0.1, -0.004, 0.04, 0.003);
+  const [inFront, behind] = (design.ends ?? [0, 0]).map((z) => z * kz);
+  p.box(plate, c - 0.25, c + 0.25, front, front + 0.1, d - inFront - 0.03, d - inFront + 0.004, 0.003);
+  p.box(plate, c - 0.25, c + 0.25, back, back + 0.1, behind - 0.004, behind + 0.04, 0.003);
+  design.extras?.(new Extras(p, design, name, tones, [kx, ky, kz]));
 };
 
 export const CARS = {
