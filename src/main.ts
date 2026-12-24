@@ -273,6 +273,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (whichOne) tab(whichOne);
       open(null);
       margins();
+      markAs();
     }
     for (const [i, p] of TABS.entries()) {
       $(`t-${p}`).addEventListener('click', () => tab(p));

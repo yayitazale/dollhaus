@@ -25,7 +25,7 @@ import { Realism, type Quality } from './realism';
 import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
 import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
 import { isGlazed, MIN_TURN, freeTurns, panels } from './windows';
-import { ceilingAt, skylightsOf, topOf } from './roofs';
+import { ceilingAt, on, parapetOf, shellOf, skylightsOf, THICKNESS, topOf } from './roofs';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
 
 /** `whole`: all the floors, on top of each other */
@@ -231,8 +231,13 @@ export class Viewer {
   }
   set redesigning(yes: boolean) {
     if (yes === this.changing) return;
+    const prior = this.showsRoof();
     this.changing = yes;
-    this.refresh();
+    // The roof of a single floor would hide what is being changed
+    if (prior !== this.showsRoof()) {
+      this.raise();
+      this.dollhouse();
+    } else this.refresh();
   }
   private changing = false;
   /** Parts of the plan that can be moved, by id, and those that have been unlocked. The rest are locked. */
@@ -302,7 +307,7 @@ export class Viewer {
     // Those of the roof belong to no wall
     for (const { id, name, rect, fixed } of skylightsOf(home)) if (!fixed) leaves.push({ id, name, rect, value: 0, meta: 0, m: { id, type: 'facade', rect }, h: { id, name, type: 'skylight', from: 0, to: 0, sill: 0, lintel: 0 } });
     this.doors = new Map(leaves.map((p) => [p.id, p]));
-    this.roofed = floors.length > 1;
+    this.roofed = floors.length > 1 || !!home.pitchedRoofs?.length;
     this.map = dayMap(home);
     this.day = blendDay(this.map, this.map.windows.map(() => 1));
     for (const m of layout.furniture) if (m.type === 'blind') this.blinds.set(m.id, { m, value: 0, meta: 0 });
@@ -454,7 +459,7 @@ export class Viewer {
   /** Whether there is a roof to show, and it can be shown in this view: that of the whole house or, with a single floor, that of the floor */
   get canRoof() {
     const all = this.floors.length > 1 ? this.floors.map((f) => f.space.data) : [this.home];
-    return all.some((v) => v.pitchedRoofs?.length) && (this.floors.length > 1 ? this.viewMode === 'whole' && !this.apart.meta : this.viewMode === 'dollhouse');
+    return all.some((v) => v.pitchedRoofs?.length) && (this.floors.length > 1 ? this.viewMode === 'whole' && !this.apart.meta : this.viewMode === 'dollhouse' && !this.changing);
   }
   private showsRoof() {
     return this.viewMode === 'interior' || (this.roofed && this.canRoof && !this.guest);
@@ -1526,7 +1531,8 @@ export class Viewer {
   private lowUnit = (x: number, y: number): THREE.Object3D | null => this.hit(x, y)?.object ?? null;
 
   private hit(x: number, y: number, isValid0: (o: THREE.Object3D) => boolean = () => true) {
-    const limit = this.cut();
+    // The roof hides what is under it
+    const limit = this.viewMode === 'dollhouse' && this.showsRoof() ? Infinity : this.cut();
     const isVisible = (o: THREE.Object3D | null): boolean => !o || (o.visible && isVisible(o.parent));
     // In plan view, what hangs does not hide what is below, unless it is a lamp to be moved
     const loose = (m?: Furniture) => this.redesigning && !!m && driving({ ...m, locked: false }) === 'ceiling';
@@ -1664,6 +1670,11 @@ export class Viewer {
     const { onZoneChange, onPick, onPaint } = this;
     this.onZoneChange = this.onPaint = this.onPick = () => {};
     this.posing = true;
+    // The picture of a single floor shows its rooms
+    const { roofed } = this;
+    const covered = this.floors.length <= 1 && this.showsRoof() && this.viewMode === 'dollhouse';
+    if (this.floors.length <= 1) this.roofed = false;
+    if (covered) this.raise();
     // Images are of the house: made with nobody inside
     this.query = this.separates = 0;
     this.choose(null);
@@ -1724,7 +1735,8 @@ export class Viewer {
     this.litOnes = before.litOnes;
     if (withX) this.dressUp(before.style, before.layout);
     this.change(before.viewMode);
-    if (this.floors.length > 1 && cutaway) this.raise();
+    this.roofed = roofed;
+    if (covered || (this.floors.length > 1 && cutaway)) this.raise();
     Object.assign(this, { zone: before.zone, turn: before.turn, bob: before.bob, marginBox: before.marginBox, foot: before.foot, query: before.query, separates: before.separates, stuck: before.stuck, shoulder: before.shoulder });
     this.camera.position.copy(camera.p);
     this.camera.quaternion.copy(camera.q);
@@ -1786,7 +1798,12 @@ export class Viewer {
       d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2 / (1 - lidAbove - lidBelow)) / 0.94;
     }
     // The centre of rotation stays at floor level, or in the middle of a house with several
-    if (this.viewMode !== 'whole') goal.addScaledVector(dir, -goal.y / dir.y);
+    if (this.viewMode !== 'whole') {
+      const down = goal.y / dir.y;
+      goal.addScaledVector(dir, -down);
+      // A house with its roof on is tall enough for that to leave the camera too close
+      if (this.showsRoof()) d += down;
+    }
     this.orbit.maxDistance = Math.max(45, d * 1.5);
     this.orbit.target.copy(goal);
     this.camera.position.copy(goal).addScaledVector(dir, d);
@@ -1804,12 +1821,17 @@ export class Viewer {
     this.lens(38);
     this.orbit.enableRotate = true;
     this.orbit.maxPolarAngle = Math.PI * 0.47;
-    this.frameView(new THREE.Vector3(-0.22, 0.98, 0.62), this.outlineSeen());
+    // With its roof on it is seen from lower down, so that its shape and the walls can be told
+    this.frameView(this.showsRoof() ? new THREE.Vector3(-0.5, 0.62, 0.8) : new THREE.Vector3(-0.22, 0.98, 0.62), this.outlineSeen());
   }
 
   /** What has to fit: this floor or, in a picture of another one, that one */
   private outlineSeen() {
-    return this.guest ? aroundOf(this.guest.storey.home) : this.roofed && this.canRoof ? aroundOf(this.home, topOf(this.home)) : this.outline;
+    if (this.guest) return aroundOf(this.guest.storey.home);
+    if (!this.showsRoof()) return this.outline;
+    // The roof, with its eaves, instead of the top of the walls
+    const roofs = (this.home.pitchedRoofs ?? []).flatMap((r) => shellOf(this.home, r).flatMap(({ outline, slope }) => outline.map(([x, z]) => new THREE.Vector3(x, on(slope, [x, z]) + THICKNESS + parapetOf(r), z))));
+    return [...this.outline, ...roofs];
   }
 
   /** All the floors, one on top of the other or with some air between them */
