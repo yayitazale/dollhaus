@@ -44,7 +44,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'tv-unit:legs': [[1.2, 2.6], [0.3, 0.6], [0.38, 0.7]], 'tv-unit:shelves': [[1, 2.4], [0.3, 0.6], [0.38, 0.7]], 'wall-tv-unit': [[1, 2.8], [0.25, 0.5], [0.2, 0.5]],
   'wall-coat-rack': [[0.3, 1.6], null, null],
   'wardrobe:one': [[0.4, 0.65], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:two': [[0.75, 1.3], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:three': [[1.2, 2], [0.4, 0.7], [1.6, 2.4]],
-  'coffee-table:outdoor': [[0.6, 1.5], [0.4, 0.9], [0.28, 0.5]], 'cot:bars': [[1, 1.5], [0.56, 0.85], null], 'toy-chest': [[0.5, 1.2], [0.32, 0.6], [0.32, 0.6]],
+  'coffee-table:outdoor': [[0.6, 1.5], [0.4, 0.9], [0.28, 0.5]], 'cot:bars': [[1, 1.5], [0.56, 0.85], null], 'changing-unit': [[0.7, 1.3], [0.45, 0.8], [0.8, 1.05]], 'toy-chest': [[0.5, 1.2], [0.32, 0.6], [0.32, 0.6]],
 };
 
 export interface Measures {

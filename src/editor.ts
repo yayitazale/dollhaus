@@ -751,7 +751,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
     l.append(t, i);
     $('card-colors').append(l);
-    return { k, l, i };
+    return { k, l, i, name: t, text };
   });
   function notify(t: string) {
     $('card-warn').textContent = t;
@@ -1219,7 +1219,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       offerFinishes(kind);
       $('card-material').hidden = !kind;
       finish.value = m.finish ?? '';
-      for (const { k, l, i } of colors) {
+      for (const { k, l, i, name, text } of colors) {
+        // What covers a changing table is not bedding
+        name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
         l.hidden = !/^#/.test(String(m[k] ?? ''));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
