@@ -1,8 +1,16 @@
 # Dollhaus
 
+[![Tests](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml)
+[![Release](https://img.shields.io/github/v/release/yayitazale/dollhaus?sort=semver)](https://github.com/yayitazale/dollhaus/releases/latest)
+[![Docker image](https://img.shields.io/badge/ghcr.io-yayitazale%2Fdollhaus-2496ED?logo=docker&logoColor=white)](https://github.com/yayitazale/dollhaus/pkgs/container/dollhaus)
+[![Docs](https://img.shields.io/badge/docs-yayitazale.github.io-0A7BBB?logo=readthedocs&logoColor=white)](https://yayitazale.github.io/dollhaus/)
+[![License: AGPL-3.0](https://img.shields.io/github/license/yayitazale/dollhaus)](LICENSE)
+
 ![The sample house seen from above, with furniture in every room](docs/public/dollhouse.jpg)
 
 Your home as a dollhouse in your browser. Walk around it, move the furniture, try other colours, floors and layouts, and compare them with what you have today.
+
+📖 **[Documentation](https://yayitazale.github.io/dollhaus/)** · 🏠 **[Try the demo](https://yayitazale.github.io/dollhaus/demo/)**
 
 There is no editor to draw walls with. A home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**: give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
 
@@ -62,6 +70,10 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 - Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
 - Up to two spaces per home: the home and a garage.
 
+> 🤖 This project has been developed together with [Claude](https://claude.ai).
+
 ## License
 
 [AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program. The car model has [its own license](docs/credits.md).
+
+© 2026 [Joseba Egia](https://josebaegia.me/). What others have made is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
