@@ -1,7 +1,7 @@
 {
   "name": "Sample house",
   "spaces": [
-    { "id": "home", "name": "Home", "title": "Sample house", "current": "Current house", "whole": "The whole house", "data": "home.json", "style": "styles/current.json", "layout": "layouts/current.json" },
-    { "id": "garage", "name": "Garage", "title": "Garage", "current": "Current garage", "whole": "The whole garage", "data": "garage.json", "style": "styles/garage.json", "layout": "layouts/garage.json" }
+    { "id": "home", "name": "Home", "title": "Sample house", "current": "Current house", "date": "2026-12-24", "whole": "The whole house", "data": "home.json", "style": "styles/current.json", "layout": "layouts/current.json" },
+    { "id": "garage", "name": "Garage", "title": "Garage", "current": "Current garage", "date": "2026-12-24", "whole": "The whole garage", "data": "garage.json", "style": "styles/garage.json", "layout": "layouts/garage.json" }
   ]
 }

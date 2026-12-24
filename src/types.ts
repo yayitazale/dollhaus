@@ -272,6 +272,8 @@ export interface PlanChanges {
 
 /** What a proposal or a design changes in the plan. The data of the home is not touched. */
 export interface FixtureChanges {
+  /** Takes away everything that is built in */
+  none?: boolean;
   changes?: Record<string, Partial<Fixture>>;
   added?: Fixture[];
   openings?: Record<string, OpeningChange>;

@@ -171,7 +171,7 @@ function checkStyle(space: Space, say: (what: string) => void) {
 }
 
 /** The furniture fits, doors open and every room can be walked to */
-function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false) {
+function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false, bare = false) {
   const zones = [...v0.rooms, ...v0.terraces];
   const ids = d.furniture.map((m) => m.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
@@ -183,7 +183,8 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
   if (!known) return;
   const report = assess(v0, d);
   for (const [id, why] of Object.entries(report.problems)) say(`“${id}”: ${why.join(', ')}`);
-  for (const r of report.trips) if (r.metres === null) say(`there is no way on foot for “${r.name}”. If the item or fixture it names exists, something is in the way`);
+  // Without furniture yet, the trips to it wait
+  for (const r of report.trips) if (r.metres === null && !(bare && r.missing)) say(`there is no way on foot for “${r.name}”. If the item or fixture it names exists, something is in the way`);
 
   const v = withFixed(v0, d);
   // A proposal may put something there: whoever walks in is set aside
@@ -212,7 +213,7 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
 }
 
 /** Everything that is wrong in a house. Empty if it is ready to be opened. */
-export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { data: string; style: string; layout: string }>): Mistake[] {
+export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { data: string; style?: string; layout?: string }>): Mistake[] {
   const r: Mistake[] = [];
   const attempt = (file: string, f: (say: (what: string) => void) => void) => {
     try {
@@ -222,14 +223,16 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
     }
   };
   for (const space of Object.values(data.spaces) as Space[]) {
-    const f = files[space.id];
+    const { data: plan, style = plan, layout = plan } = files[space.id];
+    const f = { data: plan, style, layout };
     const before = r.length;
     checkShape(space.data, space.layout, (file, what) => r.push({ file: f[file], what }));
     // With something badly written, the rest would only say the same in a more confusing way
+    if (space.date !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(space.date) || Number.isNaN(Date.parse(space.date)))) r.push({ file: 'house.json', what: `“date” is “${space.date}” and has to be a day such as 2026-12-24` });
     if (r.length > before) continue;
     attempt(f.data, (say) => checkPlan(space.data, say));
     attempt(f.style, (say) => checkStyle(space, say));
-    attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true));
+    attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true, space.bare));
     for (const p of space.proposals) attempt(`layouts, “${p.id}”`, (say) => {
       for (const id of Object.keys(p.furniture ?? {})) if (!space.layout.furniture.some((m) => m.id === id)) say(`there is no item “${id}”`);
       if (!p.reason) say('“reason” is missing: what is gained and what is lost, in one or two sentences');

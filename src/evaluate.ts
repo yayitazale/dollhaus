@@ -12,6 +12,8 @@ export interface Route {
   metres: number | null;
   /** Width in cm of the narrowest point, taking the roomiest path */
   width: number | null;
+  /** One of its ends is not in this layout */
+  missing?: boolean;
 }
 export interface Report {
   problems: Record<string, string[]>;
@@ -155,7 +157,8 @@ export function assess(home: Home, d: Layout): Report {
     if ('fixture' in q) return ofFixed(q.fixture);
     return ofFurniture(q.item, q.side && bedSide(q.side));
   };
-  const trips = routes.map((r) => path(r.name, spot(r.from), spot(r.to)));
+  const isThere = (q: Spot) => ('fixture' in q ? !!fixture(q.fixture) : 'item' in q ? !!item(q.item) : true);
+  const trips = routes.map((r) => (isThere(r.from) && isThere(r.to) ? path(r.name, spot(r.from), spot(r.to)) : { name: r.name, metres: null, width: null, missing: true }));
 
   /** How far you can go from the front before bumping, at the worst point of its width */
   const depth = (r: Rect, front: string) => {

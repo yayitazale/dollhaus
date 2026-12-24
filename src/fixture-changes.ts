@@ -31,13 +31,14 @@ const withOpenings = (v: Home, openings: Record<string, OpeningChange>): Home =>
 /** The home with what a layout changes in it: kitchen, bathrooms and wardrobes, and the windows, doors and radiators that were moved */
 export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   if (!d?.fixtures) return v;
-  const { changes = {}, added = [], openings, lights: moved } = d.fixtures;
-  const before = [...v.fixtures, ...added];
+  const { changes = {}, added = [], openings, lights: moved, none } = d.fixtures;
+  const before = [...(none ? [] : v.fixtures), ...added];
   const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed);
   const lights = v.lights.map((l) => {
     const [a, b] = [before, fixtures].map((list) => list.find((q) => q.id === l.fixture));
     return a && b && a !== b ? lightWith(l, a, b) : moved?.[l.id] ? withPoints(l, moved[l.id]) : l;
-  }).filter((l) => l.points.length);
+    // The light of a mirror or a wall unit goes away with it, and strips are under something
+  }).filter((l) => l.points.length && !(none && l.strip) && (!l.fixture || fixtures.some((q) => q.id === l.fixture)));
   return { ...(openings ? withOpenings(v, openings) : v), fixtures, lights };
 }
 

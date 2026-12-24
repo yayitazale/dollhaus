@@ -1,6 +1,6 @@
 import { driving, fixedHeights, fixtureName, heights, heldOnes, problems, withLoad } from './fitting';
 import { asWork, withFixed } from './fixture-changes';
-import { axisOf, doOverlap, inside, openingRect, outlines, envelope } from './geometry';
+import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope } from './geometry';
 import { t } from './i18n';
 import { covers } from './lights';
 import { carry, turning, type Trial } from './move';
@@ -94,6 +94,20 @@ const wallOf = (v: Home, id: string) => {
 };
 const ends = (m: Wall): [number, number] => (axisOf(m) === 'x' ? [m.rect[0], m.rect[2]] : [m.rect[1], m.rect[3]]);
 
+/** Further along the same wall, if there is wall behind it and it stays in its room. This way it does not jump to another one while it is near its own. */
+function slidOnWall(v: Home, m: Part, to: Point): Part | null {
+  const i = m.turn % 180 ? 1 : 0;
+  if (Math.abs(to[1 - i] - m.center[1 - i]) > 0.3) return null;
+  const center: Point = [...m.center];
+  center[i] = mm(to[i]);
+  const slid = { ...m, center };
+  const zone = v.rooms.find((e) => e.id === m.room);
+  const [x0, z0, x1, z1] = envelope(outlines(slid)[0]);
+  const back = [[(x0 + x1) / 2, z0 - 0.05], [x0 - 0.05, (z0 + z1) / 2], [(x0 + x1) / 2, z1 + 0.05], [x1 + 0.05, (z0 + z1) / 2]][turning(m.turn) / 90];
+  const backed = v.walls.some(({ rect: r }) => back[0] > r[0] && back[0] < r[2] && back[1] > r[1] && back[1] < r[3]);
+  return zone && backed && outlines(slid).every((c) => fitsIn(c, zone.polygon)) ? slid : null;
+}
+
 /** The nearest place to `a` a part can take: an opening stays in its wall, and what hangs, on one */
 function settled(v: Home, m: Part, a: Part): Part {
   if (m.part === 'opening') {
@@ -106,6 +120,8 @@ function settled(v: Home, m: Part, a: Part): Part {
     return { ...m, size: [width, m.size[1], height], center: m.turn ? [m.center[0], u] : [u, m.center[1]], y };
   }
   if (m.moves === 'along') {
+    const slid = slidOnWall(v, m, a.center);
+    if (slid) return slid;
     const q = onNearbyWall(m, a.center, v, Infinity);
     if (!q) return m;
     // Flush with the wall, with no gap
