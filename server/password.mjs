@@ -10,7 +10,7 @@ if (!id) {
 const password = randomBytes(6).toString('hex');
 try {
   await (await openAccess(process.env.DATA ?? 'data', { notify: () => {} })).setPassword(id, password);
-  console.log(`New password for ${id}: ${password}\nChange it after logging in, under “Houses and account”.`);
+  console.log(`New password for ${id}: ${password}\nChange it after logging in, under “Your account”.`);
 } catch (err) {
   console.error(err.message);
   process.exit(1);

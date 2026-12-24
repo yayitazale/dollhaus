@@ -194,7 +194,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         const houseData = await openHouse(c);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house) } });
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;

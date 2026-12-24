@@ -15,9 +15,10 @@
 
   <header id="above">
     <div id="place">
-      <button type="button" class="tile" id="open-rooms" data-opens="p-rooms" title="Choose a room">
+      <button type="button" class="tile" id="open-houses" data-opens="p-houses" title="Your houses">
       <span class="logo"></span>
-      <span class="who"><strong id="title">Dollhaus</strong><span><span id="where-am-i">The whole house</span><i data-i="below"></i></span></span>
+      <span class="who"><strong id="title">Dollhaus</strong><span id="subtitle">Dollhaus</span></span>
+      <i data-i="below"></i>
     </button>
     <div id="spaces" class="tile" role="group" aria-label="Space">
       <button type="button" data-space="home" title="Home" aria-label="Home"><i data-i="house"></i><span>Home</span></button>
@@ -39,7 +40,11 @@
     </div>
   </header>
 
-  <button type="button" class="tile" id="map" title="See the floor plan" aria-label="See the floor plan"></button>
+  <section class="tile" id="map" aria-label="Rooms">
+    <button type="button" id="open-rooms" aria-expanded="false" aria-controls="rooms"><strong id="where-am-i">The whole house</strong><small id="surface"></small><i data-i="below"></i></button>
+    <button type="button" id="mini-plan" title="See the floor plan" aria-label="See the floor plan"></button>
+    <nav id="rooms" aria-label="Rooms" hidden></nav>
+  </section>
 
   <div id="side" class="tile">
     <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i></button>
@@ -84,7 +89,14 @@
     <p class="note warn" id="card-warn" role="status"></p>
   </section>
 
-  <section class="tile popover" id="p-rooms" aria-label="Rooms" hidden><nav id="zones"></nav></section>
+  <section class="tile popover" id="p-houses" aria-label="Your houses" hidden>
+    <nav class="menu" id="houses"></nav>
+    <div class="menu">
+      <hr>
+      <a href="/admin" id="to-admin"><i data-i="key"></i><span>Administration</span></a>
+      <a href="/account"><i data-i="person"></i><span>Your account</span></a>
+    </div>
+  </section>
   <section class="tile popover" id="p-variants" aria-label="Saved variants" hidden>
     <h2>Saved variants</h2>
     <form id="save">
@@ -100,7 +112,6 @@
       <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
     </div>
     <div class="menu">
-      <button type="button" id="menu-account" hidden><i data-i="person"></i><span>Houses and account</span></button>
       <button type="button" data-opens="p-variants"><i data-i="mark"></i><span>Saved variants</span></button>
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>

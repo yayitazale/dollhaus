@@ -1,6 +1,6 @@
 # Users and homes
 
-People enter with their own username and password, and see only the homes they have been given. Administrators enter them all and decide who else can. It is in **Menu → Houses and account → Administration**.
+People enter with their own username and password, and see only the homes they have been given. Administrators enter them all and decide who else can. Click the name of the home, at the top left: it opens the homes each person can enter, **Your account** and, for administrators, **Administration**.
 
 ![The list of people in the administration](images/people.jpg)
 
