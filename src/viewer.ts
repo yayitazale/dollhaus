@@ -1168,8 +1168,9 @@ export class Viewer {
   private hit(x: number, y: number, isValid0: (o: THREE.Object3D) => boolean = () => true) {
     const limit = this.cut();
     const isVisible = (o: THREE.Object3D | null): boolean => !o || (o.visible && isVisible(o.parent));
-    // In plan view, what hangs does not hide what is below
-    const hung = (o: THREE.Object3D | null): boolean => !!o && ((this.item(o.name)?.y ?? 0) > 1.3 || hung(o.parent));
+    // In plan view, what hangs does not hide what is below, unless it is a lamp to be moved
+    const loose = (m?: Furniture) => this.redesigning && m?.type === 'pendant';
+    const hung = (o: THREE.Object3D | null): boolean => !!o && (((this.item(o.name)?.y ?? 0) > 1.3 && !loose(this.item(o.name))) || hung(o.parent));
     const isValid = (o: THREE.Object3D) => isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
     return this.beam(x, y).intersectObject(this.house.root, true).find((h) => isValid(h.object) && h.point.y <= limit + 0.3) ?? null;
   }

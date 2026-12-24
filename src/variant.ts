@@ -281,7 +281,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     const kind = finishOf(m);
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
-    if (['wall', 'on'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
+    if (['wall', 'on', 'ceiling'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;

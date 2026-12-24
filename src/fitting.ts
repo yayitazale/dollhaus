@@ -1,4 +1,5 @@
 import { STOOL_SEAT, TABLE_FEET } from './dining';
+import { DESK_FEET } from './office';
 import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, outlinesOverlap } from './geometry';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
@@ -51,16 +52,21 @@ const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabi
 /** Small enough to go on a table, even if it is on the floor now */
 const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar']);
 /** Furniture and fixtures with a flat top, on which something can be left */
-const WITH_LID = /(^|-)table$|desk$|nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
+const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
 
-/** How an item moves: over the floor, from one surface to another, along the wall, or not at all */
-export function driving(m: Furniture): 'floor' | 'on' | 'wall' | null {
+/** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all */
+export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'ceiling' | null {
   if (PINNED.has(m.type)) return null;
+  if (m.type === 'pendant') return 'ceiling';
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
   if (m.type === 'floor-mirror') return 'floor';
   return m.y || TABLETOP.has(m.type) || (m.type === 'plant' && m.size[2] <= 0.6) ? 'on' : 'floor';
 }
+
+const ceilingAt = (room: string, v: Home) => v.rooms.find((e) => e.id === room)?.ceiling;
+/** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
+export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' ? { ...m, y: Math.round(((ceilingAt(m.room, v) ?? v.clearHeight) - m.size[2]) * 1000) / 1000 } : m);
 
 /** Surfaces on which something can be left, with their height */
 export function lids(all: Furniture[], v: Home): { height: number; outlines: Outline[] }[] {
@@ -83,35 +89,42 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
 }
 
 const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
-/** How tall a table has to be for this chair to go under it */
-const roomFor = (chair: Furniture) => (chair.type === 'bar-stool' ? chair.size[2] * STOOL_SEAT + 0.12 : 0.65);
+/** Low drawers, which are kept under a desk */
+const isLow = (m: Furniture) => m.type === 'drawer-unit' && m.size[2] < 0.75;
+/** How tall a table has to be for this to go under it */
+const roomFor = (chair: Furniture) => (isLow(chair) ? chair.size[2] + 0.03 : chair.type === 'bar-stool' ? chair.size[2] * STOOL_SEAT + 0.12 : 0.65);
 /** What each table touches the floor with, in its own coordinates. A chair fits in between. */
 const LEGS: Record<string, (w: number, d: number) => Rect[]> = {
   table: (w, d) => [0, w - 0.05].flatMap((x) => [0, d - 0.05].map((z): Rect => [x, z, x + 0.05, z + 0.05])),
   desk: (w, d) => [w * 0.17, w * 0.83].map((x) => [x - 0.04, 0.05, x + 0.04, d - 0.03]),
   'round-table': (w) => [[w * 0.22, w * 0.22, w * 0.78, w * 0.78]],
 };
+/** Desks with a leg on each corner */
+const CORNERS = new Set(['simple', 'secretary']);
 const overlap = (p: Outline[], q: Outline[]) => p.some((x) => q.some((y) => outlinesOverlap(x, y)));
 const backrest = (chair: Furniture) => outlines({ ...chair, footprint: [[0, 0, chair.size[0], 0.1]] });
 /** A chair goes under a table until its backrest or a leg stops it */
 function planOverlap(a: Furniture, b: Furniture): boolean {
   const farOff = (Math.hypot(a.size[0], a.size[1]) + Math.hypot(b.size[0], b.size[1])) / 2;
   if (Math.hypot(a.center[0] - b.center[0], a.center[1] - b.center[1]) > farOff) return false;
-  const [chair, table] = isChair(a) ? [a, b] : [b, a];
+  const [chair, table] = isChair(a) || (isLow(a) && !isChair(b)) ? [a, b] : [b, a];
   // What stands on a table can only touch the backrest of a chair pushed under it
   if (isChair(chair) && (table.y ?? 0) >= 0.6) return overlap(backrest(chair), outlines(table));
-  const legs = TABLE_FEET[table.design as string] ?? LEGS[table.type];
-  if (!isChair(chair) || !legs || table.size[2] < roomFor(chair)) return overlap(outlines(a), outlines(b));
-  return overlap(backrest(chair), outlines(table)) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
+  const legs = (table.type === 'desk' ? DESK_FEET[table.design as string] : undefined) ?? TABLE_FEET[table.design as string] ?? (table.type === 'desk' && CORNERS.has(table.design as string) ? LEGS.table : LEGS[table.type]);
+  if (!(isChair(chair) || isLow(chair)) || !legs || table.size[2] < roomFor(chair)) return overlap(outlines(a), outlines(b));
+  return (isChair(chair) && overlap(backrest(chair), outlines(table))) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }
 
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
   const r: string[] = [];
   const mine = outlines(m);
+  // What reaches out in the air from a small base does not go through walls either
+  const whole = m.overhang ? outlines({ ...m, footprint: undefined }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
-  if (!zone || ('shared' in zone && zone.shared) || mine.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
+  if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
   else if ('ceiling' in zone && heights(m)[1] > (zone as { ceiling: number }).ceiling + 0.001) r.push(t('it is too tall'));
+  if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
   if (flatShape(m) || m.type === 'pergola') return r;
   const overlaps = (q: Rect) => overlap(mine, [fromRect(q)]);
   for (const q of all) {

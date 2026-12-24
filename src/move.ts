@@ -1,4 +1,4 @@
-import { driving, problems } from './fitting';
+import { driving, problems, underCeiling } from './fitting';
 import { verticalFaces, type Face } from './geometry';
 import { goesWith } from './modules';
 import type { Furniture, Point, Home } from './types';
@@ -38,7 +38,7 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 
 /** Tries an item in another place, turn or height */
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
-  const movedOnes = carry(m, a, all, whole);
+  const movedOnes = carry(m, underCeiling(a, v), all, whole);
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set(movedOnes.flatMap((q) => problems(q, added, v, name)))] };
 }

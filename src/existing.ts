@@ -5,16 +5,16 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(table|round-table|coffee-table|pouf|stool|bar-stool|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(table|round-table|coffee-table|pouf|stool|bar-stool|pendant|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
 const CATEGORIES: [RegExp, string][] = [
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],
   [/^(easychair|pouf|(bar-)?stool)$|armchair$|(^|-)(chair|seat)$/, t('Seating')],
   [/bed$/, t('Beds')],
-  [/^((wall-)?nightstand|drawer-table|dresser)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
+  [/^((wall-)?nightstand|drawer-table|dresser|drawer-unit)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
   [/(table|desk)$/, t('Tables')],
   [/(^|-)rug$/, t('Rugs')],
-  [/(lamp|wall-light)$/, t('Lamps')],
+  [/(lamp|wall-light)$|^pendant$/, t('Lamps')],
   [/^plant$|mirror$/, t('Plants and mirrors')],
 ];
 function categoryOf(m: Furniture, space: Space) {
