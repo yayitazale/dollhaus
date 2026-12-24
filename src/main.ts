@@ -574,6 +574,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Move a picture up or down'), '', t('tap it and use the arrows')],
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
+      [t('Turn what you are dragging'), 'Q E R', t('another finger')],
       [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
       [t('Save the design'), t('Ctrl S'), ''],
     ];
@@ -624,8 +625,22 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       keys.clear();
       applyKeys();
     }
+    /** Turn of what is being dragged, in degrees to the left */
+    const SPIN: Record<string, number> = { KeyQ: 15, KeyE: -15, KeyR: 90 };
+    viewer.onSpinnable = (yes) => {
+      $('spin').hidden = !yes;
+      $('spin').textContent = matchMedia('(pointer: coarse)').matches ? t('Tap with another finger to turn it') : t('Q and E turn it, R a quarter turn');
+      if (yes) stop();
+    };
+    // On a touch screen, a tap with a second finger
+    addEventListener('pointerdown', (e) => {
+      if (e.isPrimary || e.pointerType !== 'touch' || !viewer.spin(90)) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }, { capture: true, signal });
     addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
+      if (e.code in SPIN && !e.ctrlKey && !e.metaKey && !e.altKey && viewer.spin(SPIN[e.code])) return e.preventDefault();
       if (e.key === 'Escape' && openButton()) return open(null);
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
