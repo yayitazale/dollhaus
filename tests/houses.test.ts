@@ -6,6 +6,8 @@ import { checkHouse } from '../src/check';
 import { CATALOG } from '../src/fixtures';
 import { FURNITURE } from '../src/furniture';
 import { MODELS } from '../src/models';
+import { route } from '../src/route';
+import { obstacles } from '../src/walk';
 import type { Data } from '../src/data';
 
 const read = async (house: string) => (await readData({ house: folderOf(house), libraries: [LIBRARY] })) as Data;
@@ -22,6 +24,11 @@ const broken = (how: (home: Data['spaces']['home']) => void) => {
 describe('the houses of the repository', () => {
   it.each(houses([HOUSES[1]]))('%s: everything fits', async (house) => {
     expect(checkHouse(await read(house), filesOf(house))).toEqual([]);
+  });
+  it('in the sample one, you can walk from any room to any other', () => {
+    const { data, layout } = sample.spaces.home;
+    const [first, ...others] = [...data.rooms, ...data.terraces];
+    for (const z of others) expect(route(first.view.pos, z.view.pos, obstacles(data, layout, true), data), z.id).not.toBeNull();
   });
   it('each file of the library is valid and its ids are not repeated', () => {
     for (const f of readdirSync(LIBRARY).filter((n) => n.endsWith('.json'))) {
