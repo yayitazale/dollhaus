@@ -540,7 +540,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     viewer.choose(id);
-    say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : isCurtain(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : isCurtain(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -1039,6 +1039,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (chosen) {
       const m = chosen;
       $('card-name').textContent = m.name;
+      $('card-credit').hidden = !m.credit;
+      $('card-credit').textContent = (m.credit as string | undefined) ?? '';
       const like = driving(m);
       const locked = isLocked(m);
       const ofPlan = isPart(m) || isFixedLamp(m);

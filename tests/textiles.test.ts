@@ -1,3 +1,4 @@
+import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
 import { hungOn, paneOf, panesOf } from '../src/curtains';
@@ -22,6 +23,16 @@ describe('prints and rugs', () => {
     const motifs = catalog.pictures.map((p) => 'motif' in p && p.motif);
     for (const id of Object.keys(GEOMETRIC)) expect(motifs).toContain(id);
     expect(catalog.furniture.filter((p) => p.type === 'rug' && p.design).map((p) => p.design).sort()).toEqual(Object.keys(RUG_DESIGNS).sort());
+  });
+  it('every museum picture has its photo, small, and says whose it is', () => {
+    const works = catalog.pictures.filter((p) => 'image' in p) as unknown as { id: string; image: string; credit: string }[];
+    expect(works).toHaveLength(8);
+    for (const p of works) {
+      const file = new URL(`../library/pictures/${p.image}`, import.meta.url);
+      expect(existsSync(file), p.image).toBe(true);
+      expect(statSync(file).size).toBeLessThan(100_000);
+      expect(p.credit).toMatch(/, \d{4}.*\(CC0\)$/);
+    }
   });
 });
 

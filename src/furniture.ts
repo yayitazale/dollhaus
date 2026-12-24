@@ -354,10 +354,16 @@ export const FURNITURE: Record<string, Constructor> = {
     p.cyl(mat(m.color!, 0.8), p.w / 2, h - 0.01, p.w / 2, h / 2 + 0.005, p.d / 2);
     p.cyl(gloss('#ffe9c4', 0.8), p.w / 2 - 0.012, 0.01, p.w / 2, 0.004, p.d / 2);
   },
+  /** `lozenge`: a square hung from one of its corners. Its image is stored upright, with that corner at the top left. */
   picture(p, m, h) {
     const b = 0.018;
-    p.box(mat(text(m, 'frame', '#1b1b1b'), 0.5), 0, p.w, 0, h, 0, p.d * 0.7);
-    p.add(new THREE.PlaneGeometry(p.w - 2 * b, h - 2 * b), print(m, p.w, h), p.w / 2, h / 2, p.d * 0.7 + 0.001);
+    const thick = p.d * 0.7;
+    const [w, height] = m.lozenge ? [p.w * Math.SQRT1_2, h * Math.SQRT1_2] : [p.w, h];
+    const layers = [
+      p.add(new THREE.BoxGeometry(w, height, thick), mat(text(m, 'frame', '#1b1b1b'), 0.5), p.w / 2, h / 2, thick / 2),
+      p.add(new THREE.PlaneGeometry(w - 2 * b, height - 2 * b), print(m, w, height), p.w / 2, h / 2, thick + 0.001),
+    ];
+    if (m.lozenge) for (const o of layers) o.rotation.z = Math.PI / 4;
   },
   /** Frame with a mount leaning against the wall; `screen` is the width and height of what is seen */
   'leaning-frame'(p, m, h) {

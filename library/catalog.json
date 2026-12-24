@@ -166,6 +166,14 @@
     { "id": "mirror", "name": "Standing mirror", "category": "Plants and mirrors", "type": "floor-mirror", "size": [0.6, 0.06, 1.7], "againstWall": true }
   ],
   "pictures": [
+    { "id": "great-wave", "name": "The Great Wave", "type": "picture", "image": "hokusai-great-wave.jpg", "size": [0.412, 0.03, 0.29], "frame": "#1b1b1b", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },
+    { "id": "fine-day", "name": "Mount Fuji on a fine day", "type": "picture", "image": "hokusai-fine-day.jpg", "size": [0.411, 0.03, 0.293], "frame": "#b08d62", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },
+    { "id": "chrysanthemums", "name": "Chrysanthemums and horsefly", "type": "picture", "image": "hokusai-chrysanthemums.jpg", "size": [0.424, 0.03, 0.301], "frame": "#b08d62", "credit": "Katsushika Hokusai, 1831–1833. Art Institute of Chicago (CC0)" },
+    { "id": "improvisation-30", "name": "Improvisation 30", "type": "picture", "image": "kandinsky-improvisation-30.jpg", "size": [1.146, 0.03, 1.149], "frame": "#1b1b1b", "credit": "Vasily Kandinsky, 1913. Art Institute of Chicago (CC0)" },
+    { "id": "green-center", "name": "Painting with green centre", "type": "picture", "image": "kandinsky-green-center.jpg", "size": [1.22, 0.03, 1.125], "frame": "#1b1b1b", "credit": "Vasily Kandinsky, 1913. Art Institute of Chicago (CC0)" },
+    { "id": "murnau", "name": "Houses at Murnau", "type": "picture", "image": "kandinsky-murnau.jpg", "size": [0.676, 0.03, 0.526], "frame": "#4d3426", "credit": "Vasily Kandinsky, 1909. Art Institute of Chicago (CC0)" },
+    { "id": "lozenge", "name": "Lozenge composition", "type": "picture", "image": "mondrian-lozenge.jpg", "size": [0.899, 0.03, 0.899], "frame": "#efece4", "lozenge": true, "credit": "Piet Mondrian, 1921. Art Institute of Chicago (CC0)" },
+    { "id": "farm", "name": "Farm near Duivendrecht", "type": "picture", "image": "mondrian-farm.jpg", "size": [1.115, 0.03, 0.899], "frame": "#4d3426", "credit": "Piet Mondrian, 1916. Art Institute of Chicago (CC0)" },
     { "id": "quarters", "name": "Quarter circles", "type": "picture", "motif": "quarters", "size": [0.6, 0.03, 0.84], "colors": ["#efe7d6", "#c4452f", "#26476b", "#e2a93b", "#1d1d1f"], "frame": "#1b1b1b" },
     { "id": "steps", "name": "Stairs and disc", "type": "picture", "motif": "steps", "size": [0.5, 0.03, 0.7], "colors": ["#e9dfc9", "#26476b", "#7fa0ad", "#d8502f", "#1d1d1f"], "frame": "#1b1b1b" },
     { "id": "rings", "name": "Split rings", "type": "picture", "motif": "rings", "size": [0.6, 0.03, 0.8], "colors": ["#f0e8d8", "#1d1d1f", "#c4452f", "#e2a93b", "#26476b"], "frame": "#b08d62" },
