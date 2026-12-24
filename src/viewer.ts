@@ -17,7 +17,7 @@ import { envelope, inside, inRect, planRects, openingRect, stretches } from './g
 import { route } from './route';
 import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
-import { RADIUS, walk, setAside, openLeaf, obstacles, zoneAt } from './walk';
+import { RADIUS, walk, setAside, obstacles, zoneAt } from './walk';
 import { Person } from './person';
 import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
 import { along, isStairs, landing, pathLength, stairsOf, type Stairs } from './stairs';
@@ -25,6 +25,7 @@ import { band, exposedRoof, Storey, type Floor, type Kept } from './storey';
 import { Realism, type Quality } from './realism';
 import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
 import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
+import { openLeaves } from './doors';
 import { canOpen, canTilt, isGlazed, MIN_TURN, freeTurns, panels } from './windows';
 import { ceilingAt, on, parapetOf, shellOf, skylightsOf, THICKNESS, topOf } from './roofs';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
@@ -519,6 +520,8 @@ export class Viewer {
       if ([h.sill, h.lintel, ...rect].some((n, i) => n !== [p.h.sill, p.h.lintel, ...p.rect][i])) moved = true;
       const same = JSON.stringify([p.h.hinges, p.h.leaves]) === JSON.stringify([h.hinges, h.leaves]);
       Object.assign(p, { m, h, rect });
+      // A doorway with no door is always open
+      if (!isGlazed(h) && !canOpen(h)) p.value = p.meta = 1;
       // Another type of window starts closed
       if (!same && isGlazed(h)) {
         Object.assign(p, { value: 0, meta: 0, tilted: false, thenTurns: false });
@@ -1183,7 +1186,7 @@ export class Viewer {
       p.thenTurns = false;
       if (!single) this.aloneOnes.delete(p.id);
     }
-    const moving = requested.filter((p) => p.meta !== Number(yes) && (!yes || tilts(p) || this.openable(p.id, false)));
+    const moving = requested.filter((p) => p.meta !== Number(yes) && canOpen(p.h) && (!yes || tilts(p) || this.openable(p.id, false)));
     const withoutSpot = yes ? requested.filter((p) => p.meta === 0 && !moving.includes(p)) : [];
     // The panel has already ticked its box: it has to go back to how it was
     if (withoutSpot.length) this.onDoorsMove();
@@ -1356,7 +1359,7 @@ export class Viewer {
   private recomputePassage() {
     this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
     // The leaf of the entrance door only takes up room when open; you do not go out to the landing
-    for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(openLeaf(p.m, p.h));
+    for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(...openLeaves(p.m, p.h));
     this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && q.rise !== undefined && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
       const stairs = stairsOf(q);
       const up = q.type === 'stairs';

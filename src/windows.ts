@@ -1,3 +1,4 @@
+import { actionOf } from './doors';
 import { heights, fixedHeights, isOutlet } from './fitting';
 import { outlines, inside, fromRect, axisOf, outlinesOverlap, stretches, type Outline } from './geometry';
 import type { Layout, LeafWay, Opening, Wall, Point, Home } from './types';
@@ -55,8 +56,8 @@ export function panels(h: Opening): Panel[] {
   });
 }
 
-/** Whether any part of it opens. All that has no glass does. */
-export const canOpen = (h: Opening) => !isGlazed(h) || panels(h).some((p) => p.way);
+/** Whether any part of it opens: not a window of fixed panes, nor a doorway with no door */
+export const canOpen = (h: Opening) => (isGlazed(h) ? panels(h).some((p) => p.way) : h.type !== 'door' || actionOf(h) !== 'none');
 export const canTilt = (h: Opening) => isGlazed(h) && panels(h).some((p) => p.tilts);
 
 /** Height of the shutter box */

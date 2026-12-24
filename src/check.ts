@@ -1,3 +1,4 @@
+import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
 import { LEAF_WAYS, stuckLeaves } from './windows';
 import type { Data } from './data';
 import { assess } from './evaluate';
@@ -115,6 +116,8 @@ function checkPlan(v: Home, say: (what: string) => void) {
       if (h.hinges && h.leaves && h.hinges.length !== h.leaves) say(`${where}: “hinges” needs one value per leaf (${h.leaves})`);
       for (const b of h.hinges ?? []) if (!LEAF_WAYS.includes(b)) say(`${where}: “hinges” has “${b}”, and each one has to be one of ${LEAF_WAYS.join(', ')}`);
       if (h.hinges && stuckLeaves(h.hinges).length) say(`${where}: a leaf that slides needs a “fixed” one beside it, on the side it slides to`);
+      if (h.action !== undefined && !DOOR_ACTIONS.some((a) => a.id === h.action)) say(`${where}: “action” is “${h.action}” and has to be one of ${DOOR_ACTIONS.map((a) => a.id).join(', ')}`);
+      if (h.design !== undefined && !DOOR_DESIGNS.some((a) => a.id === h.design)) say(`${where}: “design” is “${h.design}” and has to be one of ${DOOR_DESIGNS.map((a) => a.id).join(', ')}`);
       if (h.bars && !(h.bars.length === 2 && h.bars.every((n) => Number.isInteger(n) && n > 0))) say(`${where}: “bars” has to be [panes across, panes up]`);
       end = h.to;
     }

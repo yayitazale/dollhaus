@@ -263,8 +263,8 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 #room-styles select { flex: 0 0 150px; width: 150px; }
 #card-material select, #card-glazing select { flex: 0 0 140px; width: 140px; min-height: 34px; padding: 2px 8px; }
 #card-glazing select { flex-basis: 100px; width: 100px; }
-#card-window { flex-direction: column; align-items: stretch; gap: 4px; }
-#card-window select { width: 100%; min-height: 34px; padding: 2px 8px; }
+#card-window, #card-door, #card-door-look { flex-direction: column; align-items: stretch; gap: 4px; }
+#card-window select, #card-door select, #card-door-look select { width: 100%; min-height: 34px; padding: 2px 8px; }
 #palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #palettes button { padding: 7px; border: 1px solid transparent; border-radius: 13px; text-align: start; font-size: 13.5px; font-weight: 500; }
 #palettes button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }

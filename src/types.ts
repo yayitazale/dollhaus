@@ -28,6 +28,11 @@ export interface Neighbour {
  */
 export type LeafWay = 'from' | 'to' | 'tilt-from' | 'tilt-to' | 'slide-from' | 'slide-to' | 'top' | 'bottom' | 'sash' | 'fixed';
 
+/** How a door opens: it turns, in one leaf or two; it slides into the wall (`pocket`) or along its face (`barn`); it folds, or there is only its frame (`none`) */
+export type DoorAction = 'swing' | 'double' | 'pocket' | 'barn' | 'folding' | 'none';
+/** What the leaf of a door looks like. `glazed` is the one with `stainedGlass`. */
+export type DoorDesign = 'flush' | 'panels' | 'grooved' | 'louvred' | 'glazed' | 'half-glazed' | 'panes' | 'steel' | 'glass';
+
 export interface Opening {
   id: string;
   /** All those that open and close have one */
@@ -54,6 +59,9 @@ export interface Opening {
   color?: string;
   /** Colour of a window's inner trim */
   architrave?: string;
+  /** How a door opens. Without it, it turns, or what `sliding` says. */
+  action?: DoorAction;
+  design?: DoorDesign;
   /** Door that hides in the wall, towards the side of `hinge`, leaving its edge and pull in sight */
   sliding?: boolean;
   hinge?: 'from' | 'to';
@@ -324,8 +332,8 @@ export interface DerivedLayout {
   fixtures?: FixtureChanges;
 }
 
-/** What can change in a window, a door or any other opening: its place along the wall, its height and, if it has glass, its type */
-export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars'>>;
+/** What can change in a window, a door or any other opening: its place along the wall, its height, its type and the way it opens */
+export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars' | 'action' | 'design' | 'hinge' | 'opens'>>;
 /** Parts of the plan moved in a design: openings, fixtures and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
   openings?: Record<string, OpeningChange>;

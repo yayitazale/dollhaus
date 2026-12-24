@@ -1,9 +1,10 @@
-import { inside, axisOf, planRects, openingRect, stretches } from './geometry';
+import { inside, planRects, openingRect, stretches } from './geometry';
 import { fixtureRects } from './stairs';
 import { lowParts } from './roofs';
 import { isOutlet } from './fitting';
+import { openLeaves } from './doors';
 import { panels } from './windows';
-import type { Layout, Opening, Wall, Point, Rect, Home } from './types';
+import type { Layout, Point, Rect, Home } from './types';
 
 /** Radius of the walker's body */
 export const RADIUS = 0.2;
@@ -11,24 +12,6 @@ export const RADIUS = 0.2;
 export const STEP_HEIGHT = 1.7;
 /** Hung fixtures that do not block the way */
 const HUNG = new Set(['wall-units', 'towel-rail', 'stripes', 'charging-cable', 'car-charger', 'alarm', 'boiler', 'shelf-panel']);
-
-/** What shows of an open sliding door, to see it and be able to close it */
-export const EDGE = 0.06;
-
-/** Leaf of an open door: at a right angle to its wall or, if sliding, what shows of it */
-export function openLeaf(m: Wall, h: Opening): Rect {
-  const [x0, z0, x1, z1] = m.rect;
-  const alongX = axisOf(m) === 'x';
-  if (h.sliding) {
-    const [a, b] = h.hinge === 'to' ? [h.to - 0.03 - EDGE, h.to] : [h.from, h.from + 0.03 + EDGE];
-    return alongX ? [a, z0, b, z1] : [x0, a, x1, b];
-  }
-  const u: [number, number] = h.hinge === 'to' ? [h.to - 0.07, h.to - 0.03] : [h.from + 0.03, h.from + 0.07];
-  const long = h.to - h.from - 0.06;
-  const [t0, t1] = alongX ? [z0, z1] : [x0, x1];
-  const t: [number, number] = (h.opens ?? 1) === 1 ? [t1, t1 + long] : [t0 - long, t0];
-  return alongX ? [u[0], t[0], u[1], t[1]] : [t[0], u[0], t[1], u[1]];
-}
 
 /** Rectangles in plan that cannot be crossed. `closed`: doors that fill their opening. */
 export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLeaves = true, closedOnes: ReadonlySet<string> = new Set()): Rect[] {
@@ -42,7 +25,7 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
       // You cannot pass through the fixed pane of a balcony door
       if (h.type === 'balcony-door') for (const p of panels(h)) if (p.way !== 'turn' && p.way !== 'slide') r.push(openingRect(m, { ...h, from: p.u0, to: p.u1 }));
       if (h.type !== 'door' || !withLeaves || closedOnes.has(h.id)) continue;
-      r.push(openLeaf(m, h));
+      r.push(...openLeaves(m, h));
     }
   }
   const line = (a: Point, b: Point, g: number) => r.push([Math.min(a[0], b[0]) - g, Math.min(a[1], b[1]) - g, Math.max(a[0], b[0]) + g, Math.max(a[1], b[1]) + g]);

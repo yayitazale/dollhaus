@@ -132,7 +132,9 @@ They go inside their wall:
 | `name` | Shown in the list of doors and windows |
 | `hinge` | In doors: the hinges are at `from` or at `to` |
 | `opens` | In doors: `1` if it opens towards greater coordinates (right or down), `-1` towards smaller ones. In a window, only if it has a room on each side |
-| `sliding` | Door that hides in the wall, towards the side of `hinge` |
+| `action` | In doors: [how it opens](#doors), if it is not one leaf that turns |
+| `design` | In doors: [what its leaf looks like](#doors) |
+| `sliding` | The same as `"action": "pocket"` |
 | `leaves`, `hinges` | In windows and balcony doors: how many leaves and [how each one opens](#how-a-window-opens) |
 | `slim` | Fixed panes with only a thin profile around them, as in a wall of glass, and no shutter box over it |
 | `bars` | Glazing bars, `[panes across, panes up]` in each leaf |
@@ -140,7 +142,7 @@ They go inside their wall:
 | `doorHandle` | Leaf that has the handle, from 0, or `all` |
 | `fixedBottom` | Height of a fixed pane at the bottom |
 | `translucent` | Frosted glass |
-| `stainedGlass`, `panes` | Door with glass, and how many panes it is split into |
+| `stainedGlass`, `panes` | The same as `"design": "glazed"`, and how many panes it is split into |
 | `color`, `architrave` | If different from the joinery of the style |
 
 #### How a window opens
@@ -159,6 +161,19 @@ They go inside their wall:
 
 - Two sliding leaves: `["slide-to", "fixed"]`. Four that open in the middle: `["fixed", "slide-from", "slide-to", "fixed"]`.
 - A large window: `"sill": 0`, `"hinges": ["fixed", "fixed"]` and `"slim": true`. If it is a way out to a terrace, it is a `balcony-door` with a leaf that turns or slides: nobody walks through a `window`.
+
+#### Doors
+
+| `action` | |
+|---|---|
+| `swing` | One leaf that turns. Without `action`, this one |
+| `double` | Two leaves, one at each side |
+| `pocket` | It slides into the wall, towards the side of `hinge` |
+| `barn` | It hangs from a rail and slides along the face of the wall, on the side of `opens` and towards that of `hinge` |
+| `folding` | Two halves that fold against the side of `hinge` |
+| `none` | Only the frame, with no door |
+
+`design` is `flush` (without it, this one), `panels`, `grooved`, `louvred`, `glazed` (frosted), `half-glazed`, `panes` (small and clear), `steel` (black, with clear glass) or `glass` (nothing but glass). Light goes through the last five when they are closed. An `entrance` only turns, and can have any `design`.
 
 ### Rooms and terraces
 
@@ -361,7 +376,7 @@ A proposal says only what changes:
 }
 ```
 
-`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`). The web groups proposals by room and lets people combine them, so make one per room.
+`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`, or in doors, `action`, `design`, `hinge`, `opens`). The web groups proposals by room and lets people combine them, so make one per room.
 
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 

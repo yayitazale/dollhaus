@@ -18,13 +18,14 @@ import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
-import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface, OpeningChange } from './types';
+import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface, OpeningChange, DoorAction, DoorDesign } from './types';
 import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
-import { changeOf, isPart, openingLimits, openingOf, partsOf, pointChange, tryPart, tryType, type Part } from './parts';
+import { changeOf, isPart, openingLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
 import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
 import { isGlazed } from './windows';
+import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
 import { measuresOf, resize } from './resize';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -920,7 +921,39 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     changeWindow(m, r.plan.openings![m.id], r.movedOnes);
   });
   bars.addEventListener('change', () => changeWindow(chosen as Part, { bars: bars.value.split(',').map(Number) as [number, number] }));
-  $('card-other-side').addEventListener('click', () => changeWindow(chosen as Part, otherSide(openingOf(viewer.home, chosen!.id))!));
+  $('card-other-side').addEventListener('click', () => {
+    const m = chosen as Part;
+    if (m.type !== 'door' && m.type !== 'entrance') changeWindow(m, otherSide(openingOf(viewer.home, m.id))!);
+    else changeDoor({ hinge: openingOf(viewer.home, m.id).hinge === 'to' ? 'from' : 'to' });
+  });
+  // How a door opens and what its leaf looks like
+  const isDoor = (m: Furniture): m is Part => isPart(m) && (m.type === 'door' || m.type === 'entrance');
+  const [doorType, doorDesign] = [$<HTMLSelectElement>('card-door-type'), $<HTMLSelectElement>('card-door-design')];
+  function changeDoor(c: OpeningChange) {
+    const m = chosen as Part;
+    const r = tryDoor(m, c, shown().layout.furniture, viewer.home, viewer.name);
+    if (r.problems.length) {
+      paint();
+      return notify(reasonText(r.problems));
+    }
+    changeWindow(m, c, r.movedOnes);
+  }
+  doorType.addEventListener('change', () => changeDoor({ action: doorType.value as DoorAction }));
+  doorDesign.addEventListener('change', () => changeDoor({ design: doorDesign.value as DoorDesign }));
+  $('card-other-way').addEventListener('click', () => changeDoor({ opens: openingOf(viewer.home, chosen!.id).opens === -1 ? 1 : -1 }));
+  function paintDoor(m: Furniture) {
+    const h = isDoor(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
+    const action = h && (h.type === 'entrance' ? 'swing' : actionOf(h));
+    $('card-door').hidden = h?.type !== 'door';
+    $('card-door-look').hidden = !h || action === 'none';
+    $('card-other-way').hidden = h?.type !== 'door' || action === 'pocket' || action === 'none';
+    if (!h) return;
+    $('card-other-side').hidden = action === 'double' || action === 'none';
+    doorType.replaceChildren(...actionsFor(h).map((a) => new Option(a.name(), a.id)));
+    doorType.value = action!;
+    doorDesign.replaceChildren(...DOOR_DESIGNS.map((a) => new Option(a.name(), a.id)));
+    doorDesign.value = leafDesign(h);
+  }
   function paintWindow(m: Furniture) {
     const h = isWindow(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
     $('card-window').hidden = $('card-glazing').hidden = !h;
@@ -1316,6 +1349,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
       paintWindow(m);
+      paintDoor(m);
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);

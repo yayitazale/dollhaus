@@ -34,6 +34,7 @@ These are part of the plan, so they come **locked**. Tap one, or find it in **Fu
 
 - **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
 - **Type of window** changes one for another in the same place: fixed, fixed down to the floor, with leaves, tilt and turn, sliding, sash, hung from the top or tilting. **Change side** makes it open on the other one, and **Glazing bars** splits its glass. Balcony doors have the types one can walk through.
+- **Type of door** makes it turn in one leaf or two, slide into the wall or along it, fold, or takes it away and leaves the doorway. **Leaf** changes what it looks like. **Change side** moves its hinges, or the side it slides to, and **Open the other way** makes it open towards the other room. If it does not fit, the web says what is in the way.
 - **Radiators** and other things on a wall go along the walls. Kitchen units, wardrobes and bathroom fixtures move over the floor.
 - **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger while you redesign, so that they can be seen. **Type of light** swaps one for a round light, a panel, a rail, a pendant… in the same place.
 
