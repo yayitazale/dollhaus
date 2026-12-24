@@ -339,7 +339,101 @@ function stones(d: MaterialDef): Drawing {
   return { color: a.c, relief: b.c, measurement };
 }
 
+/** Fabric and leather: a small pattern that repeats without a seam */
+function textile(d: MaterialDef): Drawing {
+  const leather = d.type === 'leather';
+  const side = leather ? 0.6 : { linen: 0.2, wool: 0.26, boucle: 0.3, velvet: 0.5, corduroy: 0.2 }[d.weave ?? 'linen'];
+  const S = 512;
+  const [a, b] = [canvas(S, S), canvas(S, S)];
+  const r = random(29);
+  a.g.fillStyle = d.color;
+  a.g.fillRect(0, 0, S, S);
+  b.g.fillStyle = '#808080';
+  b.g.fillRect(0, 0, S, S);
+  /** Draws again on the other side what crosses an edge */
+  const around = (g: CanvasRenderingContext2D, x: number, y: number, far: number, f: () => void) => {
+    for (const dx of [0, x < far ? S : x > S - far ? -S : 0]) for (const dy of [0, y < far ? S : y > S - far ? -S : 0]) {
+      if ((dx === 0 && x < -far) || (dy === 0 && y < -far)) continue;
+      g.save();
+      g.translate(x + dx, y + dy);
+      f();
+      g.restore();
+    }
+  };
+  const [light, dark] = [tone(d.color, 0.07), tone(d.color, -0.09)];
+  /** Soft patches: worn leather and the nap of velvet */
+  const patches = (n: number, strength: number) => {
+    for (let i = 0; i < n; i++) {
+      const [x, y, rad, c] = [r() * S, r() * S, (0.08 + r() * 0.16) * S, r() < 0.5 ? '255,240,220' : '25,15,8'];
+      const k = strength * (0.4 + r() * 0.6);
+      around(a.g, x, y, rad, () => {
+        const t = a.g.createRadialGradient(0, 0, 0, 0, 0, rad);
+        t.addColorStop(0, `rgba(${c},${k})`);
+        t.addColorStop(1, `rgba(${c},0)`);
+        a.g.fillStyle = t;
+        a.g.fillRect(-rad, -rad, 2 * rad, 2 * rad);
+      });
+    }
+  };
+  if (leather) {
+    patches(40, 0.012 + (d.variation ?? 0) * 0.6);
+    // Grain: small cells with a groove around them
+    for (let i = 0; i < 5200; i++) {
+      const [x, y, l, turn] = [r() * S, r() * S, 2.5 + r() * 3, r() * 3.1];
+      for (const [g, c, k] of [[a.g, dark, 0.1], [b.g, '#3a3a3a', 0.55]] as const) around(g, x, y, 8, () => {
+        g.globalAlpha = k;
+        g.strokeStyle = c;
+        g.lineWidth = 0.9;
+        g.rotate(turn);
+        g.beginPath();
+        g.ellipse(0, 0, l, l * 0.7, 0, 0, 4.4);
+        g.stroke();
+      });
+    }
+  } else if (d.weave === 'boucle') {
+    for (let i = 0; i < 4200; i++) {
+      const [x, y, l, turn] = [r() * S, r() * S, 5 + r() * 6, r() * 6.3];
+      const c = r() < 0.5 ? light : r() < 0.5 ? dark : d.color;
+      for (const [g, k] of [[a.g, c], [b.g, c === dark ? '#4c4c4c' : '#dcdcdc']] as const) around(g, x, y, 14, () => {
+        g.strokeStyle = k;
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(0, 0, l, turn, turn + 4.2);
+        g.stroke();
+      });
+    }
+  } else if (d.weave === 'corduroy') {
+    const ribs = 24;
+    for (const [g, top, low] of [[a.g, light, dark], [b.g, '#ffffff', '#000000']] as const)
+      for (let i = 0; i < ribs; i++) {
+        const w = S / ribs;
+        const t = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+        t.addColorStop(0, low);
+        t.addColorStop(0.5, top);
+        t.addColorStop(1, low);
+        g.fillStyle = t;
+        g.fillRect(i * w, 0, w + 1, S);
+      }
+  } else if (d.weave === 'velvet') patches(40, 0.025);
+  else {
+    // Threads over and under; those of wool are thicker and less even
+    const n = d.weave === 'wool' ? 48 : 96;
+    const w = S / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const over = d.weave === 'wool' ? (i + j) % 4 < 2 : (i + j) % 2 === 0;
+      a.g.globalAlpha = d.weave === 'wool' ? 0.08 + r() * 0.42 : 0.35 + r() * 0.5;
+      // Wool mixes lighter and darker threads, so its twill shows only up close
+      a.g.fillStyle = (d.weave === 'wool' && r() < 0.4 ? !over : over) ? light : dark;
+      a.g.fillRect(i * w, j * w, w, w);
+      b.g.fillStyle = over ? '#d0d0d0' : '#565656';
+      b.g.fillRect(i * w + 0.5, j * w + 0.5, w - 1, w - 1);
+    }
+  }
+  return { color: a.c, relief: b.c, measurement: [side, side] };
+}
+
 function draw(d: MaterialDef): Drawing {
+  if (d.type === 'fabric' || d.type === 'leather') return textile(d);
   if (d.herringbone && elongated(d)) return herringbone(d);
   if (d.type === 'wood' || d.type === 'veneer') return wood(d);
   if (d.type === 'concrete') return concrete(d);
@@ -408,7 +502,7 @@ export function createMaterial({ name: _, ...d }: MaterialDef, use: 'house' | 'p
   return m;
 }
 
-const ROUGHNESS: Record<MaterialDef['type'], number> = { plain: 0.92, wood: 0.55, veneer: 0.55, tile: 0.5, brick: 0.9, concrete: 0.9, marble: 0.35, granite: 0.35, terrazzo: 0.45 };
+const ROUGHNESS: Record<MaterialDef['type'], number> = { plain: 0.92, wood: 0.55, veneer: 0.55, tile: 0.5, brick: 0.9, concrete: 0.9, marble: 0.35, granite: 0.35, terrazzo: 0.45, fabric: 0.95, leather: 0.42 };
 function newMaterial(d: MaterialDef): THREE.MeshStandardMaterial {
   const finish = { roughness: d.roughness ?? ROUGHNESS[d.type], metalness: d.metal ?? 0 };
   if (d.type === 'plain') return new THREE.MeshStandardMaterial({ color: d.color, ...finish });

@@ -202,7 +202,7 @@ Ceiling spotlights, strips and lit mirrors. Lamps are furniture and light up on 
 
 Every room and terrace needs its entry; a terrace, only `floor`. `turn` is how much the planks of that room are turned. With 0, their long side is horizontal in the plan.
 
-A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`) and `color`. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
+A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`, `fabric`, `leather`) and `color`. A `fabric` also says its `weave`: `linen`, `wool`, `boucle`, `velvet` or `corduroy`. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
 
 Any other style says only what changes:
 
@@ -263,7 +263,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 
 | | `type` (options) |
 |---|---|
-| Sofas and seats | `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
+| Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
 | Tables | `table` (`legs`, `stone`), `round-table` (`fourLegs`), `coffee-table`, `desk` (`legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design; `mirror` puts the open side of `daybed` and the ladder of `bunk` on the other side), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
@@ -287,7 +287,7 @@ Every type takes `color`. The other options are colours, metres or `true`; `libr
 What all homes share, in `library/`:
 
 - `catalog.json`: furniture and pictures that can be added from the web. What is in the home today is added on its own.
-- `materials.json`: floors, tiles, worktops and fronts. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item`) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
+- `materials.json`: floors, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
 - `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
 - `finishes.json`: loose colours for walls, woods and stones.
 
