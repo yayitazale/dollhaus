@@ -32,6 +32,18 @@ const PENDANT_LIMITS: Record<string, [number, number, number]> = {
   dome: [0.2, 0.7, 0.5], globe: [0.15, 0.5, 0.6], paper: [0.3, 0.8, 0.75], linear: [0.7, 1.8, 0.3], cluster: [0.46, 0.46, 0.65], flared: [0.25, 0.6, 0.4],
 };
 
+/** Width, depth and height of the storage with a design, or of a type if it has only one */
+const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
+  'dresser:three': [[0.6, 1.4], [0.35, 0.6], [0.6, 1]], 'dresser:six': [[1, 2], [0.35, 0.6], [0.6, 1]],
+  'dresser:tall': [[0.4, 0.8], [0.35, 0.6], [1, 1.5]], 'dresser:legs': [[0.7, 1.4], [0.35, 0.6], [0.7, 1.1]],
+  'sideboard:doors': [[0.8, 2.6], [0.35, 0.6], [0.6, 1]], 'sideboard:sliding': [[1.2, 2.6], [0.35, 0.6], [0.6, 1]], 'sideboard:middle': [[1.3, 2.6], [0.35, 0.6], [0.6, 1]],
+  'glass-cabinet:tall': [[0.6, 1.3], [0.3, 0.5], [1.5, 2.3]], 'glass-cabinet:low': [[0.6, 1.6], [0.3, 0.5], [0.8, 1.4]], 'wall-glass-cabinet': [[0.5, 1.3], [0.2, 0.4], [0.4, 1.1]],
+  'bookcase:tall': [[0.4, 1.4], [0.2, 0.45], [1.4, 2.5]], 'bookcase:low': [[0.7, 2.4], [0.25, 0.45], [0.4, 1.3]], 'bookcase:tube': [[0.5, 1.4], [0.25, 0.45], [0.9, 2.2]],
+  'tv-unit:legs': [[1.2, 2.6], [0.3, 0.6], [0.38, 0.7]], 'tv-unit:shelves': [[1, 2.4], [0.3, 0.6], [0.38, 0.7]], 'wall-tv-unit': [[1, 2.8], [0.25, 0.5], [0.2, 0.5]],
+  'wall-coat-rack': [[0.3, 1.6], null, null],
+  'wardrobe:one': [[0.4, 0.65], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:two': [[0.75, 1.3], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:three': [[1.2, 2], [0.4, 0.7], [1.6, 2.4]],
+};
+
 export interface Measures {
   /** Width, depth and height, or null for what does not change */
   limits: [Limits | null, Limits | null, Limits | null];
@@ -71,6 +83,8 @@ export function measuresOf(m: Furniture): Measures | null {
     return { ...plain, limits: [m.design === 'cluster' ? null : [least, most], null, [drop, 2]], round: m.design !== 'linear' };
   }
   if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
+  const storage = m.model ? undefined : STORAGE_LIMITS[m.design ? `${m.type}:${m.design}` : m.type];
+  if (storage) return { ...plain, limits: storage };
   if (m.type === 'drawer-unit') return { ...plain, limits: [[0.3, 0.6], [0.4, 0.7], m.design === 'filing' ? [0.7, 1.5] : [0.45, 0.72]] };
   if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
   return null;
