@@ -198,7 +198,7 @@
           "sill": 0,
           "lintel": 2.1,
           "hinge": "to",
-          "opens": 1
+          "opens": -1
         }
       ]
     },
@@ -208,7 +208,7 @@
       "rect": [5.95, 5.2, 6.07, 9.6],
       "openings": [
         {"id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 6.65, "to": 7.35, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1},
-        {"id": "p-cloakroom", "name": "Cloakroom door", "type": "door", "from": 8.6, "to": 9.25, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1}
+        {"id": "p-cloakroom", "name": "Cloakroom door", "type": "door", "from": 8.6, "to": 9.25, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": 1}
       ]
     },
     {"id": "chimney", "type": "shaft", "rect": [6.07, 5.2, 6.45, 5.45]},
@@ -310,9 +310,11 @@
       "room": "kitchen",
       "rect": [6.45, 5.2, 7.65, 5.8],
       "front": "S",
-      "modules": ["plain", "plain"],
-      "sink": true
+      "modules": ["plain", "plain", "plain"],
+      "widths": [0.22, 0.49, 0.49],
+      "sink": 0.71
     },
+    {"id": "kitchen-corner", "type": "base-units", "room": "kitchen", "rect": [6.07, 5.45, 6.45, 5.8], "front": "S", "modules": ["plain"]},
     {
       "id": "kitchen-stove",
       "type": "base-units",

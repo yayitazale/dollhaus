@@ -187,7 +187,7 @@
       "rect": [0.4, 7.33, 5.95, 7.46],
       "openings": [
         {"id": "p-bathroom", "name": "Bathroom door", "type": "door", "from": 4.1, "to": 4.75, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": 1},
-        {"id": "p-washroom", "name": "Washroom door", "type": "door", "from": 5.15, "to": 5.8, "sill": 0, "lintel": 2.1, "hinge": "to", "opens": -1}
+        {"id": "p-washroom", "name": "Washroom door", "type": "door", "from": 5.15, "to": 5.8, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": -1}
       ]
     },
     {
@@ -203,8 +203,9 @@
           "to": 8.12,
           "sill": 0,
           "lintel": 2.1,
-          "hinge": "from",
-          "opens": -1
+          "hinge": "to",
+          "opens": 1,
+          "sliding": true
         }
       ]
     },

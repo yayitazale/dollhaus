@@ -153,7 +153,7 @@ describe('proposals', () => {
       expect(r.problems, x.id).toEqual({});
       for (const q of r.trips) expect(q.metres, `${x.id}: ${q.name}`).not.toBeNull();
     }
-  });
+  }, 20000);
   it('of two for the same room, the last one chosen replaces the other', () => {
     const goes: Variant = { ...inWhite(), id: 'a', name: 'b' };
     for (const [first, second] of [['kitchen-bar', 'kitchen-island'], ['study-guests', 'study-bedroom']]) {

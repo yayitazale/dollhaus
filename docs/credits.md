@@ -54,7 +54,7 @@ It has been drawn again from its published measurements and plans. None of the o
 
 - **From Molnár**: the cube of 10 m, the rooms, the stairs, the height of the ceilings, the red outside with white and black, and where most of the furniture goes.
 - **Estimated**: the heights of the windows, measured on his perspectives.
-- **Changed**: some doors are wider, and the folding door between the living room and the dining room is an open gap.
+- **Changed**: some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
 - **Ours**: the finishes and colours inside, the lamps, the look of the furniture and the proposal that turns a bedroom into an office.
 

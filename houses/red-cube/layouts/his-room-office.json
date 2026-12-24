@@ -3,7 +3,7 @@
   "name": "His room as an office",
   "base": "first-floor",
   "reason": "Not by Molnár. The bed goes out and the room becomes an office with a large desk, shelves and somewhere to read. In exchange, the house loses one of its bedrooms.",
-  "furniture": {"his-bed": {"removed": true}, "his-table": {"center": [2.3, 2.6], "size": [1.8, 0.8, 0.75]}, "his-chair": {"removed": true}},
+  "furniture": {"his-bed": {"removed": true}, "his-table": {"center": [2.3, 2.6], "size": [1.8, 0.8, 0.75], "turn": 180}, "his-chair": {"removed": true}},
   "added": [
     {
       "id": "office-chair",
@@ -22,9 +22,9 @@
       "name": "Desk lamp",
       "type": "table-lamp",
       "room": "his-room",
-      "center": [2.9, 2.6],
+      "center": [2.95, 2.76],
       "size": [0.5, 0.18, 0.5],
-      "turn": 0,
+      "turn": 145,
       "y": 0.75,
       "design": "articulated",
       "color": "#b23a2b"
