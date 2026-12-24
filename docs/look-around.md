@@ -13,6 +13,10 @@ The button at the top left, with the name of the home, lists the rooms. Tap one 
 
 ![The floor plan view of the sample house](images/plan.jpg)
 
+Going to the bedroom on foot, from the list of rooms:
+
+![Going from the living room to the bedroom on foot](images/walk.gif)
+
 ## Controls
 
 | | Keyboard and mouse | Touch |
@@ -32,6 +36,8 @@ The button at the top left, with the name of the home, lists the rooms. Tap one 
 The **?** at the bottom right shows them at any time.
 
 ## Light, doors and blinds
+
+![The sun going round the house on a summer day](images/light.gif)
 
 The buttons on the right change what is around you:
 

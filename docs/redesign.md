@@ -4,6 +4,10 @@
 
 ![The panel with the materials of the floor](images/materials.jpg)
 
+Another layout, a wall colour and a style, one after the other:
+
+![Trying another layout, a wall colour and a style](images/redesign.gif)
+
 ## Furniture
 
 Tap an item in the home, or choose it in the list. Then:

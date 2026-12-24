@@ -12,7 +12,7 @@ const DIMENSIONS = '#9a3412';
 /** Separates the texts from what is under them */
 const HALO = { stroke: '#ffffff', 'stroke-width': 0.05, 'paint-order': 'stroke', 'stroke-linejoin': 'round' };
 const text = (t: string, x: number, y: number, attributeList: Record<string, string | number> = {}) => {
-  const e = svg('text', { x, y, 'text-anchor': 'middle', 'font-size': 0.2, fill: '#262c27', ...attributeList });
+  const e = svg('text', { x, y, 'text-anchor': 'middle', 'font-size': 0.2, fill: '#2a1a2e', ...attributeList });
   e.textContent = t;
   return e;
 };
@@ -56,7 +56,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const marks = svg('path', { d: [...limits].map((p) => `M${p}m-0.05 0.05l0.1 -0.1`).join(''), stroke: DIMENSIONS, 'stroke-width': 0.028, fill: 'none' });
   const texts = labels.map((r) => text(r.text, r.x, r.y, {
     'font-size': r.dims, 'dominant-baseline': 'central', ...HALO,
-    fill: r.kind === 'name' || r.kind === 'datum' ? '#262c27' : DIMENSIONS,
+    fill: r.kind === 'name' || r.kind === 'datum' ? '#2a1a2e' : DIMENSIONS,
     ...(r.kind === 'name' && { 'font-weight': 600 }),
     ...(r.vertical && { transform: `rotate(-90 ${r.x} ${r.y})` }),
   }));
@@ -68,19 +68,19 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const toNorth = (-v.site.planUpAzimuth * Math.PI) / 180;
   const [nx, ny] = [R - 0.9, foot - 0.05];
   const north = svg('g', { transform: `translate(${nx} ${ny}) rotate(${-v.site.planUpAzimuth}) scale(0.7)` }, svg('path', { d: 'M0 -0.55L0.2 0.3L0 0.16L-0.2 0.3Z', fill: '#174d3c' }));
-  const note = (t: string, y: number) => text(t, L + 0.4, y, { 'text-anchor': 'start', 'font-size': 0.15, fill: '#5f6a62' });
-  const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Figtree, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
+  const note = (t: string, y: number) => text(t, L + 0.4, y, { 'text-anchor': 'start', 'font-size': 0.15, fill: '#6c6070' });
+  const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
     svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
     ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
     ...furniture.map((m) => m.drawing),
     ...fixtures.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
-    ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3f4742' })),
+    ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3d323f' })),
     ...openings,
     ...lines, marks, ...texts,
     note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
     note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
     north, text('N', nx + Math.sin(toNorth) * 0.55, ny + 0.07 - Math.cos(toNorth) * 0.55, { 'font-weight': 600 }),
-    svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#262c27', 'stroke-width': 0.025 }),
+    svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#2a1a2e', 'stroke-width': 0.025 }),
     text('2 m', R - 3, foot + 0.3, { 'font-size': 0.17 }),
   );
   return s;

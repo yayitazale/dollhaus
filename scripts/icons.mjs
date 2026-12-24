@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { LOGO } from '../server/i18n.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
-const [DARK, LIGHT] = ['#1d1c1a', '#f4f1eb'];
+const [DARK, LIGHT] = ['#2a1a2e', '#f7f5f0'];
 const inside = LOGO.replace(/^<svg[^>]*>|<\/svg>$/g, '');
 const svg = (color, head = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${head}<g color="${color}">${inside}</g></svg>\n`;
 

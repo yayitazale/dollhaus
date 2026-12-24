@@ -1,15 +1,86 @@
-/* The colours of the logo */
+/* The same look as the web: see src/style.css */
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap');
+
 :root {
-  --vp-c-brand-1: #1f55a5;
-  --vp-c-brand-2: #2a66bf;
-  --vp-c-brand-3: #1f55a5;
-  --vp-c-brand-soft: rgb(31 85 165 / 0.12);
-  --vp-home-hero-name-color: #de3c2b;
+  --ink: #2a1a2e;
+  --edge: #2a1a2e;
+  --pick: #f7a823;
+  --flat: 4px 4px 0 #2a1a2e;
+  --vp-font-family-base: Jost, Futura, system-ui, sans-serif;
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #f7f5f0;
+  --vp-c-bg-soft: #f7f5f0;
+  --vp-c-text-1: #2a1a2e;
+  --vp-c-text-2: #5f5463;
+  --vp-c-divider: #d9d3cb;
+  --vp-c-gutter: #d9d3cb;
+  --vp-c-brand-1: #0b6e78;
+  --vp-c-brand-2: #095b64;
+  --vp-c-brand-3: #0b6e78;
+  --vp-c-brand-soft: #e1f0ef;
+  --vp-button-brand-bg: #cf3d22;
+  --vp-button-brand-hover-bg: #b8351d;
+  --vp-button-brand-active-bg: #a52f19;
+  --vp-button-alt-bg: #ffffff;
+  --vp-button-alt-hover-bg: #e1f0ef;
+  --vp-button-alt-active-bg: #e1f0ef;
+  --vp-home-hero-name-color: #2a1a2e;
 }
 .dark {
-  --vp-c-brand-1: #8db4ec;
-  --vp-c-brand-2: #6d9ce0;
-  --vp-c-brand-3: #2a66bf;
-  --vp-c-brand-soft: rgb(109 156 224 / 0.18);
-  --vp-home-hero-name-color: #f0604f;
+  --ink: #f5eee4;
+  --edge: #8f8a90;
+  --pick: #f7b13c;
+  --vp-home-hero-name-color: #f5eee4;
+  --flat: 4px 4px 0 #000;
+  --vp-c-bg: #1c1c1d;
+  --vp-c-bg-alt: #161617;
+  --vp-c-bg-soft: #29292b;
+  --vp-c-text-1: #f5eee4;
+  --vp-c-text-2: #b8adb8;
+  --vp-c-divider: #4a4a4d;
+  --vp-c-gutter: #000;
+  --vp-c-brand-1: #6ac8cc;
+  --vp-c-brand-2: #8ad8db;
+  --vp-c-brand-3: #0b6e78;
+  --vp-c-brand-soft: #26393d;
+  --vp-button-brand-bg: #f2704f;
+  --vp-button-brand-text: #2a1a2e;
+  --vp-button-brand-hover-bg: #f58568;
+  --vp-button-brand-hover-text: #2a1a2e;
+  --vp-button-brand-active-bg: #f58568;
+  --vp-button-brand-active-text: #2a1a2e;
+  --vp-button-alt-bg: #29292b;
+  --vp-button-alt-hover-bg: #26393d;
+  --vp-button-alt-active-bg: #26393d;
 }
+body { font-size: 17px; }
+
+/* Front page */
+.VPHero .name { text-transform: lowercase; letter-spacing: -0.03em; font-weight: 600; }
+.VPHero .text { letter-spacing: -0.02em; font-weight: 500; }
+.VPHero .VPImage { max-height: 300px; }
+.VPButton.medium { border: 1.5px solid var(--edge) !important; border-radius: 8px !important; font-size: 16px !important; }
+.VPButton.medium.brand { border-radius: 8px 26px 26px 8px !important; padding-right: 26px !important; }
+.VPFeature { background: var(--vp-c-bg) !important; border: 1.5px solid var(--edge) !important; border-radius: 10px !important; transition: box-shadow 0.15s, translate 0.15s !important; }
+.VPFeature.link:hover { box-shadow: var(--flat); translate: -2px -2px; }
+.VPFeature .title { font-size: 20px; }
+.VPFeature .details { font-size: 16px; }
+/* A piece of the logo in place of an icon: each one with its shape and its colour */
+.VPFeature .icon { width: 44px; height: 44px; margin-bottom: 16px; font-size: 0; border-radius: 0 44px 44px 0; background: #e8492e; }
+.VPFeatures .item:nth-child(2) .icon { border-radius: 50%; background: #0b6e78; }
+.VPFeatures .item:nth-child(3) .icon { border-radius: 44px 0 0 0; background: #f7a823; }
+.VPFeatures .item:nth-child(4) .icon { border-radius: 22px 22px 0 0; background: #0b6e78; }
+.VPFeatures .item:nth-child(5) .icon { border-radius: 0; background: #f7a823; }
+.VPFeatures .item:nth-child(6) .icon { border-radius: 0 0 44px 0; background: #e8492e; }
+
+/* Pages */
+.VPNavBarTitle .title { text-transform: lowercase; font-size: 21px !important; }
+.vp-doc h1 { letter-spacing: -0.02em; font-weight: 600; }
+.vp-doc h2 { border-top: 1.5px solid var(--edge); }
+.vp-doc :is(p > img, img) { border: 1.5px solid var(--edge); border-radius: 10px; }
+.vp-doc table { font-size: 16px; }
+.vp-doc th { background: var(--vp-c-bg-soft); }
+.vp-doc [class*='language-'], .vp-doc .custom-block { border: 1.5px solid var(--edge); border-radius: 8px; }
+.VPSidebarItem.level-1.is-active > .item { background: var(--pick); border-radius: 6px; box-shadow: 0 0 0 1.5px var(--edge); margin-left: -8px; padding-left: 8px; }
+.VPSidebarItem.level-1.is-active > .item .link .text { color: #2a1a2e !important; font-weight: 600; }
+.pager-link { border: 1.5px solid var(--edge) !important; }

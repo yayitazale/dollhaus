@@ -8,7 +8,7 @@
 [![Tests](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml)
 [![Release](https://img.shields.io/github/v/release/yayitazale/dollhaus?sort=semver)](https://github.com/yayitazale/dollhaus/releases/latest)
 [![Docker image](https://img.shields.io/badge/ghcr.io-yayitazale%2Fdollhaus-2496ED?logo=docker&logoColor=white)](https://github.com/yayitazale/dollhaus/pkgs/container/dollhaus)
-[![Docs](https://img.shields.io/badge/docs-yayitazale.github.io-0A7BBB?logo=readthedocs&logoColor=white)](https://yayitazale.github.io/dollhaus/)
+[![Docs](https://img.shields.io/badge/docs-yayitazale.github.io-0B6E78?logo=readthedocs&logoColor=white)](https://yayitazale.github.io/dollhaus/)
 [![License: AGPL-3.0](https://img.shields.io/github/license/yayitazale/dollhaus)](LICENSE)
 
 ![The sample house seen from above, with furniture in every room](docs/public/dollhouse.jpg)
@@ -24,6 +24,10 @@ There is no editor to draw walls with. A home is a folder of plain JSON files, i
 - **Compare it**: layouts proposed for a room can be combined and measured, with walking distances, narrow passages and free floor.
 - **Share it**: users, groups and invitation links. Each person sees only the homes they have been given.
 - **Several homes** in a single container, all of them in files that you can edit.
+
+| Walk around it | Change it | Any day, any hour |
+| --- | --- | --- |
+| ![Going from the living room to the bedroom on foot](docs/images/walk.gif) | ![Trying another layout, a wall colour and a style](docs/images/redesign.gif) | ![The sun going round the house on a summer day](docs/images/light.gif) |
 
 It comes with an invented house to try it with.
 
@@ -67,7 +71,7 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 | [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
 | [Languages](docs/languages.md) | English and Spanish today, and how to add yours |
 | [Contributing](CONTRIBUTING.md) | How the code is organised and how to send changes |
-| [Credits](docs/credits.md) | Inspiration, products and brands, and the car |
+| [Credits](docs/credits.md) | Inspiration, products and brands |
 
 ## What it does not do yet
 
@@ -83,6 +87,6 @@ Dollhaus is inspired by [Petal Row Studio](https://petal-row-studio.openai.chatg
 
 ## License
 
-[AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program. The car model has [its own license](docs/credits.md).
+[AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program.
 
 © 2026 [Joseba Egia](https://josebaegia.me/). What others have made is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

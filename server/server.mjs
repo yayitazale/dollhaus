@@ -46,7 +46,7 @@ const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-
 const ICONS = { 'favicon.svg': 'image/svg+xml', 'icon-180.png': 'image/png', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable-512.png': 'image/png' };
 const HEAD = '<link rel="icon" href="/icons/favicon.svg"><link rel="apple-touch-icon" href="/icons/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">';
 const MANIFEST = JSON.stringify({
-  name: NAME, short_name: NAME, id: '/', start_url: '/', display: 'standalone', background_color: '#c6ccc3', theme_color: '#c6ccc3',
+  name: NAME, short_name: NAME, id: '/', start_url: '/', display: 'standalone', background_color: '#f7f5f0', theme_color: '#f7f5f0',
   icons: [
     ...[192, 512].map((n) => ({ src: `/icons/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })),
     { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },

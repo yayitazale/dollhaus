@@ -48,7 +48,7 @@ features:
     link: /install
 ---
 
-![The living room of the sample house, walking through it in first person](images/living-room.jpg)
+![Going from the living room to the bedroom on foot](images/walk.gif)
 
 ::: info Built with Claude
 This project has been developed together with [Claude](https://claude.ai).
