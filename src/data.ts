@@ -1,6 +1,9 @@
-import type { Spaces } from './spaces';
+import { DATA } from './i18n';
+import type { SpaceId, Spaces } from './spaces';
 import type { Material, Palette, CatalogPiece } from './types';
 
+/** `admin` also decides who enters the house */
+export type Permission = 'view' | 'save' | 'admin';
 export interface Color { name: string; color: string }
 /** Mesh stored as integers, in base64, with where each part starts */
 export interface MeshData { credit?: string; data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
@@ -16,8 +19,14 @@ export interface Data {
   models: Record<string, MeshData>;
   /** By language code, those in `locales/` */
   locales?: Record<string, { name: string; texts: Record<string, string> }>;
-  /** Only when served by `server/server.mjs`: the name of the house, what the visitor may do in it, who it is and which houses they may enter */
-  session?: { house: string; permission: 'view' | 'save'; id: string; me: { name: string; admin: boolean }; houses: { id: string; name: string; permission: 'view' | 'save' }[] };
+  /**
+   * Only when served by `server/server.mjs`: the name of the house and what the visitor may do in it. Whoever comes with a link has no
+   * user: `shared` says which designs they see, the first one on opening it, and brings those that are saved.
+   */
+  session?: { house: string; permission: Permission; id?: string; me?: { name: string; admin: boolean }; houses?: { id: string; name: string; permission: Permission }[]; shared?: { space: SpaceId; id: string; variant?: unknown }[] };
 }
 
-export { DATA } from './i18n';
+export { DATA };
+
+/** Whoever can only view the home, with a link or with their user, looks and does not touch: nothing is chosen, moved or changed, not even to try it */
+export const VIEW_ONLY = DATA.session?.permission === 'view';

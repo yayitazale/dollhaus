@@ -6,7 +6,7 @@ import { FURNITURE } from './furniture';
 import { area, axisOf, inRect, inside, planRects, verticalFaces } from './geometry';
 import { flatShape, heights } from './fitting';
 import { unfold } from './proposals';
-import { floorsOf, linkFloors, type Space, type Spaces } from './spaces';
+import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Fixture, Home, Layout, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
@@ -159,7 +159,7 @@ function checkFloors(spaces: Spaces, say: (what: string) => void) {
     const above = floors[i + 1];
     if (!above) return;
     const gap = (above.elevation ?? 0) - (e.elevation ?? 0) - e.data.clearHeight;
-    if (gap < 0.1 || gap > 1) say(`between “${e.id}” and “${above.id}” there are ${cm(gap)}: “elevation” is the height from floor to floor, that is, “clearHeight” (${e.data.clearHeight}) plus the thickness of the floor, from 0.2 to 0.4`);
+    if (gap < 0.1 || gap > MAX_GAP) say(`between “${e.id}” and “${above.id}” there are ${cm(gap)}: “elevation” is the height from floor to floor, that is, “clearHeight” (${e.data.clearHeight}) plus the thickness of the floor, from 0.2 to 0.4`);
   });
 }
 

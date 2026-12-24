@@ -12,6 +12,10 @@ const wrong = (file, why) => {
 /** Besides these two, a house can have more floors, with whatever name it gives them */
 const SPACES = ['home', 'garage'];
 const FLOOR = /^[a-z][a-z0-9-]{0,31}$/;
+/** Whether a space can have that name. `whole` is how the web calls all of them together. */
+export const isSpace = (id) => typeof id === 'string' && FLOOR.test(id) && id !== 'whole';
+/** Id today's design of each space is saved with, as `currentId` in `src/variant.ts` */
+const currentId = (space) => (space === 'home' ? 'current' : `current-${space}`);
 /** Path inside the folder of the house, without leaving it */
 const PATH = /^(?!.*\.\.)[\w-][\w./-]*\.json$/;
 /** What each file has to bring for the web to start */
@@ -63,7 +67,7 @@ async function readCard(folder) {
   requireId(card.spaces, null, `${file}, “spaces”`);
   for (const e of card.spaces) {
     requireId(e, ['id', 'name', 'title', 'current', 'whole', 'data'], `${file}, “spaces”`);
-    if (!SPACES.includes(e.id) && (!FLOOR.test(e.id) || e.id === 'whole')) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')} or, for another floor, lowercase letters, numbers and hyphens`);
+    if (!SPACES.includes(e.id) && !isSpace(e.id)) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')} or, for another floor, lowercase letters, numbers and hyphens`);
     if (e.elevation === undefined ? !SPACES.includes(e.id) : !Number.isFinite(e.elevation)) wrong(file, `the space “${e.id}” needs “elevation”: how many metres its floor is above that of “home”`);
     for (const k of Object.keys(BRINGS)) if (!(OPTIONAL.includes(k) && e[k] === undefined) && !PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
   }
@@ -147,6 +151,15 @@ export async function planOf(folder) {
   } catch {
     return null;
   }
+}
+
+/** The designs that every house has without anyone giving them a name, by space, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
+export async function designNames(folder) {
+  const { spaces } = await readCard(folder).catch(() => ({ spaces: [] }));
+  return spaces.flatMap((e) => [
+    ...(e.layout === undefined ? [] : [{ space: e.id, place: e.name, id: currentId(e.id), name: e.current, ...(e.date && { date: e.date }) }]),
+    { space: e.id, place: e.name, id: 'empty', name: 'Empty, in cement' },
+  ]);
 }
 
 const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;

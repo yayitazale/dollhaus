@@ -21,3 +21,12 @@ On Unraid there is no need for this file: see [Install](install.md#unraid).
 ## Share it
 
 In [Machines](https://login.tailscale.com/admin/machines), in `dollhaus`, click **Share** and send the invitation. Whoever accepts needs Tailscale and an account, and sees only that machine. Then [invite them in the web](users.md#invite-someone), from the `https://` address: the link carries the address you have open.
+
+## Show it to someone without Tailscale
+
+A [view-only link](users.md#show-a-home-without-a-user) needs no user, but whoever opens it has to reach your server. There are two ways:
+
+- **Share the machine**, as above. The other person installs Tailscale and creates an account. Nothing is published.
+- **[Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel)**, which publishes an address on the internet that anyone can open. Everything a link needs is under `/view`, so that path can be published on its own, on another port, without the log-in page or the administration. Do it only if you accept having something of yours on the internet.
+
+Dollhaus never publishes anything by itself.

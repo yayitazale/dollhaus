@@ -20,7 +20,7 @@ If the real home changes later, your variants are adapted to it. An item that no
 
 ## Lock a variant
 
-The padlock next to its name, in **Saved variants**, protects it: nobody can change or delete it until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators lock and unlock.
+The padlock next to its name, in **Saved variants**, protects it: nobody can change or delete it until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
 
 ## Compare two designs
 

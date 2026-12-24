@@ -16,15 +16,35 @@ The link works once and expires after 7 days. It carries the address you have op
 
 | Permission | |
 | --- | --- |
-| **View** | Walks around, opens the designs and tries changes, without saving them |
-| **View and save** | Also saves, changes and deletes designs |
-| **Administrator** | Enters every home and manages people |
+| **Viewer** | Walks around, switches between the designs and saves images and the plan. Changes nothing, not even to try it |
+| **Editor** | Also redesigns: moves and adds furniture, changes materials, and saves and deletes designs. Downloads the design and the 3D model |
+| **House admin** | Also locks designs, decides who enters that home and creates links to show it |
+| **Administrator** | Enters every home and manages people, groups and permissions |
+
+The first three are given home by home: someone can be an editor in one and a viewer in another.
+
+A house admin finds **Administration** in the same place, with only their homes and the people who enter them. They can invite someone new to those homes, and change or remove the access of others, but not their own. They do not see what other homes there are, and cannot change groups or passwords. To add someone who already has a user but is not in any of their homes, they have to ask an administrator.
 
 On the page of a home, you can give access to several people and groups at once.
 
 ## Groups
 
 A group gives the same homes to several people. If someone has a home on their own and also through a group, the greater permission wins. To take away what a group gives, take the person out of the group.
+
+## Show a home without a user
+
+To show a home to a client or a friend, without giving them a user, create a link. It is on the page of the home, in **View-only links**, and administrators and house admins can create it.
+
+1. Write who it is for, choose when it expires and which designs it shows. It opens on the first one you choose.
+2. Copy the link and send it. **Copy link** gives it again whenever you need it.
+
+Whoever has the link sees that home as a viewer does: they walk around it, open doors, change the light, switch between the designs you chose and save images and the plan. They cannot redesign, move or try anything, or download the design or the 3D model. They do not see the other homes, the other designs by name, or who else enters. If you do not choose any design of the garage, or of one of the floors, it is not shown. They see each design as it is saved at that moment.
+
+Each link has a secret part that cannot be guessed. The server keeps it in the data folder, in a file that only it can read, and gives it only to administrators and house admins of that home. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
+
+The files of the home travel to the browser of whoever looks at it, as with any web: someone with technical knowledge could keep a copy, including the present layout and the proposals of the home.
+
+The link carries the address you have open, and only works for those who can reach that address. See [Show it to someone without Tailscale](tailscale.md#show-it-to-someone-without-tailscale).
 
 ## Passwords and sessions
 

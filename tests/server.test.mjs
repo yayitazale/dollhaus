@@ -257,6 +257,190 @@ describe('permissions', () => {
   });
 });
 
+describe('whoever administers a house', () => {
+  let ana, eva;
+  const changes = (who, ...l) => state(who, 'POST', '/api/admin/changes', { changes: l });
+  beforeEach(async () => {
+    ana = await setUp();
+    await request(ana, 'PUT', '/api/admin/groups/family', { name: 'Family', houses: { one: 'view', other: 'save' } });
+    await signUp(ana, 'eva', { houses: { one: 'admin', other: 'view' } });
+    await signUp(ana, 'leo', { houses: { one: 'view', other: 'save' }, groups: ['family'] });
+    await signUp(ana, 'max', { houses: { other: 'view' } });
+    eva = await enter('eva');
+  });
+  it('sees who enters it, and nothing about the other houses', async () => {
+    const r = await request(eva, 'GET', '/admin');
+    expect(r.status).toBe(200);
+    const d = await dataOf(r);
+    expect(d.houses.map((c) => c.id)).toEqual(['one']);
+    expect(d.users).toEqual([{ id: 'eva', name: 'eva', groups: [], houses: { one: 'admin' } }, { id: 'leo', name: 'leo', groups: ['family'], houses: { one: 'view' } }]);
+    expect(d.groups).toEqual([{ id: 'family', name: 'Family', houses: { one: 'view' } }]);
+    expect(JSON.stringify(d)).not.toMatch(/"(other|max|ana)"/);
+    expect((await save(eva, 'one', 'a')).status).toBe(204);
+    expect((await save(eva, 'other', 'a')).status).toBe(403);
+  });
+  it('changes what others do in it, and only in it', async () => {
+    const leo = { type: 'users', id: 'leo', house: 'one' };
+    expect(await changes(eva, { ...leo, permission: 'save' })).toBe(200);
+    expect((await save(await enter('leo'), 'one', 'b')).status).toBe(204);
+    expect(await changes(eva, { ...leo, house: 'other', permission: '' })).toBe(403);
+    expect(await changes(eva, { type: 'users', id: 'max', house: 'one', permission: 'view' })).toBe(409);
+    expect(await changes(eva, { type: 'users', id: 'ana', house: 'one', permission: '' })).toBe(409);
+    expect(await changes(eva, { type: 'users', id: 'eva', house: 'one', permission: '' })).toBe(403);
+    expect(await changes(eva, { type: 'groups', id: 'family', house: 'one', permission: 'admin' })).toBe(403);
+    expect(await changes(eva, { type: 'users', id: 'leo', house: 'one', group: 'family', here: false })).toBe(403);
+    for (const [method, path] of [['PUT', 'users/leo'], ['DELETE', 'users/leo'], ['POST', 'users/leo/link'], ['PUT', 'groups/family'], ['DELETE', 'groups/family']]) expect(await state(eva, method, `/api/admin/${path}`, method === 'DELETE' ? undefined : { name: 'x', admin: true }), path).toBe(403);
+    expect(await state(eva, 'GET', '/api/admin/designs/other')).toBe(404);
+    // Whoever only saves designs administers nothing
+    const max = await enter('leo');
+    expect([await state(max, 'GET', '/admin'), await changes(max, { ...leo, permission: 'admin' })]).toEqual([403, 403]);
+  });
+  it('invites only to it, and does not get hold of an invitation to other houses', async () => {
+    const { token, invitations } = await invite(eva, { name: 'Zoe', houses: { one: 'save', other: 'save' }, groups: ['family'] });
+    expect(invitations.map((i) => [i.houses, i.whole])).toEqual([[{ one: 'save' }, true]]);
+    expect(await state(eva, 'POST', '/api/admin/invitations', { name: 'Zoe', houses: { other: 'view' } })).toBe(400);
+    const zoe = cookieOf(await use(token, { id: 'zoe', name: 'Zoe', password: 'password-of-zoe' }));
+    expect((await dataOf(await request(zoe, 'GET', '/account'))).houses.map((c) => [c.id, c.permission])).toEqual([['one', 'save']]);
+    for (const x of [{ houses: { one: 'view', other: 'save' } }, { houses: { one: 'view' }, groups: ['family'] }]) {
+      const { id } = await invite(ana, x);
+      expect((await dataOf(await request(eva, 'GET', '/admin'))).invitations.find((i) => i.id === id).whole).toBe(false);
+      expect(await state(eva, 'POST', `/api/admin/invitations/${id}`, {})).toBe(404);
+      expect(await state(eva, 'DELETE', `/api/admin/invitations/${id}`)).toBe(404);
+    }
+  });
+});
+
+describe('links that show a house without a user', () => {
+  let ana;
+  const HOME = [{ space: 'home', id: 'a' }];
+  const create = async (who, x) => (await request(who, 'POST', '/api/admin/links', { house: 'one', name: 'Client', days: 7, designs: HOME, ...x })).json();
+  const open = (token) => request(null, 'POST', '/view/open', { token });
+  beforeEach(async () => {
+    ana = await setUp();
+    await save(ana, 'one', 'a', { id: 'a', name: 'Blue' });
+    await save(ana, 'one', 'b', { id: 'b', name: 'Secret draft' });
+  });
+  it('shows only the chosen designs of that house, and gives nothing else', async () => {
+    const { token, links } = await create(ana);
+    expect(links).toMatchObject([{ house: 'one', name: 'Client', from: 'ana', designs: HOME, days: 7 }]);
+    expect(JSON.stringify(links)).not.toMatch(/[0-9a-f]{64}/);
+    // It can be copied again, and only the server can read its file
+    const file = join(data, 'access', 'links.json');
+    expect([(await stat(file)).mode & 0o777, await (await request(ana, 'GET', `/api/admin/links/${links[0].id}`)).json()]).toEqual([0o600, { token }]);
+    expect(await state(null, 'GET', '/view')).toBe(200);
+    const r = await open(token);
+    const { path } = await r.json();
+    expect(r.headers.get('set-cookie')).toContain(`Path=${path}; HttpOnly; SameSite=Lax`);
+    const guest = cookieOf(r);
+    const page = await request(guest, 'GET', path);
+    expect(page.headers.get('x-robots-tag')).toContain('noindex');
+    const text = await page.clone().text();
+    expect(text).not.toMatch(/Secret draft|"ana"|"other"|"Ana"/);
+    const d = await dataOf(page);
+    expect(d.session).toEqual({ house: 'Sample house', permission: 'view', shared: [{ ...HOME[0], variant: { id: 'a', name: 'Blue' } }] });
+    expect(Object.keys(d.spaces)).toEqual(['home']);
+    // Neither that cookie nor the secret part work as a session, anywhere
+    for (const c of [guest, `dollhaus_session=${token}`]) for (const p of ['/houses/one/', '/account', '/admin', '/houses/one/api/variants']) expect(await state(c, 'GET', p), p).toBe(401);
+    expect((await save(guest, 'one', 'a')).status).toBe(401);
+    for (const m of ['PUT', 'DELETE', 'POST']) expect(await state(guest, m, `${path}api/variants/a`, m === 'DELETE' ? undefined : { id: 'a' })).toBe(405);
+    expect(await state(guest, 'GET', `${path}api/variants`)).toBe(404);
+  });
+  it('a deleted design is not replaced by one that was not chosen', async () => {
+    const { token, id } = await create(ana, { designs: [...HOME, { space: 'home', id: 'b' }, { space: 'garage', id: 'current-garage' }] });
+    const guest = cookieOf(await open(token));
+    await request(ana, 'DELETE', '/houses/one/api/variants/a');
+    const d = await dataOf(await request(guest, 'GET', `/view/${id}/`));
+    expect([d.session.shared.map((x) => x.id), Object.keys(d.spaces)]).toEqual([['b', 'current-garage'], ['home', 'garage']]);
+    await request(ana, 'DELETE', '/houses/one/api/variants/b');
+    expect(await state(guest, 'GET', `/view/${id}/`)).toBe(410);
+  });
+  it('with several floors, only those it shows some design of are sent', async () => {
+    await rm(join(dir, 'houses', 'one'), { recursive: true });
+    await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
+    await save(ana, 'one', 'up', { id: 'up', name: 'Upstairs', space: 'first-floor' });
+    const all = await (await request(ana, 'GET', '/api/admin/designs/one')).json();
+    expect(all.map((x) => [x.place, x.space, x.id])).toEqual([
+      ['Ground floor', 'home', 'current'], ['Ground floor', 'home', 'empty'], ['First floor', 'first-floor', 'current-first-floor'], ['First floor', 'first-floor', 'empty'],
+      ['Ground floor', 'home', 'a'], ['Ground floor', 'home', 'b'], ['First floor', 'first-floor', 'up'],
+    ]);
+    const seen = async (designs) => {
+      const { token } = await create(ana, { designs });
+      const r = await open(token);
+      return dataOf(await request(cookieOf(r), 'GET', (await r.json()).path));
+    };
+    expect(Object.keys((await seen(HOME)).spaces)).toEqual(['home']);
+    const d = await seen([...HOME, { space: 'first-floor', id: 'up' }]);
+    expect(Object.keys(d.spaces)).toEqual(['home', 'first-floor']);
+    expect(d.session.shared.map((x) => x.id)).toEqual(['a', 'up']);
+    expect(await state(ana, 'POST', '/api/admin/links', { house: 'one', name: 'x', days: 7, designs: [...HOME, { space: 'whole', id: 'up' }] })).toBe(400);
+  });
+  it("shows today's design as it is saved, or as the files of the house say", async () => {
+    const { token, id } = await create(ana, { designs: [{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }] });
+    const guest = cookieOf(await open(token));
+    const shared = async () => (await dataOf(await request(guest, 'GET', `/view/${id}/`))).session.shared;
+    expect(await shared()).toEqual([{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }]);
+    const v = { id: 'current', name: 'Now' };
+    await save(ana, 'one', 'current', v);
+    expect(await shared()).toEqual([{ space: 'home', id: 'current', variant: v }, { space: 'home', id: 'empty' }]);
+  });
+  it('without its secret part, or with that of another link, it does not open', async () => {
+    const [one, two] = [await create(ana), await create(ana, { house: 'other' })];
+    const guest = cookieOf(await open(one.token));
+    expect(await state(null, 'GET', `/view/${one.id}/`)).toBe(401);
+    expect(await state(guest, 'GET', `/view/${two.id}/`)).toBe(410);
+    expect((await open('0'.repeat(64))).status).toBe(410);
+    expect((await open(undefined)).status).toBe(410);
+  });
+  it('stops working at once when it is cancelled, replaced or expires', async () => {
+    const { id, token } = await create(ana);
+    const path = `/view/${id}/`;
+    const guest = cookieOf(await open(token));
+    expect(await state(guest, 'GET', path)).toBe(200);
+    const other = (await (await request(ana, 'POST', `/api/admin/links/${id}`, {})).json()).token;
+    expect([await state(guest, 'GET', path), (await open(token)).status]).toEqual([410, 410]);
+    const fresh = cookieOf(await open(other));
+    expect(await state(fresh, 'GET', path)).toBe(200);
+    const file = join(data, 'access', 'links.json');
+    const a = JSON.parse(await readFile(file, 'utf8'));
+    a[id].end = Date.now() - 1;
+    await writeFile(file, JSON.stringify(a));
+    expect([await state(fresh, 'GET', path), (await open(other)).status]).toEqual([410, 410]);
+    const forever = await create(ana, { days: null });
+    const last = cookieOf(await open(forever.token));
+    expect(await state(last, 'GET', `/view/${forever.id}/`)).toBe(200);
+    expect(await state(ana, 'DELETE', `/api/admin/links/${forever.id}`)).toBe(200);
+    expect(await state(last, 'GET', `/view/${forever.id}/`)).toBe(410);
+  });
+  it('only whoever administers the house creates, sees and cancels its links', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'admin', other: 'save' } });
+    await signUp(ana, 'leo', { houses: { one: 'save' } });
+    const [eva, leo] = [await enter('eva'), await enter('leo')];
+    const foreign = await create(ana, { house: 'other' });
+    const x = { house: 'one', name: 'Client', days: 7, designs: HOME };
+    expect(await state(leo, 'POST', '/api/admin/links', x)).toBe(403);
+    expect(await state(eva, 'POST', '/api/admin/links', { ...x, house: 'other' })).toBe(400);
+    expect((await create(eva)).links.map((l) => l.house)).toEqual(['one']);
+    expect(await state(eva, 'POST', `/api/admin/links/${foreign.id}`, {})).toBe(404);
+    expect(await state(eva, 'DELETE', `/api/admin/links/${foreign.id}`)).toBe(404);
+    expect([await state(eva, 'GET', `/api/admin/links/${foreign.id}`), await state(leo, 'GET', `/api/admin/links/${foreign.id}`), await state(null, 'GET', `/api/admin/links/${foreign.id}`)]).toEqual([404, 403, 401]);
+    for (const wrong of [{ days: 0 }, { days: undefined }, { days: 9999 }, { designs: [] }, { designs: [{ space: 'garage', id: 'a' }] }, { designs: [{ space: 'home', id: '../a' }] }, { name: '' }]) expect(await state(ana, 'POST', '/api/admin/links', { ...x, ...wrong }), JSON.stringify(wrong)).toBe(400);
+    // Today's design is there only once, also after someone changes it
+    await save(ana, 'one', 'current', { id: 'current', name: 'x' });
+    expect((await (await request(eva, 'GET', '/api/admin/designs/one')).json()).map((d) => [d.space, d.id])).toEqual([['home', 'current'], ['home', 'empty'], ['garage', 'current-garage'], ['garage', 'empty'], ['home', 'a'], ['home', 'b']]);
+  });
+  it('all it needs is under /view, to give access to that path alone', async () => {
+    const { token } = await create(ana);
+    const r = await open(token);
+    for (const [cookie, path] of [[null, '/view'], [cookieOf(r), (await r.json()).path]]) {
+      const page = await (await request(cookie, 'GET', path)).text();
+      for (const [, p] of page.matchAll(/(?:href|src)="(\/[^"]*)"/g)) expect(p).toMatch(/^\/view\//);
+      expect(page).not.toContain("'/i18n.mjs'");
+    }
+    expect(await state(null, 'GET', '/view/i18n.mjs')).toBe(200);
+    expect(await state(null, 'GET', '/view/icons/favicon.svg')).toBe(200);
+  });
+});
+
 describe('variants', () => {
   let ana;
   beforeEach(async () => {
@@ -292,6 +476,8 @@ describe('variants', () => {
       expect((await save(who, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(423);
       expect(await state(who, 'DELETE', '/houses/one/api/variants/a')).toBe(423);
     }
+    await signUp(ana, 'leo', { houses: { one: 'view' } });
+    expect(await lock(await enter('leo'), false)).toBe(403);
     expect(await lock(eva, false)).toBe(403);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'A', locked: true }]);
     // As another one, yes; and nobody locks by just saving

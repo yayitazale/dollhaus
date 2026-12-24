@@ -6,6 +6,7 @@ import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from
 import { withFixed } from './fixture-changes';
 import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
 import { toGlb } from './model-export';
+import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
@@ -501,6 +502,7 @@ export class Viewer {
   }
 
   choose(id: string | null) {
+    if (VIEW_ONLY) return;
     this.discard();
     this.chosen = id;
     this.frameIt();
@@ -1104,7 +1106,7 @@ export class Viewer {
     this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
     // The leaf of the entrance door only takes up room when open; you do not go out to the landing
     for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(openLeaf(p.m, p.h));
-    this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
+    this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && q.rise !== undefined && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
       const stairs = stairsOf(q);
       const up = q.type === 'stairs';
       return { id: up ? q.id : String(q.stairs), stairs, long: pathLength(stairs.path), base: up ? 0 : -stairs.rise };
@@ -1546,8 +1548,8 @@ export class Viewer {
     const part = this.changing ? this.partAt(x, y, seen) : null;
     if (part) return this.choose(part === this.chosen ? null : part);
     const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
-    // From inside, tapping a lamp turns it on or off
-    const l = this.viewMode === 'interior' && !this.redesigning ? light(o) : null;
+    // From inside, tapping a lamp turns it on or off. Where nothing can be chosen, also from outside.
+    const l = VIEW_ONLY || (this.viewMode === 'interior' && !this.redesigning) ? light(o) : null;
     if (l) return this.turnOn([l], !this.litOnes.has(l));
     // And tapping a switch, the ceiling lights of its room or, if there are none, all of them
     let s = this.viewMode === 'interior' && !this.redesigning ? o : null;

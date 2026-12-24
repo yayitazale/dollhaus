@@ -36,6 +36,9 @@ export type Spaces = { home: Space; garage?: Space } & Record<SpaceId, Space>;
 export const floorsOf = (spaces: Spaces): Space[] =>
   Object.values(spaces).filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0));
 
+/** The most there can be between the ceiling of a floor and the next one */
+export const MAX_GAP = 1;
+
 /**
  * The spaces with their floors joined by the stairs. Stairs are written once, on the floor they start from: here they learn how
  * high they climb, and the floor above gets the hole they come out of, as one more fixture.
@@ -48,6 +51,8 @@ export function linkFloors(spaces: Spaces): Spaces {
     const above = floors[i + 1];
     if (!above) return;
     const rise = (above.elevation ?? 0) - (e.elevation ?? 0);
+    // With a link that does not show the floor in between, the stairs do not get there
+    if (rise - e.data.clearHeight > MAX_GAP) return;
     for (const q of e.data.fixtures) {
       if (q.type !== 'stairs') continue;
       const linked: Fixture = { ...q, rise };
