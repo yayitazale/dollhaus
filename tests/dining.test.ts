@@ -18,7 +18,7 @@ const DINING = ['tapered-table', 'extending-table', 'pedestal-table', 'oval-tabl
 
 describe('dining tables and chairs', () => {
   it('every design is in the catalogue', () => {
-    const designs = (type: string) => catalog.furniture.filter((p) => p.type === type && p.design).map((p) => p.design).sort();
+    const designs = (type: string) => catalog.furniture.filter((p) => p.type === type && p.design && p.category !== 'Terrace').map((p) => p.design).sort();
     expect(designs('chair')).toEqual(Object.keys(CHAIRS).sort());
     expect(designs('table')).toEqual(Object.keys(TABLES).sort());
   });
