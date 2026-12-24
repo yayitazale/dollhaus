@@ -1,15 +1,18 @@
 import { t } from './i18n';
-import type { Variant } from './variant';
+import type { HouseVariant, Variant } from './variant';
+
+/** A variant as it is saved: of a space or of the whole house */
+export type Saved = Variant | HouseVariant;
 
 /** Where variants are kept: the database of the claude.ai page, our own server (Docker) or, if there is neither, this browser. */
 export interface Store {
   /** false if they only last while the page is open */
   lasting: boolean;
   read(): Promise<unknown[]>;
-  save(v: Variant): Promise<void>;
+  save(v: Saved): Promise<void>;
   erase(id: string): Promise<void>;
   /** Protects a saved variant, or stops protecting it */
-  lock(v: Variant, locked: boolean): Promise<void>;
+  lock(v: Saved, locked: boolean): Promise<void>;
 }
 
 interface Photo { exists: boolean; data(): unknown }
@@ -17,11 +20,14 @@ interface Db {
   doc(path: string): { set(d: unknown): Promise<unknown>; delete(): Promise<unknown> };
   collection(path: string): { get(): Promise<{ docs: Photo[] }> };
 }
-export const withLock = ({ locked: _, ...v }: Variant, locked: boolean): Variant => ({ ...v, ...(locked && { locked }) });
+export const withLock = <T extends Saved>(v: T, locked: boolean): T => {
+  const { locked: _, ...rest } = v;
+  return { ...rest, ...(locked && { locked }) } as T;
+};
 const KEY = 'dollhaus:variants';
 
 function inBrowser(): Store {
-  let list: Variant[] = [];
+  let list: Saved[] = [];
   let lasting = true;
   try {
     list = JSON.parse(localStorage.getItem(KEY) ?? '[]');
@@ -32,7 +38,7 @@ function inBrowser(): Store {
   const write = () => {
     if (lasting) localStorage.setItem(KEY, JSON.stringify(list));
   };
-  const save = async (v: Variant) => {
+  const save = async (v: Saved) => {
     list = [...list.filter((x) => x.id !== v.id), v];
     write();
   };
@@ -86,7 +92,7 @@ export async function openStore(): Promise<Store> {
   const db = claude ? ((await claude.use('db').catch(() => null)) as Db | null) : null;
   if (!db) return (claude ? null : await onServer()) ?? inBrowser();
   // Clean copy: without undefined properties
-  const save = async (v: Variant) => void (await db.doc(`variants/${v.id}`).set(JSON.parse(JSON.stringify(v))));
+  const save = async (v: Saved) => void (await db.doc(`variants/${v.id}`).set(JSON.parse(JSON.stringify(v))));
   return {
     lasting: true,
     read: async () => (await db.collection('variants').get()).docs.map((d) => d.data()),

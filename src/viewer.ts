@@ -488,9 +488,11 @@ export class Viewer {
   dressUp(style: Style, layout: Layout) {
     const sameFixed = JSON.stringify(layout.fixtures) === JSON.stringify(this.layout.fixtures);
     if (!sameFixed) {
+      const stairs = JSON.stringify(this.home.fixtures.filter(isStairs));
       this.home = withFixed(this.original, layout);
       this.listParts();
-      this.followOpenings();
+      // Light also comes down the stairs
+      this.followOpenings(stairs !== JSON.stringify(this.home.fixtures.filter(isStairs)));
     }
     const same = sameFixed && JSON.stringify(style) === JSON.stringify(this.style);
     this.style = style;
@@ -512,8 +514,7 @@ export class Viewer {
   }
 
   /** Doors and windows that are now in another place, and the daylight that comes in through them */
-  private followOpenings() {
-    let moved = false;
+  private followOpenings(moved = false) {
     for (const m of this.home.walls) for (const h of m.openings ?? []) {
       const p = this.doors.get(h.id)!;
       const rect = openingRect(m, h);
@@ -2112,6 +2113,24 @@ export class Viewer {
       this.realism.markAs(group, []);
     }
     this.lightOthers();
+  }
+
+  /** Draws the other floors again when what changes them comes from this one, such as other stairs */
+  refreshFloors() {
+    if (!this.others) return;
+    for (const o of this.others) {
+      this.scene.remove(o.root);
+      o.release();
+    }
+    for (const { group } of this.joints) {
+      this.scene.remove(group);
+      group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+    }
+    this.others = null;
+    this.joints = [];
+    this.showFloors();
+    this.newShadows();
+    this.repaint();
   }
 
   /** The other floors are seen from inside, through the stairs or from a terrace, and in the view of the whole house */

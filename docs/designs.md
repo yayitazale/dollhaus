@@ -12,6 +12,8 @@
 - **Save** (or Ctrl S) keeps the changes in the variant you are in.
 - **Save as…** asks for a name and creates a new one.
 
+In a home with several floors, each variant is of one floor. If what you see includes a design of the **Whole house**, such as other stairs, all the floors are saved together, in a variant that goes in **Whole house** and opens on all of them.
+
 If you open another variant without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
 On the server, a home's designs are shared: everyone who can enter sees them, and those with permission to save can also change and delete them. In the demo, or without a server, they stay in your browser.
