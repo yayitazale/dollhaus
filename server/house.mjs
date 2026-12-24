@@ -10,6 +10,8 @@ const wrong = (file, why) => {
   throw new BadData(`${file}: ${why}`);
 };
 const SPACES = ['home', 'garage'];
+/** Id today's design of each space is saved with, as `currentId` in `src/variant.ts` */
+const CURRENT = { home: 'current', garage: 'current-garage' };
 /** Path inside the folder of the house, without leaving it */
 const PATH = /^(?!.*\.\.)[\w-][\w./-]*\.json$/;
 /** What each file has to bring for the web to start */
@@ -144,6 +146,15 @@ export async function planOf(folder) {
   } catch {
     return null;
   }
+}
+
+/** The designs that every house has without anyone giving them a name, by space, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
+export async function designNames(folder) {
+  const { spaces } = await readCard(folder).catch(() => ({ spaces: [] }));
+  return spaces.flatMap((e) => [
+    ...(e.layout === undefined ? [] : [{ space: e.id, id: CURRENT[e.id], name: e.current, ...(e.date && { date: e.date }) }]),
+    { space: e.id, id: 'empty', name: 'Empty, in cement' },
+  ]);
 }
 
 const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;

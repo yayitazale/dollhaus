@@ -1,7 +1,7 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpChanges, unsavedElsewhere } from './editor';
-import { DATA } from './data';
+import { DATA, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { SPACES, type SpaceId } from './spaces';
 import { setUpGallery } from './gallery';
@@ -59,9 +59,16 @@ function show(whichOne: SpaceId) {
 function setUpHouses() {
   const { session } = DATA;
   $('open-houses').toggleAttribute('disabled', !session);
-  if (!session) return;
+  if (session?.shared) {
+    // With a link there are no other houses
+    $('open-houses').setAttribute('disabled', '');
+    $('subtitle').textContent = t('View only');
+  }
+  // Images and the plan can be saved; the design and the model are for whoever works on the home
+  if (VIEW_ONLY) for (const id of ['redesign', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
+  if (!session?.me || !session.houses) return;
   $('subtitle').textContent = session.me.name;
-  $('to-admin').hidden = !session.me.admin;
+  $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');
   $('houses').append(...session.houses.map(({ id, name, permission }) => {
     const a = Object.assign(document.createElement('a'), { href: `/houses/${id}/` });
     a.append(icon('house'), Object.assign(document.createElement('span'), { textContent: t(name) }));
@@ -216,6 +223,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (whichOne === 'add') changes.chooseRoom();
     }
     function redesign(yes: boolean, whichOne?: string) {
+      if (VIEW_ONLY) return;
       $('panel').hidden = !yes;
       document.body.classList.toggle('redesigning', yes);
       viewer.redesigning = yes;
@@ -492,6 +500,16 @@ document.querySelector('.logo')!.innerHTML = LOGO;
 
     const keyboard = matchMedia('(any-hover: hover)').matches;
     /** What it does, with which key and how it is done by touch */
+    const EDITING: typeof CONTROLS = [
+      [t('Change or move an item'), '', t('tap it and drag')],
+      [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
+      [t('Turn an item'), '', t('tap it and drag the ring')],
+      [t('Move a picture up or down'), '', t('tap it and use the arrows')],
+      [t('Styles'), '1 2 3', ''],
+      [t('Redesign'), 'R', ''],
+      [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
+      [t('Save the design'), t('Ctrl S'), ''],
+    ];
     const CONTROLS: [string, string, string][] = [
       [t('Walk'), 'W A S D', keyboard ? t('or tap the floor') : t('stick or tap the floor')],
       [t('Walk to a room'), '', t('footprints in the list')],
@@ -500,17 +518,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : t('pinch or + and −')],
       [t('Go into a room'), '', t('the list at the top or its name')],
       [t('Open a door or a window, turn on a lamp'), '', 'touch'],
-      [t('Change or move an item'), '', t('tap it and drag')],
-      [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
-      [t('Turn an item'), '', t('tap it and drag the ring')],
-      [t('Move a picture up or down'), '', t('tap it and use the arrows')],
       [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
       [t('Floor plan'), 'P', ''],
       [t('Dollhouse'), 'T', ''],
-      [t('Styles'), '1 2 3', ''],
-      [t('Redesign'), 'R', ''],
-      [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
-      [t('Save the design'), t('Ctrl S'), ''],
+      ...(VIEW_ONLY ? [] : EDITING),
       [t('Save an image'), 'C', ''],
       [t('Hide the controls'), 'H', ''],
       [t('Go back'), t('Esc'), ''],
@@ -553,7 +564,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        return DATA.session?.permission === 'view' ? undefined : save();
+        return VIEW_ONLY ? undefined : save();
       }
       const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text');
       if (typing) return;
@@ -567,7 +578,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         if (!$('panel').hidden) return redesign(false);
         return viewer.viewMode === 'interior' ? fromAfar('dollhouse') : undefined;
       }
-      if (!e.repeat && /^[1-9]$/.test(e.key)) return changes.style(Number(e.key) - 1);
+      if (!e.repeat && /^[1-9]$/.test(e.key)) return VIEW_ONLY ? undefined : changes.style(Number(e.key) - 1);
       const shortcut = SHORTCUTS[e.key.toLowerCase()];
       if (shortcut) return e.repeat ? undefined : shortcut();
       // With an item chosen, the arrows move it. The letters still walk.
