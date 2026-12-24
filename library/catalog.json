@@ -165,7 +165,20 @@
     { "id": "ficus", "name": "Broad-leaved plant", "category": "Plants and mirrors", "type": "plant", "size": [0.36, 0.36, 1.2], "leaf": "wide", "color": "#d9d2c4", "againstWall": true },
     { "id": "small-tree", "name": "Small tree", "category": "Plants and mirrors", "type": "plant", "size": [0.42, 0.42, 1.6], "leaf": "tree", "color": "#4a4c50", "againstWall": true },
     { "id": "snake-plant", "name": "Snake plant", "category": "Plants and mirrors", "type": "plant", "size": [0.3, 0.3, 0.85], "leaf": "spear", "color": "#a5694c", "againstWall": true },
-    { "id": "mirror", "name": "Standing mirror", "category": "Plants and mirrors", "type": "floor-mirror", "size": [0.6, 0.06, 1.7], "againstWall": true }
+    { "id": "mirror", "name": "Standing mirror", "category": "Plants and mirrors", "type": "floor-mirror", "size": [0.6, 0.06, 1.7], "againstWall": true },
+    { "id": "outdoor-table", "name": "Outdoor dining table", "category": "Terrace", "type": "table", "design": "outdoor", "size": [1.8, 0.9, 0.74], "color": "#a9845a", "legs": "#a9845a" },
+    { "id": "bistro-table", "name": "Small round outdoor table", "category": "Terrace", "type": "round-table", "design": "bistro", "size": [0.6, 0.6, 0.72], "color": "#5d7f5a", "legs": "#5d7f5a" },
+    { "id": "outdoor-low-table", "name": "Low outdoor table", "category": "Terrace", "type": "coffee-table", "design": "outdoor", "size": [0.95, 0.55, 0.36], "color": "#a9845a", "legs": "#3a3b3d" },
+    { "id": "folding-chair", "name": "Folding chair", "category": "Terrace", "type": "chair", "design": "folding", "size": [0.44, 0.5, 0.82], "color": "#b08d62", "legs": "#2a2a2b" },
+    { "id": "stacking-chair", "name": "Stacking chair", "category": "Terrace", "type": "chair", "design": "stacking", "size": [0.5, 0.54, 0.8], "color": "#c4452f" },
+    { "id": "outdoor-armchair", "name": "Outdoor armchair", "category": "Terrace", "type": "armchair", "design": "outdoor", "size": [0.76, 0.78, 0.74], "color": "#d8cfbd", "legs": "#a9845a" },
+    { "id": "wheeled-lounger", "name": "Lounger on wheels", "category": "Terrace", "type": "lounger", "design": "wheels", "size": [0.68, 1.95, 0.86], "color": "#ece5d8", "legs": "#a9845a" },
+    { "id": "canvas-lounger", "name": "Canvas deckchair", "category": "Terrace", "type": "lounger", "design": "canvas", "size": [0.6, 1.1, 0.92], "color": "#2f5d8a", "legs": "#b08d62" },
+    { "id": "bar-cot", "name": "Bar cot", "category": "Children", "type": "cot", "design": "bars", "size": [1.26, 0.68, 0.88], "color": "#d3b88c", "cover": "#7f97a3", "againstWall": true },
+    { "id": "bedside-cot", "name": "Bedside cot", "category": "Children", "type": "cot", "design": "bedside", "size": [0.56, 0.96, 0.8], "color": "#efece4", "cover": "#e3b98a", "againstWall": true },
+    { "id": "play-cupboard", "name": "Play cupboard, 1923", "category": "Children", "type": "toy-cupboard", "size": [1.7, 0.42, 1.5], "color": "#efece4", "againstWall": true },
+    { "id": "play-table", "name": "Small table with chairs", "category": "Children", "type": "play-set", "size": [0.72, 1.0, 0.54], "color": "#d3b88c", "legs": "#e3b23c" },
+    { "id": "toy-chest", "name": "Toy chest", "category": "Children", "type": "toy-chest", "size": [0.8, 0.42, 0.42], "color": "#c9a677", "againstWall": true }
   ],
   "pictures": [
     { "id": "great-wave", "name": "The Great Wave", "type": "picture", "image": "hokusai-great-wave.jpg", "size": [0.412, 0.03, 0.29], "frame": "#1b1b1b", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },

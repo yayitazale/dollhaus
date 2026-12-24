@@ -26,6 +26,7 @@ const TABLE_LIMITS: Record<string, [Limits, Limits]> = {
   oval: [[1.2, 2.8], [0.8, 1.3]],
   trestle: [[1.2, 2.4], [0.6, 1]],
   tube: [[0.9, 2.2], [0.6, 1.1]],
+  outdoor: [[0.8, 2.6], [0.6, 1.1]],
 };
 
 /** Width of the lamps that hang, and the least they come down from the ceiling */
@@ -33,7 +34,7 @@ const PENDANT_LIMITS: Record<string, [number, number, number]> = {
   dome: [0.2, 0.7, 0.5], globe: [0.15, 0.5, 0.6], paper: [0.3, 0.8, 0.75], linear: [0.7, 1.8, 0.3], cluster: [0.46, 0.46, 0.65], flared: [0.25, 0.6, 0.4],
 };
 
-/** Width, depth and height of the storage with a design, or of a type if it has only one */
+/** Width, depth and height of the storage and other pieces with a design, or of a type if it has only one */
 const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'dresser:three': [[0.6, 1.4], [0.35, 0.6], [0.6, 1]], 'dresser:six': [[1, 2], [0.35, 0.6], [0.6, 1]],
   'dresser:tall': [[0.4, 0.8], [0.35, 0.6], [1, 1.5]], 'dresser:legs': [[0.7, 1.4], [0.35, 0.6], [0.7, 1.1]],
@@ -43,6 +44,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'tv-unit:legs': [[1.2, 2.6], [0.3, 0.6], [0.38, 0.7]], 'tv-unit:shelves': [[1, 2.4], [0.3, 0.6], [0.38, 0.7]], 'wall-tv-unit': [[1, 2.8], [0.25, 0.5], [0.2, 0.5]],
   'wall-coat-rack': [[0.3, 1.6], null, null],
   'wardrobe:one': [[0.4, 0.65], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:two': [[0.75, 1.3], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:three': [[1.2, 2], [0.4, 0.7], [1.6, 2.4]],
+  'coffee-table:outdoor': [[0.6, 1.5], [0.4, 0.9], [0.28, 0.5]], 'cot:bars': [[1, 1.5], [0.56, 0.85], null], 'toy-chest': [[0.5, 1.2], [0.32, 0.6], [0.32, 0.6]],
 };
 
 export interface Measures {
@@ -75,6 +77,7 @@ export function measuresOf(m: Furniture): Measures | null {
   // Up to the height of a bar, for high stools
   const tall: Limits = [0.68, 1.1];
   if (m.type === 'round-table' && m.design === 'pedestal') return { ...plain, limits: [[0.6, 1.5], null, tall], usual: [0.8, 0.9, 1, 1.1, 1.2, 1.4] };
+  if (m.type === 'round-table' && m.design === 'bistro') return { ...plain, limits: [[0.5, 0.9], null, tall], usual: [0.6, 0.7, 0.8] };
   // The length of an extending table is changed by opening it
   if (m.type === 'table' && m.design === 'extending') return { ...plain, limits: [null, [0.7, 1.1], [0.7, 0.8]] };
   const table = m.type === 'table' ? TABLE_LIMITS[m.design as string] : undefined;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
+import { COTS, playSet, toyChest, toyCupboard } from './children';
 import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
@@ -12,6 +13,7 @@ import { FITTED, stone, shellChair } from './fitted-furniture';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
 import { MODELS } from './models';
 import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from './office';
+import { LOUNGERS, OUTDOOR_CHAIRS, bistroTable, outdoorArmchair, outdoorLowTable, outdoorTable } from './outdoor';
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
@@ -286,6 +288,7 @@ export const FURNITURE: Record<string, Constructor> = {
     p.box(mat(m.color!, 1), 0, p.w, 0, h, 0, p.d, h / 2.2);
   },
   'coffee-table'(p, m, h) {
+    if (m.design === 'outdoor') return outdoorLowTable(p, m, h);
     // Open drawer of bent wood
     const g = 0.03;
     const r = 0.07;
@@ -319,7 +322,7 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   /** `closed` is the length without opening it: if the table is longer, the rest is the extension that comes out from below */
   table(p, m, h) {
-    const design = TABLES[m.design as string];
+    const design = m.design === 'outdoor' ? outdoorTable : TABLES[m.design as string];
     if (design) return design(p, m, h);
     const t = m.stone && !m.finish ? stone(m.color!) : mat(m.color!, 0.55);
     const leg = mat(text(m, 'legs', '#1d1e20'), 0.5);
@@ -331,7 +334,7 @@ export const FURNITURE: Record<string, Constructor> = {
     if (joint < p.w) p.box(leg, joint - 0.0015, joint + 0.0015, h - 0.0295, h + 0.0005, 0, p.d);
   },
   chair(p, m, h) {
-    const design = CHAIRS[m.design as string];
+    const design = CHAIRS[m.design as string] ?? OUTDOOR_CHAIRS[m.design as string];
     if (design) return design(p, m, h);
     if (m.shell) return shellChair(p, m, h);
     const t = mat(m.color!, 0.9);
@@ -397,6 +400,7 @@ export const FURNITURE: Record<string, Constructor> = {
     }
   },
   armchair(p, m, h) {
+    if (m.design === 'outdoor') return outdoorArmchair(p, m, h);
     const t = mat(m.color!, 0.95);
     const mad = mat(text(m, 'legs', '#8a6544'), 0.55);
     for (const x of [0.02, p.w - 0.055]) {
@@ -417,8 +421,18 @@ export const FURNITURE: Record<string, Constructor> = {
     p.box(M.black, 0.06, p.w - 0.06, 0, 0.03, 0.06, p.d - 0.06);
   },
   'bar-stool': barStool,
+  lounger(p, m, h) {
+    (LOUNGERS[m.design as string] ?? LOUNGERS.wheels)(p, m, h);
+  },
+  cot(p, m, h) {
+    (COTS[m.design as string] ?? COTS.bars)(p, m, h);
+  },
+  'toy-cupboard': toyCupboard,
+  'toy-chest': toyChest,
+  'play-set': playSet,
   'round-table'(p, m, h) {
     if (m.design === 'pedestal') return pedestal(p, m, h);
+    if (m.design === 'bistro') return bistroTable(p, m, h);
     const r = p.w / 2;
     const leg = mat(text(m, 'legs', '#2a2a2b'), 0.5);
     p.cyl(mat(m.color!, 0.5), r, 0.03, r, h - 0.015, r);

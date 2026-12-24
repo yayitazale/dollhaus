@@ -6,8 +6,12 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(blind|table|round-table|coffee-table|coat-stand|pouf|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+/** Designs of tables and seats that are for outside */
+const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
+  [/^lounger$/, t('Terrace')],
+  [/^(cot|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],
   [/^(easychair|pouf|(bar-)?stool)$|armchair$|(^|-)(chair|seat)$/, t('Seating')],
@@ -23,6 +27,7 @@ const CATEGORIES: [RegExp, string][] = [
 function categoryOf(m: Furniture, space: Space) {
   if (VEHICLE.has(m.type)) return t('Vehicles');
   if (space.id === 'garage') return t('Garage');
+  if (OUTSIDE.has(m.design)) return t('Terrace');
   // The same type makes nightstands and desks
   if (m.type === 'drawer-table' && m.size[0] >= 0.6) return t('Tables');
   return CATEGORIES.find(([r]) => r.test(m.type))?.[1] ?? t('Accessories');
