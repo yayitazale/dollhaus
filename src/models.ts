@@ -12,7 +12,7 @@ function tube(p: Piece, points: Point3[], r: number, m: THREE.Material) {
 }
 
 /** Back cushion, curved towards the sides. `y` and `z` are the centre; `curve`, how far the edges come forward. */
-function backrest(p: Piece, m: THREE.Material, width: number, height: number, y: number, z: number, curve: number, drop: number, thick = 0.03) {
+export function backrest(p: Piece, m: THREE.Material, width: number, height: number, y: number, z: number, curve: number, drop: number, thick = 0.03) {
   const [a, b, r] = [width / 2, height / 2, Math.min(width, height) * 0.24];
   // Cut into strips so that it can be curved
   const g = new THREE.BoxGeometry(width, height, thick, 24, 16, 1);
@@ -31,7 +31,7 @@ function backrest(p: Piece, m: THREE.Material, width: number, height: number, y:
 }
 
 /** Swivel chair base: five spokes with castors and the column, up to height `y` */
-function star(p: Piece, y: number, r: number) {
+export function star(p: Piece, y: number, r: number) {
   const [cx, cz] = [p.w / 2, p.d / 2];
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2;

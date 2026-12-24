@@ -416,6 +416,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const piece = mount(base);
     const hung = driving(piece) === 'wall';
     if (hung && home.terraces.some((t) => t.id === zone)) return say(p.type === 'picture' ? t('Pictures cannot be hung on terraces.') : t('Nothing can be hung on terrace walls.'));
+    if (driving(piece) === 'ceiling' && home.terraces.some((t) => t.id === zone)) return say(t('There is no ceiling there to hang it from.'));
     comparing = false;
     // A module goes with the chosen one or, failing that, with the last one in the room, and takes its fabric
     const { furniture } = shown().layout;
@@ -615,6 +616,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $('card-measures').hidden = !a;
     if (!a) return;
     $('card-mattress').hidden = !a.mattress;
+    $('card-tall-name').textContent = driving(m) === 'ceiling' ? t('Drop from the ceiling') : t('Height');
     const cm = (n: number) => Math.round(n * 100);
     SIDES.forEach((k, i) => {
       const r = $<HTMLInputElement>(`card-${k}`);

@@ -8,7 +8,7 @@ import type { Furniture } from './types';
 /** Items whose main colour is of a hard material: wood, stone or lacquer */
 export const FINISHABLE = new Set([
   'table', 'coffee-table', 'round-table', 'drawer-table', 'nightstand', 'wall-nightstand', 'desk', 'tv-unit', 'panelled-unit', 'dresser', 'bookcase', 'built-in-bookcase',
-  'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'tall-cabinet', 'shoe-cabinet',
+  'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'drawer-unit', 'tall-cabinet', 'shoe-cabinet',
 ]);
 
 /** Items whose main colour is of fabric or leather */
@@ -24,6 +24,8 @@ export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?
   if (m.type === 'chair' && WOODEN_CHAIRS.has(m.design as string)) return 'item';
   // Plastic and steel only change colour
   if ((m.type === 'chair' && m.design === 'shell') || (m.type === 'table' && m.design === 'tube')) return null;
+  if (m.type === 'drawer-unit' && m.design === 'filing') return null;
+  if (m.type === 'office-chair' && m.design && !m.model) return 'upholstery';
   if (UPHOLSTERED.has(m.type)) return m.shell || m.model ? null : 'upholstery';
   return FINISHABLE.has(m.type) ? 'item' : null;
 }
