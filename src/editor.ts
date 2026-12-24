@@ -1,5 +1,5 @@
 import { LANG, t } from './i18n';
-import { FINISHABLE } from './finish';
+import { isFinishable } from './finish';
 import { openStore, type Store, NotAllowed } from './storage';
 import { thumbnail } from './drawings';
 import { notify as say } from './notices';
@@ -18,6 +18,8 @@ import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Pla
 import { type Setting, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
+import { measuresOf, resize } from './resize';
+import { HANDED } from './bedroom';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -520,6 +522,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.probeTurn(chosen!.turn + 90);
     viewer.release();
   });
+  $('card-swap').addEventListener('click', () => {
+    const { id, mirror } = chosen!;
+    change('', (v) => (v.furniture[id] = { ...v.furniture[id], mirror: !mirror }));
+  });
   $('card-remove').addEventListener('click', () => {
     remove(chosen!.id, true);
   });
@@ -538,6 +544,51 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const q of on) v.furniture[q.id] = { ...v.furniture[q.id], y: Math.round((q.y! + height - size[2]) * 1000) / 1000 };
     });
   });
+
+  /** Width, depth and height, in centimetres. A bed is measured by its mattress. */
+  const SIDES = ['width', 'depth', 'tall'] as const;
+  const giveSize = (i: number, cm: number) => {
+    const m = chosen!;
+    const { extra, round } = measuresOf(m)!;
+    const size = [...m.size] as Furniture['size'];
+    size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
+    if (round && i === 0) size[1] = size[0];
+    const r = resize(m, size, shown().layout.furniture, home, viewer.name);
+    if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i]));
+    notify('');
+    change(`${m.id}|size`, (v) => {
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
+    });
+  };
+  SIDES.forEach((k, i) => {
+    $(`card-${k}`).addEventListener('input', (e) => giveSize(i, Number((e.target as HTMLInputElement).value)));
+    // If it stopped where it no longer fits, the control goes back to the real size
+    $(`card-${k}`).addEventListener('change', paint);
+  });
+  function paintMeasures(m: Furniture) {
+    const a = measuresOf(m);
+    $('card-measures').hidden = !a;
+    if (!a) return;
+    $('card-mattress').hidden = !a.mattress;
+    const cm = (n: number) => Math.round(n * 100);
+    SIDES.forEach((k, i) => {
+      const r = $<HTMLInputElement>(`card-${k}`);
+      const margin = a.limits[i];
+      r.parentElement!.hidden = !margin;
+      if (!margin) return;
+      const now = cm(m.size[i] - (a.extra[i] ?? 0));
+      [r.min, r.max, r.step] = [Math.min(cm(margin[0]), now), Math.max(cm(margin[1]), now), a.step * 100].map((n) => String(Math.round(n)));
+      r.value = String(now);
+      $(`card-${k}-cm`).textContent = `${now} cm`;
+    });
+    $('card-usual').hidden = !a.usual.length;
+    $('card-usual').replaceChildren(...a.usual.map((n) => {
+      const b = option(() => giveSize(0, cm(n)), String(cm(n)));
+      b.setAttribute('aria-pressed', String(cm(n) === cm(m.size[0] - a.extra[0])));
+      b.setAttribute('aria-label', t('{0} cm wide', cm(n)));
+      return b;
+    }));
+  }
 
   $('card-extend').addEventListener('click', () => {
     const m = chosen!;
@@ -701,7 +752,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
         $('card-long').textContent = `${l} cm`;
       }
-      $('card-material').hidden = !FINISHABLE.has(m.type);
+      $('card-material').hidden = !isFinishable(m);
       finish.value = m.finish ?? '';
       for (const { k, l, i } of colors) {
         l.hidden = !/^#/.test(String(m[k] ?? ''));
@@ -711,6 +762,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-light').textContent = viewer.lit(m.id) ? t('Turn off') : t('Turn on');
       $('card-extend').hidden = !isExtendable(m);
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
+      paintMeasures(m);
+      $('card-swap').hidden = !HANDED.has(m.design as string);
       $('card-raise').hidden = !m.liftable;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');

@@ -87,6 +87,21 @@ describe('turning', () => {
     expect(r.problems).toEqual([]);
     expect(Math.hypot(r.movedOnes[0].center[0] - b.center[0], r.movedOnes[0].center[1] - b.center[1])).toBeLessThan(0.5);
   });
+  it('with quarter turns, a single bed goes from its head to its long side without leaving the wall', () => {
+    const wall = 10.29;
+    const all = d.furniture.filter((m) => m.room !== 'bedroom');
+    let bed: Furniture = { ...item('bed'), size: [0.96, 2.06, 0.8], center: [wall - 1.03, 6], turn: 270 };
+    expect(problems(bed, [...all, bed], v)).toEqual([]);
+    const start = bed;
+    for (const turn of [0, 90, 180, 270]) {
+      const r = turned(bed, turn, [...all, bed], v);
+      expect(r.problems).toEqual([]);
+      bed = r.movedOnes[0];
+      expect(bed.turn).toBe(turn);
+      expect(bed.center[0] + (turn % 180 ? 1.03 : 0.48), String(turn)).toBeCloseTo(wall, 2);
+    }
+    expect(bed.center[0]).toBeCloseTo(start.center[0], 2);
+  });
   it('warns if it keeps a door from opening', () => {
     const z = { ...item('shoe-cabinet'), center: [4.7, 0.9] as Point, turn: 20 };
     expect(problems(z, withThese(d.furniture, z), v).join()).toMatch(/door/);

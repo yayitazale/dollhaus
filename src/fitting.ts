@@ -46,11 +46,11 @@ const matchAll = (a: number[], b: number[]) => Math.min(a[1], b[1]) - Math.max(a
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'blind', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand']);
 /** Small enough to go on a table, even if it is on the floor now */
 const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar']);
 /** Furniture and fixtures with a flat top, on which something can be left */
-const WITH_LID = /(^|-)table$|desk$|^nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
+const WITH_LID = /(^|-)table$|desk$|nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
 
 /** How an item moves: over the floor, from one surface to another, along the wall, or not at all */
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | null {

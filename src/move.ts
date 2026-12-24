@@ -1,4 +1,5 @@
 import { withLoad, driving, problems } from './fitting';
+import { verticalFaces, type Face } from './geometry';
 import type { Furniture, Point, Home } from './types';
 
 export interface Trial {
@@ -41,13 +42,45 @@ export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, na
   return { movedOnes, problems: [...new Set(movedOnes.flatMap((q) => problems(q, added, v, name)))] };
 }
 
+const faces = new WeakMap<Home, Face[]>();
+/** The item is touching a wall below this distance */
+const TOUCHES = 0.03;
+/** Where the centre goes after one or more quarter turns so that each side that was against a wall still is. Null if none was. */
+function stillAgainst(m: Furniture, turn: number, v: Home): { center: Point; free: Point[] } | null {
+  if (m.turn % 90 || turn % 90) return null;
+  if (!faces.has(v)) faces.set(v, verticalFaces(v).filter((c) => c.y0 === 0));
+  const half = (g: number): Point => (g % 180 ? [m.size[1] / 2, m.size[0] / 2] : [m.size[0] / 2, m.size[1] / 2]);
+  const [before, after] = [half(m.turn), half(turn)];
+  const center: Point = [...m.center];
+  const free: Point[] = [];
+  for (const i of [0, 1] as const) {
+    const j = 1 - i;
+    // A wall along x is touched moving in z, and the other way round
+    const wall = faces.get(v)!.find((c) => {
+      const gap = (m.center[i] - c.pos) * c.normal - before[i];
+      return c.axis === (i ? 'x' : 'z') && c.finish === m.room && Math.abs(gap) < TOUCHES && c.u0 < m.center[j] + before[j] - TOUCHES && c.u1 > m.center[j] - before[j] + TOUCHES;
+    });
+    if (wall) center[i] = mm(m.center[i] + wall.normal * (after[i] - before[i]));
+    else free.push(i ? [0, 1] : [1, 0]);
+  }
+  return free.length < 2 ? { center, free } : null;
+}
+
 /** How far an item moves away from what is in its way when turned */
 const APART = 0.6;
-/** Turns an item. If it is on the floor and bumps into the wall or another one, it moves away just enough to fit. */
+/** Turns an item. With quarter turns it stays against its wall. If it is on the floor and bumps into the wall or another one, it moves away just enough to fit. */
 export function turned(m: Furniture, turn: number, all: Furniture[], v: Home, name?: (id: string) => string): Trial {
   const a = { ...m, turn: turning(turn) };
   const r = tryOut(m, a, all, v, name);
-  if (!r.problems.length || driving(m) !== 'floor') return r;
+  if (driving(m) !== 'floor') return r;
+  const wall = stillAgainst(m, a.turn, v);
+  if (wall)
+    for (let d = 0; d <= APART; d += 0.05)
+      for (const [x, z] of d ? wall.free.flatMap(([x, z]) => [[x * d, z * d], [-x * d, -z * d]]) : [[0, 0]]) {
+        const q = tryOut(m, { ...a, center: [mm(wall.center[0] + x), mm(wall.center[1] + z)] }, all, v, name);
+        if (!q.problems.length) return q;
+      }
+  if (!r.problems.length) return r;
   for (let d = 0.03; d <= APART; d += 0.03)
     for (let i = 0; i < 16; i++) {
       const w = (i * Math.PI) / 8;

@@ -82,7 +82,7 @@ const GRID = () =>
     }
   }, 0.8);
 
-function bar(p: Piece, m: THREE.Material, a: [number, number, number], b: [number, number, number], r: number, r2 = r) {
+export function bar(p: Piece, m: THREE.Material, a: [number, number, number], b: [number, number, number], r: number, r2 = r) {
   const [A, B] = [new THREE.Vector3(...a), new THREE.Vector3(...b)];
   const o = p.add(new THREE.CylinderGeometry(r2, r, A.distanceTo(B), 12), m);
   o.position.copy(A).add(B).multiplyScalar(0.5);
@@ -116,7 +116,7 @@ const mottled = (color: string) =>
   }, 0.95);
 
 /** Cushion leaning on the backrest */
-function cushion(p: Piece, m: THREE.Material, x: number, y: number, z: number, side: number, height = side, tilted = -0.35, turn = 0) {
+export function cushion(p: Piece, m: THREE.Material, x: number, y: number, z: number, side: number, height = side, tilted = -0.35, turn = 0) {
   const o = p.box(m, -side / 2, side / 2, -height / 2, height / 2, -0.06, 0.06, 0.055);
   o.position.set(x, y + height / 2, z);
   o.rotation.set(tilted, turn, 0, 'YXZ');

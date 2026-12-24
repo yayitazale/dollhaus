@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
@@ -507,6 +508,8 @@ export const FURNITURE: Record<string, Constructor> = {
     tap.castShadow = tap.receiveShadow = false;
   },
   bed(p, m, h) {
+    const design = BEDS[m.design as string];
+    if (design) return design(p, m, h);
     const mad = mat(m.color!, 0.55);
     const [cw, cd] = m.mattress as [number, number];
     const x0 = (p.w - cw) / 2;
@@ -538,7 +541,10 @@ export const FURNITURE: Record<string, Constructor> = {
       a.rotation.x = 0.18;
     }
   },
+  'wall-nightstand': wallNightstand,
   nightstand(p, m, h) {
+    const design = NIGHTSTANDS[m.design as string];
+    if (design) return design(p, m, h);
     const c = mat(m.color!, 0.5);
     p.box(c, 0, p.w, h - 0.16, h, 0, p.d);
     p.box(c, 0, p.w, 0.12, 0.14, 0, p.d);

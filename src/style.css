@@ -255,6 +255,9 @@ output { font-weight: 600; font-variant-numeric: tabular-nums; }
 .segments { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.5px; border: var(--border); border-radius: 8px; overflow: hidden; background: var(--edge); }
 #seasons { grid-template-columns: repeat(5, auto); }
 #turns:has(> :nth-child(5)) { grid-auto-flow: row; grid-template-columns: repeat(6, 1fr); }
+#card-usual { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+#card-usual[hidden] { display: none; }
+#card-usual button { min-height: 32px; padding: 2px 8px; border: 1px solid var(--line); font-size: 13px; font-weight: 550; }
 #turns:has(> :nth-child(5)) > * { grid-column: span 2; }
 #turns > :nth-child(n + 4):nth-last-child(-n + 2) { grid-column: span 3; }
 .segments button { min-height: 36px; font-size: 14px; border-radius: 0; background: var(--panel); }

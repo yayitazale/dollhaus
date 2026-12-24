@@ -10,7 +10,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/sofa$/, t('Sofas')],
   [/^(easychair|pouf|stool)$|armchair$|(^|-)(chair|seat)$/, t('Seating')],
   [/bed$/, t('Beds')],
-  [/^(nightstand|drawer-table|dresser)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
+  [/^((wall-)?nightstand|drawer-table|dresser)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
   [/(table|desk)$/, t('Tables')],
   [/(^|-)rug$/, t('Rugs')],
   [/(lamp|wall-light)$/, t('Lamps')],
