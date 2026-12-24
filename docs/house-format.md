@@ -361,12 +361,12 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
-| Children | `cot` (`design`: `bars`, `bedside`; `cover`), `toy-cupboard`, `toy-chest`, `play-set` |
+| Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
 | Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola`, `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
 | Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 
-The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, bar cots, toy chests and storage with a `design` can be changed, and so can that of wall units.
+The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, bar cots, changing units, toy chests and storage with a `design` can be changed, and so can that of wall units.
 
 A `pendant` hangs from the ceiling: its height is measured from the bottom of the lamp to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 

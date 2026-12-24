@@ -21,7 +21,7 @@ const piece = (id: string, x: Partial<Furniture> = {}) => ({ ...pieces.find((p) 
 
 describe('terrace and children', () => {
   it('every design is in the catalogue', () => {
-    expect(pieces).toHaveLength(13);
+    expect(pieces).toHaveLength(14);
     for (const [type, all] of [['lounger', LOUNGERS], ['cot', COTS]] as const) expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
   });
   it('they fill their size, from the smallest to the largest', () => {
@@ -69,7 +69,7 @@ describe('terrace and children', () => {
   it('painted steel only changes colour, and fabric and wood take a material', () => {
     const finish = (id: string) => finishOf(piece(id));
     expect([finish('bistro-table'), finish('stacking-chair'), finish('play-cupboard')]).toEqual([null, null, null]);
-    expect([finish('outdoor-table'), finish('folding-chair'), finish('bar-cot'), finish('toy-chest')]).toEqual(['item', 'item', 'item', 'item']);
+    expect([finish('outdoor-table'), finish('folding-chair'), finish('bar-cot'), finish('toy-chest'), finish('changing-unit')]).toEqual(['item', 'item', 'item', 'item', 'item']);
     expect([finish('outdoor-armchair'), finish('wheeled-lounger'), finish('canvas-lounger')]).toEqual(['upholstery', 'upholstery', 'upholstery']);
   });
   it('what stands on a table goes with it', () => {

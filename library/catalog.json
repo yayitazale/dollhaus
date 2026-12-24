@@ -176,6 +176,7 @@
     { "id": "canvas-lounger", "name": "Canvas deckchair", "category": "Terrace", "type": "lounger", "design": "canvas", "size": [0.6, 1.1, 0.92], "color": "#2f5d8a", "legs": "#b08d62" },
     { "id": "bar-cot", "name": "Bar cot", "category": "Children", "type": "cot", "design": "bars", "size": [1.26, 0.68, 0.88], "color": "#d3b88c", "cover": "#7f97a3", "againstWall": true },
     { "id": "bedside-cot", "name": "Bedside cot", "category": "Children", "type": "cot", "design": "bedside", "size": [0.56, 0.96, 0.8], "color": "#efece4", "cover": "#e3b98a", "againstWall": true },
+    { "id": "changing-unit", "name": "Changing table", "category": "Children", "type": "changing-unit", "size": [0.9, 0.56, 0.96], "color": "#efece4", "legs": "#b08d62", "cover": "#a9bdb0", "againstWall": true },
     { "id": "play-cupboard", "name": "Play cupboard, 1923", "category": "Children", "type": "toy-cupboard", "size": [1.7, 0.42, 1.5], "color": "#efece4", "againstWall": true },
     { "id": "play-table", "name": "Small table with chairs", "category": "Children", "type": "play-set", "size": [0.72, 1.0, 0.54], "color": "#d3b88c", "legs": "#e3b23c" },
     { "id": "toy-chest", "name": "Toy chest", "category": "Children", "type": "toy-chest", "size": [0.8, 0.42, 0.42], "color": "#c9a677", "againstWall": true }
