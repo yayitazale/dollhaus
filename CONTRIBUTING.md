@@ -41,6 +41,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | `account.html` | Log in, choose a home and administration |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
+| `bare.mjs` | The finishes of an empty home, in the colour of cement |
 | `password.mjs` | A new password, from outside |
 
 **Web** (`src/`)
