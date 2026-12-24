@@ -1,3 +1,4 @@
+import { bringable, type Bringing } from './bring';
 import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
@@ -556,14 +557,48 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const s = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
+    settle(base, s, beside);
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+  }
+  /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
+  function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(piece) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
-      if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(s) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
-    if (piece.type === 'blind') viewer.lowerBlinds(0.5, [id]);
-    viewer.choose(id);
-    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    if (s.type === 'blind') viewer.lowerBlinds(0.5, [base.id]);
+    viewer.choose(base.id);
+  }
+  /** Drags a piece from the catalogue to a place of the house */
+  function bring(p: CatalogPiece): Bringing | null {
+    if (VIEW_ONLY) return null;
+    viewer.choose(null);
+    if (comparing) {
+      comparing = false;
+      dressUp();
+    }
+    const shows = $<HTMLInputElement>('show-furniture');
+    if (!shows.checked) shows.click();
+    const id = `n-${newId().slice(0, 13)}`;
+    const rooms = [...home.rooms, ...home.terraces].filter((z) => !z.shared);
+    const made: New = { id, from: p.id, room: where.value || rooms[0].id, center: [0, 0], turn: 0 };
+    return {
+      over: (at) => void (at ? viewer.bring(mount(made), ...at) : viewer.leave()),
+      cancel: () => void viewer.leave(),
+      drop() {
+        const r = viewer.leave();
+        if (!r) return;
+        if (r.problems.length) return say(reasonText(r.problems));
+        const { m } = r;
+        const { furniture } = shown().layout;
+        // A module left by a sofa takes its fabric
+        const beside = isModule(m) ? furniture.filter((q) => isModule(q) && sofaOf(m, [...furniture, m]).some((o) => o.id === q.id)).at(-1) : undefined;
+        if (where.value) where.value = m.room;
+        settle({ ...made, room: m.room }, m, beside);
+        say(t('Added: {0}.', p.credit ? p.name : p.name.toLowerCase()));
+      },
+    };
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -571,6 +606,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const m = { ...p, room: '', center: [0, 0], turn: 0 } as unknown as Furniture;
     photo.append(thumbnailOf(m));
     const b = option(() => add(p), photo, text('span', p.name));
+    bringable(b, viewer.isHere, () => bring(p));
     b.title = t('Add: {0}', p.name);
     return b;
   };

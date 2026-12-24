@@ -4,7 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Controls, type Handle, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
-import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
+import { driving, underCeiling, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
 import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
@@ -722,6 +722,77 @@ export class Viewer {
     this.previousOne = null;
     this.onRelease(wrong.length ? [] : movedOnes, wrong, withKeys);
   }
+
+  /** Whether a point of the screen is over the house, and not over a panel */
+  isHere = (x: number, y: number) => {
+    const { left, right, top, bottom } = this.canvas.getBoundingClientRect();
+    return x > left && x < right && y > top && y < bottom && !document.elementFromPoint(x, y)?.closest('#panel, #card, .popover');
+  };
+
+  /** The layout without what is being brought from the catalogue */
+  private without: Layout | null = null;
+  /** Shows a new piece under the cursor, before it is in the design. It moves like one that is already there. */
+  bring(m: Furniture, x: number, y: number) {
+    if (!this.without) {
+      // Far from everything, so that it takes nothing with it
+      m = { ...m, center: [-1000, -1000] };
+      const without = this.layout;
+      if (m.type === 'blind') this.knownBlinds.set(m.id, { m, value: 0.5, meta: 0.5 });
+      this.dressUp(this.style, { ...without, furniture: [...without.furniture, m] });
+      this.without = without;
+      this.moving = 'drag';
+      this.chosen = m.id;
+    }
+    const now = this.own(m.id)!;
+    const a = this.under(now, this.beam(x, y).ray, x, y);
+    if (a) this.probe(this.tryOut(now, a));
+  }
+
+  /** Where it has been left and why it does not fit there, or null if it was nowhere. The house goes back to how it was. */
+  leave(): { m: Furniture; problems: string[] } | null {
+    if (!this.without) return null;
+    const { previousOne, chosen, without } = this;
+    const m = previousOne?.movedOnes.find((q) => q.id === chosen);
+    this.moving = this.without = this.previousOne = this.chosen = null;
+    this.dressUp(this.style, without);
+    return m ? { m, problems: previousOne!.problems } : null;
+  }
+
+  /** Place for a new piece at a point of the screen */
+  private under(m: Furniture, ray: THREE.Ray, x: number, y: number): Furniture | null {
+    const last = this.shownNow(m.id)!;
+    const like = driving(m);
+    const at = (height: number): Point | null => {
+      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
+      return p && p.distanceTo(this.center) < 30 ? [Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100] : null;
+    };
+    const to = (p: Point | null, q: Furniture = last): Furniture | null => p && { ...q, center: p, room: zoneAt(p, this.home)?.id ?? m.room };
+    if (onGlass(m)) {
+      const p = this.viewMode === 'plan' ? null : this.hit(x, y, (o) => !this.isOf(o, m.id))?.point;
+      return to(p ? [p.x, p.z] : at(0));
+    }
+    if (like === 'wall') {
+      const s = this.onWall({ ...m, y: m.y ?? 1.5 - m.size[2] / 2 }, ray, new THREE.Vector3(0, m.size[2] / 2, m.size[1]));
+      const p = at(0);
+      return s ?? (p && onNearbyWall({ ...m, y: last.y ?? 1.5 - m.size[2] / 2 }, p, this.home));
+    }
+    if (like === 'on') {
+      const s = this.onSurface({ ...last, y: 0 }, ray, new THREE.Vector3());
+      return s && snapped(m, s, this.layout.furniture, this.home);
+    }
+    // Looking ahead there is no ceiling to point at
+    if (like === 'ceiling') return to(at(underCeiling({ ...m, room: last.room }, this.home).y!) ?? at(0));
+    const p = at(0);
+    if (!p) return null;
+    // What goes against a wall turns its back to the one it is near
+    const wall = m.againstWall ? onNearbyWall(m, p, this.home, m.size[1] / 2 + 0.35) : null;
+    if (wall && !this.tryOut(m, wall).problems.length) return wall;
+    // Away from it, it faces the front again
+    const s = to(p, { ...last, turn: m.turn })!;
+    const joined = attracted(s, this.layout.furniture, this.home);
+    return joined === s ? snapped(m, s, this.layout.furniture, this.home) : joined;
+  }
+  private isOf = (o: THREE.Object3D | null, id: string): boolean => !!o && (o.name === id || this.isOf(o.parent, id));
 
   /** Canvas pixels where a point is seen, or null if it is behind */
   private onScreen(p: THREE.Vector3): [number, number] | null {
