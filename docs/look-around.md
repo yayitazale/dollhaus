@@ -13,7 +13,7 @@ The button at the top left, with the name of the home, lists the rooms. Tap one 
 
 ![The floor plan view of the sample house](images/plan.jpg)
 
-Going to the bedroom on foot, from the list of rooms:
+The box at the bottom left has the plan and, under it, the rooms with their surface. Click a room to go into it, or its footprints to walk there:
 
 ![Going from the living room to the bedroom on foot](images/walk.gif)
 

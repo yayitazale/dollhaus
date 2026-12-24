@@ -192,7 +192,7 @@ describe('permissions', () => {
     const eva = await enter('eva');
     const r = await request(eva, 'GET', '/?style=dusk');
     expect([r.status, r.headers.get('location')]).toEqual([302, '/houses/one/?style=dusk']);
-    expect((await dataOf(await request(eva, 'GET', '/houses/one/'))).session).toEqual({ house: 'Sample house', permission: 'save' });
+    expect((await dataOf(await request(eva, 'GET', '/houses/one/'))).session).toEqual({ house: 'Sample house', permission: 'save', id: 'one', me: { name: 'eva', admin: false }, houses: [{ id: 'one', name: 'Sample house', permission: 'save' }] });
     const [foreign, madeUp] = await Promise.all(['other', 'nothing'].map(async (c) => (await request(eva, 'GET', `/houses/${c}/`)).text()));
     expect(foreign.replace(/nonce="[^"]+"/, '')).toBe(madeUp.replace(/nonce="[^"]+"/, ''));
     expect(foreign).not.toContain('spaces');

@@ -30,6 +30,21 @@ const PARTS = ['view', 'panel', 'gallery', 'comparison'];
 const clean = new Map(PARTS.map((id) => [id, $(id).outerHTML]));
 /** The graphics card notice is given once, not on every change of space */
 let warned = false;
+/** What each person leaves open or closed, on this device only */
+const remembered = (what: string) => {
+  try { return localStorage.getItem(`dollhaus-${what}`); } catch { return null; }
+};
+const remember = (what: string, value: string) => {
+  try { localStorage.setItem(`dollhaus-${what}`, value); } catch { /* Without storage it is not remembered */ }
+};
+/** The loading screen of index.html gives way to the home */
+function loaded() {
+  const screen = document.getElementById('loading');
+  if (!screen) return;
+  delete document.documentElement.dataset.early;
+  screen.classList.add('done');
+  setTimeout(() => screen.remove(), 400);
+}
 /** Removes what is still listening outside those elements */
 let leave = () => {};
 
@@ -38,6 +53,22 @@ function show(whichOne: SpaceId) {
   for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
   document.body.classList.remove('inside', 'redesigning', 'no-controls');
   start(whichOne);
+}
+
+/** The name at the top opens the houses of whoever has entered. In a page on its own there is only one, and nothing to open. */
+function setUpHouses() {
+  const { session } = DATA;
+  $('open-houses').toggleAttribute('disabled', !session);
+  if (!session) return;
+  $('subtitle').textContent = session.me.name;
+  $('to-admin').hidden = !session.me.admin;
+  $('houses').append(...session.houses.map(({ id, name, permission }) => {
+    const a = Object.assign(document.createElement('a'), { href: `/houses/${id}/` });
+    a.append(icon('house'), Object.assign(document.createElement('span'), { textContent: t(name) }));
+    if (permission === 'view') a.append(Object.assign(document.createElement('small'), { textContent: t('View only') }));
+    if (id === session.id) a.setAttribute('aria-current', 'page');
+    return a;
+  }));
 }
 
 function start(whichOne: SpaceId) {
@@ -52,7 +83,7 @@ function start(whichOne: SpaceId) {
 document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (whichOne === 'home' && DATA.session && t(DATA.session.house)) || space.title;
-  $('menu-account').hidden = !DATA.session;
+  setUpHouses();
   // The selector only makes sense if the house has a garage, and the car credit, if the library brings the mesh of one
   $('spaces').hidden = !('garage' in SPACES);
   $('credit-car').hidden = !DATA.models.car?.credit;
@@ -89,8 +120,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       return { b, c: center(z) };
     });
     const plan = miniPlan(home, zones);
-    $('map').append(plan.s);
-    viewer.onReady = () => ($('preparing').hidden = true);
+    $('mini-plan').append(plan.s);
+    viewer.onReady = () => {
+      $('preparing').hidden = true;
+      loaded();
+    };
     viewer.onPaint = () => {
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = viewer.viewMode !== 'interior' && $<HTMLInputElement>('show-names').checked;
@@ -129,9 +163,28 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       goTo.addEventListener('click', () => walkTo(z));
       const row = document.createElement('div');
       row.append(b, goTo);
-      $('zones').append(row);
+      row.addEventListener('pointerenter', () => plan.point(z.id));
+      row.addEventListener('pointerleave', () => plan.point(null));
+      $('rooms').append(row);
       return { z, b };
     });
+
+    // The list is open from the start where there is room for it, and then as each person leaves it
+    const roomy = matchMedia('(min-width: 1021px) and (min-height: 760px) and (pointer: fine)').matches;
+    const rooms = (yes: boolean) => {
+      $('rooms').hidden = !yes;
+      $('open-rooms').setAttribute('aria-expanded', String(yes));
+    };
+    rooms(roomy && remembered('rooms') !== 'closed');
+    $('open-rooms').addEventListener('click', () => {
+      const yes = $('open-rooms').getAttribute('aria-expanded') !== 'true';
+      rooms(yes);
+      if (roomy) remember('rooms', yes ? 'open' : 'closed');
+    });
+    /** Where the list covers the house, it goes away once a room is chosen */
+    const chosen = () => {
+      if (!roomy) rooms(false);
+    };
 
     // --- Popovers: only one open at a time ---
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
@@ -256,6 +309,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       for (const m of ['interior', 'third', 'dollhouse', 'plan'] as const) $(`view-${m}`).setAttribute('aria-pressed', String(view === m));
       for (const { z, b } of list) b.setAttribute('aria-pressed', String(inside && current === z));
       $('where-am-i').textContent = inside && current ? current.name : space.whole;
+      $('surface').textContent = m2(inside && current ? current.surface : home.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0));
       $<HTMLInputElement>('show-cut').disabled = inside;
       $<HTMLInputElement>('show-names').disabled = inside;
       rule();
@@ -270,12 +324,14 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       current = z;
       viewer.enter(z);
       open(null);
+      chosen();
       markAs();
     }
     viewer.onUnreachable = () => notify(t('You cannot walk there.'));
     function walkTo(z: Zone) {
       if (viewer.viewMode !== 'interior') enter(entrance);
       open(null);
+      chosen();
       if (!viewer.goToPoint(viewer.spotAt(z), z.view.lookAt)) notify(t('There is no way there. A lowered blind may be closing it.'));
     }
     function fromAfar(m: Exclude<Mode, 'interior'>) {
@@ -290,7 +346,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     $('view-interior').addEventListener('click', () => walkIn(false));
     $('view-third').addEventListener('click', () => walkIn(true));
-    $('map').addEventListener('click', () => fromAfar('plan'));
+    $('mini-plan').addEventListener('click', () => fromAfar('plan'));
     $('zoom-in').addEventListener('click', () => viewer.approach(0.85));
     $('zoom-out').addEventListener('click', () => viewer.approach(1 / 0.85));
     $('recenter').addEventListener('click', () => (viewer.viewMode === 'interior' ? enter(current!) : fromAfar(viewer.viewMode)));
@@ -405,7 +461,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs);
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
-    menu('menu-account', () => location.assign('/account'));
     menu('model', async () => {
       notify(t('Preparing the model…'));
       // Lets the notice paint before getting to work
@@ -549,6 +604,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {
     console.error(e);
+    loaded();
     $('help').textContent = t('3D could not start. Check that WebGL is turned on in the browser.');
   }
 }
