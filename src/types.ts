@@ -21,6 +21,13 @@ export interface Neighbour {
   color?: string;
 }
 
+/**
+ * What a leaf of a window does. `from` and `to`: it turns inwards, on that side. `tilt-from` and `tilt-to`: it also tilts.
+ * `slide-from` and `slide-to`: it slides that way, over the fixed pane beside it. `top` hangs from its top edge and opens outwards;
+ * `bottom` stands on its bottom edge and tilts inwards. `sash`: its lower half goes up. `fixed`: it does not open.
+ */
+export type LeafWay = 'from' | 'to' | 'tilt-from' | 'tilt-to' | 'slide-from' | 'slide-to' | 'top' | 'bottom' | 'sash' | 'fixed';
+
 export interface Opening {
   id: string;
   /** All those that open and close have one */
@@ -32,8 +39,12 @@ export interface Opening {
   sill: number;
   lintel: number;
   leaves?: number;
-  /** Side on which each leaf turns, or `fixed` for a pane that does not open */
-  hinges?: ('from' | 'to' | 'fixed')[];
+  /** How each leaf opens: the side on which it turns, or another way */
+  hinges?: LeafWay[];
+  /** Fixed panes with only a thin profile around them, as in a wall of glass, and no shutter box */
+  slim?: boolean;
+  /** Glazing bars of each leaf: how many panes across and up */
+  bars?: [number, number];
   /** Leaf with the handle in a pair, if not the last one, or `all` if each has its own */
   doorHandle?: number | 'all';
   paneRatios?: number[];
@@ -313,8 +324,8 @@ export interface DerivedLayout {
   fixtures?: FixtureChanges;
 }
 
-/** What can change in a window, a door or any other opening: its place along the wall and its height */
-export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel'>>;
+/** What can change in a window, a door or any other opening: its place along the wall, its height and, if it has glass, its type */
+export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars'>>;
 /** Parts of the plan moved in a design: openings, fixtures and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
   openings?: Record<string, OpeningChange>;

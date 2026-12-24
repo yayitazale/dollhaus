@@ -8,6 +8,7 @@ import { flatShape } from './fitting';
 import { EDGE } from './walk';
 import { lowRooms, skylightsOf, USEFUL_HEIGHT } from './roofs';
 import type { Layout, Point, Home, Zone } from './types';
+import { innerSide, isGlazed, panels } from './windows';
 
 /** Colour of the dimensions, different from walls, furniture and windows */
 const DIMENSIONS = '#9a3412';
@@ -34,7 +35,13 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     const [t0, t1] = alongX ? [z0, z1] : [x0, x1];
     const P = (u: number, t: number) => (alongX ? `${u} ${t}` : `${t} ${u}`);
     const depth = svg('path', { d: `M${P(h.from, t0)}L${P(h.to, t0)}L${P(h.to, t1)}L${P(h.from, t1)}Z`, fill: '#ffffff' });
-    if (h.type === 'window' || h.type === 'balcony-door') return [depth, svg('path', { d: [t0, (t0 + t1) / 2, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
+    if (isGlazed(h) && panels(h).some((p) => p.slides)) {
+      // Each leaf on its track
+      const s = innerSide(v, m, h);
+      const [middle, gap] = [(t0 + t1) / 2, (t1 - t0) * 0.14];
+      return [depth, svg('path', { d: [t0, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join('') + panels(h).map((p) => { const t = middle + (p.slides ? s : -s) * gap; return `M${P(p.u0, t)}L${P(p.u1, t)}`; }).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
+    }
+    if (isGlazed(h)) return [depth, svg('path', { d: [t0, (t0 + t1) / 2, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
     if (h.type === 'gate') return [depth, svg('path', { d: `M${P(h.from, (t0 + t1) / 2)}L${P(h.to, (t0 + t1) / 2)}`, stroke: '#6d756f', 'stroke-width': 0.03, 'stroke-dasharray': '0.18 0.1', fill: 'none' })];
     if (h.sliding) {
       // The leaf hidden in the wall and, dashed, its travel

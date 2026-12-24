@@ -18,11 +18,13 @@ import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
-import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface } from './types';
+import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface, OpeningChange } from './types';
 import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
-import { changeOf, isPart, openingLimits, partsOf, pointChange, tryPart, type Part } from './parts';
+import { changeOf, isPart, openingLimits, openingOf, partsOf, pointChange, tryPart, tryType, type Part } from './parts';
+import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
+import { isGlazed } from './windows';
 import { measuresOf, resize } from './resize';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -896,6 +898,43 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
     viewer.choose(id);
   });
+  // Another type of window in the same place
+  const windowType = $<HTMLSelectElement>('card-window-type');
+  const bars = $<HTMLSelectElement>('card-bars');
+  const isWindow = (m: Furniture): m is Part => isPart(m) && m.part === 'opening' && isGlazed(openingOf(viewer.home, m.id));
+  /** Writes something of a window besides its place, which goes along */
+  const changeWindow = (m: Part, c: OpeningChange, movedOnes: Furniture[] = [m]) => {
+    notify('');
+    change('', (v) => {
+      put(v, movedOnes);
+      v.plan = joinPlans(v.plan, { openings: { [m.id]: c } });
+    });
+  };
+  windowType.addEventListener('change', () => {
+    const m = chosen as Part;
+    const r = tryType(m, WINDOW_TYPES.find((k) => k.id === windowType.value)!, shown().layout.furniture, viewer.home, viewer.name);
+    if (r.problems.length) {
+      paint();
+      return notify(reasonText(r.problems));
+    }
+    changeWindow(m, r.plan.openings![m.id], r.movedOnes);
+  });
+  bars.addEventListener('change', () => changeWindow(chosen as Part, { bars: bars.value.split(',').map(Number) as [number, number] }));
+  $('card-other-side').addEventListener('click', () => changeWindow(chosen as Part, otherSide(openingOf(viewer.home, chosen!.id))!));
+  function paintWindow(m: Furniture) {
+    const h = isWindow(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
+    $('card-window').hidden = $('card-glazing').hidden = !h;
+    $('card-other-side').hidden = !h || !otherSide(h);
+    if (!h) return;
+    const now = typeOf(h);
+    // One the home came with that is not in the list is shown as it is
+    windowType.replaceChildren(...(now ? [] : [new Option(t('Its own'), '')]), ...typesFor(h).map((k) => new Option(k.name(), k.id)));
+    windowType.value = now?.id ?? '';
+    const own = h.bars ?? [1, 1];
+    const offered = BARS.some((b) => b.join() === own.join()) ? BARS : [...BARS, own];
+    bars.replaceChildren(...offered.map((b) => new Option(b[0] * b[1] === 1 ? t('None') : `${b[0]} × ${b[1]}`, b.join())));
+    bars.value = own.join();
+  }
   $('card-close').addEventListener('click', () => viewer.choose(null));
   $('card-height').addEventListener('input', (e) => {
     const { id, size } = chosen!;
@@ -1276,6 +1315,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
+      paintWindow(m);
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);

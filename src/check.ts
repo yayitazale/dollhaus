@@ -1,3 +1,4 @@
+import { LEAF_WAYS, stuckLeaves } from './windows';
 import type { Data } from './data';
 import { assess } from './evaluate';
 import { withFixed } from './fixture-changes';
@@ -112,6 +113,9 @@ function checkPlan(v: Home, say: (what: string) => void) {
       if (h.lintel <= h.sill || h.lintel > v.clearHeight) say(`${where}: “lintel” (${h.lintel}) has to be above “sill” (${h.sill}) and not above “clearHeight” (${v.clearHeight})`);
       if (!h.name) say(`${where} has no “name”, and it is shown in the list of doors and windows`);
       if (h.hinges && h.leaves && h.hinges.length !== h.leaves) say(`${where}: “hinges” needs one value per leaf (${h.leaves})`);
+      for (const b of h.hinges ?? []) if (!LEAF_WAYS.includes(b)) say(`${where}: “hinges” has “${b}”, and each one has to be one of ${LEAF_WAYS.join(', ')}`);
+      if (h.hinges && stuckLeaves(h.hinges).length) say(`${where}: a leaf that slides needs a “fixed” one beside it, on the side it slides to`);
+      if (h.bars && !(h.bars.length === 2 && h.bars.every((n) => Number.isInteger(n) && n > 0))) say(`${where}: “bars” has to be [panes across, panes up]`);
       end = h.to;
     }
   }

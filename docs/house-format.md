@@ -133,13 +133,32 @@ They go inside their wall:
 | `hinge` | In doors: the hinges are at `from` or at `to` |
 | `opens` | In doors: `1` if it opens towards greater coordinates (right or down), `-1` towards smaller ones. In a window, only if it has a room on each side |
 | `sliding` | Door that hides in the wall, towards the side of `hinge` |
-| `leaves`, `hinges` | In windows and balcony doors: how many leaves, and for each, `from`, `to` or `fixed` |
+| `leaves`, `hinges` | In windows and balcony doors: how many leaves and [how each one opens](#how-a-window-opens) |
+| `slim` | Fixed panes with only a thin profile around them, as in a wall of glass, and no shutter box over it |
+| `bars` | Glazing bars, `[panes across, panes up]` in each leaf |
 | `paneRatios` | Relative width of each leaf, if they are not equal |
 | `doorHandle` | Leaf that has the handle, from 0, or `all` |
 | `fixedBottom` | Height of a fixed pane at the bottom |
 | `translucent` | Frosted glass |
 | `stainedGlass`, `panes` | Door with glass, and how many panes it is split into |
 | `color`, `architrave` | If different from the joinery of the style |
+
+#### How a window opens
+
+`hinges` has one word for each leaf, in the order of the coordinates:
+
+| | |
+|---|---|
+| `fixed` | It does not open |
+| `from`, `to` | It turns inwards, with its hinges on that side |
+| `tilt-from`, `tilt-to` | Tilt and turn: it turns like the ones above and also tilts |
+| `slide-from`, `slide-to` | It slides that way, over the leaf beside it, which has to be `fixed` |
+| `top` | Hung from the top, it opens outwards |
+| `bottom` | It tilts inwards from the bottom |
+| `sash` | Two halves, and the lower one goes up |
+
+- Two sliding leaves: `["slide-to", "fixed"]`. Four that open in the middle: `["fixed", "slide-from", "slide-to", "fixed"]`.
+- A large window: `"sill": 0`, `"hinges": ["fixed", "fixed"]` and `"slim": true`. If it is a way out to a terrace, it is a `balcony-door` with a leaf that turns or slides: nobody walks through a `window`.
 
 ### Rooms and terraces
 
@@ -342,7 +361,7 @@ A proposal says only what changes:
 }
 ```
 
-`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel`). The web groups proposals by room and lets people combine them, so make one per room.
+`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`). The web groups proposals by room and lets people combine them, so make one per room.
 
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 

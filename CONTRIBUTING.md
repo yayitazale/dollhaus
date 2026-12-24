@@ -48,7 +48,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 | | |
 |---|---|
-| The home in 3D | `house.ts` (walls, floors, ceilings), `storey.ts` (the other floors, seen from one), `windows.ts`, `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
+| The home in 3D | `house.ts` (walls, floors, ceilings), `storey.ts` (the other floors, seen from one), `windows.ts`, `window-types.ts` (those offered in the web), `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
 | Furniture | `furniture.ts`, `fitted-furniture.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
 | Rules | `geometry.ts` (without Three.js), `stairs.ts`, `fitting.ts` (what fits), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |

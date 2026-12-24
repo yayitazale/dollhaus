@@ -14,8 +14,8 @@ import type { Fixture, Layout, MaterialDef, Style, Opening, Wall, Point, Rect, H
 
 export interface Leaf {
   group: THREE.Group;
-  /** Places the leaf between closed (0) and open (1). On a window, `step` says how far its blind lets each pane open. */
-  set(open: number, step?: number[]): void;
+  /** Places the leaf between closed (0) and open (1). On a window, `step` says how far its blind lets each pane open, and `tilted` that it leans instead of turning. */
+  set(open: number, step?: number[], tilted?: boolean): void;
   /** On a window, how many degrees each pane turns at most */
   limits?: number[];
   /** When open, it would cover the dollhouse view */
@@ -306,13 +306,74 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         box(vine, h.from + FRAME, h.to - FRAME, h.sill + FRAME, height, T(0.045), T(0.05));
       }
       const list = panels(h);
-      const limits = list.map((p) => (p.hinge ? 90 : 0));
+      const limits = list.map((p) => (p.way ? 90 : 0));
+      // What slides goes on the inner track, and the rest on the outer one
+      const tracks = list.some((p) => p.slides);
+      const pane = (a: number, b: number, ya: number, yb: number, g: number, d0: number, d1: number) => {
+        frame(a, b, ya, yb, g, d0, d1);
+        const middle = (d0 + d1) / 2;
+        box(vine, a + g, b - g, ya + g, yb - g, T(middle), T(middle + 0.005));
+        const [across, up] = h.bars ?? [1, 1];
+        const [w, tall, e] = [b - a - 2 * g, yb - ya - 2 * g, 0.011];
+        for (let k = 1; k < across; k++) box(ofLeaf, a + g + (w * k) / across - e, a + g + (w * k) / across + e, ya + g, yb - g, T(middle - 0.012), T(middle + 0.017));
+        for (let k = 1; k < up; k++) box(ofLeaf, a + g, b - g, ya + g + (tall * k) / up - e, ya + g + (tall * k) / up + e, T(middle - 0.012), T(middle + 0.017));
+      };
       const swivel = list.map((p, i) => {
-        const leaf = p.hinge ? new Batch() : stillOne;
+        const leaf = p.way ? new Batch() : stillOne;
         batch = leaf;
-        frame(p.u0, p.u1, base, limit, 0.07, -HIGHLIGHT, 0.06);
-        box(vine, p.u0 + 0.07, p.u1 - 0.07, base + 0.07, limit - 0.07, T(0.025), T(0.03));
-        if (!p.hinge) return null;
+        const middle = (base + limit) / 2;
+        if (p.way === 'sash') {
+          batch = stillOne;
+          pane(p.u0, p.u1, middle - 0.025, limit, 0.05, 0.036, 0.076);
+          batch = leaf;
+          pane(p.u0, p.u1, base, middle + 0.025, 0.05, -HIGHLIGHT, 0.03);
+        } else if (p.slides) pane(p.u0, p.u1, base, limit, 0.06, -HIGHLIGHT, 0.03);
+        else if (tracks) pane(p.u0, p.u1, base, limit, 0.06, 0.036, 0.076);
+        else pane(p.u0, p.u1, base, limit, p.way ? 0.07 : h.slim ? 0.02 : 0.07, h.slim && !p.way ? 0.01 : -HIGHLIGHT, 0.06);
+        if (!p.way) return null;
+        const inner = T(-HIGHLIGHT);
+        /** The leaf as a group with its origin where it turns */
+        const turning = (u: number, y: number, t: number) => {
+          const [px, pz] = axis === 'x' ? [u, t] : [t, u];
+          const body = new THREE.Group();
+          leaf.dump(body);
+          body.position.set(-px, -y, -pz);
+          const g = new THREE.Group();
+          g.position.set(px, y, pz);
+          g.add(body);
+          group.add(g);
+          return g;
+        };
+        /** Leans over its horizontal edge: its top inwards or, hanging, its bottom outwards */
+        const lean = (g: THREE.Group, degrees: number) => {
+          const angle = THREE.MathUtils.degToRad(degrees) * s;
+          if (axis === 'x') g.rotation.x = angle;
+          else g.rotation.z = -angle;
+        };
+        if (p.way !== 'turn') {
+          // A pull on the edge that goes first, or a small handle in the middle of the rail
+          const [c, y] = [(p.u0 + p.u1) / 2, base + (limit - base) * 0.42];
+          if (p.slides) {
+            const u = p.slides > 0 ? p.u0 + 0.03 : p.u1 - 0.03;
+            box(m.metal, u - 0.009, u + 0.009, (h.type === 'balcony-door' ? 1.05 : y) - 0.1, (h.type === 'balcony-door' ? 1.05 : y) + 0.1, inner, T(-HIGHLIGHT - 0.012));
+          } else {
+            const at = p.way === 'bottom' ? limit - 0.035 : base + 0.03;
+            box(m.metal, c - 0.05, c + 0.05, at - 0.01, at + 0.01, inner, T(-HIGHLIGHT - 0.02));
+          }
+          if (p.way === 'top') {
+            const g = turning(c, limit, T(0.06));
+            return (k: number) => lean(g, 40 * k);
+          }
+          if (p.way === 'bottom') {
+            const g = turning(c, base, inner);
+            return (k: number) => lean(g, 20 * k);
+          }
+          const g = turning(c, base, inner);
+          if (p.way === 'sash') return (k: number) => void (g.position.y = base + (middle - base - 0.06) * k);
+          const beside = list[i + p.slides];
+          const travel = p.slides * Math.min(p.u1 - p.u0, beside ? beside.u1 - beside.u0 : 0);
+          return (k: number) => void (g.position[axis] = c + travel * k);
+        }
         // Of two leaves that meet, only one has a handle, unless `doorHandle` says otherwise
         const partner = p.hinge === 'from' ? (list[i + 1]?.hinge === 'to' ? i + 1 : -1) : list[i - 1]?.hinge === 'from' ? i - 1 : -1;
         if (partner < 0 || h.doorHandle === 'all' || (h.doorHandle === undefined ? i > partner : h.doorHandle === i)) {
@@ -327,21 +388,19 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         }
         // Turns on its inner edge, into the house
         const [u, du] = p.hinge === 'from' ? [p.u0, 1] : [p.u1, -1];
-        const [px, pz] = axis === 'x' ? [u, T(-HIGHLIGHT)] : [T(-HIGHLIGHT), u];
-        const body = new THREE.Group();
-        leaf.dump(body);
-        body.position.set(-px, 0, -pz);
-        const g = new THREE.Group();
-        g.position.set(px, 0, pz);
-        g.add(body);
-        group.add(g);
-        return { g, direction: axis === 'x' ? -s * du : s * du };
+        const g = turning(u, base, inner);
+        const direction = axis === 'x' ? -s * du : s * du;
+        return (k: number, tilted?: boolean) => {
+          const tilt = !!tilted && p.tilts;
+          g.rotation.set(0, tilted ? 0 : direction * THREE.MathUtils.degToRad(limits[i]) * k, 0);
+          if (tilt) lean(g, 9 * k);
+        };
       });
       stillOne.dump(group);
       doors.set(h.id, {
         group, limits,
-        set(k, step) {
-          swivel.forEach((q, i) => q && (q.g.rotation.y = q.direction * THREE.MathUtils.degToRad(limits[i]) * k * (step?.[i] ?? 1)));
+        set(k, step, tilted) {
+          swivel.forEach((move, i) => move?.(k * (step?.[i] ?? 1), tilted));
         },
       });
       return;

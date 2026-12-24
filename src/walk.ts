@@ -37,8 +37,10 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
     for (const t of stretches(m, v.clearHeight)) if (t.y0 === 0) r.push(t.rect);
     for (const h of m.openings ?? []) {
       if (h.type === 'entrance' || closedOnes.has(h.id)) r.push(openingRect(m, h));
+      // Nor through a window that reaches the floor
+      if (h.type === 'window' && h.sill === 0) r.push(openingRect(m, h));
       // You cannot pass through the fixed pane of a balcony door
-      if (h.type === 'balcony-door') for (const p of panels(h)) if (!p.hinge) r.push(openingRect(m, { ...h, from: p.u0, to: p.u1 }));
+      if (h.type === 'balcony-door') for (const p of panels(h)) if (p.way !== 'turn' && p.way !== 'slide') r.push(openingRect(m, { ...h, from: p.u0, to: p.u1 }));
       if (h.type !== 'door' || !withLeaves || closedOnes.has(h.id)) continue;
       r.push(openLeaf(m, h));
     }
