@@ -7,11 +7,12 @@ import { withLoad, driving, problems } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
 import { isExtendable } from './extendable';
-import { withFixed } from './fixture-changes';
+import { withFixed, withPlan } from './fixture-changes';
+import { cleanPlan } from './parts';
 import { floorOf } from './materials';
 import { turning } from './move';
 import { combinable, unfold, incompatible } from './proposals';
-import type { MaterialDef, Layout, DerivedLayout, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
+import type { MaterialDef, Layout, PlanChanges, DerivedLayout, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
 
 export const FLOORS = MATERIALS.filter((m) => m.appliesTo.includes('floor'));
 
@@ -69,6 +70,8 @@ export interface Variant {
   /** By item: only the changed properties */
   furniture: Record<string, Partial<Furniture>>;
   added?: New[];
+  /** Windows, doors, radiators, fixtures and light points that have been moved */
+  plan?: PlanChanges;
   /** Starts from nothing: neither today's furniture nor what is built in */
   empty?: boolean;
   /** Saved and protected: it is opened and copied, but not changed or deleted */
@@ -139,8 +142,8 @@ export function range(s: Surface, base: Style, v: Home): string[] {
 /** What a style or a palette replaces on an item: its colours and its material */
 const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
 export const dropLook = (m: Partial<Furniture>) => LOOK_KEYS.forEach((k) => delete m[k]);
-/** Leaves only the looks of what was changed on an item */
-const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]]));
+/** Leaves only the looks of what was changed on an item, and whether it is locked */
+const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }) });
 
 /** What worktops and fronts are like when only their colour is changed */
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
@@ -148,15 +151,16 @@ const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain'
 export const defOf = (e: Style, id: string, s: Surface): MaterialDef => (s === 'floor' && e.rooms[id] ? floorOf(e, id) : e.materials[e.rooms[id]?.[s] ?? '']) ?? PLAINS[s] ?? { type: 'plain', color: '#e9e7e1' };
 
 
-/** The layout a design starts from: today's with its proposals, or nothing at all */
+/** The layout a design starts from, today's with its proposals or nothing at all, and what it moves in the plan */
 export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[]): Layout =>
-  goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id)));
+  withPlan(goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id))), goes.plan);
 
-/** Back to today's layout: no proposals and no moved furniture. What was added stays if it fits. */
+/** Back to today's layout: no proposals, no moved furniture and the plan as it is. What was added stays if it fits. */
 export function withoutProposals(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]): Setting {
   const before = collisions(goes, v, dist, proposals);
   delete goes.empty;
   goes.proposals = [];
+  delete goes.plan;
   const additions = new Set(goes.added?.map((n) => n.id));
   for (const [id, m] of Object.entries(goes.furniture)) if (!additions.has(id)) goes.furniture[id] = onlyColors(m);
   return { replaced: [], ...reposition(goes, before, v, dist, proposals) };
@@ -318,6 +322,8 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   }
   const numb = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
   r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, proposals);
+  const plan = cleanPlan(o.plan, withFixed(v, unfold(dist, ...proposals.filter((x) => r.proposals.includes(x.id)))));
+  if (plan) r.plan = plan;
   if (PALETTES.some((p) => p.id === o.palette)) r.palette = o.palette;
   const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
   const size = (q: unknown): q is Furniture['size'] => Array.isArray(q) && q.length === 3 && q.every((n) => numb(n) && n > 0 && n < 5);
@@ -338,7 +344,10 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     const kind = finishOf(m);
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
-    if (['wall', 'on', 'ceiling'].includes(driving(m)!) && elevation(c.y)) q.y = c.y;
+    // The blind of a window that has been moved goes with it
+    if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind') && elevation(c.y)) q.y = c.y;
+    if (m.type === 'blind' && elevation(c.end)) q.end = c.end;
+    if (typeof c.locked === 'boolean') q.locked = c.locked;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;

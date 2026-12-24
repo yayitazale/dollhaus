@@ -1,10 +1,56 @@
-import type { Layout, Fixture, Home } from './types';
+import type { Layout, Fixture, FixtureChanges, FixedLight, Home, OpeningChange, PlanChanges, Point, Rect, Side } from './types';
 
-/** The home with the building work a layout proposes: kitchen, bathrooms and wardrobes. Walls do not change. */
-export function withFixed(v: Home, d: Layout | null): Home {
+const QUARTERS: Record<Side, number> = { S: 0, E: 1, N: 2, W: 3 };
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+const middle = ([x0, z0, x1, z1]: Rect): Point => [(x0 + x1) / 2, (z0 + z1) / 2];
+
+/** The light of a mirror or a hood goes with it */
+function lightWith(l: FixedLight, before: Fixture, after: Fixture): FixedLight {
+  const [a, b] = [middle(before.rect), middle(after.rect)];
+  const quarters = (QUARTERS[after.front] - QUARTERS[before.front] + 4) % 4;
+  const points = l.points.map((p): Point => {
+    let [x, z] = [p[0] - a[0], p[1] - a[1]];
+    for (let i = 0; i < quarters; i++) [x, z] = [z, -x];
+    return [mm(b[0] + x), mm(b[1] + z)];
+  });
+  return { ...l, points, room: after.room };
+}
+
+/** A fixed light with some of its points in another place, or taken away */
+function withPoints(l: FixedLight, moved: Record<string, Point | null>): FixedLight {
+  const left = l.points.map((p, i) => ({ key: l.keys?.[i] ?? i, p })).map(({ key, p }) => ({ key, p: key in moved ? moved[key] : p })).filter((x) => x.p !== null);
+  return { ...l, keys: left.map((x) => x.key), points: left.map((x) => x.p!) };
+}
+
+/** The home with other openings in its walls */
+const withOpenings = (v: Home, openings: Record<string, OpeningChange>): Home => ({
+  ...v,
+  walls: v.walls.map((m) => (m.openings?.some((h) => openings[h.id]) ? { ...m, openings: m.openings.map((h) => ({ ...h, ...openings[h.id] })) } : m)),
+});
+
+/** The home with what a layout changes in it: kitchen, bathrooms and wardrobes, and the windows, doors and radiators that were moved */
+export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   if (!d?.fixtures) return v;
-  const { changes = {}, added = [], none } = d.fixtures;
-  const fixtures = [...(none ? [] : v.fixtures).map((q) => ({ ...q, ...changes[q.id] }) as Fixture), ...added].filter((q) => !q.removed);
-  // The light of a mirror or a wall unit goes with it, and strips are under something
-  return { ...v, fixtures, lights: v.lights.filter((l) => !(none && l.strip) && (!l.fixture || fixtures.some((q) => q.id === l.fixture))) };
+  const { changes = {}, added = [], openings, lights: moved, none } = d.fixtures;
+  const before = [...(none ? [] : v.fixtures), ...added];
+  const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed);
+  const lights = v.lights.map((l) => {
+    const [a, b] = [before, fixtures].map((list) => list.find((q) => q.id === l.fixture));
+    return a && b && a !== b ? lightWith(l, a, b) : moved?.[l.id] ? withPoints(l, moved[l.id]) : l;
+    // The light of a mirror or a wall unit goes away with it, and strips are under something
+  }).filter((l) => l.points.length && !(none && l.strip) && (!l.fixture || fixtures.some((q) => q.id === l.fixture)));
+  return { ...(openings ? withOpenings(v, openings) : v), fixtures, lights };
+}
+
+const over = <T extends object>(a: Record<string, T> = {}, b: Record<string, T> = {}): Record<string, T> => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([id, x]) => [id, { ...a[id], ...x }])) });
+/** What one change in the plan leaves on top of another */
+export const joinPlans = (a: PlanChanges = {}, b: PlanChanges = {}): PlanChanges => ({ openings: over(a.openings, b.openings), fixtures: over(a.fixtures, b.fixtures), lights: over(a.lights, b.lights) });
+/** The same, as a layout keeps it */
+export const asWork = ({ openings, fixtures, lights }: PlanChanges): FixtureChanges => ({ openings, changes: fixtures, lights });
+
+/** A layout with the parts of the plan a design has moved, on top of what its proposals change */
+export function withPlan(d: Layout, plan?: PlanChanges): Layout {
+  if (!plan) return d;
+  const { changes, openings, lights, ...rest } = d.fixtures ?? {};
+  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], openings, lights }, plan)) } };
 }

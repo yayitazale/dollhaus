@@ -5,10 +5,10 @@ import { thumbnail } from './drawings';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
 import { deliver, forFile } from './downloads';
-import { withLoad, driving } from './fitting';
+import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
-import { withFixed } from './fixture-changes';
+import { joinPlans, withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
 import { DATA } from './data';
@@ -20,6 +20,7 @@ import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Pla
 import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
+import { changeOf, isPart, openingLimits, partsOf, pointChange, tryPart, type Part } from './parts';
 import { measuresOf, resize } from './resize';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -165,7 +166,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   });
   // --- Layout proposals, by room ---
   const plural = (n: number, one: string, several: string) => (n === 1 ? one : several.replace('#', String(n)));
-  const choose = (f: (v: Variant) => Setting) => change('', (v) => {
+  const choose = (f: (v: Variant) => Setting) => {
+    // What is locked stays where it is, whatever the layout says
+    const trial = structuredClone(goes);
+    f(trial);
+    const now = apply(BASE, DERIVED, LAYOUT, goes, PROPOSALS).layout.furniture.filter((m) => m.locked);
+    const then = apply(BASE, DERIVED, LAYOUT, trial, PROPOSALS).layout.furniture;
+    const held = now.filter((m) => !then.some((q) => q.id === m.id) || heldOnes(then.filter((q) => q.id === m.id), now, '').length);
+    if (held.length) return say(t('It would move something locked: {0}. Unlock it first.', new Intl.ListFormat(LANG).format(held.map((m) => m.name.toLowerCase()))));
+    change('', (v) => {
     const { replaced, returned, outside } = f(v);
     const notices = [
       replaced.length && t('Replaces {0}.', new Intl.ListFormat(LANG).format(replaced)),
@@ -173,7 +182,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       outside && plural(outside, t('An item you had added no longer fitted and has been removed.'), t('# items you had added no longer fitted and have been removed.')),
     ].filter(Boolean);
     if (notices.length) say(notices.join(' '));
-  });
+    });
+  };
   const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS)), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
   $('layouts').append(asNow);
   const withZones = PROPOSALS.map((p) => ({ p, zones: zonesOf(p, LAYOUT, home) }));
@@ -371,9 +381,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const b = option(() => (outside ? remove(m.id, false) : viewer.choose(m.id)), tone, text('span', m.name));
       b.className = `choose${outside ? ' outside' : ''}`;
       b.setAttribute('aria-pressed', String(chosen?.id === m.id));
-      const x = option(() => remove(m.id, !outside), icon(outside ? 'back' : 'bin'));
+      const locked = !outside && isLocked(m);
+      const x = option(() => (locked ? hold(m, false) : remove(m.id, !outside)), icon(outside ? 'back' : locked ? 'lock' : 'bin'));
       x.className = 'ico';
-      x.title = outside ? t('Put back') : t('Remove');
+      x.title = outside ? t('Put back') : locked ? t('Unlock') : t('Remove');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
       tone.append(thumbnailOf(m));
       li.append(b, x);
@@ -383,11 +394,98 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const rows = [...placements.map((m) => row(m, false)), ...removedOnes.filter(here).map((m) => row(m, true))];
     $('furniture-list').replaceChildren(...rows);
     $('no-furniture').hidden = rows.length > 0;
+    listPlan();
     $('clear').hidden = !where.value || !placements.length;
     $('remove-pictures').hidden = !where.value || !placements.some((m) => m.type === 'picture');
   }
+
+  // --- Parts of the plan and padlocks ---
+  /** The parts of the plan before moving any by hand */
+  const planBefore = () => partsOf(withFixed(home, layoutOf(LAYOUT, { ...goes, plan: undefined }, PROPOSALS)));
+  const lightOf = (id: string) => [id.slice(0, id.lastIndexOf('#')), id.slice(id.lastIndexOf('#') + 1)];
+  /** Whether a part has been moved by hand */
+  const changedPart = (m: Part) => {
+    if (comparing) return false;
+    if (m.part !== 'light') return !!(m.part === 'opening' ? goes.plan?.openings : goes.plan?.fixtures)?.[m.id];
+    const [light, key] = lightOf(m.id);
+    return goes.plan?.lights?.[light]?.[key] !== undefined;
+  };
+  function listPlan() {
+    const here = (m: Part) => !where.value || m.rooms.includes(where.value);
+    const placed = viewer.planParts();
+    const gone = comparing || !goes.plan?.lights ? [] : planBefore().filter((m) => m.part === 'light' && !placed.some((q) => q.id === m.id) && changedPart(m));
+    const row = (m: Part, outside: boolean) => {
+      const li = document.createElement('li');
+      const kind = m.part === 'light' ? 'bulb' : m.type === 'window' ? 'window' : m.part === 'opening' ? 'door' : /radiator|towel-rail/.test(m.type) ? 'radiator' : 'unit';
+      const b = option(() => (outside ? putBack(m) : viewer.choose(m.id)), icon(kind), text('span', m.name));
+      b.className = `choose${outside ? ' outside' : ''}`;
+      b.setAttribute('aria-pressed', String(chosen?.id === m.id));
+      const x = option(() => (outside ? putBack(m) : hold(m, !m.locked)), icon(outside ? 'back' : m.locked ? 'lock' : 'unlock'));
+      x.className = 'ico';
+      x.title = outside ? t('Put back') : m.locked ? t('Unlock') : t('Lock');
+      x.setAttribute('aria-label', `${x.title}: ${m.name}`);
+      li.append(b, x);
+      return li;
+    };
+    const rows = [...placed.filter(here).map((m) => row(m, false)), ...gone.filter(here).map((m) => row(m, true))];
+    $('plan-list').replaceChildren(...rows);
+    $('of-plan').hidden = !rows.length;
+  }
+  /** Asks before unlocking something that belongs to the plan */
+  const warning = $<HTMLDialogElement>('unlock');
+  const ask = (m: Furniture) => new Promise<boolean>((done) => {
+    $('unlock-what').textContent = isPart(m) && m.part === 'opening'
+      ? t('Moving “{0}” or changing its size changes the walls of the house. In real life it means building work and perhaps a permit.', m.name)
+      : isPart(m) && m.part === 'fixture'
+        ? t('Moving “{0}” changes what is built in the house. In real life its pipes or its wiring would have to move too.', m.name)
+        : t('Moving “{0}” changes the wiring of the ceiling. In real life it means building work.', m.name);
+    warning.returnValue = '';
+    warning.addEventListener('close', () => done(warning.returnValue === 'yes'), { once: true });
+    warning.showModal();
+  });
+  /** Closes or opens the padlock of an item, or of its whole sofa */
+  async function hold(m: Furniture, yes: boolean) {
+    const ofPlan = isPart(m) || isFixedLamp(m);
+    if (!yes && ofPlan && !(await ask(m))) return;
+    if (!vivid) return;
+    notify('');
+    if (isPart(m)) {
+      viewer.unlock(m.id, !yes);
+      if (chosen?.id === m.id) return viewer.choose(m.id);
+      return paint();
+    }
+    const ids = chosen?.id === m.id ? together() : [m.id];
+    change('', (v) => {
+      for (const id of ids) {
+        const { locked: _, ...rest } = v.furniture[id] ?? {};
+        // Lamps of the home are locked unless it says otherwise
+        v.furniture[id] = yes === isFixedLamp(m) ? rest : { ...rest, locked: yes };
+      }
+    });
+  }
+  /** Takes a part of the plan back to where the house has it */
+  function putBack(m: Part) {
+    const before = planBefore().find((q) => q.id === m.id);
+    if (!before) return;
+    const now = viewer.planParts().find((q) => q.id === m.id);
+    const r = now ? tryPart(now, before, shown().layout.furniture, viewer.home, viewer.name) : { movedOnes: [], problems: [] };
+    if (r.problems.length) return say(reasonText(r.problems));
+    notify('');
+    change('', (v) => {
+      put(v, r.movedOnes.filter((q) => !isPart(q)));
+      for (const q of r.movedOnes) if (q.type === 'blind') {
+        const { center: _c, size: _s, y: _y, end: _e, turn: _t, room: _r, ...rest } = v.furniture[q.id];
+        v.furniture[q.id] = rest;
+      }
+      if (m.part === 'light') {
+        const [light, key] = lightOf(m.id);
+        delete v.plan!.lights![light][key];
+      } else delete (m.part === 'opening' ? v.plan!.openings : v.plan!.fixtures)![m.id];
+    });
+  }
+
   const removeAll = (whichOnes: (m: Furniture) => boolean) => change('', (v) => {
-    for (const m of shown().layout.furniture) if ((!where.value || m.room === where.value) && !NO_CARD.has(m.type) && whichOnes(m)) extract(v, m.id, true);
+    for (const m of shown().layout.furniture) if ((!where.value || m.room === where.value) && !NO_CARD.has(m.type) && !isLocked(m) && whichOnes(m)) extract(v, m.id, true);
   });
   $('clear').addEventListener('click', () => {
     removeAll(() => true);
@@ -432,14 +530,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const { furniture } = shown().layout;
     const others = isModule(piece) ? furniture.filter((q) => isModule(q) && q.room === zone && (q.design === piece.design || piece.module === 'pouf')) : [];
     const beside = others.find((q) => q.id === chosen?.id) ?? others.at(-1);
-    const s = (beside && joinedTo(piece, beside, furniture, home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
+    const s = (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     change('', (v) => {
       v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) }];
       if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     viewer.choose(id);
-    say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : t('Drag it to move it and use the ring to turn it.')));
+    say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -537,9 +635,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const why = new Intl.ListFormat(LANG).format(p.slice(0, 2));
     return when === 'bigger' ? t('It does not fit any bigger: {0}.', why) : when === 'further' ? t('It cannot go any further that way: {0}.', why) : t('It does not fit like this: {0}.', why);
   };
-  const place = (movedOnes: Furniture[], key = '') => change(key, (v) => {
-    for (const q of movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }) };
-  });
+  const put = (v: Variant, movedOnes: Furniture[]) => {
+    for (const q of movedOnes) {
+      if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
+      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }) };
+    }
+  };
+  const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
   viewer.onPick = (m) => {
     chosen = m;
     notify('');
@@ -561,6 +663,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $('card-floor').textContent = `${y.value} cm`;
     $<HTMLInputElement>('card-angle').value = String(Math.round(m.turn));
     $('card-degrees').textContent = `${Math.round(m.turn) % 360}°`;
+    if (isPart(m) && m.part === 'opening') for (const [k, i] of [['width', 0], ['tall', 2]] as const) $(`card-${k}-cm`).textContent = `${Math.round(m.size[i] * 100)} cm`;
   }
   // Seen at once and settled on release
   for (const [id, f] of [['card-angle', (n: number) => viewer.probeTurn(n)], ['card-y', (n: number) => viewer.probeHeight(n / 100)]] as const) {
@@ -572,8 +675,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.release();
   });
   $('card-swap').addEventListener('click', () => {
-    const r = swapped(chosen!, shown().layout.furniture, home, viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems));
+    const { furniture } = shown().layout;
+    const r = swapped(chosen!, furniture, viewer.home, viewer.name);
+    const why = [...r.problems, ...heldOnes(r.movedOnes, furniture, chosen!.id, viewer.name)];
+    if (why.length) return notify(reasonText(why));
     notify('');
     change('', (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
@@ -586,8 +691,41 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
   });
   $('card-light').addEventListener('click', () => {
-    viewer.turnOn([chosen!.id], !viewer.lit(chosen!.id));
+    const id = lampId(chosen!);
+    viewer.turnOn([id], !viewer.lit(id));
     paint();
+  });
+  $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
+  $('card-restore').addEventListener('click', () => putBack(chosen as Part));
+  /** What turns on with a lamp: all the points of a fixed light go together */
+  const lampId = (m: Furniture) => (isPart(m) ? lightOf(m.id)[0] : m.id);
+  const isCeilingLamp = (m: Furniture) => (isPart(m) ? m.part === 'light' : isFixedLamp(m) || m.type === 'ceiling-fitting' || m.type === 'pendant');
+  const fittings = FURNITURE_CATALOG.filter((p) => p.type === 'ceiling-fitting' || p.type === 'pendant');
+  const fitting = $<HTMLSelectElement>('card-fitting');
+  // Another type of light in the same place
+  fitting.addEventListener('change', () => {
+    const m = chosen!;
+    const { furniture } = shown().layout;
+    const added = goes.added?.find((n) => n.id === m.id);
+    const id = added?.id ?? `n-${newId().slice(0, 13)}`;
+    const base: New = { id, from: fitting.value, room: m.room, center: m.center, turn: m.turn };
+    const piece = underCeiling(mount(base), viewer.home);
+    const why = problems(piece, furniture.filter((q) => q.id !== m.id), viewer.home, viewer.name);
+    if (why.length) {
+      paint();
+      return notify(reasonText(why));
+    }
+    change('', (v) => {
+      if (added) {
+        v.added = v.added!.map((n) => (n.id === id ? { ...base, y: piece.y } : n));
+        delete v.furniture[id];
+        return;
+      }
+      if (isPart(m)) v.plan = joinPlans(v.plan, pointChange(m.id, null));
+      else extract(v, m.id, true);
+      v.added = [...(v.added ?? []), { ...base, y: piece.y }];
+    });
+    viewer.choose(id);
   });
   $('card-close').addEventListener('click', () => viewer.choose(null));
   $('card-height').addEventListener('input', (e) => {
@@ -605,11 +743,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const SIDES = ['width', 'depth', 'tall'] as const;
   const giveSize = (i: number, cm: number) => {
     const m = chosen!;
+    // The wall is made again on release
+    if (isPart(m)) return viewer.probeSize(...(SIDES.map((k) => Number($<HTMLInputElement>(`card-${k}`).value) / 100).filter((_, j) => j !== 1) as [number, number]));
     const { extra, round } = measuresOf(m)!;
     const size = [...m.size] as Furniture['size'];
     size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
-    const r = resize(m, size, shown().layout.furniture, home, viewer.name);
+    const r = resize(m, size, shown().layout.furniture, viewer.home, viewer.name);
     if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i] ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
@@ -619,11 +759,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   SIDES.forEach((k, i) => {
     $(`card-${k}`).addEventListener('input', (e) => giveSize(i, Number((e.target as HTMLInputElement).value)));
     // If it stopped where it no longer fits, the control goes back to the real size
-    $(`card-${k}`).addEventListener('change', paint);
+    $(`card-${k}`).addEventListener('change', () => {
+      viewer.release();
+      paint();
+    });
   });
   function paintMeasures(m: Furniture) {
-    const a = measuresOf(m);
-    $('card-measures').hidden = !a;
+    const opening = isPart(m) && openingLimits(m, viewer.home);
+    const a = opening ? { extra: [0, 0, 0], limits: [opening[0], null, opening[1]], step: 0.01, usual: [], mattress: false } : isPart(m) ? null : measuresOf(m);
+    $('card-measures').hidden = !a || isLocked(m);
     if (!a) return;
     $('card-mattress').hidden = !a.mattress;
     $('card-tall-name').textContent = driving(m) === 'ceiling' ? t('Drop from the ceiling') : t('Height');
@@ -653,8 +797,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const { furniture } = shown().layout;
     const split = layoutOf(LAYOUT, goes, PROPOSALS).furniture;
     const removedSet = split.filter((q) => q.type === 'chair' && m.cluster && q.cluster === m.cluster && goes.furniture[q.id]?.removed);
-    const r = extend(m, furniture, home, removedSet, split.find((q) => q.id === m.id), viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems));
+    const r = extend(m, furniture, viewer.home, removedSet, split.find((q) => q.id === m.id), viewer.name);
+    const why = [...r.problems, ...heldOnes(r.movedOnes, furniture, m.id, viewer.name), ...furniture.filter((q) => isLocked(q) && r.leftOver.includes(q.id)).map((q) => t('{0} is locked', viewer.name(q.id)))];
+    if (why.length) return notify(reasonText(why));
     // Each new chair comes from the catalogue piece already in the house
     const piece = FURNITURE_CATALOG.find((p) => split.some((q) => q.type === 'chair' && q.cluster === m.cluster && p.id === `${space.id}-${q.id}`));
     notify('');
@@ -708,6 +853,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (unsaved() && !viewOnly) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
     remember();
     lastOne = '';
+    viewer.unlocked.clear();
     goes = withLock(structuredClone(g), false);
     comparing = false;
     state('');
@@ -895,12 +1041,26 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const m = chosen;
       $('card-name').textContent = m.name;
       const like = driving(m);
-      $('card-hint').textContent = !like ? t('It is fixed in place.') : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.') : t('Drag it to move it and use the ring to turn it.');
+      const locked = isLocked(m);
+      const ofPlan = isPart(m) || isFixedLamp(m);
+      $('card-hint').textContent = locked ? (ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
+        : !like ? t('It is fixed in place.')
+          : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
+            : like === 'along' ? t('Drag it along the wall.')
+              : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
+      const padlock = $('card-lock');
+      padlock.hidden = !ofPlan && !driving({ ...m, locked: false });
+      padlock.replaceChildren(icon(locked ? 'lock' : 'unlock'));
+      padlock.title = locked ? t('Unlock') : t('Lock');
+      padlock.setAttribute('aria-label', padlock.title);
+      padlock.setAttribute('aria-pressed', String(locked));
       if (like && KEYBOARD) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
-      $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall';
+      $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
+      $('card-remove').hidden = locked || isPart(m);
+      $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
       $('card-hang').hidden = like !== 'wall';
       measure(m);
-      $('card-size').hidden = m.type !== 'picture';
+      $('card-size').hidden = m.type !== 'picture' || locked;
       if (m.type === 'picture') {
         const l = Math.round(Math.max(m.size[0], m.size[2]) * 100);
         if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
@@ -914,15 +1074,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         l.hidden = !/^#/.test(String(m[k] ?? ''));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
-      $('card-light').hidden = !isLamp(m);
-      $('card-light').textContent = viewer.lit(m.id) ? t('Turn off') : t('Turn on');
-      $('card-extend').hidden = !isExtendable(m);
+      const lamp = isCeilingLamp(m);
+      $('card-kind').hidden = !lamp || locked;
+      if (lamp) {
+        const from = goes.added?.find((n) => n.id === m.id)?.from ?? '';
+        // What the home came with is not in the list: it is shown as it is
+        fitting.replaceChildren(...(from ? [] : [new Option(isPart(m) ? t('Spotlight of the house') : m.name, '')]), ...fittings.map((p) => new Option(p.name, p.id)));
+        fitting.value = from;
+      }
+      $('card-light').hidden = isPart(m) ? m.part !== 'light' : !isLamp(m);
+      $('card-light').textContent = viewer.lit(lampId(m)) ? t('Turn off') : t('Turn on');
+      $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
-      $('card-swap').hidden = !canSwap(m, d.furniture);
-      $('card-raise').hidden = !m.liftable;
+      $('card-swap').hidden = locked || !canSwap(m, d.furniture);
+      $('card-raise').hidden = !m.liftable || locked;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');
         [r.min, r.max] = DESK_HEIGHT.map((a) => String(a * 100));
