@@ -224,7 +224,7 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
   const furniture = [...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
     const room = goes.furniture[m.id]?.room ?? m.room;
     const from = styleOf(itsOwn(room) ?? goes.style);
-    const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => !k.startsWith('legs') || /^#/.test(String(m[k]))).map(([k, i]) => [k, palette.colors[i]])) : {};
+    const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => (!k.startsWith('legs') || /^#/.test(String(m[k]))) && !(k === 'color' && finishOf(m) === 'item')).map(([k, i]) => [k, palette.colors[i]])) : {};
     return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id], ...otherName(m, goes.furniture[m.id]) } as Furniture;
   }).filter((m) => !m.removed);
   return { style, layout: { ...dist, furniture } };
