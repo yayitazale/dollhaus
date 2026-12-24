@@ -38,7 +38,8 @@ describe('the houses of the repository', () => {
         expect(new Set(ids).size, f).toBe(ids.length);
       }
     }
-    expect(existsSync(`${LIBRARY}/models/car.json`)).toBe(true);
+    // Meshes of others are not part of the program
+    expect(existsSync(`${LIBRARY}/models`)).toBe(false);
   });
 });
 

@@ -3,7 +3,7 @@ import type { Material, Palette, CatalogPiece } from './types';
 
 export interface Color { name: string; color: string }
 /** Mesh stored as integers, in base64, with where each part starts */
-export interface MeshData { data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
+export interface MeshData { credit?: string; data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
 
 /** The house and the library, as `server/house.mjs` reads them from their files */
 export interface Data {

@@ -2,7 +2,7 @@
   "id": "garage",
   "name": "As it is now",
   "furniture": [
-    { "id": "car", "name": "Tesla Model 3", "type": "car", "room": "garage", "center": [2.2, 3.3], "size": [1.85, 4.72, 1.44], "turn": 0, "color": "#eef0f0", "ceiling": "#15171a" },
+    { "id": "car", "name": "Car", "type": "car", "room": "garage", "center": [2.2, 3.3], "size": [1.8, 4.3, 1.48], "turn": 0, "color": "#e0a030", "ceiling": "#17181a" },
     { "id": "shelving", "name": "Shelving", "type": "pine-shelving", "room": "garage", "center": [0.75, 0.36], "size": [0.89, 0.3, 2.26], "turn": 0, "contents": "boxes", "color": "#d9b98a" },
     { "id": "workbench", "name": "Workbench", "type": "workbench", "room": "garage", "center": [2.7, 0.51], "size": [1.2, 0.6, 0.92], "turn": 0, "color": "#dcbf94" },
     { "id": "tool-panel", "name": "Tool panel", "type": "tool-panel", "room": "garage", "center": [2.7, 0.22], "size": [0.76, 0.03, 0.56], "turn": 0, "y": 1.3 }

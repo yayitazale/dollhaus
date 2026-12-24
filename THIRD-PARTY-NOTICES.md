@@ -7,12 +7,10 @@ Dollhaus is under the [AGPL-3.0](LICENSE). It uses the work of others, which kee
 | What | License | Where |
 | --- | --- | --- |
 | [three.js](https://threejs.org), by its authors | MIT | The 3D engine, inside the web |
-| ["2024 Tesla Model 3"](https://sketchfab.com/3d-models/tesla-model-3-2024-36c52f3f89f6439c90310f14e8ff33f2), by [RBLXSupercars](https://sketchfab.com/RBLXSupercars), uploaded by brandonleong28 | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The car of the garage, modified: see [Credits](docs/credits.md) |
-| [Figtree](https://github.com/erikdkennedy/figtree), by Erik Kennedy | SIL Open Font License 1.1 | The typeface. It is not included: the browser downloads it from Google Fonts |
-| [Jost](https://github.com/indestructible-type/Jost), by Owen Earl | SIL Open Font License 1.1 | The letters of the logo with the name, as a drawing |
+| [Jost](https://github.com/indestructible-type/Jost), by Owen Earl | SIL Open Font License 1.1 | The typeface. It is not included: the browser downloads it from Google Fonts. The logo with the name has its letters, as a drawing |
 | [Node.js](https://nodejs.org) and [Alpine Linux](https://alpinelinux.org) | MIT and others | The base of the Docker image |
 
-Everything else that is seen (furniture, textures, pictures and icons) is drawn by the code of this repository. Some items look like real products, with no relation with their brands: see [Products and brands](docs/credits.md#products-and-brands).
+Everything else that is seen (furniture, vehicles, textures, pictures and icons) is drawn by the code of this repository. Some items look like real products, with no relation with their brands: see [Products and brands](docs/credits.md#products-and-brands).
 
 ## Only to build it
 

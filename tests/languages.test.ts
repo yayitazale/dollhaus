@@ -27,7 +27,7 @@ function textsOfData() {
   return r;
 }
 /** Names that are the same in every language, and the letters of a corner of the web */
-const AS_IS = new Set(['Dollhaus', 'smart #2', 'Microlino', 'Microverdi', 'Zero LS3', 'Tesla Model 3', 'RBLXSupercars', 'brandonleong28', 'CC BY 4.0', 'Petal Row Studio', 'H', 'C']);
+const AS_IS = new Set(['Dollhaus', 'smart #2', 'Microlino', 'Microverdi', 'Zero LS3', 'Petal Row Studio', 'H', 'C']);
 const missing = (wanted: Set<string>, texts: Record<string, string>) => [...wanted].filter((x) => !(x in texts) && !AS_IS.has(x));
 const slots = (s: string) => (s.match(/\{\d\}/g) ?? []).sort().join();
 
