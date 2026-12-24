@@ -12,7 +12,7 @@ Another layout, a wall colour and a style, one after the other:
 
 Tap an item in the home, or choose it in the list. Then:
 
-- **Drag it** to move it, and drag the ring to turn it. Near a wall, it goes against it by itself.
+- **Drag it** to move it, and drag the ring to turn it. Near a wall or another item, it goes against it by itself.
 - **Arrow keys** move it 1 cm at a time in the direction you see on the screen, or 10 cm with `Shift`. It stops just before a wall or another item, and you can leave it as near a wall as you like. A picture goes along its wall, and up and down.
 - On its card, change its colour or material, open it if it is extendable, or remove it.
 - Drag a picture along its wall. The arrows move it up and down.

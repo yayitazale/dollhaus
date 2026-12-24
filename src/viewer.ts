@@ -8,7 +8,7 @@ import { driving, fixtureName, flatShape, problems, lids } from './fitting';
 import { toGlb } from './model-export';
 import { prints } from './furniture';
 import { attracted, sofaOf } from './modules';
-import { againstWalls, alongWall, nudged, withSnap, turned, tryOut, type Trial } from './move';
+import { snapped, alongWall, nudged, withSnap, turned, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
 import { inside, planRects, openingRect } from './geometry';
 import { route } from './route';
@@ -1475,7 +1475,7 @@ export class Viewer {
       } else if (like === 'on')
         grab(e, m, (q) => {
           const s = this.onSurface(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, againstWalls(m, s, this.layout.furniture, this.home)));
+          if (s) this.probe(this.tryOut(m, snapped(m, s, this.layout.furniture, this.home)));
         });
       else {
         const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -tap.y);
@@ -1484,9 +1484,9 @@ export class Viewer {
           if (!p || p.distanceTo(this.center) > 30) return;
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
           const s = { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room };
-          // A module goes to its sofa rather than to the wall
+          // A module goes to its sofa rather than to the wall or to other furniture
           const joined = this.whole ? s : attracted(s, this.layout.furniture, this.home);
-          this.probe(this.tryOut(m, joined === s ? againstWalls(m, s, this.layout.furniture, this.home, this.whole) : joined));
+          this.probe(this.tryOut(m, joined === s ? snapped(m, s, this.layout.furniture, this.home, this.whole) : joined));
         });
       }
       return true;

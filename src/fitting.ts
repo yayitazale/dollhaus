@@ -81,7 +81,7 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   });
 }
 
-const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair';
+export const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair';
 /** What each table touches the floor with, in its own coordinates. A chair fits in between. */
 const LEGS: Record<string, (w: number, d: number) => Rect[]> = {
   table: (w, d) => [0, w - 0.05].flatMap((x) => [0, d - 0.05].map((z): Rect => [x, z, x + 0.05, z + 0.05])),

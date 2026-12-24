@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { problems } from '../src/fitting';
 import { planRects } from '../src/geometry';
 import { attracted } from '../src/modules';
-import { againstWalls, alongWall, nudged } from '../src/move';
+import { snapped, alongWall, nudged } from '../src/move';
 import { SPACES } from '../src/spaces';
 import type { Furniture, Point } from '../src/types';
 
@@ -10,7 +10,7 @@ const { data: v, layout: d } = SPACES.home;
 const item = (id: string) => d.furniture.find((m) => m.id === id)!;
 // An empty bedroom: from 5.6 to 10.3 and from 4.6 to 7.7
 const box = (x: Partial<Furniture> = {}): Furniture => ({ id: 'x', name: 'X', type: 'pouf', room: 'bedroom', center: [8, 6], size: [1, 0.6, 0.5], turn: 0, ...x });
-const to = (m: Furniture, center: Point, others: Furniture[] = [], whole = false) => againstWalls(m, { ...m, center }, [m, ...others], v, whole);
+const to = (m: Furniture, center: Point, others: Furniture[] = [], whole = false) => snapped(m, { ...m, center }, [m, ...others], v, whole);
 const nudge = (m: Furniture, by: Point, others: Furniture[] = [], now = m) => nudged(m, now, by, 0, [m, ...others], v);
 
 describe('going against the walls', () => {
@@ -30,14 +30,14 @@ describe('going against the walls', () => {
       expect(problems(m, [m], v)).toEqual([]);
     }
   });
-  it('does not go where another item is, but still goes to the other wall', () => {
-    const other = box({ id: 'o', center: [5.72, 7.1], size: [0.2, 0.2, 0.5] });
-    expect(to(box(), [6.35, 7.33], [other]).center).toEqual([6.35, 7.398]);
+  it('with something against one wall, it goes against that and the other wall', () => {
+    const other = box({ id: 'o', center: [10.2, 7.1], size: [0.2, 0.2, 0.5] });
+    expect(to(box(), [9.65, 7.33], [other]).center).toEqual([9.598, 7.398]);
   });
   it('slanted, or on the wall already, it is left as it is', () => {
     expect(to(box({ turn: 30 }), [6.2, 6]).center).toEqual([6.2, 6]);
     const p = item('picture-living-room');
-    expect(againstWalls(p, p, d.furniture, v)).toBe(p);
+    expect(snapped(p, p, d.furniture, v)).toBe(p);
   });
   it('a module goes to its sofa rather than to the wall, and the whole sofa goes together', () => {
     const module = (id: string, center: Point): Furniture => box({ id, type: 'sofa-module', module: 'seat', design: 'a', size: [0.8, 0.9, 0.8], center });
@@ -48,6 +48,36 @@ describe('going against the walls', () => {
     const joined = { ...b, center: [7.8, 6.8] as Point };
     // Taken by the module on the left, the one on the right is the one that gets to the wall
     expect(to(a, [9, 6.9], [joined], true).center).toEqual([9.098, 6.9]);
+  });
+});
+
+describe('going against other furniture', () => {
+  const bed = item('bed');
+  const stand = item('nightstand-left');
+  // Against the wall of the bed, which goes from 8.245 to 10.295 and from 5.3 to 7
+  const all = d.furniture.filter((q) => q.room !== 'bedroom');
+  const leave = (z: number, x = 10.03) => snapped(stand, { ...stand, center: [x, z] }, [...all, bed, stand], v);
+  const side = bed.center[1] - bed.size[0] / 2;
+  it('a nightstand goes against the bed and the wall when it is left near both', () => {
+    const q = leave(side - stand.size[0] / 2 - 0.06);
+    const [, , x1, z1] = planRects(q)[0];
+    expect([x1, z1]).toEqual([expect.closeTo(10.298, 3), expect.closeTo(side - 0.002, 3)]);
+    expect(leave(side - stand.size[0] / 2 + 0.05).center).toEqual(q.center);
+  });
+  it('left further away it only goes to the wall', () => {
+    const z = side - stand.size[0] / 2 - 0.1;
+    expect(leave(z).center[1]).toBe(z);
+  });
+  it('goes against what is built in, but not against rugs, chairs or what is at another height', () => {
+    expect(to(box(), [6.75, 6.2]).center).toEqual([6.702, 6.2]);
+    const near: Point = [8, 6.2];
+    for (const x of [{ type: 'rug', size: [1, 1, 0.01] }, { type: 'chair' }, { type: 'picture', y: 1.5 }] as Partial<Furniture>[])
+      expect(to(box(), near, [box({ id: 'o', center: [9.05, 6.2], ...x })]).center).toEqual(near);
+    expect(to(box(), near, [box({ id: 'o', center: [9.05, 6.2] })]).center).toEqual([8.048, 6.2]);
+  });
+  it('at the corner of another one it goes to one side, and does not jump away', () => {
+    const q = to(box(), [8, 6], [box({ id: 'o', center: [8.95, 6.56] })]);
+    expect(q.center).toEqual([8, 5.958]);
   });
 });
 
@@ -65,8 +95,7 @@ describe('moving little by little', () => {
     const other = box({ id: 'o', center: [9.053, 6] });
     const r = nudge(box(), [0.1, 0], [other]).trial!;
     expect(r.problems).toEqual([]);
-    expect(r.movedOnes[0].center[0]).toBeGreaterThanOrEqual(8.053);
-    expect(r.movedOnes[0].center[0]).toBeLessThan(8.065);
+    expect(r.movedOnes[0].center[0]).toBe(8.053);
   });
   it('one that was already in the way can get out', () => {
     const other = box({ id: 'o', center: [8.5, 6] });
