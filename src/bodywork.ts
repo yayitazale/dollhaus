@@ -5,13 +5,13 @@ import { drawing } from './paint';
 /** Height, front, back (along the length) and half width of the bodywork, from bottom to top */
 export type Level = [y: number, inFront: number, behind: number, width: number];
 /** Colours of each part. The same names are used to draw how matte each one is. */
-export type Tones = Record<'paint' | 'ceiling' | 'glass' | 'black' | 'joint' | 'pale' | 'headlight' | 'light' | 'red' | 'metal', string>;
+export type Tones = Record<'paint' | 'ceiling' | 'glass' | 'black' | 'joint' | 'pale' | 'headlight' | 'light' | 'red' | 'metal' | 'accent' | 'second', string>;
 type Canvas = CanvasRenderingContext2D;
 export type Drawing = (g: Canvas, t: Tones) => void;
 
-export const TONES: Omit<Tones, 'paint' | 'ceiling'> = { glass: '#1b2226', black: '#17181a', joint: '#0b0c0d', pale: '#c9cfd2', headlight: '#5b666c', light: '#ffffff', red: '#b3141c', metal: '#a9977c' };
+export const TONES: Omit<Tones, 'paint' | 'ceiling'> = { glass: '#1b2226', black: '#17181a', joint: '#0b0c0d', pale: '#c9cfd2', headlight: '#5b666c', light: '#ffffff', red: '#b3141c', metal: '#a9977c', accent: '#e8492e', second: '#f6efe2' };
 const grey = (n: number) => `rgb(0,${Math.round(n * 255)},0)`;
-const MATTE: Tones = { paint: grey(0.28), ceiling: grey(0.22), glass: grey(0.06), black: grey(0.55), joint: grey(0.9), pale: grey(0.2), headlight: grey(0.15), light: grey(0.15), red: grey(0.12), metal: grey(0.4) };
+const MATTE: Tones = { paint: grey(0.28), ceiling: grey(0.22), glass: grey(0.06), black: grey(0.55), joint: grey(0.9), pale: grey(0.2), headlight: grey(0.15), light: grey(0.15), red: grey(0.12), metal: grey(0.4), accent: grey(0.28), second: grey(0.28) };
 
 const done = new Map<string, THREE.Material>();
 /** Material drawn in metres on a w x h rectangle, with the origin at the bottom left. What is not drawn is a hole. */

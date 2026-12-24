@@ -17,7 +17,7 @@ ENV DROP_ROOT=1
 # "Use Tailscale" in Unraid keeps the identity of the machine here, in .tailscale_state
 ENV DATA_DIR=/data
 WORKDIR /app
-COPY LICENSE ./
+COPY LICENSE THIRD-PARTY-NOTICES.md ./
 COPY houses houses
 COPY library library
 COPY locales locales

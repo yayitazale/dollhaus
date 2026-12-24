@@ -5,3 +5,8 @@ dist/
 # What belongs to each person: their houses, their plans and photos, and what the server saves
 /my-houses/
 /data/
+
+# The website of the documentation, and the demo inside it
+/site/
+/docs/public/demo/
+/docs/.vitepress/cache/

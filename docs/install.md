@@ -11,23 +11,11 @@ docker compose logs dollhaus
 
 The logs show a code. Open <http://localhost:8080>, write it and create your user, who is the administrator. Until then, nobody else can.
 
+To let more people in, see [Users and homes](users.md).
+
 Everything of yours is in the `data` folder: users, saved designs and your homes. To use another port, `PORT=9000 docker compose up -d`.
 
 The address `http://` is not encrypted. Use it only inside your own network and do not open the port in the router. To get in from outside, use [Tailscale](tailscale.md) or a reverse proxy with HTTPS. The proxy has to send the `X-Forwarded-Proto` header, so that the session cookie only travels encrypted.
-
-## Users, groups and homes
-
-1. In **Menu → Houses and account → Administration → People**, click **Invite**: choose their homes or groups and send them the link. When they open it, they choose their own username and password. The link works once and expires after 7 days.
-2. On the page of a home, you can give access to several people and groups at once, either to only view, or to view and save. Those who can only view can open the designs and try changes, but not save them.
-3. A group gives the same homes to several people. Between what someone has and what their groups have, the greater permission wins.
-
-A session lasts 90 days on each device. Changing a password closes it on the others.
-
-If someone forgets theirs, their page has a button that creates a link, valid for 24 hours, to set another. If it is the administrator who forgets it:
-
-```sh
-docker compose exec dollhaus node server/password.mjs <username>
-```
 
 ## Your homes on the server
 

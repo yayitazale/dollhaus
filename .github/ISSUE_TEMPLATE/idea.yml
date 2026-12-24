@@ -1,0 +1,15 @@
+name: An idea
+description: Something you miss, such as a kind of furniture, a material or a function
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you would like to do
+      description: What for, rather than how. Do not attach plans or photos of your home; this is public.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How you manage today

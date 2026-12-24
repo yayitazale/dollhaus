@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { CARS } from './cars';
 import { DATA } from './data';
 import { M, type Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { mat } from './paint';
 
 /** Value at t of a smooth curve through those points */
-const curve = (pts: [number, number][]) => {
+export const curve = (pts: [number, number][]) => {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const n = pts.length;
@@ -24,7 +25,7 @@ const curve = (pts: [number, number][]) => {
 };
 
 /** Skin that joins sections along the z axis. `f(u, v)`: u from back to front, v around. */
-function skin(f: (u: number, v: number) => [number, number, number], nu: number, nv: number) {
+export function skin(f: (u: number, v: number) => [number, number, number], nu: number, nv: number) {
   const pos: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...f(i / nu, j / nv));
@@ -56,16 +57,14 @@ export function profile(p: Piece, m: THREE.Material, points: [number, number][],
   return p.add(g, m, x);
 }
 /** Tube through those points */
-const tube = (p: Piece, m: THREE.Material, r: number, ...pts: number[][]) =>
+export const tube = (p: Piece, m: THREE.Material, r: number, ...pts: number[][]) =>
   p.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, 'centripetal'), pts.length * 8, r, 8), m);
 
-/** Meshes of the car, stored as integers by scripts/prepare-car.mjs. Decoded the first time they are needed. */
+/** Meshes of a car of one's own, from `models/car.json` of the library, stored as integers. Decoded the first time they are needed. */
 let meshData: Map<string, THREE.BufferGeometry> | null = null;
 function carMesh() {
   if (meshData) return meshData;
   const model = DATA.models.car;
-  // A house without the mesh is left with the wheels and number plates, without failing
-  if (!model) return (meshData = new Map());
   const raw = atob(model.data);
   const b = new Uint8Array(raw.length);
   for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i);
@@ -83,8 +82,10 @@ function carMesh() {
 }
 
 export const VEHICLES: Record<string, Constructor> = {
-  /** Tesla Model 3 Highland, based on the model by RBLXSupercars under a CC BY 4.0 licence (docs/credits.md). Blank number plates. */
-  car(p, m) {
+  ...CARS,
+  /** The one drawn in cars.ts or, if the library brings the mesh of another, that one. Blank number plates. */
+  car(p, m, h) {
+    if (!DATA.models.car) return CARS.car(p, m, h);
     const c = p.w / 2;
     const lid = mat('#aeb6ba', 0.05).clone();
     lid.transparent = true;

@@ -5,6 +5,7 @@ import { DATA } from './data';
 import { miniPlan } from './drawings';
 import { SPACES, type SpaceId } from './spaces';
 import { setUpGallery } from './gallery';
+import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
@@ -48,12 +49,14 @@ function start(whichOne: SpaceId) {
   const { signal } = end;
   leave = () => end.abort();
   putIcons();
+document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (whichOne === 'home' && DATA.session && t(DATA.session.house)) || space.title;
   $('menu-account').hidden = !DATA.session;
-  // The selector only makes sense if the house has a garage, and the car credit, if it carries its mesh
+  // The selector only makes sense if the house has a garage, and the car credit, if the library brings the mesh of one
   $('spaces').hidden = !('garage' in SPACES);
-  $('credit-car').hidden = !DATA.models.car;
+  $('credit-car').hidden = !DATA.models.car?.credit;
+  $('credit-car').textContent = `${t('Garage car')}: ${DATA.models.car?.credit}`;
   for (const b of document.querySelectorAll<HTMLElement>('[data-space]:not(body)')) {
     b.setAttribute('aria-pressed', String(b.dataset.space === whichOne));
     b.addEventListener('click', () => b.dataset.space !== whichOne && show(b.dataset.space as SpaceId));

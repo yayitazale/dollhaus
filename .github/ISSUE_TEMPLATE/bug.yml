@@ -1,0 +1,37 @@
+name: Something does not work
+description: The web, the server, the checker or the guide for the AI
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This is public.** Do not attach your floor plan, photos of your home or the files of your home. If you can, reproduce it with the sample house.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen
+      placeholder: |
+        1. Open the sample house
+        2. …
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The number of the image, or the commit
+  - type: input
+    id: device
+    attributes:
+      label: Browser and device
+      placeholder: Firefox on an Android tablet
+  - type: textarea
+    id: logs
+    attributes:
+      label: Messages
+      description: From `npm run check`, the container logs or the browser console. Remove names and addresses.
+      render: text

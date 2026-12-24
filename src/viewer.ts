@@ -173,7 +173,7 @@ export class Viewer {
   private map: ReturnType<typeof dayMap>;
   private day: Float32Array<ArrayBuffer>;
   private chosen: string | null = null;
-  private frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), new THREE.LineBasicMaterial({ color: '#2f9e6e' }));
+  private frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry()), new THREE.LineBasicMaterial({ color: '#0f95a1' }));
   private controlSet: Controls;
   /** Place, turn or height being tried, before release */
   private previousOne: Trial | null = null;
@@ -189,7 +189,7 @@ export class Viewer {
   gait = { forward: 0, right: 0, turn: 0, hurry: false };
   /** Points still to pass when walking somewhere, and where to look on arrival */
   private path: { points: Point[]; lookAt?: Point; standing: number } | null = null;
-  private meta = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#2f9e6e', transparent: true, opacity: 0.85, depthWrite: false }));
+  private meta = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0f95a1', transparent: true, opacity: 0.85, depthWrite: false }));
   private obstacles: Rect[] = [];
   private light = EXPOSURE;
   onZoneChange: (z: Zone) => void = () => {};
@@ -478,7 +478,7 @@ export class Viewer {
       box.getCenter(this.frame.position).sub(g.position).applyAxisAngle(axis, turn).add(g.position);
       this.frame.rotation.y = turn;
     }
-    this.frame.material.color.set(this.previousOne?.problems.length ? '#ff2a1a' : '#2f9e6e');
+    this.frame.material.color.set(this.previousOne?.problems.length ? '#ff2a1a' : '#0f95a1');
     this.repaint();
   }
 
@@ -860,7 +860,7 @@ export class Viewer {
       if (o instanceof THREE.Mesh && o.material.userData.ceiling) o.material.emissiveIntensity = CEILING_GLOW * day;
     });
     if (!inside) {
-      this.scene.background = this.backgroundTone.clone().lerp(new THREE.Color('#1d2126'), 0.85 * (1 - day));
+      this.scene.background = this.backgroundTone.clone().lerp(new THREE.Color('#1c1c1d'), 0.85 * (1 - day));
       this.adapt(1);
     }
     this.repaint();

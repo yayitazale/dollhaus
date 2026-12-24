@@ -20,3 +20,19 @@ They follow [Conventional Commits](https://www.conventionalcommits.org/): `type:
 | `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` | What is not noticed when using the web | No release |
 
 A `!` before the colon, as in `feat!:`, is for changes that force people to do something when they update, or that lose saved designs. It raises the first figure, or the second while the version is 0.x.
+
+## This website
+
+It is in `docs/`, made with [VitePress](https://vitepress.dev). The pages are the same files that are read on GitHub.
+
+```sh
+npm ci                     # in the root, for the demo
+cd docs && npm ci
+npm run demo               # the sample house, for the link to work
+npm run dev                # the website, while you write
+npm run build              # as it is published, in site/: it fails if a link is broken
+```
+
+Each release publishes it in GitHub Pages, with the documentation of the last five versions. What is merged into `main` is seen with the next one. To publish again without a release, run **Actions → Pages → Run workflow**.
+
+While the repository is private, nothing is published. When it is made public, choose **GitHub Actions** once in **Settings → Pages → Source**.

@@ -14,7 +14,7 @@ const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' |
 /** What makes no sense in the middle of a room */
 const WALL_ONLY = new Set(['bookcase', 'dresser', 'floor-mirror']);
 /** What goes head-on into its parking space and never across it */
-const VEHICLE = new Set(['car', 'motorbike', 'smart-2', 'microlino', 'microverdi', 'scooter']);
+export const VEHICLE = new Set(['car', 'coupe', 'sedan', 'suv', 'van', 'motorbike', 'smart-2', 'microlino', 'microverdi', 'scooter', 'moped', 'sport-bike', 'trail-bike', 'custom-bike']);
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The item with its back on a stretch, centred on `u` or as near as it fits. Null if the stretch is narrow. */

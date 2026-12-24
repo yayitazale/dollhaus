@@ -274,7 +274,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
 | Terrace | `pergola`, `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
-| Vehicles | `car`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
+| Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 
 Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
 

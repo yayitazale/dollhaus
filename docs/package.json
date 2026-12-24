@@ -1,0 +1,16 @@
+{
+  "name": "dollhaus-docs",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "demo": "node scripts/demo.mjs",
+    "build": "node scripts/demo.mjs && vitepress build",
+    "build:all": "node scripts/build-all.mjs",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

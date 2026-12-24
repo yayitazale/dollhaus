@@ -20,4 +20,4 @@ On Unraid there is no need for this file: see [Install](install.md#unraid).
 
 ## Share it
 
-In [Machines](https://login.tailscale.com/admin/machines), in `dollhaus`, click **Share** and send the invitation. Whoever accepts needs Tailscale and an account, and sees only that machine. Then [invite them in the web](install.md#users-groups-and-homes), from the `https://` address: the link carries the address you have open.
+In [Machines](https://login.tailscale.com/admin/machines), in `dollhaus`, click **Share** and send the invitation. Whoever accepts needs Tailscale and an account, and sees only that machine. Then [invite them in the web](users.md#invite-someone), from the `https://` address: the link carries the address you have open.

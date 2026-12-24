@@ -4,6 +4,9 @@
 /** What this is called in the web. The domain of the page, the image and the repository are apart. */
 export const NAME = 'Dollhaus';
 
+/** The logo: a D that is the plan of a home. The black room takes the colour of the text. `npm run icons` makes the image files from it. */
+export const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="6 4 52 56" aria-hidden="true"><path fill="#e8492e" d="M8 6H29V20A11 11 0 0 0 18 31H8Z"/><path fill="#f7a823" d="M8 33H29V58H8V51H16V42H8Z"/><path fill="#0b6e78" fill-rule="evenodd" d="M31 6A26 26 0 0 1 56 31H31ZM40 15.4a4.6 4.6 0 1 0 0 9.2 4.6 4.6 0 0 0 0-9.2Z"/><path fill="currentColor" d="M42 33H56A26 26 0 0 1 31 58V44A11 11 0 0 0 42 33Z"/></svg>';
+
 /**
  * The language of the visitor: the one they chose, the one of their browser or English.
  * @param {Record<string, { name: string, texts: Record<string, string> }>} locales

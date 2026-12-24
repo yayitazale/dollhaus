@@ -1,8 +1,21 @@
-# Dollhaus
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/wordmark-dark.svg">
+    <img src="docs/public/wordmark.svg" alt="Dollhaus" height="64">
+  </picture>
+</h1>
 
-![The sample house seen from above, with furniture in every room](docs/images/dollhouse.jpg)
+[![Tests](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml)
+[![Release](https://img.shields.io/github/v/release/yayitazale/dollhaus?sort=semver)](https://github.com/yayitazale/dollhaus/releases/latest)
+[![Docker image](https://img.shields.io/badge/ghcr.io-yayitazale%2Fdollhaus-2496ED?logo=docker&logoColor=white)](https://github.com/yayitazale/dollhaus/pkgs/container/dollhaus)
+[![Docs](https://img.shields.io/badge/docs-yayitazale.github.io-0B6E78?logo=readthedocs&logoColor=white)](https://yayitazale.github.io/dollhaus/)
+[![License: AGPL-3.0](https://img.shields.io/github/license/yayitazale/dollhaus)](LICENSE)
+
+![The sample house seen from above, with furniture in every room](docs/public/dollhouse.jpg)
 
 Your home as a dollhouse in your browser. Walk around it, move the furniture, try other colours, floors and layouts, and compare them with what you have today.
+
+📖 **[Documentation](https://yayitazale.github.io/dollhaus/)** · 🏠 **[Try the demo](https://yayitazale.github.io/dollhaus/demo/)**
 
 There is no editor to draw walls with. A home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**: give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
 
@@ -11,6 +24,10 @@ There is no editor to draw walls with. A home is a folder of plain JSON files, i
 - **Compare it**: layouts proposed for a room can be combined and measured, with walking distances, narrow passages and free floor.
 - **Share it**: users, groups and invitation links. Each person sees only the homes they have been given.
 - **Several homes** in a single container, all of them in files that you can edit.
+
+| Walk around it | Change it | Any day, any hour |
+| --- | --- | --- |
+| ![Going from the living room to the bedroom on foot](docs/images/walk.gif) | ![Trying another layout, a wall colour and a style](docs/images/redesign.gif) | ![The sun going round the house on a summer day](docs/images/light.gif) |
 
 It comes with an invented house to try it with.
 
@@ -44,13 +61,17 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 
 | | |
 | --- | --- |
-| [Install](docs/install.md) | Docker, Unraid, users, your homes on the server, updates and copies |
+| [Getting started](docs/getting-started.md) | Trying it, with and without Docker |
+| [Install](docs/install.md) | Docker, Unraid, your homes on the server, updates and copies |
 | [Tailscale](docs/tailscale.md) | Reaching it from outside, encrypted and without opening ports |
+| [Look around](docs/look-around.md), [Redesign](docs/redesign.md), [Save and compare](docs/designs.md) | Using it |
+| [Users and homes](docs/users.md) | Invitations, groups and permissions |
+| [Your home](docs/your-home.md) | What to give your AI, what to ask for and how to correct it |
 | [Guide for your AI](docs/ai-guide.md) | From a plan and photos to a home, step by step |
 | [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
 | [Languages](docs/languages.md) | English and Spanish today, and how to add yours |
 | [Contributing](CONTRIBUTING.md) | How the code is organised and how to send changes |
-| [Credits](docs/credits.md) | The car is somebody else's work |
+| [Credits](docs/credits.md) | Inspiration, products and brands |
 
 ## What it does not do yet
 
@@ -58,6 +79,14 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 - Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
 - Up to two spaces per home: the home and a garage.
 
+> 🤖 This project has been developed together with [Claude](https://claude.ai).
+
+## Credits
+
+Dollhaus is inspired by [Petal Row Studio](https://petal-row-studio.openai.chatgpt.site/). It has no relation with it or with any of the brands named in the catalogue, and nobody pays for appearing in it. The furniture that looks like a real product is our own drawing: see [Credits](docs/credits.md).
+
 ## License
 
-[AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program. The car model has [its own license](docs/credits.md).
+[AGPL-3.0](LICENSE). You can use it, change it and share it. If you let others use a version you have changed, also over a network, you have to offer them its code under the same license. Your homes are yours: the license is about the program.
+
+© 2026 [Joseba Egia](https://josebaegia.me/). What others have made is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

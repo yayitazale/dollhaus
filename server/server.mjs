@@ -5,6 +5,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure } from './access.mjs';
+import { NAME } from './i18n.mjs';
 import { withData, BadData, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
@@ -41,6 +42,16 @@ async function body(req) {
 }
 
 const PAGE = { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin' };
+/** The files of the logo, for the tab and to install the web as an app. `npm run icons` makes them. */
+const ICONS = { 'favicon.svg': 'image/svg+xml', 'icon-180.png': 'image/png', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable-512.png': 'image/png' };
+const HEAD = '<link rel="icon" href="/icons/favicon.svg"><link rel="apple-touch-icon" href="/icons/icon-180.png"><link rel="manifest" href="/manifest.webmanifest">';
+const MANIFEST = JSON.stringify({
+  name: NAME, short_name: NAME, id: '/', start_url: '/', display: 'standalone', background_color: '#f7f5f0', theme_color: '#f7f5f0',
+  icons: [
+    ...[192, 512].map((n) => ({ src: `/icons/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png' })),
+    { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+});
 const COOKIE = 'dollhaus_session';
 const cardOf = (req) => /(?:^|;\s*)dollhaus_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
 
@@ -51,8 +62,10 @@ const cardOf = (req) => /(?:^|;\s*)dollhaus_session=([0-9a-f]{64})(?:;|$)/.exec(
  * have `library` and `locales` files, which replace those of the image one by one.
  */
 export async function createApp({ web, data, houses, library, locales, ...options }) {
-  const html = await readFile(join(web, 'index.html'), 'utf8');
-  const account = await readFile(new URL('account.html', import.meta.url), 'utf8');
+  const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
+  const html = withHead(await readFile(join(web, 'index.html'), 'utf8'));
+  const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
+  const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
   const i18n = await readFile(new URL('i18n.mjs', import.meta.url), 'utf8');
   await mkdir(data, { recursive: true });
   const access = await openAccess(data, options);
@@ -73,7 +86,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
 
   const sendAccountPage = async (res, code, x) => {
     const nonce = randomBytes(16).toString('base64');
-    res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
+    res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
     res.end(withData(account, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
   };
   const goTo = (res, a) => res.writeHead(302, { location: a, 'cache-control': 'no-store' }).end();
@@ -155,6 +168,8 @@ export async function createApp({ web, data, houses, library, locales, ...option
     if (path.startsWith('/api/')) return attendApi(req, res, path);
 
     if (path === '/i18n.mjs' && read) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(i18n);
+    const still = path === '/manifest.webmanifest' ? [MANIFEST, 'application/manifest+json'] : path.startsWith('/icons/') && icons.has(path.slice(7)) ? [icons.get(path.slice(7)), ICONS[path.slice(7)]] : null;
+    if (still && read) return res.writeHead(200, { 'content-type': still[1], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' }).end(still[0]);
     if (path === '/invitation' && read) return sendAccountPage(res, 200, { view: 'link' });
 
     const [, house, inside] = /^\/houses\/([a-z0-9-]+)(\/.*)?$/.exec(path) ?? [];
