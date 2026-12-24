@@ -1,3 +1,4 @@
+import { isCurtain } from './curtains';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
 import { openStore, type Store, Locked, NotAllowed, withLock } from './storage';
@@ -474,7 +475,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     notify('');
     change('', (v) => {
       put(v, r.movedOnes.filter((q) => !isPart(q)));
-      for (const q of r.movedOnes) if (q.type === 'blind') {
+      for (const q of r.movedOnes) if (q.type === 'blind' || q.type === 'curtain') {
         const { center: _c, size: _s, y: _y, end: _e, turn: _t, room: _r, ...rest } = v.furniture[q.id];
         v.furniture[q.id] = rest;
       }
@@ -532,13 +533,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const others = isModule(piece) ? furniture.filter((q) => isModule(q) && q.room === zone && (q.design === piece.design || piece.module === 'pouf')) : [];
     const beside = others.find((q) => q.id === chosen?.id) ?? others.at(-1);
     const s = (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
+    if (!s && isCurtain(piece)) return say(t('There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(isCurtain(piece) && { size: s.size }) }];
       if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     viewer.choose(id);
-    say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : isCurtain(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -639,7 +641,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const put = (v: Variant, movedOnes: Furniture[]) => {
     for (const q of movedOnes) {
       if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
-      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }) };
+      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }) };
     }
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
@@ -1037,12 +1039,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (chosen) {
       const m = chosen;
       $('card-name').textContent = m.name;
+      $('card-credit').hidden = !m.credit;
+      $('card-credit').textContent = (m.credit as string | undefined) ?? '';
       const like = driving(m);
       const locked = isLocked(m);
       const ofPlan = isPart(m) || isFixedLamp(m);
       $('card-hint').textContent = locked ? (ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
+            : isCurtain(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
               : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
       const padlock = $('card-lock');
@@ -1051,7 +1056,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       padlock.title = locked ? t('Unlock') : t('Lock');
       padlock.setAttribute('aria-label', padlock.title);
       padlock.setAttribute('aria-pressed', String(locked));
-      if (like && KEYBOARD) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
+      if (like && KEYBOARD && !isCurtain(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-remove').hidden = locked || isPart(m);
       $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);

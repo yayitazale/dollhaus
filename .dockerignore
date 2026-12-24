@@ -1,4 +1,4 @@
-# Only what the image needs goes in: no photos, plans, keys or houses of your own
+# Only what the image needs goes in: no photos of yours, plans, keys or houses of your own
 *
 !package.json
 !package-lock.json
@@ -17,4 +17,5 @@
 **/*.png
 **/*.pdf
 !server/icons/*.png
+!library/pictures/*.jpg
 !THIRD-PARTY-NOTICES.md

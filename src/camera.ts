@@ -33,7 +33,7 @@ export function boxesOf(v: Home, d: Layout | null, fixtureList: Box[], closedOne
     }
   for (const q of v.bulkheads) r.push({ rect: q.rect, y0: q.elevation, y1: v.clearHeight });
   for (const m of d?.furniture ?? []) {
-    if (m.type === 'blind' || m.type === 'pergola') continue;
+    if (m.type === 'blind' || m.type === 'curtain' || m.type === 'pergola') continue;
     const y0 = m.y ?? 0;
     for (const rect of planRects(m)) r.push({ rect, y0, y1: y0 + m.size[2] });
   }

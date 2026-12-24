@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
 import { ELECTRICS } from './electrics';
+import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
+import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
@@ -41,7 +43,8 @@ function corduroy(color: string) {
 export const prints = { onLoad: () => {} };
 
 /** Original drawings for the pictures, in proportion to the size of the canvas */
-const MOTIFS: Record<string, (g: CanvasRenderingContext2D, W: number, H: number, c: string[]) => void> = {
+const MOTIFS: Record<string, Motif> = {
+  ...GEOMETRIC,
   fields(g, W, H, c) {
     g.filter = 'blur(7px)';
     g.fillStyle = c[1];
@@ -262,7 +265,24 @@ export const FURNITURE: Record<string, Constructor> = {
     const meshData: THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> = p.add(new THREE.BoxGeometry(p.w, h, p.d), edge, p.w / 2, h / 2, p.d / 2);
     meshData.material = [edge, edge, fabric, edge, edge, edge];
   },
+  curtain,
   rug(p, m, h) {
+    const design = RUG_DESIGNS[m.design as string];
+    if (design) {
+      const colors = [m.color!, ...(m.colors as string[])];
+      const k = `rug|${m.design}|${colors}|${p.w}x${p.d}`;
+      const scale = 1024 / Math.max(p.w, p.d);
+      if (!cache.has(k))
+        cache.set(k, new THREE.MeshStandardMaterial({ roughness: 1, map: drawing(Math.round(p.w * scale), Math.round(p.d * scale), (g) => {
+          g.fillStyle = colors[0];
+          g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+          design(g, g.canvas.width, g.canvas.height, colors);
+        }) }));
+      const edge = mat(m.color!, 1);
+      const meshData: THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> = p.add(new THREE.BoxGeometry(p.w, h, p.d), edge, p.w / 2, h / 2, p.d / 2);
+      meshData.material = [edge, edge, cache.get(k)!, edge, edge, edge];
+      return;
+    }
     p.box(mat(m.color!, 1), 0, p.w, 0, h, 0, p.d, h / 2.2);
   },
   'coffee-table'(p, m, h) {
@@ -334,10 +354,16 @@ export const FURNITURE: Record<string, Constructor> = {
     p.cyl(mat(m.color!, 0.8), p.w / 2, h - 0.01, p.w / 2, h / 2 + 0.005, p.d / 2);
     p.cyl(gloss('#ffe9c4', 0.8), p.w / 2 - 0.012, 0.01, p.w / 2, 0.004, p.d / 2);
   },
+  /** `lozenge`: a square hung from one of its corners. Its image is stored upright, with that corner at the top left. */
   picture(p, m, h) {
     const b = 0.018;
-    p.box(mat(text(m, 'frame', '#1b1b1b'), 0.5), 0, p.w, 0, h, 0, p.d * 0.7);
-    p.add(new THREE.PlaneGeometry(p.w - 2 * b, h - 2 * b), print(m, p.w, h), p.w / 2, h / 2, p.d * 0.7 + 0.001);
+    const thick = p.d * 0.7;
+    const [w, height] = m.lozenge ? [p.w * Math.SQRT1_2, h * Math.SQRT1_2] : [p.w, h];
+    const layers = [
+      p.add(new THREE.BoxGeometry(w, height, thick), mat(text(m, 'frame', '#1b1b1b'), 0.5), p.w / 2, h / 2, thick / 2),
+      p.add(new THREE.PlaneGeometry(w - 2 * b, height - 2 * b), print(m, w, height), p.w / 2, h / 2, thick + 0.001),
+    ];
+    if (m.lozenge) for (const o of layers) o.rotation.z = Math.PI / 4;
   },
   /** Frame with a mount leaning against the wall; `screen` is the width and height of what is seen */
   'leaning-frame'(p, m, h) {

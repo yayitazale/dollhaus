@@ -242,6 +242,7 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 .catalog small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); }
 .catalog button[aria-pressed='true'] { color: var(--action); }
 .catalog button[aria-pressed='true'] .photo { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--action); }
+.pieces .lozenge, .catalog .lozenge { object-fit: contain; transform: rotate(-45deg) scale(0.66); }
 #materials .photo { aspect-ratio: 8 / 5; }
 #surfaces, #turns { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 #s-materials .title-bar { margin: 14px 0 8px; }

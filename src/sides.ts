@@ -6,7 +6,7 @@ import type { Furniture, Home, Point } from './types';
 
 /** Types and designs that are not the same on the left as on the right */
 const TYPES = new Set(['modular-sofa', 'tall-cabinet']);
-const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'desk:drawers', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading', 'tv-unit:legs', 'sideboard:sliding', 'wardrobe:one', 'wardrobe:three']);
+const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'desk:drawers', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading', 'tv-unit:legs', 'rug:blocks', 'sideboard:sliding', 'wardrobe:one', 'wardrobe:three']);
 const MODULES = new Set(['left-arm', 'right-arm', 'chaise']);
 /** Whether a piece can be chosen for the other side */
 export const isSided = (m: Furniture) => !m.model && (TYPES.has(m.type) || DESIGNS.has(`${m.type}:${m.design}`) || (m.type === 'sofa-module' && MODULES.has(m.module as string)));
