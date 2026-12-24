@@ -307,7 +307,7 @@ export class Viewer {
     // Those of the roof belong to no wall
     for (const { id, name, rect, fixed } of skylightsOf(home)) if (!fixed) leaves.push({ id, name, rect, value: 0, meta: 0, m: { id, type: 'facade', rect }, h: { id, name, type: 'skylight', from: 0, to: 0, sill: 0, lintel: 0 } });
     this.doors = new Map(leaves.map((p) => [p.id, p]));
-    this.roofed = floors.length > 1 || !!home.pitchedRoofs?.length;
+    this.roofed = floors.length > 1;
     this.map = dayMap(home);
     this.day = blendDay(this.map, this.map.windows.map(() => 1));
     for (const m of layout.furniture) if (m.type === 'blind') this.blinds.set(m.id, { m, value: 0, meta: 0 });
