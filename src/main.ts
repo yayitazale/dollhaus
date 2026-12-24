@@ -37,6 +37,14 @@ const remembered = (what: string) => {
 const remember = (what: string, value: string) => {
   try { localStorage.setItem(`dollhaus-${what}`, value); } catch { /* Without storage it is not remembered */ }
 };
+/** The loading screen of index.html gives way to the home */
+function loaded() {
+  const screen = document.getElementById('loading');
+  if (!screen) return;
+  delete document.documentElement.dataset.early;
+  screen.classList.add('done');
+  setTimeout(() => screen.remove(), 400);
+}
 /** Removes what is still listening outside those elements */
 let leave = () => {};
 
@@ -113,7 +121,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     });
     const plan = miniPlan(home, zones);
     $('mini-plan').append(plan.s);
-    viewer.onReady = () => ($('preparing').hidden = true);
+    viewer.onReady = () => {
+      $('preparing').hidden = true;
+      loaded();
+    };
     viewer.onPaint = () => {
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = viewer.viewMode !== 'interior' && $<HTMLInputElement>('show-names').checked;
@@ -593,6 +604,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {
     console.error(e);
+    loaded();
     $('help').textContent = t('3D could not start. Check that WebGL is turned on in the browser.');
   }
 }
