@@ -665,7 +665,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   }
   for (const d of v.bulkheads) {
     const e = v.rooms.find((x) => x.id === d.room)!;
-    above.box(ceilingMat(style.rooms[d.room].ceiling), d.rect[0], d.elevation, d.rect[1], d.rect[2], e.ceiling, d.rect[3]);
+    above.box(d.color ? plain(d.color, 0.7) : ceilingMat(style.rooms[d.room].ceiling), d.rect[0], d.elevation, d.rect[1], d.rect[2], e.ceiling, d.rect[3]);
   }
   // Under another floor, without showing through it
   const roofTop = v.clearHeight + Math.min(0.26, (v.gapAbove ?? 1) - 0.05);

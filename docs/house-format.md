@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example, and there are three famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, and `houses/the-orchard`, with two floors and a roof of many slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, and there are four famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, `houses/the-orchard`, with two floors and a roof of many slopes, and `houses/steiner-house`, with three floors and a curved roof made of flat slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -96,7 +96,7 @@ Each floor is one more space, with its own plan and its own furniture:
 | `fixtures`, `lights` | [Below](#fixtures) |
 | `railings` | Lines of points around terraces: `[[[0, 8], [0, 10.4], [5.7, 10.4]]]` |
 | `dividers` | Pairs of points: screens between neighbouring terraces |
-| `bulkheads` | Lowered ceilings: `{ "id", "room", "rect", "elevation" }` |
+| `bulkheads` | Lowered ceilings, or beams: `{ "id", "room", "rect", "elevation", "color"? }`. `elevation` is the height of the lower side. Without `color`, like the ceiling |
 | `neighbours` | Nearby buildings that cast a shadow or are seen from inside: `{ "rect", "height", "start"?, "color"? }` |
 | `bounds` | Lines that cannot be crossed on foot where there is no wall, such as the edge of a driveway |
 | `excluded` | Rectangles inside `map` that are neither the home nor open air, such as the stairwell |
@@ -235,7 +235,8 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 - The tiles are the material that `roof` names in the style. Without it, clay ones.
 - **A flat roof nobody walks on** is `flat`, with `eaves` at `clearHeight` or a little more. It is covered with gravel.
 - **A roof terrace** is not written here: it is one more floor, with its `elevation`, a terrace in `terraces`, its `railings` and the small room where the stairs come out. That room can have its own `flat` roof.
-- **Chimneys** go in `chimneys`, next to `pitchedRoofs`: `{ "id", "rect", "top", "color"?, "pots"? }`. `top` is the height of the stack, measured like `ridge`, and `pots` how many it has in a line. Without `color` they are like the façade.
+- **Chimneys** go in `chimneys`, next to `pitchedRoofs`: `{ "id", "rect", "top", "color"?, "pots"? }`. `top` is the height of the stack, measured like `ridge`, and `pots` how many it has in a line: 1 without it, `0` for none. Without `color` they are like the façade.
+- **A curved roof** is several `shed` ones in a row, each starting at the height where the one before ends, as in `houses/steiner-house`.
 - There are no dormers. The older `roof` list only closes the home on top, to stop the light. It is not drawn under a `pitchedRoofs` one.
 
 | Example | Roof |

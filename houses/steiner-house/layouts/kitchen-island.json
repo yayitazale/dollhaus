@@ -1,0 +1,62 @@
+{
+  "id": "kitchen-island",
+  "name": "Kitchen with an island",
+  "base": "current",
+  "reason": "Not by Loos. An island with stools gives a second worktop next to the hob. In exchange, the kitchen table and its four chairs go, and all proper meals are in the dining room.",
+  "furniture": {
+    "kitchen-table": {"removed": true},
+    "kitchen-chair-1": {"removed": true},
+    "kitchen-chair-2": {"removed": true},
+    "kitchen-chair-3": {"removed": true},
+    "kitchen-chair-4": {"removed": true},
+    "lamp-kitchen": {"center": [3.3, 2.55]}
+  },
+  "added": [
+    {
+      "id": "island",
+      "name": "Kitchen island",
+      "type": "bar",
+      "room": "kitchen",
+      "center": [3.3, 2.55],
+      "size": [2.0, 0.9, 0.92],
+      "turn": 0,
+      "design": "island",
+      "color": "#f1efe8",
+      "top": "#4a3527",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-1",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [2.65, 3.2],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 180,
+      "color": "#4a3527",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-2",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [3.3, 3.2],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 180,
+      "color": "#4a3527",
+      "cluster": "island"
+    },
+    {
+      "id": "island-stool-3",
+      "name": "Bar stool",
+      "type": "bar-stool",
+      "room": "kitchen",
+      "center": [3.95, 3.2],
+      "size": [0.4, 0.4, 0.68],
+      "turn": 180,
+      "color": "#4a3527",
+      "cluster": "island"
+    }
+  ]
+}
