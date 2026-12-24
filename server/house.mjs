@@ -1,6 +1,7 @@
 // Reads a house and the library from their files, and puts them in the web. Used by the server, Vite and the tests.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { bareStyle } from './bare.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
 export class BadData extends Error {}
@@ -9,6 +10,8 @@ const wrong = (file, why) => {
   throw new BadData(`${file}: ${why}`);
 };
 const SPACES = ['home', 'garage'];
+/** Id today's design of each space is saved with, as `currentId` in `src/variant.ts` */
+const CURRENT = { home: 'current', garage: 'current-garage' };
 /** Path inside the folder of the house, without leaving it */
 const PATH = /^(?!.*\.\.)[\w-][\w./-]*\.json$/;
 /** What each file has to bring for the web to start */
@@ -17,6 +20,8 @@ const BRINGS = {
   style: ['id', 'name', 'materials', 'rooms'],
   layout: ['id', 'name', 'furniture'],
 };
+/** A home that is only a plan does without these: it opens empty and in the colour of cement */
+const OPTIONAL = ['style', 'layout'];
 const LIBRARY = {
   finishes: ['walls', 'woods', 'stones'],
   catalog: ['furniture', 'pictures'],
@@ -57,9 +62,9 @@ async function readCard(folder) {
   const card = requireId(await readJson(file), ['spaces'], file);
   requireId(card.spaces, null, `${file}, “spaces”`);
   for (const e of card.spaces) {
-    requireId(e, ['id', 'name', 'title', 'current', 'whole', ...Object.keys(BRINGS)], `${file}, “spaces”`);
+    requireId(e, ['id', 'name', 'title', 'current', 'whole', 'data'], `${file}, “spaces”`);
     if (!SPACES.includes(e.id)) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')}`);
-    for (const k of Object.keys(BRINGS)) if (!PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
+    for (const k of Object.keys(BRINGS)) if (!(OPTIONAL.includes(k) && e[k] === undefined) && !PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
   }
   const ids = card.spaces.map((e) => e.id);
   if (!ids.includes('home')) wrong(file, 'the “home” space is missing');
@@ -70,7 +75,9 @@ async function readCard(folder) {
 /** A space as the web wants it. Derived styles and layouts go with the space they start from. */
 async function readSpace(folder, card, derived, proposals) {
   const e = { ...card };
-  for (const [k, keys] of Object.entries(BRINGS)) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  for (const [k, keys] of Object.entries(BRINGS)) if (card[k] !== undefined) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  e.style ??= bareStyle(e.data.rooms.map((z) => z.id), e.data.terraces.map((z) => z.id));
+  if (!e.layout) Object.assign(e, { bare: true, layout: { id: 'current', name: '', furniture: [] } });
   return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: proposals.filter((x) => x.base === e.layout.id) };
 }
 
@@ -141,10 +148,13 @@ export async function planOf(folder) {
   }
 }
 
-/** The designs that every house has without anyone saving them, by space. An empty list if the house cannot be read. */
+/** The designs that every house has without anyone giving them a name, by space, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
 export async function designNames(folder) {
   const { spaces } = await readCard(folder).catch(() => ({ spaces: [] }));
-  return spaces.map((e) => ({ space: e.id, id: 'current', name: e.current }));
+  return spaces.flatMap((e) => [
+    ...(e.layout === undefined ? [] : [{ space: e.id, id: CURRENT[e.id], name: e.current, ...(e.date && { date: e.date }) }]),
+    { space: e.id, id: 'empty', name: 'Empty, in cement' },
+  ]);
 }
 
 const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;

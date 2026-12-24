@@ -1,4 +1,4 @@
-import { heights, driving, flatShape, problems, lids } from './fitting';
+import { heights, driving, flatShape, problems, lids, underCeiling } from './fitting';
 import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
@@ -92,6 +92,15 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
     const s = first(spots.filter((q) => !covered(q)));
     if (s || hung || WALL_ONLY.has(m.type)) return s;
   }
+  const over: Furniture[] = [];
+  if (driving(m) === 'ceiling') {
+    m = underCeiling({ ...m, room }, v);
+    // Over a table that has no lamp yet
+    const lampless = all.filter((q) => q.room === room && /^(round-)?table$/.test(q.type) && q.size[2] > 0.65 && !q.againstWall && !all.some((l) => /^(pendant|linear-lamp)$/.test(l.type) && Math.hypot(l.center[0] - q.center[0], l.center[1] - q.center[1]) < 0.5));
+    for (const q of lampless) over.push({ ...m, center: q.center, turn: m.size[0] > m.size[1] ? q.turn % 180 : 0 });
+  }
+  const above = first(over);
+  if (above) return above;
   const poly = [...v.rooms, ...v.terraces].find((z) => z.id === room)!.polygon;
   const [xs, zs] = [poly.map((p) => p[0]), poly.map((p) => p[1])];
   const spots: Furniture[] = [];

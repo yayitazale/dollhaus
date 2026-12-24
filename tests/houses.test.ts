@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HOUSES, LIBRARY, folderOf, houses } from '../scripts/folders.mjs';
+import { bareStyle } from '../server/bare.mjs';
 import { readData } from '../server/house.mjs';
 import { checkHouse } from '../src/check';
 import { CATALOG } from '../src/fixtures';
@@ -51,6 +52,16 @@ describe('docs/house-format.md', () => {
 });
 
 describe('the checker tells what is wrong', () => {
+  it('nothing, if the home is only a plan so far', () => {
+    const d = structuredClone(sample);
+    delete d.spaces.garage;
+    const { home } = d.spaces;
+    Object.assign(home, { bare: true, layout: { id: 'current', name: '', furniture: [] }, style: bareStyle(home.data.rooms.map((z) => z.id), home.data.terraces.map((z) => z.id)), derived: [], proposals: [] });
+    expect(problems(d)).toEqual([]);
+  });
+  it('a date that is not a day', () => {
+    expect(broken((h) => { h.date = 'today'; })).toMatch(/2026-12-24/);
+  });
   it('a piece of furniture that is on top of another', () => {
     expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'armchair')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/armchair/i);
   });

@@ -1,6 +1,6 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
-import { setUpChanges } from './editor';
+import { setUpChanges, unsavedElsewhere } from './editor';
 import { DATA } from './data';
 import { miniPlan } from './drawings';
 import { SPACES, type SpaceId } from './spaces';
@@ -51,7 +51,7 @@ let leave = () => {};
 function show(whichOne: SpaceId) {
   leave();
   for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
-  document.body.classList.remove('inside', 'redesigning', 'no-controls');
+  document.body.classList.remove('inside', 'redesigning', 'no-controls', 'unsaved');
   start(whichOne);
 }
 
@@ -64,10 +64,6 @@ function setUpHouses() {
     $('open-houses').setAttribute('disabled', '');
     $('subtitle').textContent = t('View only');
     for (const id of ['model', 'export', 'open-design']) $(id).hidden = true;
-    const back = t('Back to the design as it was');
-    $('menu-reset').querySelector('span')!.textContent = back;
-    $('reset').title = back;
-    $('reset').setAttribute('aria-label', back);
   }
   if (!session?.me || !session.houses) return;
   $('subtitle').textContent = session.me.name;
@@ -119,6 +115,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('menu-reset').querySelector('span')!.textContent = t('Back to the current garage');
       $('reset').title = t('Back to the current garage');
       $('reset').setAttribute('aria-label', t('Back to the current garage'));
+    }
+    if (DATA.session?.shared) {
+      const back = t('Back to the design as it was');
+      $('menu-reset').querySelector('span')!.textContent = back;
+      $('reset').title = back;
+      $('reset').setAttribute('aria-label', back);
     }
 
     const tags = [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
@@ -251,10 +253,19 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     });
     $('redesign').addEventListener('click', () => redesign(true));
     $('panel-close').addEventListener('click', () => redesign(false));
-    $('panel-save').addEventListener('click', () => {
+    /** On the variant on show or, if that one cannot be changed, with a name */
+    function save(asNew = false) {
+      if (!asNew && changes.saveNow()) return;
       open('p-variants');
-      $('variant-name').focus();
-    });
+      changes.newName();
+    }
+    $('panel-save').addEventListener('click', () => save());
+    $('draft-save').addEventListener('click', () => save());
+    $('draft-as').addEventListener('click', () => save(true));
+    // The browser asks before closing the page with something unsaved
+    addEventListener('beforeunload', (e) => {
+      if (changes.toLose() || unsavedElsewhere(whichOne)) e.preventDefault();
+    }, { signal });
     /** The house is framed in the space the bars leave */
     function margins() {
       viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 70) : 40 };
@@ -511,6 +522,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
       [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
+      [t('Save the design'), t('Ctrl S'), ''],
       [t('Save an image'), 'C', ''],
       [t('Hide the controls'), 'H', ''],
       [t('Go back'), t('Esc'), ''],
@@ -551,6 +563,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape' && openButton()) return open(null);
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        return DATA.session?.permission === 'view' ? undefined : save();
+      }
       const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text');
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {

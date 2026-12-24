@@ -1,5 +1,5 @@
 import { envelope, outlines } from './geometry';
-import { withLoad, problems } from './fitting';
+import { driving, withLoad, problems } from './fitting';
 import type { Trial } from './move';
 import type { Furniture, Home, Point } from './types';
 
@@ -25,6 +25,11 @@ const TABLE_LIMITS: Record<string, [Limits, Limits]> = {
   oval: [[1.2, 2.8], [0.8, 1.3]],
   trestle: [[1.2, 2.4], [0.6, 1]],
   tube: [[0.9, 2.2], [0.6, 1.1]],
+};
+
+/** Width of the lamps that hang, and the least they come down from the ceiling */
+const PENDANT_LIMITS: Record<string, [number, number, number]> = {
+  dome: [0.2, 0.7, 0.5], globe: [0.15, 0.5, 0.6], paper: [0.3, 0.8, 0.75], linear: [0.7, 1.8, 0.3], cluster: [0.46, 0.46, 0.65], flared: [0.25, 0.6, 0.4],
 };
 
 export interface Measures {
@@ -61,6 +66,12 @@ export function measuresOf(m: Furniture): Measures | null {
   if (m.type === 'table' && m.design === 'extending') return { ...plain, limits: [null, [0.7, 1.1], [0.7, 0.8]] };
   const table = m.type === 'table' ? TABLE_LIMITS[m.design as string] : undefined;
   if (table) return { ...plain, limits: [table[0], table[1], tall], usual: [1.2, 1.4, 1.6, 1.8, 2, 2.4].filter((n) => n <= table[0][1]) };
+  if (m.type === 'pendant') {
+    const [least, most, drop] = PENDANT_LIMITS[m.design as string] ?? PENDANT_LIMITS.dome;
+    return { ...plain, limits: [m.design === 'cluster' ? null : [least, most], null, [drop, 2]], round: m.design !== 'linear' };
+  }
+  if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
+  if (m.type === 'drawer-unit') return { ...plain, limits: [[0.3, 0.6], [0.4, 0.7], m.design === 'filing' ? [0.7, 1.5] : [0.45, 0.72]] };
   if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
   return null;
 }
@@ -96,8 +107,10 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
 
   /** Everything as it ends up when the piece slides `s` metres along */
   const slide = (s: number, aside: boolean): Trial => {
+    // What hangs keeps its centre and its top
+    const hangs = driving(m) === 'ceiling';
     const movedOnes = [
-      { ...at(m, s, deep / 2), size },
+      { ...(hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
       ...load.map((q) => {
         const [x, z] = local(q);
         return at(q, s + x * (size[0] / m.size[0] - 1), deep / 2 + z * (size[1] / m.size[1] - 1), Math.abs((q.y ?? 0) - top) < 0.03 ? tall : 0);

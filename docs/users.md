@@ -18,7 +18,7 @@ The link works once and expires after 7 days. It carries the address you have op
 | --- | --- |
 | **Viewer** | Walks around, opens the designs and tries changes, without saving them |
 | **Editor** | Also saves, changes and deletes designs |
-| **House admin** | Also decides who enters that home and creates links to show it |
+| **House admin** | Also locks designs, decides who enters that home and creates links to show it |
 | **Administrator** | Enters every home and manages people, groups and permissions |
 
 The first three are given home by home: someone can be an editor in one and a viewer in another.

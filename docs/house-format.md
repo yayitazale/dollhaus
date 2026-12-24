@@ -52,14 +52,14 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
   "spaces": [
     {
       "id": "home", "name": "Home", "title": "Sample house",
-      "current": "Current house", "whole": "The whole house",
+      "current": "Current house", "date": "2026-12-24", "whole": "The whole house",
       "data": "home.json", "style": "styles/current.json", "layout": "layouts/current.json"
     }
   ]
 }
 ```
 
-`id` is `home` (required) or `garage`. `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+`id` is `home` (required) or `garage`. `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
 
 ## home.json
 
@@ -237,7 +237,7 @@ In `walls` go colours; `painted` stands for all the walls without tiles. In the 
 | `finish` | `id` of a material of the library, for furniture that takes it |
 | `mirror` | `true` for the same piece made for the other side: a chaise longue, the arm of a sofa, the ladder of a bunk bed |
 | `cluster` | The same word in a table and its chairs lets them overlap, and makes them move together |
-| `footprint` | Rectangles, around its centre, if it is not a rectangle, such as a corner sofa |
+| `footprint` | Rectangles, around its centre, if it is not a rectangle, such as a corner sofa. With `overhang`, only what touches the floor: the rest is in the air, as in an arc lamp |
 | `closed`, `open` | Both lengths of an extending table |
 
 Something against the wall has its back exactly on it: for a wall that ends at `x = 0.3` and an item 40 cm deep that faces right, `center` is at `x = 0.5`.
@@ -264,11 +264,11 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 
 | | `type` (options) |
 |---|---|
-| Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `sofa-module` (`design`: `plush`, `raised`; `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise`, `pouf`), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair` (`design`: `cafe`, `slatted`, `ladder`, `windsor`, `upholstered`, `shell`, `cantilever`), `bar-stool`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
-| Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`; `legs`, `stone`), `round-table` (`design`: `pedestal`; `fourLegs`), `coffee-table`, `desk` (`legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
+| Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `sofa-module` (`design`: `plush`, `raised`; `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise`, `pouf`), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair` (`design`: `cafe`, `slatted`, `ladder`, `windsor`, `upholstered`, `shell`, `cantilever`), `bar-stool`, `rush-chair`, `office-chair` (`design`: `high`, `low`; `arms`), `rod-seat`, `booth`, `stool` |
+| Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`; `legs`, `stone`), `round-table` (`design`: `pedestal`; `fourLegs`), `coffee-table`, `desk` (`design`: `simple`, `drawers`, `trestle`, `standing`, `secretary`; `liftable`, `legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
-| Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
-| Lamps | `floor-lamp`, `shade-lamp`, `reading-lamp`, `table-lamp`, `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
+| Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
+| Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
 | Rugs and textiles | `rug`, `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
@@ -277,7 +277,9 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
 | Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 
-The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables with a `design` can be changed.
+The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units and pendants with a `design` can be changed.
+
+A `pendant` hangs from the ceiling: its height is measured from the bottom of the lamp to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 
 Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
 

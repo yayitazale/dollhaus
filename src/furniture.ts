@@ -6,7 +6,9 @@ import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
+import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
 import { MODELS } from './models';
+import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from './office';
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { WORKSHOP } from './workshop';
@@ -489,7 +491,9 @@ export const FURNITURE: Record<string, Constructor> = {
       for (let i = 0; i < 18; i++) set(geo, i, c, ht + stem * (0.15 + (0.85 * i) / 18), c, i * 2.4, 1.25 - i * 0.045);
     }
   },
-  'floor-lamp'(p, _m, h) {
+  'floor-lamp'(p, m, h) {
+    const design = FLOOR_LAMPS[m.design as string];
+    if (design) return design(p, m, h);
     const c = p.w / 2;
     p.cyl(M.black, c, 0.02, c, 0.01, c);
     p.box(M.black, c - 0.012, c + 0.012, 0, h, c - 0.012, c + 0.012);
@@ -563,7 +567,13 @@ export const FURNITURE: Record<string, Constructor> = {
     for (const x of [0, p.w - 0.03]) for (const z of [0, p.d - 0.03]) p.box(c, x, x + 0.03, 0, h, z, z + 0.03);
     p.cyl(M.steel, 0.01, 0.02, p.w / 2, h - 0.08, p.d + 0.008, true);
   },
+  /** Hangs from the ceiling and can be moved. `design`: which one it is. */
+  pendant: (p, m, h) => (PENDANTS[m.design as string] ?? PENDANTS.dome)(p, m, h),
+  /** Drawers that stand on their own */
+  'drawer-unit': (p, m, h) => (DRAWER_UNITS[m.design as string] ?? DRAWER_UNITS.fixed)(p, m, h),
   'table-lamp'(p, m, h) {
+    const design = TABLE_LAMPS[m.design as string];
+    if (design) return design(p, m, h);
     const c = p.w / 2;
     const foot = m.legs ? mat(m.legs as string, 0.35, 0.5) : M.white;
     p.cyl(foot, 0.06, 0.015, c, 0.008, c);
@@ -577,6 +587,8 @@ export const FURNITURE: Record<string, Constructor> = {
     p.box(M.mirror, 0.015, p.w - 0.015, 0.015, h - 0.015, p.d * 0.5, p.d * 0.5 + 0.002);
   },
   desk(p, m, h) {
+    const design = DESKS[m.design as string];
+    if (design) return design(p, m, h);
     const t = mat(m.color!, 0.4);
     const depth = p.d - 0.035;
     const lid = p.add(new THREE.ExtrudeGeometry(rounded(p.w, depth, m.radius as number, THREE.Shape) as THREE.Shape, { depth: 0.025, bevelEnabled: false }), t, p.w / 2, h - 0.025, 0.035 + depth / 2);
@@ -597,6 +609,8 @@ export const FURNITURE: Record<string, Constructor> = {
     if (m.monitor) monitor(p, h);
   },
   'office-chair'(p, m, h) {
+    const design = WORK_CHAIRS[m.design as string];
+    if (design) return design(p, m, h);
     const t = mat(m.color!, 0.85);
     const c = p.w / 2;
     for (let i = 0; i < 5; i++) {

@@ -14,6 +14,10 @@ export interface Space {
   title: string;
   /** What today's state is called, unchanged */
   current: string;
+  /** Day today's state is from, as 2026-12-24 */
+  date?: string;
+  /** It has no layout of its own yet: only the empty home can be opened */
+  bare?: boolean;
   /** All of it, seen from outside */
   whole: string;
   data: Home;

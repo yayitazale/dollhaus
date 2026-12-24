@@ -122,16 +122,16 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       if (myOwn !== turnNo || !comparison.open) return;
       reports.push(assess(home, e.view().layout));
     }
-    const row = (what: string, [a, b]: (number | null)[], unit: string) => {
+    const row = (what: string, [a, b]: (number | null)[], unit: string, missing: (boolean | undefined)[] = []) => {
       const tr = create('tr');
-      const cell = (x: number | null, other: number | null) => create('td', x !== null && (other === null || x > other) ? 'best' : '', x === null ? t('No way through') : `${x.toLocaleString(LANG)} ${unit}`);
-      tr.append(cell(a, b), create('th', '', what), cell(b, a));
+      const cell = (x: number | null, other: number | null, i: number) => create('td', x !== null && !missing[1 - i] && (other === null || x > other) ? 'best' : '', missing[i] ? '–' : x === null ? t('No way through') : `${x.toLocaleString(LANG)} ${unit}`);
+      tr.append(cell(a, b, 0), create('th', '', what), cell(b, a, 1));
       return tr;
     };
     const free = (i: number, id: string) => reports[i].free[id]?.m2 ?? null;
     table.append(
       ...home.measure.floor.map((id) => row(t('Free floor: {0}', zones.find((q) => q.id === id)!.name.toLowerCase()), [free(0, id), free(1, id)], 'm²')),
-      ...reports[0].trips.map((r, i) => row(t('Narrowest gap: {0}', r.name.toLowerCase()), [r.width, reports[1].trips[i].width], 'cm')),
+      ...reports[0].trips.map((r, i) => row(t('Narrowest gap: {0}', r.name.toLowerCase()), [r.width, reports[1].trips[i].width], 'cm', [r.missing, reports[1].trips[i].missing])),
     );
   }
   function openComparison() {

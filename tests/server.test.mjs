@@ -344,13 +344,22 @@ describe('links that show a house without a user', () => {
     expect(await state(guest, 'GET', `${path}api/variants`)).toBe(404);
   });
   it('a deleted design is not replaced by one that was not chosen', async () => {
-    const { token, id } = await create(ana, { designs: [...HOME, { space: 'home', id: 'b' }, { space: 'garage', id: 'current' }] });
+    const { token, id } = await create(ana, { designs: [...HOME, { space: 'home', id: 'b' }, { space: 'garage', id: 'current-garage' }] });
     const guest = cookieOf(await open(token));
     await request(ana, 'DELETE', '/houses/one/api/variants/a');
     const d = await dataOf(await request(guest, 'GET', `/view/${id}/`));
-    expect([d.session.shared.map((x) => x.id), Object.keys(d.spaces)]).toEqual([['b', 'current'], ['home', 'garage']]);
+    expect([d.session.shared.map((x) => x.id), Object.keys(d.spaces)]).toEqual([['b', 'current-garage'], ['home', 'garage']]);
     await request(ana, 'DELETE', '/houses/one/api/variants/b');
     expect(await state(guest, 'GET', `/view/${id}/`)).toBe(410);
+  });
+  it("shows today's design as it is saved, or as the files of the house say", async () => {
+    const { token, id } = await create(ana, { designs: [{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }] });
+    const guest = cookieOf(await open(token));
+    const shared = async () => (await dataOf(await request(guest, 'GET', `/view/${id}/`))).session.shared;
+    expect(await shared()).toEqual([{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }]);
+    const v = { id: 'current', name: 'Now' };
+    await save(ana, 'one', 'current', v);
+    expect(await shared()).toEqual([{ space: 'home', id: 'current', variant: v }, { space: 'home', id: 'empty' }]);
   });
   it('without its secret part, or with that of another link, it does not open', async () => {
     const [one, two] = [await create(ana), await create(ana, { house: 'other' })];
@@ -392,7 +401,9 @@ describe('links that show a house without a user', () => {
     expect(await state(eva, 'POST', `/api/admin/links/${foreign.id}`, {})).toBe(404);
     expect(await state(eva, 'DELETE', `/api/admin/links/${foreign.id}`)).toBe(404);
     for (const wrong of [{ days: 0 }, { days: undefined }, { days: 9999 }, { designs: [] }, { designs: [{ space: 'garage', id: 'a' }] }, { designs: [{ space: 'home', id: '../a' }] }, { name: '' }]) expect(await state(ana, 'POST', '/api/admin/links', { ...x, ...wrong }), JSON.stringify(wrong)).toBe(400);
-    expect(await (await request(eva, 'GET', '/api/admin/designs/one')).json()).toEqual([{ space: 'home', id: 'current', name: expect.any(String) }, { space: 'garage', id: 'current', name: expect.any(String) }, { space: 'home', id: 'a', name: 'Blue' }, { space: 'home', id: 'b', name: 'Secret draft' }]);
+    // Today's design is there only once, also after someone changes it
+    await save(ana, 'one', 'current', { id: 'current', name: 'x' });
+    expect((await (await request(eva, 'GET', '/api/admin/designs/one')).json()).map((d) => [d.space, d.id])).toEqual([['home', 'current'], ['home', 'empty'], ['garage', 'current-garage'], ['garage', 'empty'], ['home', 'a'], ['home', 'b']]);
   });
   it('all it needs is under /view, to give access to that path alone', async () => {
     const { token } = await create(ana);
@@ -430,6 +441,28 @@ describe('variants', () => {
     expect((await save(ana, 'one', 'a', { id: 'a' }, 'text/plain')).status).toBe(415);
     expect((await save(ana, 'one', 'a', { id: 'a', x: 'x'.repeat(300_000) })).status).toBe(413);
     expect(await list(ana, 'one')).toEqual([]);
+  });
+  it('a locked one is not changed or deleted until it is unlocked, and only whoever administers does that', async () => {
+    const lock = (who, locked, id = 'a') => state(who, 'PUT', `/houses/one/api/variants/${id}/lock`, { locked });
+    await save(ana, 'one', 'a', { id: 'a', name: 'A' });
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    const eva = await enter('eva');
+    expect(await lock(eva, true)).toBe(403);
+    expect([await lock(ana, 'yes'), await lock(ana, true, 'b'), await lock(ana, true)]).toEqual([400, 404, 204]);
+    for (const who of [ana, eva]) {
+      expect((await save(who, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(423);
+      expect(await state(who, 'DELETE', '/houses/one/api/variants/a')).toBe(423);
+    }
+    expect(await lock(eva, false)).toBe(403);
+    expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'A', locked: true }]);
+    // As another one, yes; and nobody locks by just saving
+    expect((await save(eva, 'one', 'c', { id: 'c', locked: true })).status).toBe(204);
+    expect(await lock(ana, false)).toBe(204);
+    expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(204);
+    expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'B' }, { id: 'c' }]);
+  });
+  it('today’s can be saved over and the empty one cannot', async () => {
+    expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([204, 400]);
   });
   it('a broken variant does not hide the others', async () => {
     await save(ana, 'one', 'good');
@@ -492,6 +525,17 @@ describe('the house is read from its files', () => {
     expect(d.detail).toContain(name);
     expect(d.detail).toContain(why);
     expect((await open('other')).state).toBe(200);
+  });
+  it('a home that is only a plan opens, empty and in cement', async () => {
+    await set('one');
+    const file = join(data, 'houses', 'one', 'house.json');
+    const card = JSON.parse(await readFile(file, 'utf8'));
+    await writeFile(file, JSON.stringify({ ...card, spaces: card.spaces.slice(0, 1).map(({ style, layout, ...s }) => s) }));
+    await rm(join(data, 'houses', 'one', 'layouts'), { recursive: true });
+    await rm(join(data, 'houses', 'one', 'styles'), { recursive: true });
+    const { home } = (await open('one')).data.spaces;
+    expect([home.bare, home.layout.furniture, home.proposals]).toEqual([true, [], []]);
+    expect(Object.keys(home.style.rooms).sort()).toEqual([...home.data.rooms, ...home.data.terraces].map((z) => z.id).sort());
   });
   it('house.json cannot point outside its folder', async () => {
     await set('one');

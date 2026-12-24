@@ -9,6 +9,8 @@ import { NAME } from './i18n.mjs';
 import { withData, BadData, designNames, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
+/** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
+const EMPTY = 'empty';
 
 async function readVariants(data) {
   const names = (await readdir(data).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => n.endsWith('.json')).sort();
@@ -105,26 +107,56 @@ export async function createApp({ web, data, houses, library, locales, ...option
     res.writeHead(204).end();
   };
 
-  async function attendVariants(req, res, house, rest, permission) {
+  /** Changes to the variants go one after another: that way a lock is not lost under someone saving at the same time */
+  let turn = Promise.resolve();
+  const inTurn = (f) => (turn = turn.then(f, f));
+  const save = async (file, v) => {
+    // Written separately and renamed: a power cut does not leave a variant half done
+    const temporary = `${file.slice(0, -5)}.${randomUUID()}.tmp`;
+    await writeFile(temporary, JSON.stringify(v));
+    await rename(temporary, file);
+  };
+  const saved = (file) => readFile(file, 'utf8').then(JSON.parse).catch((err) => (err.code === 'ENOENT' || err instanceof SyntaxError ? null : Promise.reject(err)));
+
+  async function attendVariants(req, res, house, rest, me) {
+    const permission = me.permission(house);
     const folder = join(data, 'variants', house);
     if (rest === '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
       return json(res, 200, await readVariants(folder));
     }
-    const id = rest.slice(1);
-    if (!VARIANT_ID.test(id)) throw new Failure(400, 'The identifier is not valid');
-    if (req.method !== 'PUT' && req.method !== 'DELETE') throw new Failure(405, 'Method not allowed');
+    const [, id, action] = /^\/([^/]*)(?:\/(lock))?$/.exec(rest) ?? [];
+    if (!VARIANT_ID.test(id ?? '') || id === EMPTY) throw new Failure(400, 'The identifier is not valid');
+    if (req.method !== 'PUT' && (action || req.method !== 'DELETE')) throw new Failure(405, 'Method not allowed');
     if (permission === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     const file = join(folder, `${id}.json`);
+    if (action) {
+      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a variant');
+      const { locked } = (await body(req)) ?? {};
+      if (typeof locked !== 'boolean') throw new Failure(400, 'It has to say whether it is locked');
+      await inTurn(async () => {
+        const v = await saved(file);
+        if (!v) throw new Failure(404, 'It does not exist');
+        await save(file, { ...v, locked: locked || undefined });
+      });
+      return res.writeHead(204).end();
+    }
+    // What counts is the file, not what the browser says
+    const unlocked = async () => {
+      if ((await saved(file))?.locked) throw new Failure(423, 'This variant is locked');
+    };
     if (req.method === 'PUT') {
       const v = await body(req);
       if (v?.id !== id) throw new Failure(400, 'The identifier does not match');
       await mkdir(folder, { recursive: true });
-      // Written separately and renamed: a power cut does not leave a variant half done
-      const temporary = join(folder, `${id}.${randomUUID()}.tmp`);
-      await writeFile(temporary, JSON.stringify(v));
-      await rename(temporary, file);
-    } else await rm(file, { force: true });
+      await inTurn(async () => {
+        await unlocked();
+        await save(file, { ...v, locked: undefined });
+      });
+    } else await inTurn(async () => {
+      await unlocked();
+      await rm(file, { force: true });
+    });
     return res.writeHead(204).end();
   }
 
@@ -132,8 +164,10 @@ export async function createApp({ web, data, houses, library, locales, ...option
   async function designsOf(id) {
     const c = (await all()).find((x) => x.id === id);
     if (!c) throw new Failure(404, 'It does not exist');
-    const saved = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string');
-    return [...(await designNames(c.folder)), ...saved.map((v) => ({ space: v.space === 'garage' ? 'garage' : 'home', id: v.id, name: v.name.slice(0, 40) }))];
+    const always = await designNames(c.folder);
+    // Today's design has a file once it is changed, and it is already there
+    const named = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
+    return [...always, ...named.map((v) => ({ space: v.space === 'garage' ? 'garage' : 'home', id: v.id, name: v.name.slice(0, 40) }))];
   }
 
   /** What administrators of a house do in it. `scope` says which are theirs; whoever administers everything has none. */
@@ -185,9 +219,9 @@ export async function createApp({ web, data, houses, library, locales, ...option
     if (!c) return refuse(410, 'This link no longer works. Ask for another one from the person who sent it.');
     try {
       // The designs go inside the page: there is nothing else to ask for with a link
-      const saved = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
+      const files = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
       const always = await designNames(c.folder);
-      const shared = l.designs.flatMap((d) => (always.some((x) => x.space === d.space && x.id === d.id) ? [d] : saved.has(d.id) ? [{ ...d, variant: saved.get(d.id) }] : []));
+      const shared = l.designs.flatMap((d) => (files.has(d.id) ? [{ ...d, variant: files.get(d.id) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
       if (!shared.some((d) => d.space === 'home')) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
@@ -267,7 +301,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
       const c = myHouses.find((x) => x.id === house);
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
-      if (!isPage) return attendVariants(req, res, house, rest, me.permission(house));
+      if (!isPage) return attendVariants(req, res, house, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         const houseData = await openHouse(c);

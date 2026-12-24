@@ -6,10 +6,10 @@ import type { Furniture, Home, Point } from './types';
 
 /** Types and designs that are not the same on the left as on the right */
 const TYPES = new Set(['modular-sofa', 'tall-cabinet']);
-const DESIGNS = new Set(['daybed', 'bunk']);
+const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'desk:drawers', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading']);
 const MODULES = new Set(['left-arm', 'right-arm', 'chaise']);
 /** Whether a piece can be chosen for the other side */
-export const isSided = (m: Furniture) => !m.model && (TYPES.has(m.type) || (m.type === 'bed' && DESIGNS.has(m.design as string)) || (m.type === 'sofa-module' && MODULES.has(m.module as string)));
+export const isSided = (m: Furniture) => !m.model && (TYPES.has(m.type) || DESIGNS.has(`${m.type}:${m.design}`) || (m.type === 'sofa-module' && MODULES.has(m.module as string)));
 /** The same, or a sofa made of modules where some are not symmetrical */
 export const canSwap = (m: Furniture, all: Furniture[]) => sofaOf(m, all).some((q, _, sofa) => isSided(q) || (q.module === 'corner' && sofa.length > 1));
 

@@ -1,16 +1,30 @@
 # Save and compare
 
+## The two every home starts with
+
+- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in **Saved variants**, leaves it again as the files of the home say.
+- **Empty, in cement**: the bare home, with no furniture, kitchen or bathrooms, and everything in the colour of cement. Start here to furnish it from nothing. A home that is only a plan so far opens with this one. It never changes: what you do on it is saved with another name.
+
 ## Save a variant
 
-**Save variant**, at the bottom of the panel, keeps the whole design with a name: furniture, materials and styles. Using a name that already exists updates it.
+**Changes are not saved on their own.** As soon as you change something, **Unsaved changes** appears over the home, or at the bottom of the panel if it is open, with the name of the design you are in and its button:
+
+- **Save** (or Ctrl S) keeps the changes in the variant you are in.
+- **Save as…** asks for a name and creates a new one.
+
+If you open another variant without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
 On the server, a home's designs are shared: everyone who can enter sees them, and those with permission to save can also change and delete them. In the demo, or without a server, they stay in your browser.
 
 If the real home changes later, your variants are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
 
+## Lock a variant
+
+The padlock next to its name, in **Saved variants**, protects it: nobody can change or delete it until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
+
 ## Compare two designs
 
-**Menu → Compare two designs** puts two of them side by side: the current house, the proposals and your variants. Choose the plan or a room to see both from the same place.
+**Menu → Compare two designs** puts two of them side by side: the current house, the empty one, the proposals and your variants. Choose the plan or a room to see both from the same place.
 
 ![Two layouts of the sample house, side by side](images/compare.jpg)
 
