@@ -3,6 +3,7 @@ import { DESK_FEET } from './office';
 import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, openingRect, outlinesOverlap } from './geometry';
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
+import { ceilingAt, ceilingOver } from './roofs';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** From which height to which each type of fixture reaches */
@@ -82,9 +83,8 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   return m.y || TABLETOP.has(m.type) || (m.type === 'plant' && m.size[2] <= 0.6) ? 'on' : 'floor';
 }
 
-const ceilingAt = (room: string, v: Home) => v.rooms.find((e) => e.id === room)?.ceiling;
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
-export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round(((ceilingAt(m.room, v) ?? v.clearHeight) - m.size[2]) * 1000) / 1000 } : m);
+export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 } : m);
 
 /** Surfaces on which something can be left, with their height */
 export function lids(all: Furniture[], v: Home): { height: number; outlines: Outline[] }[] {
@@ -141,7 +141,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   const whole = m.overhang ? outlines({ ...m, footprint: undefined }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
   if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
-  else if ('ceiling' in zone && heights(m)[1] > (zone as { ceiling: number }).ceiling + 0.001) r.push(t('it is too tall'));
+  else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
   if (flatShape(m) || m.type === 'pergola') return r;
   const overlaps = (q: Rect) => overlap(mine, [fromRect(q)]);

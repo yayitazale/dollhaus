@@ -10,6 +10,7 @@ import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
 import { setUpTheme, type Theme } from './theme';
+import { usefulArea } from './roofs';
 import type { Home, Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
@@ -54,6 +55,9 @@ const keptOnes = new Map<SpaceId, Kept>();
 let daylight: { season: Season | 'now'; min: number } | null = null;
 /** What is shown and what is not goes from one floor to another */
 const SWITCHES = ['show-furniture', 'show-fixtures', 'show-names', 'show-cut'];
+
+/** Whether the roof is shown, once it has been chosen */
+let roofed: boolean | null = null;
 
 /** How a space is entered: looking at it in some way, or by its stairs */
 interface Entry {
@@ -189,7 +193,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const n = document.createElement('span');
       n.textContent = z.name;
       const s = document.createElement('small');
+      const useful = usefulArea(home, z.id);
       s.textContent = m2(z.surface);
+      if (useful !== null) {
+        s.append(document.createElement('br'), t('{0} usable', m2(Math.round(useful * 100) / 100)));
+        s.title = t('Usable: where the ceiling is 1.5 m high or more');
+      }
       b.append(n, s);
       b.addEventListener('click', () => enter(z));
       const goTo = document.createElement('button');
@@ -364,6 +373,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('surface').textContent = m2(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e.data), 0) : surfaces(home));
       for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
       $('separate').hidden = !whole;
+      $('show-roof').hidden = !viewer.canRoof;
+      $('show-roof').setAttribute('aria-pressed', String(viewer.roofed));
       $('separate').setAttribute('aria-pressed', String(viewer.separated));
       $<HTMLInputElement>('show-cut').disabled = inside || whole;
       $<HTMLInputElement>('show-names').disabled = inside || whole;
@@ -399,6 +410,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     viewer.onFloor = (which, p) => show(FLOORS[level + which].id, { ...others(), passage: { ...p, which }, keys: new Set(keys) });
     $('separate').addEventListener('click', () => {
       viewer.separate(!viewer.separated);
+      markAs();
+    });
+    viewer.putRoof(roofed ?? viewer.roofed);
+    $('show-roof').addEventListener('click', () => {
+      viewer.putRoof((roofed = !viewer.roofed));
       markAs();
     });
     viewer.onUnreachable = () => notify(t('You cannot walk there.'));
@@ -473,7 +489,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
 
     // --- Doors ---
-    const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door';
+    const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door' || p.h.type === 'skylight';
     const groups = [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p))], ['windows', [...viewer.doors.values()].filter(isWindow)]] as const;
     function leaves() {
       const spotlight = (document.activeElement as HTMLElement | null)?.dataset.door;

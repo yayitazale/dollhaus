@@ -10,7 +10,7 @@ The result is a folder in `my-houses/<name>/`. No code is touched. Keep [the fil
 - **No personal details in the files.** No names, addresses or number plates. Give coordinates with two decimals.
 - **Do not make measurements up in silence.** Each one comes from the plan, from the person, or is an estimate. Write down which.
 - **Ask little and well.** Go ahead with a reasonable estimate, write it down, and ask at the end about those that matter, all together.
-- **Do not change the engine to make a home fit.** If the home has something it cannot do (a sloping roof, a slanted wall), say so and draw the closest thing.
+- **Do not change the engine to make a home fit.** If the home has something it cannot do (a dormer, a slanted wall), say so and draw the closest thing.
 
 ## 1. Look at everything first
 
@@ -38,7 +38,8 @@ Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete
 3. **Walls.** Without measurements: 0.25 to 0.35 m outside, 0.1 m inside, 0.2 m next to a neighbour.
 4. **Rooms**, with their polygon along the inner faces of the walls and the `surface` the plan gives.
 5. **Openings.** The common heights: doors 2.03 to 2.1 m; windows from 0.9 to 2.1 or 2.3 m; in a kitchen or bathroom they start higher. Look at the photos to see which side the hinges are on.
-6. **The rest**: `map`, `slab`, `roof`, `framing`, `site`, `railings`.
+6. **The roof**, if it slopes: `pitchedRoofs`, on the top floor. You need the height of the low wall, that of the ridge and which way it runs. If the plan has no section, ask for them: from the floor to the ceiling at the lowest and at the highest point. A dashed line on the plan of an attic is usually where the ceiling is 1.5 m high.
+7. **The rest**: `map`, `slab`, `roof`, `framing`, `site`, `railings`.
 
 **If there are several floors**, each has its own plan file and its own entry in `house.json`, with its `elevation`. Copy `houses/two-floors` instead of `houses/sample`, and:
 

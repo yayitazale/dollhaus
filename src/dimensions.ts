@@ -1,5 +1,6 @@
-import { LANG } from './i18n';
+import { LANG, t } from './i18n';
 import { inside, axisOf, envelope } from './geometry';
+import { ceilingSpan } from './roofs';
 import type { Room, Opening, Wall, Point, Rect, Home, Zone } from './types';
 
 const EPS = 0.004;
@@ -233,7 +234,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     const [x0, y0, x1, y1] = envelope(z.polygon);
     const c = center(z);
     const i = z.name.indexOf(' ');
-    const ceiling = 'ceiling' in z ? `techo ${metres((z as Room).ceiling)}` : null;
+    const ceiling = 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map(metres).join('–')) : null;
     const block = ([x, y]: Point, k: number, halves: boolean): Label[] => {
       const name = halves && i > 0 ? [z.name.slice(0, i), z.name.slice(i + 1)] : [z.name];
       const area = `${metres(z.surface)} m²`;

@@ -5,6 +5,7 @@ import { cellsOf } from './geometry';
 import { buildHouse, CEILING_GLOW, outsideLevel, type House } from './house';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
+import { skylightsOf } from './roofs';
 import { lightUp, newFloorLight, putSilhouettes, putSpotlights, setDay } from './shading';
 import type { Space } from './spaces';
 import type { Home, Layout, Point, Style } from './types';
@@ -58,6 +59,7 @@ export class Storey {
       if (leaf?.blocks) leaf.group.visible = open < 0.5;
       if (!open) closed.add(h.id);
     }
+    for (const { id } of skylightsOf(home)) doors.get(id)?.set(kept?.doors.get(id) ?? 0);
     const blinds = layout.furniture.filter((m) => m.type === 'blind').map((m) => ({ m, value: kept?.blinds.get(m.id) ?? 0 }));
     for (const { m, value } of blinds) {
       const g = furniture.getObjectByName(m.id)!;
@@ -133,10 +135,11 @@ export class Storey {
   }
 
   /** `alone`: without the one below, whose stairs are seen through the hole */
-  show(yes: boolean, ceilings: boolean, furniture: boolean, fixtures: boolean, alone = false) {
+  show(yes: boolean, ceilings: boolean, roof: boolean, furniture: boolean, fixtures: boolean, alone = false) {
     this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = alone));
     this.root.visible = yes;
     this.house.ceilings.visible = ceilings;
+    this.house.roof.visible = roof;
     this.house.furniture.visible = furniture;
     // From outside there are no ceilings for them to hang from
     this.house.hanging.visible = ceilings && furniture;
@@ -200,6 +203,6 @@ export function band({ data, style }: Pick<Space, 'data' | 'style'>, gap: number
 /** Roof of what a floor has outside the one above, for the view of the whole house. Drawn from the lower one. */
 export function exposedRoof(lower: Home, upper: Home) {
   const mat = new THREE.MeshStandardMaterial({ color: '#b9b6af', roughness: 1 });
-  const above = [...upper.slab, ...upper.terraces.flatMap((t) => cellsOf(t.polygon, []))];
+  const above = [...(lower.pitchedRoofs ?? []).map((r) => r.rect), ...upper.slab, ...upper.terraces.flatMap((t) => cellsOf(t.polygon, []))];
   return boxes(lower.roof.flatMap(([x0, z0, x1, z1]) => cellsOf([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], above)).map(([x0, z0, x1, z1]) => [mat, x0, lower.clearHeight + 0.005, z0, x1, lower.clearHeight + 0.26, z1]));
 }

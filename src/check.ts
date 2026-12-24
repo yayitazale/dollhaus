@@ -3,14 +3,15 @@ import { assess } from './evaluate';
 import { withFixed } from './fixture-changes';
 import { CATALOG } from './fixtures';
 import { FURNITURE } from './furniture';
-import { area, axisOf, inRect, inside, planRects, verticalFaces } from './geometry';
-import { flatShape, heights } from './fitting';
+import { area, axisOf, cellsOf, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
+import { fixedHeights, flatShape, heights } from './fitting';
 import { unfold } from './proposals';
+import { ceilingAt, ceilingOver, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Fixture, Home, Layout, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
-import { obstacles, RADIUS, setAside, zoneAt } from './walk';
+import { obstacles, RADIUS, setAside, STEP_HEIGHT, zoneAt } from './walk';
 
 /** What is wrong in the files of a house, said so that whoever has written them, a person or an AI, can put it right */
 export interface Mistake {
@@ -34,6 +35,8 @@ const WALL: Record<string, Shape> = { id: 'string', type: 'string', rect: 'rect'
 const OPENING: Record<string, Shape> = { id: 'string', type: 'string', from: 'number', to: 'number', sill: 'number', lintel: 'number' };
 const ZONE: Record<string, Shape> = { id: 'string', name: 'string', surface: 'number', polygon: 'polygon', view: 'view' };
 const FIXTURE: Record<string, Shape> = { id: 'string', type: 'string', room: 'string', rect: 'rect' };
+const ROOF: Record<string, Shape> = { id: 'string', shape: 'string', rect: 'rect', eaves: 'number', ridge: 'number' };
+const SKYLIGHT: Record<string, Shape> = { id: 'string', name: 'string', rect: 'rect' };
 const LIGHT: Record<string, Shape> = { id: 'string', name: 'string', room: 'string', points: 'points', elevation: 'number', strength: 'number' };
 const ITEM: Record<string, Shape> = { id: 'string', name: 'string', type: 'string', room: 'string', center: 'point', size: 'size', turn: 'number' };
 const WALL_TYPES = ['facade', 'partition', 'pillar', 'shaft', 'party-wall'];
@@ -73,6 +76,16 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
     look('data', nameOf('fixtures', q, i), q, FIXTURE);
     oneOf(nameOf('fixtures', q, i), 'front', q.front, ['N', 'S', 'E', 'W']);
   });
+  if (home.pitchedRoofs !== undefined && !Array.isArray(home.pitchedRoofs)) say('data', '“pitchedRoofs” has to be a list');
+  else home.pitchedRoofs?.forEach((r, i) => {
+    const where = nameOf('pitchedRoofs', r, i);
+    look('data', where, r, ROOF);
+    oneOf(where, 'shape', r.shape, ['gable', 'hip', 'shed']);
+    if (r.shape === 'shed') oneOf(where, 'high', r.high, ['N', 'S', 'E', 'W']);
+    else if (r.along !== undefined) oneOf(where, 'along', r.along, ['x', 'z']);
+    if (r.ridgeAt !== undefined && !IS.number[0](r.ridgeAt)) say('data', `${where}: “ridgeAt” has to be a number`);
+    r.skylights?.forEach((s, j) => look('data', `${where}, ${nameOf('skylights', s, j)}`, s, SKYLIGHT));
+  });
   home.lights?.forEach((l, i) => look('data', nameOf('lights', l, i), l, LIGHT));
   layout.furniture?.forEach((m, i) => look('layout', nameOf('furniture', m, i), m, ITEM));
 }
@@ -80,7 +93,7 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
 /** Walls, openings and rooms fit together as in a real house */
 function checkPlan(v: Home, say: (what: string) => void) {
   const zones: Zone[] = [...v.rooms, ...v.terraces];
-  const ids = [...v.walls, ...v.walls.flatMap((m) => m.openings ?? []), ...zones, ...v.fixtures, ...v.lights].map((x) => x.id);
+  const ids = [...v.walls, ...v.walls.flatMap((m) => m.openings ?? []), ...zones, ...v.fixtures, ...v.lights, ...(v.pitchedRoofs ?? []), ...skylightsOf(v)].map((x) => x.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
 
   for (const m of v.walls) {
@@ -151,6 +164,43 @@ function checkPlan(v: Home, say: (what: string) => void) {
   if (!v.fixtures.some(isStairs) && !v.walls.some((m) => m.openings?.some((h) => h.type === 'entrance' || h.type === 'gate'))) say('there is no way in: some wall needs an opening of type “entrance” (or “gate” in a garage), or, on another floor, stairs have to reach it');
 }
 
+/** Sloping roofs rest on the walls, and what is under them fits */
+function checkRoofs(v: Home, say: (what: string) => void) {
+  for (const r of v.pitchedRoofs ?? []) {
+    const where = `roof “${r.id}”`;
+    const [x0, z0, x1, z1] = r.rect;
+    if (r.ridge <= r.eaves) { say(`${where}: “ridge” (${r.ridge}) has to be above “eaves” (${r.eaves})`); continue; }
+    const [from, to] = r.along === 'z' ? [x0, x1] : [z0, z1];
+    if (r.ridgeAt !== undefined && r.shape !== 'shed' && (r.ridgeAt <= from || r.ridgeAt >= to)) { say(`${where}: “ridgeAt” (${r.ridgeAt}) has to be between ${from} and ${to}: it is a coordinate of the plan`); continue; }
+    if (r.shape === 'hip' && r.ridgeAt === undefined && (r.along === 'z' ? z1 - z0 < x1 - x0 : x1 - x0 < z1 - z0)) say(`${where}: the ridge of a hip roof runs along its longest side. Look at “along”`);
+    if (!v.walls.some((m) => m.type === 'facade' && [0, 1].some((k) => Math.abs(m.rect[k] - r.rect[k]) < 0.02))) say(`${where}: “rect” does not start at the outer face of any “facade” wall. The eaves go apart, in “overhang”`);
+    // Between a flat ceiling and the slope there is always some room
+    if (r.ridge > v.clearHeight + 0.01 && r.eaves < v.clearHeight - 0.01) say(`${where}: with rooms under the slope, “clearHeight” (${v.clearHeight}) has to reach the ridge (${r.ridge}). The height of a flat ceiling goes in each room, in “ceiling”`);
+    for (const s of r.skylights ?? []) {
+      const own = `roof window “${s.id}”`;
+      const [a, b, c, d] = s.rect;
+      if (a < x0 || b < z0 || c > x1 || d > z1) say(`${own} is outside “rect” of its roof`);
+      else {
+        // Each corner is on the lowest slope there: some slope has to be the lowest at all four
+        const all = slopes(r);
+        if (!all.some((q) => fromRect(s.rect).every((p) => on(q, p) < Math.min(...all.map((k) => on(k, p))) + 0.001))) say(`${own} crosses the ridge or an edge: each one goes on a single slope`);
+      }
+      if (!v.rooms.some((e) => fitsIn(fromRect(s.rect), e.polygon))) say(`${own} is not over a single room`);
+    }
+  }
+  if (!v.pitchedRoofs?.length) return;
+  for (const m of v.walls) for (const h of m.openings ?? []) {
+    const free = Math.min(...fromRect(openingRect(m, h)).map((p) => roofAt(v, p)));
+    if (h.lintel > free + 0.001) say(`opening “${h.id}” of wall “${m.id}” goes through the roof, which is ${free.toFixed(2)} high there`);
+  }
+  for (const q of v.fixtures) {
+    if (q.type === 'stairs' || q.type === 'stairwell') continue;
+    const free = ceilingOver(v, q.room, [fromRect(q.rect)]);
+    if (fixedHeights(q)[1] > free + 0.01) say(`fixture “${q.id}” goes through the ceiling, which is ${free.toFixed(2)} high there`);
+  }
+  for (const l of v.lights) if (!l.fixture) for (const p of l.points) if (l.elevation > ceilingAt(v, l.room, p) + 0.01) say(`light “${l.id}”: at ${at(p)} the ceiling is ${ceilingAt(v, l.room, p).toFixed(2)} high, below its “elevation”`);
+}
+
 /** Floors fit on top of each other, and stairs go from one to the next */
 function checkFloors(spaces: Spaces, say: (what: string) => void) {
   const floors = floorsOf(spaces);
@@ -186,6 +236,7 @@ function checkStairs({ data: v }: Space, above: Space | undefined, say: (what: s
 function checkStyle(space: Space, shared: { rooms: Set<string>; items: Set<string> }, say: (what: string) => void) {
   const { style, data: v, layout } = space;
   const zones = [...v.rooms, ...v.terraces];
+  if (style.roof && !style.materials[style.roof]) say(`“roof” says “${style.roof}”, which is not in “materials”`);
   if (!style.materials[style.facade]) say(`“facade” says “${style.facade}”, which is not in “materials”`);
   for (const k of ['doors', 'windows', 'skirting'] as const) if (!style.joinery?.[k]) say(`“joinery” needs the colour of “${k}”`);
   for (const z of zones) {
@@ -246,7 +297,9 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
     const p = landing(stairsOf(q), q.type === 'stairs' ? 'foot' : 'top');
     if (zones.some((z) => inside(p, z.polygon)) && !fits(p)) say(`something is in the way of the stairs “${q.stairs ?? q.id}”, at ${at(p)}`);
   }
-  for (const z of zones) if (!arrives.has(z.id)) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
+  // One stoops into a store room under the roof
+  const low = lowParts(v, STEP_HEIGHT);
+  for (const z of zones) if (!arrives.has(z.id) && cellsOf(z.polygon, low).length) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
 }
 
 /** Everything that is wrong in a house. Empty if it is ready to be opened. */
@@ -287,6 +340,7 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
     if (twin) r.push({ file: f.layout, what: `its “id”, “${space.layout.id}”, is also that of the layout of “${twin.id}”, and proposals would not know which of the two they are for` });
     if (!bad.size && floors.includes(space)) attempt(f.data, (say) => checkStairs(space, floors[floors.indexOf(space) + 1], say));
     attempt(f.data, (say) => checkPlan(space.data, say));
+    attempt(f.data, (say) => checkRoofs(space.data, say));
     const sharing = all.filter((e) => e.style.id === space.style.id && !bad.has(e.id));
     const shared = { rooms: new Set(sharing.flatMap((e) => [...e.data.rooms, ...e.data.terraces].map((z) => z.id))), items: new Set(sharing.flatMap((e) => e.layout.furniture.map((m) => m.id))) };
     attempt(f.style, (say) => checkStyle(space, shared, say));

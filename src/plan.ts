@@ -6,6 +6,7 @@ import { withFixed } from './fixture-changes';
 import { outlines, axisOf, envelope } from './geometry';
 import { flatShape } from './fitting';
 import { EDGE } from './walk';
+import { lowRooms, skylightsOf, USEFUL_HEIGHT } from './roofs';
 import type { Layout, Point, Home, Zone } from './types';
 
 /** Colour of the dimensions, different from walls, furniture and windows */
@@ -62,10 +63,10 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     ...(r.vertical && { transform: `rotate(-90 ${r.x} ${r.y})` }),
   }));
   // At the bottom, outside the drawing: the note, the north and the scale
-  const [L, T, R, B] = [box[0], box[1], box[2], box[3] + (box[2] - box[0] < 13 ? 2 : 1.5)];
+  const [L, T, R, B] = [box[0], box[1], box[2], box[3] + (box[2] - box[0] < 13 ? 2 : 1.5) + (v.pitchedRoofs?.length ? 0.25 : 0)];
   const foot = box[3] + 0.75;
   // On a narrow plan, the note goes lower so as not to touch the scale
-  const footNote = B - 0.65;
+  const footNote = B - (v.pitchedRoofs?.length ? 0.9 : 0.65);
   const toNorth = (-v.site.planUpAzimuth * Math.PI) / 180;
   const [nx, ny] = [R - 0.9, foot - 0.05];
   const north = svg('g', { transform: `translate(${nx} ${ny}) rotate(${-v.site.planUpAzimuth}) scale(0.7)` }, svg('path', { d: 'M0 -0.55L0.2 0.3L0 0.16L-0.2 0.3Z', fill: '#174d3c' }));
@@ -79,14 +80,17 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
     svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
     ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
+    ...lowRooms(v, USEFUL_HEIGHT).map((p) => svg('polygon', { points: points(p), fill: '#ecebe6' })),
     ...furniture.map((m) => m.drawing),
     ...fixtures.filter((e) => !isStairs(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
     ...stairs,
     ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3d323f' })),
     ...openings,
+    ...skylightsOf(v).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#dbe7ee', 'fill-opacity': 0.5, stroke: '#5c86a0', 'stroke-width': 0.025, 'stroke-dasharray': '0.1 0.06' })),
     ...lines, marks, ...texts,
     note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
     note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
+    ...(v.pitchedRoofs?.length ? [note(t('Grey: less than 1.5 m high, under the roof. Dashed: roof windows.'), footNote + 0.5)] : []),
     north, text('N', nx + Math.sin(toNorth) * 0.55, ny + 0.07 - Math.cos(toNorth) * 0.55, { 'font-weight': 600 }),
     svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#2a1a2e', 'stroke-width': 0.025 }),
     text('2 m', R - 3, foot + 0.3, { 'font-size': 0.17 }),

@@ -1,9 +1,10 @@
 import { driving, fixedHeights, fixtureName, heights, heldOnes, problems, withLoad } from './fitting';
 import { asWork, withFixed } from './fixture-changes';
-import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope } from './geometry';
+import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope, fromRect } from './geometry';
 import { t } from './i18n';
 import { covers } from './lights';
 import { carry, turning, type Trial } from './move';
+import { roofAt } from './roofs';
 import type { Fixture, FixedLight, Furniture, Home, Opening, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { onNearbyWall } from './wall';
 import { zoneAt } from './walk';
@@ -164,6 +165,7 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
   const [x0, z0, x1, z1] = openingRect(wall, h);
   const faces: Rect[] = axisOf(wall) === 'x' ? [[x0, z0 - 0.02, x1, z0], [x0, z1, x1, z1 + 0.02]] : [[x0 - 0.02, z0, x0, z1], [x1, z0, x1 + 0.02, z1]];
   if (v.walls.some((q) => q !== wall && faces.some((f) => doOverlap(f, q.rect)))) r.push(t('there is another wall there'));
+  if (h.lintel > Math.min(...fromRect([x0, z0, x1, z1]).map((p) => roofAt(v, p))) + 0.001) r.push(t('it is too tall'));
   return [...r, ...coveredBy(v, all, wall, h).map(bumps)];
 }
 

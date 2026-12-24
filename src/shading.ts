@@ -238,7 +238,9 @@ export function lightUp(m: THREE.Material, floor: FloorLight = u) {
   const ceiling = !!m.userData.ceiling;
   // On glass, contact shadows would be those of what is behind
   const contact = !m.transparent;
-  m.customProgramCacheKey = () => `house${ceiling}${contact}`;
+  // A roof is over the rooms, but the light inside them does not reach it
+  const outdoors = !!m.userData.outdoors;
+  m.customProgramCacheKey = () => `house${ceiling}${contact}${outdoors}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, floor);
     s.vertexShader = s.vertexShader
@@ -246,7 +248,7 @@ export function lightUp(m: THREE.Material, floor: FloorLight = u) {
       .replace('#include <project_vertex>', '#include <project_vertex>\nvHouse = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, storey, 0.0);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHARED}`)
-      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${LIGHT}${contact ? CONTACT : ''}${ceiling ? 'totalEmissiveRadiance *= dayShare;' : ''}`);
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${outdoors ? '' : LIGHT}${contact ? CONTACT : ''}${ceiling ? 'totalEmissiveRadiance *= dayShare;' : ''}`);
   };
   m.needsUpdate = true;
 }
