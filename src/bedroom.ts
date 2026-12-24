@@ -38,9 +38,9 @@ function bedding(p: Piece, m: Furniture, [x0, x1, z0, z1]: [number, number, numb
 }
 
 /** Designs with one side different from the other, which can be made for either hand */
-export const HANDED = new Set(['daybed', 'bunk']);
+export const HANDED = new Set(['daybed', 'bunk', 'chaise']);
 /** The same piece seen in a mirror, if it is made for the other hand */
-function handed(p: Piece, m: Furniture): Piece {
+export function handed(p: Piece, m: Furniture): Piece {
   if (!m.mirror) return p;
   const q = new Piece(p.w, p.d);
   q.g = p.g;

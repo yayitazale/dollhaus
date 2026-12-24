@@ -7,6 +7,7 @@ import { withFixed } from './fixture-changes';
 import { driving, fixtureName, flatShape, problems, lids } from './fitting';
 import { toGlb } from './model-export';
 import { prints } from './furniture';
+import { attracted, sofaOf } from './modules';
 import { withSnap, turned, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
 import { inside, planRects, openingRect } from './geometry';
@@ -388,6 +389,13 @@ export class Viewer {
   item = (id: string) => this.layout.furniture.find((m) => m.id === id);
   name = (id: string) => this.item(id)?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
 
+  /** Whether the modules of a sofa move together */
+  private whole = false;
+  moveWhole(yes: boolean) {
+    this.whole = yes;
+    this.frameIt();
+  }
+
   choose(id: string | null) {
     this.discard();
     this.chosen = id;
@@ -469,10 +477,13 @@ export class Viewer {
     this.frame.visible = !!g && this.withFurniture;
     if (g) {
       // The box is measured unturned and turned afterwards, so that it follows the item
-      const turn = g.rotation.y;
-      g.rotation.y = 0;
-      const box = new THREE.Box3().setFromObject(g).expandByScalar(0.02);
-      g.rotation.y = turn;
+      const sofa = this.whole ? sofaOf(this.item(this.chosen!)!, this.layout.furniture).map((q) => this.group(q.id)!) : [g];
+      const turn = sofa.length > 1 ? 0 : g.rotation.y;
+      if (sofa.length === 1) g.rotation.y = 0;
+      const box = new THREE.Box3();
+      for (const q of sofa) box.expandByObject(q);
+      box.expandByScalar(0.02);
+      if (sofa.length === 1) g.rotation.y = turn;
       const axis = new THREE.Vector3(0, 1, 0);
       box.getSize(this.frame.scale);
       box.getCenter(this.frame.position).sub(g.position).applyAxisAngle(axis, turn).add(g.position);
@@ -490,10 +501,10 @@ export class Viewer {
     this.frameIt();
     this.onProbe(r.movedOnes.find((q) => q.id === this.chosen)!);
   }
-  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name);
+  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name, this.whole);
 
   probeTurn(turn: number) {
-    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name));
+    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name, this.whole));
   }
 
   probeHeight(y: number) {
@@ -1435,7 +1446,8 @@ export class Viewer {
           const p = beam(q).intersectPlane(plan, new THREE.Vector3());
           if (!p || p.distanceTo(this.center) > 30) return;
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
-          this.probe(this.tryOut(m, { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room }));
+          const s = { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room };
+          this.probe(this.tryOut(m, this.whole ? s : attracted(s, this.layout.furniture, this.home)));
         });
       }
       return true;

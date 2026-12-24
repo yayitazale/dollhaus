@@ -263,7 +263,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 
 | | `type` (options) |
 |---|---|
-| Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
+| Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `sofa-module` (`design`: `plush`, `raised`; `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise`, `pouf`; the chaise longue also `mirror`), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
 | Tables | `table` (`legs`, `stone`), `round-table` (`fourLegs`), `coffee-table`, `desk` (`legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design; `mirror` puts the open side of `daybed` and the ladder of `bunk` on the other side), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |

@@ -7,7 +7,7 @@ import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { MODELS } from './models';
 import { gloss, cache, drawing, mat } from './paint';
-import { SOFAS } from './sofas';
+import { SOFAS, sofaModule } from './sofas';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
@@ -237,6 +237,7 @@ export const FURNITURE: Record<string, Constructor> = {
   sofa(p, m, h) {
     (SOFAS[m.design as string] ?? SOFAS.straight)(p, m, h);
   },
+  'sofa-module': sofaModule,
   'block-rug'(p, _m, h) {
     const t = drawing(920, 640, (g) => {
       g.fillStyle = '#35191c';

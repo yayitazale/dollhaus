@@ -6,6 +6,7 @@ import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
 import { deliver, forFile } from './downloads';
 import { withLoad, driving } from './fitting';
+import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
 import { withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
@@ -406,9 +407,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const hung = driving(piece) === 'wall';
     if (hung && home.terraces.some((t) => t.id === zone)) return say(p.type === 'picture' ? t('Pictures cannot be hung on terraces.') : t('Nothing can be hung on terrace walls.'));
     comparing = false;
-    const s = viewer.spotFor(piece, zone);
+    // A module goes with the chosen one or, failing that, with the last one in the room, and takes its fabric
+    const { furniture } = shown().layout;
+    const others = isModule(piece) ? furniture.filter((q) => isModule(q) && q.room === zone && (q.design === piece.design || piece.module === 'pouf')) : [];
+    const beside = others.find((q) => q.id === chosen?.id) ?? others.at(-1);
+    const s = (beside && joinedTo(piece, beside, furniture, home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
-    change('', (v) => (v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) }]));
+    change('', (v) => {
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) }];
+      if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
+    });
     viewer.choose(id);
     say(t('Added: {0}. {1}', p.name.toLowerCase(), hung ? t('Drag it along the wall.') : t('Drag it to move it and use the ring to turn it.')));
   }
@@ -451,6 +459,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   });
 
   // --- Chosen item ---
+  /** Whether what is done to a module is done to its whole sofa */
+  let whole = false;
+  const together = () => (whole ? sofaOf(chosen!, shown().layout.furniture) : [chosen!]).map((m) => m.id);
+  $('card-whole').addEventListener('click', () => {
+    whole = !whole;
+    viewer.moveWhole(whole);
+    paint();
+  });
   const finish = $<HTMLSelectElement>('card-finish');
   let offered: ReturnType<typeof finishOf> = null;
   /** Woods and stones for hard furniture, fabrics and leathers for upholstery */
@@ -466,13 +482,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     }));
   };
   finish.addEventListener('change', () => {
-    const id = chosen!.id;
+    const ids = together();
     change('', (v) => {
       // The material brings its colour, which can then be changed; removing it brings back the item's own
-      const { finish: before, color, ...m } = v.furniture[id] ?? {};
-      // Fabrics come in any colour: one picked by hand stays when only the fabric changes
-      const picked = offered === 'upholstery' && color && color !== MATERIAL.get(before ?? '')?.def.color;
-      v.furniture[id] = finish.value ? { ...m, finish: finish.value, color: picked ? color : MATERIAL.get(finish.value)!.def.color } : m;
+      for (const id of ids) {
+        const { finish: before, color, ...m } = v.furniture[id] ?? {};
+        // Fabrics come in any colour: one picked by hand stays when only the fabric changes
+        const picked = offered === 'upholstery' && color && color !== MATERIAL.get(before ?? '')?.def.color;
+        v.furniture[id] = finish.value ? { ...m, finish: finish.value, color: picked ? color : MATERIAL.get(finish.value)!.def.color } : m;
+      }
     });
   });
   const colors = COLORS.map(([k, text]) => {
@@ -482,8 +500,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     t.textContent = text;
     i.type = 'color';
     i.addEventListener('input', () => {
-      const id = chosen!.id;
-      change(`${id}|${k}`, (v) => (v.furniture[id] = { ...v.furniture[id], [k]: i.value }));
+      const ids = together();
+      change(`${ids}|${k}`, (v) => {
+        for (const id of ids) v.furniture[id] = { ...v.furniture[id], [k]: i.value };
+      });
     });
     l.append(t, i);
     $('card-colors').append(l);
@@ -535,7 +555,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     change('', (v) => (v.furniture[id] = { ...v.furniture[id], mirror: !mirror }));
   });
   $('card-remove').addEventListener('click', () => {
-    remove(chosen!.id, true);
+    const ids = together();
+    change('', (v) => {
+      for (const id of ids) extract(v, id, true);
+    });
   });
   $('card-light').addEventListener('click', () => {
     viewer.turnOn([chosen!.id], !viewer.lit(chosen!.id));
@@ -773,7 +796,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-extend').hidden = !isExtendable(m);
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
-      $('card-swap').hidden = !HANDED.has(m.design as string);
+      $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
+      $('card-whole').setAttribute('aria-pressed', String(whole));
+      $('card-swap').hidden = !HANDED.has((m.module ?? m.design) as string);
       $('card-raise').hidden = !m.liftable;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');

@@ -8,6 +8,7 @@ import type { Furniture, CatalogPiece } from './types';
 const LOOSE = /^(table|round-table|coffee-table|pouf|stool|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
 const CATEGORIES: [RegExp, string][] = [
   [/sofa$/, t('Sofas')],
+  [/^sofa-module$/, t('Modular sofas')],
   [/^(easychair|pouf|stool)$|armchair$|(^|-)(chair|seat)$/, t('Seating')],
   [/bed$/, t('Beds')],
   [/^((wall-)?nightstand|drawer-table|dresser)$|^(tv|panelled)-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
