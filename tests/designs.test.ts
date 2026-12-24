@@ -9,7 +9,7 @@ import { blendDay, dayAt, dayMap } from '../src/lights';
 import { MATERIAL, MATERIALS, turnList, withHerringbone, withPiece } from '../src/material-catalog';
 import { mat } from '../src/paint';
 import { projectOnto } from '../src/project-uv';
-import { unfold } from '../src/proposals';
+import { combinable, unfold } from '../src/proposals';
 import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
@@ -145,10 +145,22 @@ describe('the designs every home has', () => {
 
 describe('proposals', () => {
   it('fit alone and together, and everywhere can be reached', () => {
-    for (const x of [d, ...proposals.map((p) => unfold(d, p)), unfold(d, ...proposals)]) {
+    const ids = proposals.map((p) => p.id);
+    const together = [ids, [...ids].reverse()].map((list) => combinable(list, v, d, proposals));
+    expect(together.map((list) => list.length)).toEqual([3, 3]);
+    for (const x of [d, ...proposals.map((p) => unfold(d, p)), ...together.map((list) => unfold(d, ...proposals.filter((p) => list.includes(p.id))))]) {
       const r = assess(v, x);
       expect(r.problems, x.id).toEqual({});
       for (const q of r.trips) expect(q.metres, `${x.id}: ${q.name}`).not.toBeNull();
+    }
+  }, 20000);
+  it('of two for the same room, the last one chosen replaces the other', () => {
+    const goes: Variant = { ...inWhite(), id: 'a', name: 'b' };
+    for (const [first, second] of [['kitchen-bar', 'kitchen-island'], ['study-guests', 'study-bedroom']]) {
+      goes.proposals = [];
+      toggleProposal(goes, first, v, d, proposals);
+      toggleProposal(goes, second, v, d, proposals);
+      expect(goes.proposals).toEqual([second]);
     }
   });
   it('one is put in and taken out, and what was moved and is not in the way stays', () => {
@@ -192,14 +204,14 @@ describe('finishes on the pieces', () => {
 describe('doors and light', () => {
   const door = v.walls.flatMap((w) => w.openings ?? []).find((o) => o.id === 'p-study')!;
   it('an open door lets you through and a closed one does not', () => {
-    const goes = (closed: string[]) => route([7.8, 2.5], [7.8, 4], obstacles(v, d, true, true, new Set(closed)), v) !== null;
+    const goes = (closed: string[]) => route([8.4, 3.3], [8.4, 4.8], obstacles(v, d, true, true, new Set(closed)), v) !== null;
     expect([goes([]), goes([door.id])]).toEqual([true, false]);
   });
   it('the living room gets far more daylight than the hallway, and outside it is full', () => {
     const map = dayMap(v);
     const light = blendDay(map, map.windows.map(() => 1));
-    expect(dayAt(map, light, [2, 6])).toBeGreaterThan(2 * dayAt(map, light, [7, 4]));
-    expect(dayAt(map, light, [2, 9])).toBe(1);
+    expect(dayAt(map, light, [2, 6.8])).toBeGreaterThan(2 * dayAt(map, light, [7.6, 4.8]));
+    expect(dayAt(map, light, [2, 9.8])).toBe(1);
   });
   it('the seasons are those of its hemisphere, and the time is that of the house', () => {
     const north = seasonDay({ ...v.site, latitude: 45 }, 'summer');

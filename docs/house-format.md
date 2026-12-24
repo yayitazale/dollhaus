@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, and `houses/red-cube` is a famous one with two floors: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -14,7 +14,7 @@ my-houses/flat/
   layouts/<id>.json       proposals: only what changes
 ```
 
-`styles/garage.json` and `layouts/garage.json` are those of the garage. `houses/two-floors` is an example with [several floors](#several-floors).
+`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors).
 
 - [Coordinates](#coordinates)
 - [house.json](#housejson): [several floors](#several-floors)
@@ -238,12 +238,12 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 
 | Example | Roof |
 |---|---|
-| `houses/attic` | Two slopes, with an attic under them |
-| `houses/roof-shed` | One slope, with the rooms open to it |
-| `houses/roof-hip` | Four slopes, over flat ceilings |
-| `houses/roof-l-shape` | Two roofs that cross, in an L-shaped home |
-| `houses/roof-flat` | Flat, with its parapet |
-| `houses/roof-terrace-house` | Flat, with a terrace the stairs lead to |
+| `tests/houses/attic` | Two slopes, with an attic under them |
+| `tests/houses/roof-shed` | One slope, with the rooms open to it |
+| `tests/houses/roof-hip` | Four slopes, over flat ceilings |
+| `tests/houses/roof-l-shape` | Two roofs that cross, in an L-shaped home |
+| `tests/houses/roof-flat` | Flat, with its parapet |
+| `tests/houses/roof-terrace-house` | Flat, with a terrace the stairs lead to |
 
 ### Lights
 
@@ -333,10 +333,10 @@ A proposal says only what changes:
 ```json
 {
   "id": "study-guests", "name": "Study with a guest bed", "base": "current",
-  "reason": "The armchair makes room for a sofa bed, so guests can stay. In exchange, there is less free floor in the study.",
-  "furniture": { "armchair": { "center": [6.97, 2.92], "turn": 180 }, "desk": { "removed": true } },
+  "reason": "A sofa bed goes in the recess and guests can stay. In exchange, the study has no other sofa.",
+  "furniture": { "desk": { "center": [6.45, 1.7], "turn": 90 }, "study-sofa": { "removed": true } },
   "added": [],
-  "fixtures": { "changes": { "wardrobe": { "rect": [5.6, 4.6, 6.2, 6.5] } }, "added": [] }
+  "fixtures": { "changes": { "wardrobe": { "rect": [6.2, 5.4, 6.8, 7.3] } }, "added": [] }
 }
 ```
 
@@ -351,7 +351,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | | `type` (options) |
 |---|---|
 | Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `sofa-module` (`design`: `plush`, `raised`; `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise`, `pouf`), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair` (`design`: `outdoor`), `easychair`, `reclined-armchair`, `pouf`, `chair` (`design`: `cafe`, `slatted`, `ladder`, `windsor`, `upholstered`, `shell`, `cantilever`; `folding` and `stacking` for outside), `bar-stool`, `rush-chair`, `office-chair` (`design`: `high`, `low`; `arms`), `rod-seat`, `booth`, `stool` |
-| Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`, `outdoor`; `legs`, `stone`), `round-table` (`design`: `pedestal`, `bistro`; `fourLegs`), `coffee-table` (`design`: `outdoor`), `desk` (`design`: `simple`, `drawers`, `trestle`, `standing`, `secretary`; `liftable`, `legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
+| Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`, `outdoor`; `legs`, `stone`), `round-table` (`design`: `pedestal`, `bistro`; `fourLegs`), `coffee-table` (`design`: `outdoor`), `desk` (`design`: `simple`, `drawers`, `trestle`, `standing`, `secretary`; `liftable`, `legs`, `radius`, `monitor`, `screenColor`), `drawer-table`, `bar` (`design`: `island`, or `corner`, a high one in an L, with its `footprint`; `top`: colour of the top) |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase` (`design`: `tall`, `low`, `tube`; without a design it has a back), `built-in-bookcase` (`units`), `dresser` (`design`: `three`, `six`, `tall`, `legs`), `sideboard` (`design`: `doors`, `sliding`, `middle`), `glass-cabinet` (`design`: `tall`, `low`), `wall-glass-cabinet`, `wardrobe` (`design`: `one`, `two`, `three`), `coat-stand`, `wall-coat-rack`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`design`: `legs`, `shelves`; `tabletop`), `wall-tv-unit`, `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
 | Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
@@ -362,7 +362,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
 | Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
-| Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola`, `outdoor-unit` |
+| Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola` (`design`: `canopy`, a flat slab on two posts with the colour in `legs`), `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
 | Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 

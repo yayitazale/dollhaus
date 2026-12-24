@@ -1,0 +1,33 @@
+{
+  "id": "current",
+  "name": "The red cube",
+  "materials": {
+    "red-plaster": {"type": "plain", "color": "#a8321f"},
+    "white": {"type": "plain", "color": "#f3f1ec"},
+    "oak-floor": {"name": "Oak floor", "type": "wood", "color": "#a98660", "plank": [1.4, 0.12]},
+    "grey-linoleum": {"name": "Grey linoleum", "type": "plain", "color": "#8f9290", "roughness": 0.55},
+    "black-tile": {"name": "Dark tile", "type": "tile", "color": "#4a4b4d", "joint": "#2f3032", "piece": [0.2, 0.2]},
+    "white-tile": {"name": "White tile", "type": "tile", "color": "#ebe9e3", "joint": "#cfccc4", "piece": [0.15, 0.15]},
+    "pale-concrete": {"name": "Pale concrete", "type": "concrete", "color": "#cfcabd"}
+  },
+  "joinery": {"doors": "#f3f1ec", "windows": "#f3f1ec", "skirting": "#2a2a2b"},
+  "facade": "red-plaster",
+  "rooms": {
+    "living-room": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "dining-room": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "small-bedroom": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "his-room": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "her-room": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "children-room": {"floor": "oak-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "hall": {"floor": "grey-linoleum", "wall": "white", "ceiling": "white", "skirting": true},
+    "landing": {"floor": "grey-linoleum", "wall": "white", "ceiling": "white", "skirting": true},
+    "kitchen": {"floor": "black-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "cloakroom": {"floor": "black-tile", "wall": "white", "ceiling": "white", "skirting": false},
+    "toilet": {"floor": "black-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "larder": {"floor": "black-tile", "wall": "white", "ceiling": "white", "skirting": false},
+    "bathroom": {"floor": "black-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "washroom": {"floor": "black-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "toilet-upper": {"floor": "black-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "porch": {"floor": "pale-concrete"}
+  }
+}

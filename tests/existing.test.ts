@@ -31,7 +31,7 @@ describe('what is in the house is in its catalogue', () => {
   it('a retired item is still in the catalogue', () => {
     const e = house.home;
     const [m, ...furniture] = e.layout.furniture;
-    const without = { ...house, home: { ...e, layout: { ...e.layout, furniture, retired: [m] } } };
+    const without = { ...house, home: { ...e, layout: { ...e.layout, furniture, retired: [...(e.layout.retired ?? []), m] } } };
     expect(existing(without, series).map((p) => p.id).sort()).toEqual(theirs.map((p) => p.id).sort());
   });
   it.each(theirs.map((p) => [p.id, p] as const))('can be added to an empty room: %s', (id, p) => {

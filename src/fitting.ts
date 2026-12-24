@@ -1,3 +1,4 @@
+import { BAR_FEET } from './kitchen-bar';
 import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { DESK_FEET } from './office';
 import { t } from './i18n';
@@ -55,7 +56,7 @@ const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabi
 /** Small enough to go on a table, even if it is on the floor now */
 const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar']);
 /** Furniture and fixtures with a flat top, on which something can be left */
-const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
+const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units|bar)$/;
 
 /** Sockets and switches: so thin that furniture goes in front of them */
 export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch';
@@ -133,7 +134,7 @@ function planOverlap(a: Furniture, b: Furniture): boolean {
   const [chair, table] = isChair(a) || (isLow(a) && !isChair(b)) ? [a, b] : [b, a];
   // What stands on a table can only touch the backrest of a chair pushed under it
   if (isChair(chair) && (table.y ?? 0) >= 0.6) return overlap(backrest(chair), outlines(table));
-  const legs = (table.type === 'desk' ? DESK_FEET[table.design as string] : undefined) ?? TABLE_FEET[table.design as string] ?? (table.type === 'desk' && CORNERS.has(table.design as string) ? LEGS.table : LEGS[table.type]);
+  const legs = (table.type === 'bar' ? (BAR_FEET[table.design as string] ?? BAR_FEET.island) : table.type === 'desk' ? DESK_FEET[table.design as string] : undefined) ?? TABLE_FEET[table.design as string] ?? (table.type === 'desk' && CORNERS.has(table.design as string) ? LEGS.table : LEGS[table.type]);
   if (!(isChair(chair) || isLow(chair)) || !legs || table.size[2] < roomFor(chair)) return overlap(outlines(a), outlines(b));
   return (isChair(chair) && overlap(backrest(chair), outlines(table))) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }

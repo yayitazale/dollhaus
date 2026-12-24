@@ -1,0 +1,26 @@
+{
+  "name": "The Red Cube, Farkas Molnár, 1922",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Ground floor",
+      "title": "The Red Cube",
+      "current": "Ground floor in 1922",
+      "whole": "The whole ground floor",
+      "data": "ground-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/ground-floor.json"
+    },
+    {
+      "id": "first-floor",
+      "name": "First floor",
+      "elevation": 4.1,
+      "title": "The Red Cube",
+      "current": "First floor in 1922",
+      "whole": "The whole first floor",
+      "data": "first-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/first-floor.json"
+    }
+  ]
+}

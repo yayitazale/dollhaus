@@ -5,6 +5,9 @@
     { "id": "car", "name": "Car", "type": "car", "room": "garage", "center": [2.2, 3.3], "size": [1.8, 4.3, 1.48], "turn": 0, "color": "#e0a030", "ceiling": "#17181a" },
     { "id": "shelving", "name": "Shelving", "type": "pine-shelving", "room": "garage", "center": [0.75, 0.36], "size": [0.89, 0.3, 2.26], "turn": 0, "contents": "boxes", "color": "#d9b98a" },
     { "id": "workbench", "name": "Workbench", "type": "workbench", "room": "garage", "center": [2.7, 0.51], "size": [1.2, 0.6, 0.92], "turn": 0, "color": "#dcbf94" },
-    { "id": "tool-panel", "name": "Tool panel", "type": "tool-panel", "room": "garage", "center": [2.7, 0.22], "size": [0.76, 0.03, 0.56], "turn": 0, "y": 1.3 }
+    { "id": "tool-panel", "name": "Tool panel", "type": "tool-panel", "room": "garage", "center": [2.7, 0.22], "size": [0.76, 0.03, 0.56], "turn": 0, "y": 1.3 },
+    { "id": "socket-garage-1", "name": "Triple socket", "type": "socket", "room": "garage", "center": [3.25, 0.2055], "size": [0.223, 0.011, 0.081], "turn": 0, "y": 1.05, "gangs": 3, "color": "#f4f3ef" },
+    { "id": "socket-garage-2", "name": "Socket", "type": "socket", "room": "garage", "center": [3.7945, 3.2], "size": [0.081, 0.011, 0.081], "turn": 270, "y": 0.3, "gangs": 1, "color": "#f4f3ef" },
+    { "id": "switch-garage-1", "name": "Switch", "type": "switch", "room": "garage", "center": [3.793, 5.8], "size": [0.081, 0.014, 0.081], "turn": 270, "y": 1.05, "gangs": 1, "color": "#f4f3ef" }
   ]
 }

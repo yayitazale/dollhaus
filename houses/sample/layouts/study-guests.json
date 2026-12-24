@@ -2,11 +2,15 @@
   "id": "study-guests",
   "name": "Study with a guest bed",
   "base": "current",
-  "reason": "The armchair makes room for a sofa bed, so guests can stay. In exchange, there is less free floor in the study.",
+  "reason": "A sofa bed goes in the recess, where it opens without getting in the way, and guests can stay. The desk moves to the wall. In exchange, the study has no other sofa.",
   "furniture": {
-    "armchair": { "center": [6.97, 2.92], "turn": 180 }
+    "study-sofa": { "removed": true },
+    "study-table": { "removed": true },
+    "study-rug": { "center": [8.05, 1.75] },
+    "desk": { "center": [6.45, 1.7], "turn": 90 },
+    "desk-chair": { "center": [7.15, 1.7], "turn": 270 }
   },
   "added": [
-    { "id": "guest-bed", "name": "Sofa bed", "type": "modular-sofa", "room": "study", "center": [9.55, 0.8], "size": [1.4, 0.95, 0.71], "turn": 0, "color": "#6f7f8d", "modules": [0.45, 0.45], "arm": 0.25, "depth": 0.95 }
+    { "id": "guest-bed", "name": "Sofa bed", "type": "modular-sofa", "room": "study", "center": [9.95, 0.78], "size": [1.75, 0.95, 0.71], "turn": 0, "color": "#6f7f8d", "modules": [0.625, 0.625], "arm": 0.25, "depth": 0.95 }
   ]
 }

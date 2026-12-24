@@ -1,0 +1,12 @@
+{
+  "id": "kitchen-island",
+  "name": "Kitchen with an island",
+  "base": "current",
+  "reason": "The island adds worktop and storage in the middle, with three high stools on the side of the living room. In exchange, there is less room to move around the kitchen.",
+  "added": [
+    { "id": "kitchen-island", "name": "Island", "type": "bar", "design": "island", "room": "kitchen", "center": [2.7, 2.45], "size": [1.7, 0.9, 0.92], "turn": 0, "color": "#5b6b62", "top": "#e9e6df" },
+    { "id": "island-stool-1", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [2.15, 3.06], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" },
+    { "id": "island-stool-2", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [2.7, 3.06], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" },
+    { "id": "island-stool-3", "name": "High stool", "type": "bar-stool", "room": "kitchen", "center": [3.25, 3.06], "size": [0.42, 0.42, 0.9], "turn": 180, "color": "#a9845a", "legs": "#2a2a2b" }
+  ]
+}

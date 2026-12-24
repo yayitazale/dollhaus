@@ -6,8 +6,8 @@ const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url)).repla
 /** What all houses share: catalogue, materials, palettes, colours and meshes */
 export const LIBRARY = at('library');
 export const LOCALES = at('locales');
-/** `my-houses` is not in git: it is where each person keeps theirs. If one has the same name as one of `houses`, it goes first. */
-export const HOUSES = [at('my-houses'), at('houses')];
+/** `my-houses` is not in git: it is where each person keeps theirs. If one has the same name as one of `houses`, it goes first. Those of `tests/houses` try one thing each and do not go in the server. */
+export const HOUSES = [at('my-houses'), at('houses'), at('tests/houses')];
 
 /** Folder of a house, by its name or its path. Without either, the one HOUSE says. */
 export function folderOf(house = process.env.HOUSE || 'sample') {

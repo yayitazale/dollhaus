@@ -15,6 +15,8 @@ const read = async (house: string) => (await readData({ house: folderOf(house), 
 const filesOf = (house: string) => Object.fromEntries((JSON.parse(readFileSync(`${folderOf(house)}/house.json`, 'utf8')) as { spaces: { id: string; data: string; style: string; layout: string }[] }).spaces.map((s) => [s.id, s]));
 const problems = (d: Data) => checkHouse(d, filesOf('sample')).map((p) => p.what);
 const sample = await read('sample');
+// Each proposal is checked whole, so two are enough to see what the checker says, and it takes half the time
+sample.spaces.home.proposals = sample.spaces.home.proposals.filter((p) => ['living-room-window', 'study-guests'].includes(p.id));
 /** The problems of the sample house once something in it is broken */
 const broken = (how: (home: Data['spaces']['home']) => void) => {
   const d = structuredClone(sample);
@@ -23,9 +25,9 @@ const broken = (how: (home: Data['spaces']['home']) => void) => {
 };
 
 describe('the houses of the repository', () => {
-  it.each(houses([HOUSES[1]]))('%s: everything fits', async (house) => {
+  it.each(houses(HOUSES.slice(1)))('%s: everything fits', async (house) => {
     expect(checkHouse(await read(house), filesOf(house))).toEqual([]);
-  });
+  }, 20000);
   it('in the sample one, you can walk from any room to any other', () => {
     const { data, layout } = sample.spaces.home;
     const [first, ...others] = [...data.rooms, ...data.terraces];
@@ -63,7 +65,7 @@ describe('the checker tells what is wrong', () => {
     expect(broken((h) => { h.date = 'today'; })).toMatch(/2026-12-24/);
   });
   it('a piece of furniture that is on top of another', () => {
-    expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'armchair')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/armchair/i);
+    expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'study-table')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/study-table/i);
   });
   it('a room that is not closed', () => {
     expect(broken((h) => { h.data.walls = h.data.walls.filter((w) => w.id !== 'hall-study'); })).toMatch(/study/i);

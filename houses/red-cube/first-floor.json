@@ -1,0 +1,303 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards. The garden is at the top and the street at the bottom.",
+  "source": "After the plans of “Der rote Würfel”, by Farkas Molnár (1897–1945), in “Staatliches Bauhaus in Weimar 1919–1923” (1923), pages 159 to 161. Measured on the plan, from its 10 m on each side, to within 5 or 10 cm. Heights: see docs/credits.md.",
+  "clearHeight": 3.8,
+  "site": {"latitude": 50.98, "longitude": 11.34, "planUpAzimuth": 180, "timeZone": "Europe/Berlin"},
+  "neighbours": [],
+  "bulkheads": [],
+  "lights": [],
+  "railings": [],
+  "dividers": [],
+  "entrance": "landing",
+  "map": [-0.5, -0.5, 10.5, 10.5],
+  "framing": {"center": [5, 5], "outline": [[0, 0], [10, 0], [10, 10], [0, 10]]},
+  "slab": [[0, 0, 10, 10]],
+  "roof": [[0, 0, 10, 10]],
+  "pitchedRoofs": [{"id": "flat-roof", "rect": [0, 0, 10, 10], "shape": "flat", "eaves": 4.1, "parapet": 0.3}],
+  "walls": [
+    {"id": "upper-garden-side", "type": "facade", "rect": [0, 0, 10, 0.4]},
+    {
+      "id": "upper-stairs-side",
+      "type": "facade",
+      "rect": [0, 0.4, 0.4, 9.6],
+      "openings": [
+        {
+          "id": "v-his-room",
+          "name": "Window of his room",
+          "type": "window",
+          "from": 2.3,
+          "to": 4.75,
+          "sill": 0.45,
+          "lintel": 3.05,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-stairs-upper",
+          "name": "Stairs window, upper part",
+          "type": "window",
+          "from": 5.3,
+          "to": 7.2,
+          "sill": 0,
+          "lintel": 3.05,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "upper-kitchen-side",
+      "type": "facade",
+      "rect": [9.6, 0.4, 10, 9.6],
+      "openings": [
+        {
+          "id": "v-her-room",
+          "name": "Window of her room",
+          "type": "window",
+          "from": 2.3,
+          "to": 4.75,
+          "sill": 0.45,
+          "lintel": 3.05,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-children",
+          "name": "Children’s room window",
+          "type": "window",
+          "from": 5.3,
+          "to": 7.8,
+          "sill": 0.45,
+          "lintel": 3.05,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "upper-street-side",
+      "type": "facade",
+      "rect": [0, 9.6, 10, 10],
+      "openings": [
+        {
+          "id": "v-bathroom",
+          "name": "Bathroom window",
+          "type": "window",
+          "from": 2.75,
+          "to": 4.7,
+          "sill": 0.45,
+          "lintel": 3.05,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-toilet-upper",
+          "name": "Upstairs toilet window",
+          "type": "window",
+          "from": 5.05,
+          "to": 5.4,
+          "sill": 0.45,
+          "lintel": 3.05,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "his-her",
+      "type": "partition",
+      "rect": [4.9, 0.4, 5.05, 4.9],
+      "openings": [
+        {
+          "id": "p-between",
+          "name": "Door between the two rooms",
+          "type": "door",
+          "from": 3.4,
+          "to": 4.15,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    },
+    {
+      "id": "upper-middle",
+      "type": "partition",
+      "rect": [0.4, 4.9, 9.6, 5.2],
+      "openings": [
+        {
+          "id": "p-his-room",
+          "name": "Door of his room",
+          "type": "door",
+          "from": 4.12,
+          "to": 4.77,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": -1
+        },
+        {
+          "id": "p-her-room",
+          "name": "Door of her room",
+          "type": "door",
+          "from": 5.17,
+          "to": 5.82,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": -1
+        },
+        {
+          "id": "p-her-children",
+          "name": "Door from her room to the children’s",
+          "type": "door",
+          "from": 8.85,
+          "to": 9.45,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "landing-children",
+      "type": "partition",
+      "rect": [5.95, 5.2, 6.07, 9.6],
+      "openings": [
+        {
+          "id": "p-children",
+          "name": "Children’s room door",
+          "type": "door",
+          "from": 6.55,
+          "to": 7.2,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": 1
+        }
+      ]
+    },
+    {"id": "upper-chimney", "type": "shaft", "rect": [6.07, 5.2, 6.45, 5.45]},
+    {
+      "id": "landing-bathroom",
+      "type": "partition",
+      "rect": [0.4, 7.33, 5.95, 7.46],
+      "openings": [
+        {"id": "p-bathroom", "name": "Bathroom door", "type": "door", "from": 4.1, "to": 4.75, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": 1},
+        {"id": "p-washroom", "name": "Washroom door", "type": "door", "from": 5.15, "to": 5.8, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": -1}
+      ]
+    },
+    {
+      "id": "bathroom-washroom",
+      "type": "partition",
+      "rect": [4.83, 7.46, 4.97, 9.6],
+      "openings": [
+        {
+          "id": "p-bath-wash",
+          "name": "Door from the bathroom to the washroom",
+          "type": "door",
+          "from": 7.52,
+          "to": 8.12,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "to",
+          "opens": 1,
+          "sliding": true
+        }
+      ]
+    },
+    {
+      "id": "washroom-toilet",
+      "type": "partition",
+      "rect": [4.97, 8.68, 5.95, 8.75],
+      "openings": [
+        {
+          "id": "p-toilet-upper",
+          "name": "Upstairs toilet door",
+          "type": "door",
+          "from": 5.02,
+          "to": 5.62,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "his-room",
+      "name": "His room",
+      "surface": 20.25,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 0.4], [4.9, 0.4], [4.9, 4.9], [0.4, 4.9]],
+      "view": {"pos": [3.6, 4.4], "lookAt": [1.2, 1.2]}
+    },
+    {
+      "id": "her-room",
+      "name": "Her room",
+      "surface": 20.48,
+      "ceiling": 3.8,
+      "polygon": [[5.05, 0.4], [9.6, 0.4], [9.6, 4.9], [5.05, 4.9]],
+      "view": {"pos": [6.4, 3.9], "lookAt": [8.8, 1.4]}
+    },
+    {
+      "id": "landing",
+      "name": "Landing",
+      "surface": 11.82,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 5.2], [5.95, 5.2], [5.95, 7.33], [0.4, 7.33]],
+      "view": {"pos": [5.4, 6.9], "lookAt": [2, 5.8]}
+    },
+    {
+      "id": "children-room",
+      "name": "Children’s room",
+      "surface": 15.44,
+      "ceiling": 3.8,
+      "polygon": [[6.45, 5.2], [9.6, 5.2], [9.6, 9.6], [6.07, 9.6], [6.07, 5.45], [6.45, 5.45]],
+      "view": {"pos": [6.9, 6.3], "lookAt": [8.8, 8.8]}
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom",
+      "surface": 9.48,
+      "ceiling": 3.8,
+      "polygon": [[0.4, 7.46], [4.83, 7.46], [4.83, 9.6], [0.4, 9.6]],
+      "view": {"pos": [4.2, 8.2], "lookAt": [1, 8.8]}
+    },
+    {
+      "id": "washroom",
+      "name": "Washroom",
+      "surface": 1.2,
+      "ceiling": 3.8,
+      "polygon": [[4.97, 7.46], [5.95, 7.46], [5.95, 8.68], [4.97, 8.68]],
+      "view": {"pos": [5.25, 7.8], "lookAt": [5.8, 8.4]}
+    },
+    {
+      "id": "toilet-upper",
+      "name": "Upstairs toilet",
+      "surface": 0.83,
+      "ceiling": 3.8,
+      "polygon": [[4.97, 8.75], [5.95, 8.75], [5.95, 9.6], [4.97, 9.6]],
+      "view": {"pos": [5.3, 8.98], "lookAt": [5.7, 9.4]}
+    }
+  ],
+  "terraces": [],
+  "fixtures": [
+    {"id": "bathtub", "type": "bathtub", "room": "bathroom", "rect": [0.4, 7.6, 1.3, 9.4], "front": "E"},
+    {"id": "wall-basin", "type": "wall-basin", "room": "washroom", "rect": [5.6, 7.9, 5.95, 8.4], "front": "W"},
+    {"id": "toilet-first", "type": "toilet", "room": "toilet-upper", "rect": [5.27, 9.21, 5.95, 9.58], "front": "W"}
+  ],
+  "measure": {
+    "routes": [
+      {"name": "His table to the bathroom", "from": {"item": "his-table"}, "to": {"fixture": "bathtub"}},
+      {"name": "Her bed to the children’s room", "from": {"item": "her-bed"}, "to": {"item": "children-table"}}
+    ],
+    "fronts": [],
+    "floor": ["his-room", "her-room", "children-room"]
+  }
+}

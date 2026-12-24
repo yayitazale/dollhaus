@@ -1,0 +1,59 @@
+{
+  "id": "his-room-office",
+  "name": "His room as an office",
+  "base": "first-floor",
+  "reason": "Not by Molnár. The bed goes out and the room becomes an office with a large desk, shelves and somewhere to read. In exchange, the house loses one of its bedrooms.",
+  "furniture": {"his-bed": {"removed": true}, "his-table": {"center": [2.3, 2.6], "size": [1.8, 0.8, 0.75], "turn": 180}, "his-chair": {"removed": true}},
+  "added": [
+    {
+      "id": "office-chair",
+      "name": "Desk chair",
+      "type": "office-chair",
+      "room": "his-room",
+      "center": [2.3, 1.75],
+      "size": [0.58, 0.58, 0.86],
+      "turn": 0,
+      "design": "low",
+      "color": "#2c4a72",
+      "finish": "wool"
+    },
+    {
+      "id": "office-lamp",
+      "name": "Desk lamp",
+      "type": "table-lamp",
+      "room": "his-room",
+      "center": [2.95, 2.76],
+      "size": [0.5, 0.18, 0.5],
+      "turn": 145,
+      "y": 0.75,
+      "design": "articulated",
+      "color": "#b23a2b"
+    },
+    {
+      "id": "office-shelves",
+      "name": "Steel tube shelves",
+      "type": "bookcase",
+      "room": "his-room",
+      "center": [4.73, 1.6],
+      "size": [1.6, 0.34, 1.75],
+      "turn": 270,
+      "design": "tube",
+      "color": "#b23a2b",
+      "legs": "#c9cbcc"
+    },
+    {
+      "id": "office-armchair",
+      "name": "Reading armchair",
+      "type": "sofa",
+      "room": "his-room",
+      "center": [0.95, 4.35],
+      "size": [0.76, 0.82, 0.78],
+      "turn": 135,
+      "design": "tube",
+      "seats": 1,
+      "color": "#8a5632",
+      "finish": "aged-leather",
+      "legs": "#c9cbcc"
+    }
+  ]
+}
