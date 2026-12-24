@@ -254,7 +254,7 @@ A proposal says only what changes:
 }
 ```
 
-`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work. The web groups proposals by room and lets people combine them, so make one per room.
+`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel`). The web groups proposals by room and lets people combine them, so make one per room.
 
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 
@@ -269,6 +269,8 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase` (`design`: `tall`, `low`, `tube`; without a design it has a back), `built-in-bookcase` (`units`), `dresser` (`design`: `three`, `six`, `tall`, `legs`), `sideboard` (`design`: `doors`, `sliding`, `middle`), `glass-cabinet` (`design`: `tall`, `low`), `wall-glass-cabinet`, `wardrobe` (`design`: `one`, `two`, `three`), `coat-stand`, `wall-coat-rack`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`design`: `legs`, `shelves`; `tabletop`), `wall-tv-unit`, `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
 | Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
+| Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `surface`, `disc`, `panel`, `rail`) |
+| Sockets and switches | `socket` (`gangs`: 1 to 3; `design`: `usb`, `data`), `switch` (`gangs`: 1 to 3; `design`: `dimmer`) |
 | Rugs and textiles | `rug`, `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
@@ -280,6 +282,10 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants and storage with a `design` can be changed, and so can that of wall units.
 
 A `pendant` hangs from the ceiling: its height is measured from the bottom of the lamp to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
+
+A `ceiling-fitting` goes against the ceiling in the same way. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
+
+`locked: true` keeps an item where it is until someone opens its padlock.
 
 Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
 

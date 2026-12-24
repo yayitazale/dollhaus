@@ -21,6 +21,22 @@ An item cannot go through a wall or another item, or keep a door from opening. W
 
 **Add** has the catalogue: furniture, lamps, plants and pictures. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
 
+### Keep something where it is
+
+The padlock on the card of an item fixes it: it is not moved, turned or removed until you open it, and neither moving a table under it nor choosing a layout takes it away. Its colour can still be changed. The padlock is saved with the design.
+
+## Windows, radiators and ceiling lights
+
+These are part of the plan, so they come **locked**. Tap one, or find it in **Furniture → Part of the house**, and open its padlock. The web reminds you that in real life it means building work. The plan of the home does not change: only your design does.
+
+- **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
+- **Radiators** and other things on a wall go along the walls. Kitchen units, wardrobes and bathroom fixtures move over the floor.
+- **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger while you redesign, so that they can be seen. **Type of light** swaps one for a round light, a panel, a rail, a pendant… in the same place.
+
+**Put back** returns each one to where the home has it. The padlocks close again when you open another design.
+
+**Add** also has ceiling lights, and **sockets and switches** to put on the walls. While you walk around, tapping a switch turns on the ceiling lights of its room.
+
 ## Materials
 
 Choose the whole house or one room, and then the surface: floor, walls, worktop or fronts. Floors also have a direction, and planks can go in herringbone.

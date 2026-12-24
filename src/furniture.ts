@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
+import { ELECTRICS } from './electrics';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
@@ -583,6 +584,7 @@ export const FURNITURE: Record<string, Constructor> = {
   /** Freestanding. `design`: its number of doors. */
   wardrobe: (p, m, h) => (WARDROBES[m.design as string] ?? WARDROBES.two)(p, m, h),
   /** Hangs from the ceiling and can be moved. `design`: which one it is. */
+  ...ELECTRICS,
   pendant: (p, m, h) => (PENDANTS[m.design as string] ?? PENDANTS.dome)(p, m, h),
   /** Drawers that stand on their own */
   'drawer-unit': (p, m, h) => (DRAWER_UNITS[m.design as string] ?? DRAWER_UNITS.fixed)(p, m, h),
@@ -830,7 +832,7 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     g.position.set(m.center[0], base(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
     g.add(p.g);
-    (m.type === 'ceiling-light' || m.type === 'spotlights' ? hanging : furniture).add(g);
+    (m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' ? hanging : furniture).add(g);
   }
   return { furniture, hanging };
 }
