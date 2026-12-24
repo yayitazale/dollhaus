@@ -4,7 +4,7 @@ import { driving, heldOnes, isLocked, problems } from '../src/fitting';
 import { asWork, joinPlans, withFixed } from '../src/fixture-changes';
 import { lightsOf } from '../src/lights';
 import { nudged, tryOut } from '../src/move';
-import { changeOf, openingAt, openingLimits, partsOf, pointChange, tryPart, type Part } from '../src/parts';
+import { changeOf, openingAt, partLimits, partsOf, pointChange, tryPart, type Part } from '../src/parts';
 import { SPACES } from '../src/spaces';
 import type { FixedLight, Fixture, Furniture, Home, Point, Wall } from '../src/types';
 import { apply, inWhite, sanitize, withoutProposals } from '../src/variant';
@@ -45,7 +45,7 @@ describe('parts of the plan', () => {
     expect(after(a).walls[0].openings![0]).toMatchObject({ from: 1.2, to: 2.4, sill: 0.9, lintel: 2 });
     const wide = tryPart(m, { ...m, size: [1.6, m.size[1], 1.3] }, [], v).movedOnes[0];
     expect(after(wide).walls[0].openings![0]).toMatchObject({ from: 0.8, to: 2.4, sill: 1, lintel: 2.3 });
-    expect(openingLimits(m, v)![1][1]).toBeCloseTo(1.5);
+    expect(partLimits(m, v)![1][1]).toBeCloseTo(1.5);
     // The wall as it is stays untouched
     expect(v.walls[0].openings![0].from).toBe(1);
   });

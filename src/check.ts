@@ -1,4 +1,6 @@
 import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
+import { cleanRailing, RAILING_DESIGNS } from './railings';
+import { isRadiator, radiatorDesigns } from './radiators';
 import { LEAF_WAYS, stuckLeaves } from './windows';
 import type { Data } from './data';
 import { assess } from './evaluate';
@@ -6,7 +8,8 @@ import { withFixed } from './fixture-changes';
 import { CATALOG } from './fixtures';
 import { FURNITURE } from './furniture';
 import { area, axisOf, cellsOf, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
-import { fixedHeights, flatShape, heights } from './fitting';
+import { flatShape, heights } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
 import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
@@ -161,7 +164,14 @@ function checkPlan(v: Home, say: (what: string) => void) {
     }
   }
 
+  const railings = [...v.terraces.map((z) => ({ where: `terrace “${z.id}”`, look: z.railing })), ...v.fixtures.map((q) => ({ where: `fixture “${q.id}”`, look: q.railing }))];
+  for (const { where, look } of railings) {
+    if (look === undefined) continue;
+    const written = Object.keys(look ?? {}).length;
+    if (!written || Object.keys(cleanRailing(look) ?? {}).length !== written) say(`${where}: “railing” has to be { "design", "color" }, with a colour such as “#26292c” and a design that is one of ${RAILING_DESIGNS.map((d) => d.id).join(', ')}`);
+  }
   for (const q of v.fixtures) {
+    if (isRadiator(q) && q.design !== undefined && !radiatorDesigns(q).some((d) => d.id === q.design)) say(`fixture “${q.id}”: “design” is “${q.design}” and has to be one of ${radiatorDesigns(q).map((d) => d.id).join(', ')}`);
     if (!CATALOG[q.type]) say(`fixture “${q.id}”: there is no type “${q.type}”. There are: ${Object.keys(CATALOG).join(', ')}`);
     const zone = zones.find((z) => z.id === q.room);
     if (!zone) say(`fixture “${q.id}”: there is no room “${q.room}”`);
