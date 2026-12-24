@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { problems } from '../src/fitting';
 import { area, fromRect } from '../src/geometry';
 import { blendDay, dayAt, dayMap } from '../src/lights';
-import { ceilingAt, ceilingSpan, lowParts, pieces, profile, reachOf, roofAt, shellOf, skylightsOf, slopes, usefulArea } from '../src/roofs';
+import { ceilingAt, ceilingSpan, lowParts, pieces, profile, reachOf, roofAt, shellOf, skylightsOf, slopes, topOf, usefulArea } from '../src/roofs';
 import type { Data } from '../src/data';
 import type { Furniture, Home, PitchedRoof, Rect } from '../src/types';
 import { checkHouse } from '../src/check';
@@ -30,6 +30,16 @@ describe('sloping roofs', () => {
     expect(roofAt(cross, [5, 0])).toBeCloseTo(4);
     expect(roofAt(cross, [1, 3])).toBeCloseTo(4);
     expect(slopes(cross.pitchedRoofs[0])).toHaveLength(2);
+  });
+
+  it('can be flat, with a parapet and without eaves', () => {
+    const flat: PitchedRoof = { id: 'f', rect: [0, 0, 10, 6], shape: 'flat', eaves: 2.6 };
+    const v = withRoofs({ ...flat, ridge: undefined });
+    expect(roofAt(v, [5, 3])).toBeCloseTo(2.6);
+    expect(slopes(flat)).toHaveLength(1);
+    expect(reachOf(flat)).toEqual([0, 0, 10, 6]);
+    const top = (parapet?: number) => topOf(withRoofs({ ...flat, ridge: undefined, eaves: 9, parapet }));
+    expect(top() - top(0)).toBeCloseTo(0.3);
   });
 
   it('cover the plan once, without gaps, whatever their shape', () => {
@@ -106,7 +116,9 @@ describe('the checker', () => {
     expect(wrong((r) => (r.rect = [-0.4, -0.4, 10, 7.8]))).toContain('outer face');
     expect(wrong((r) => (r.ridge = 0.5))).toContain('has to be above “eaves”');
     expect(wrong((_, v) => (v.clearHeight = 2.5))).toContain('has to reach the ridge');
-    expect(wrong((r) => (r.shape = 'dome' as 'gable'))).toContain('gable, hip, shed');
+    expect(wrong((r) => (r.shape = 'dome' as 'gable'))).toContain('gable, hip, shed, flat');
+    expect(wrong((r) => delete r.ridge)).toContain('“ridge” has to be a number');
+    expect(wrong((r) => Object.assign(r, { shape: 'flat', eaves: 2 }))).toContain('cannot be below “clearHeight”');
   });
   it('finds windows out of their place', () => {
     expect(wrong((r) => (r.skylights![0].rect = [5, 3.2, 5.8, 4.2]))).toContain('crosses the ridge');

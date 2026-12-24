@@ -112,16 +112,18 @@ export interface FixedLight {
 /** One end of a trip. `side`: only that side of the item, seen from its foot. */
 export type Spot = { entrance: string } | { balconyDoor: string } | { fixture: string } | { item: string; side?: 1 | -1 };
 
-/** Sloping roof over a floor. Heights are those of its lower side, which is the ceiling where there is no other. */
+/** Roof that is seen from outside, sloping or flat. Heights are those of its lower side, which is the ceiling where there is no other. */
 export interface PitchedRoof {
   id: string;
   /** Outer faces of the walls it rests on, without the eaves that stick out */
   rect: Rect;
-  shape: 'gable' | 'hip' | 'shed';
-  /** Height over the outer face of the lowest walls */
+  shape: 'gable' | 'hip' | 'shed' | 'flat';
+  /** Height over the outer face of the lowest walls. On a flat one, everywhere. */
   eaves: number;
-  /** Height of the highest line */
-  ridge: number;
+  /** Height of the highest line. A flat one has none. */
+  ridge?: number;
+  /** How far the wall goes up around a flat roof. 0.3 without it. */
+  parapet?: number;
   /** Way the ridge of a gable or hip roof runs. `x` if it is not given. */
   along?: 'x' | 'z';
   /** Where the ridge is, across it, if not in the middle */

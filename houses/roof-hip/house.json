@@ -1,0 +1,15 @@
+{
+  "name": "Four-slope roof",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Home",
+      "title": "Four-slope roof",
+      "current": "Current home",
+      "whole": "The whole home",
+      "data": "home.json",
+      "style": "styles/current.json",
+      "layout": "layouts/home.json"
+    }
+  ]
+}

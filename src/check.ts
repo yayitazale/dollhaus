@@ -6,7 +6,7 @@ import { FURNITURE } from './furniture';
 import { area, axisOf, cellsOf, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
 import { fixedHeights, flatShape, heights } from './fitting';
 import { unfold } from './proposals';
-import { ceilingAt, ceilingOver, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
+import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Fixture, Home, Layout, Point, Zone } from './types';
@@ -35,7 +35,7 @@ const WALL: Record<string, Shape> = { id: 'string', type: 'string', rect: 'rect'
 const OPENING: Record<string, Shape> = { id: 'string', type: 'string', from: 'number', to: 'number', sill: 'number', lintel: 'number' };
 const ZONE: Record<string, Shape> = { id: 'string', name: 'string', surface: 'number', polygon: 'polygon', view: 'view' };
 const FIXTURE: Record<string, Shape> = { id: 'string', type: 'string', room: 'string', rect: 'rect' };
-const ROOF: Record<string, Shape> = { id: 'string', shape: 'string', rect: 'rect', eaves: 'number', ridge: 'number' };
+const ROOF: Record<string, Shape> = { id: 'string', shape: 'string', rect: 'rect', eaves: 'number' };
 const SKYLIGHT: Record<string, Shape> = { id: 'string', name: 'string', rect: 'rect' };
 const LIGHT: Record<string, Shape> = { id: 'string', name: 'string', room: 'string', points: 'points', elevation: 'number', strength: 'number' };
 const ITEM: Record<string, Shape> = { id: 'string', name: 'string', type: 'string', room: 'string', center: 'point', size: 'size', turn: 'number' };
@@ -80,7 +80,9 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
   else home.pitchedRoofs?.forEach((r, i) => {
     const where = nameOf('pitchedRoofs', r, i);
     look('data', where, r, ROOF);
-    oneOf(where, 'shape', r.shape, ['gable', 'hip', 'shed']);
+    oneOf(where, 'shape', r.shape, ['gable', 'hip', 'shed', 'flat']);
+    if (r.shape !== 'flat' && !IS.number[0](r.ridge)) say('data', `${where}: “ridge” has to be a number`);
+    if (r.parapet !== undefined && !(IS.number[0](r.parapet) && r.parapet >= 0)) say('data', `${where}: “parapet” has to be a height, or 0 for none`);
     if (r.shape === 'shed') oneOf(where, 'high', r.high, ['N', 'S', 'E', 'W']);
     else if (r.along !== undefined) oneOf(where, 'along', r.along, ['x', 'z']);
     if (r.ridgeAt !== undefined && !IS.number[0](r.ridgeAt)) say('data', `${where}: “ridgeAt” has to be a number`);
@@ -169,13 +171,14 @@ function checkRoofs(v: Home, say: (what: string) => void) {
   for (const r of v.pitchedRoofs ?? []) {
     const where = `roof “${r.id}”`;
     const [x0, z0, x1, z1] = r.rect;
-    if (r.ridge <= r.eaves) { say(`${where}: “ridge” (${r.ridge}) has to be above “eaves” (${r.eaves})`); continue; }
+    if (r.shape !== 'flat' && crestOf(r) <= r.eaves) { say(`${where}: “ridge” (${r.ridge}) has to be above “eaves” (${r.eaves})`); continue; }
     const [from, to] = r.along === 'z' ? [x0, x1] : [z0, z1];
-    if (r.ridgeAt !== undefined && r.shape !== 'shed' && (r.ridgeAt <= from || r.ridgeAt >= to)) { say(`${where}: “ridgeAt” (${r.ridgeAt}) has to be between ${from} and ${to}: it is a coordinate of the plan`); continue; }
+    if (r.ridgeAt !== undefined && r.shape !== 'shed' && r.shape !== 'flat' && (r.ridgeAt <= from || r.ridgeAt >= to)) { say(`${where}: “ridgeAt” (${r.ridgeAt}) has to be between ${from} and ${to}: it is a coordinate of the plan`); continue; }
     if (r.shape === 'hip' && r.ridgeAt === undefined && (r.along === 'z' ? z1 - z0 < x1 - x0 : x1 - x0 < z1 - z0)) say(`${where}: the ridge of a hip roof runs along its longest side. Look at “along”`);
     if (!v.walls.some((m) => m.type === 'facade' && [0, 1].some((k) => Math.abs(m.rect[k] - r.rect[k]) < 0.02))) say(`${where}: “rect” does not start at the outer face of any “facade” wall. The eaves go apart, in “overhang”`);
     // Between a flat ceiling and the slope there is always some room
-    if (r.ridge > v.clearHeight + 0.01 && r.eaves < v.clearHeight - 0.01) say(`${where}: with rooms under the slope, “clearHeight” (${v.clearHeight}) has to reach the ridge (${r.ridge}). The height of a flat ceiling goes in each room, in “ceiling”`);
+    if (r.shape === 'flat' && r.eaves < v.clearHeight - 0.01) say(`${where}: “eaves” (${r.eaves}) of a flat roof cannot be below “clearHeight” (${v.clearHeight})`);
+    if (crestOf(r) > v.clearHeight + 0.01 && r.eaves < v.clearHeight - 0.01) say(`${where}: with rooms under the slope, “clearHeight” (${v.clearHeight}) has to reach the ridge (${r.ridge}). The height of a flat ceiling goes in each room, in “ceiling”`);
     for (const s of r.skylights ?? []) {
       const own = `roof window “${s.id}”`;
       const [a, b, c, d] = s.rect;

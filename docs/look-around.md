@@ -6,7 +6,7 @@
 | --- | --- |
 | **1st person** | Walking around the home at eye height |
 | **3rd person** | The same, seeing yourself from behind |
-| **Dollhouse** | The whole home from above, without its roof. If it is a sloping one, the house button puts it on |
+| **Dollhouse** | The whole home from above, without its roof. If the home has one, the house button puts it on |
 | **Floor plan** | Straight down, like a plan |
 
 The button at the top left, with the name of the home, lists the rooms. Tap one to go into it, or its footprints to walk there. If the home has a garage, the car next to it takes you there.
@@ -22,7 +22,7 @@ Designs, layouts and the 3D model are of the floor you are on. **Images and plan
 
 ![The two-floor example, whole and with its floors apart](images/floors.jpg)
 
-If the roof slopes, the house button puts it on or takes it off, here and in the dollhouse of a home with one floor. In an attic, the list of rooms also gives the usable surface: where the ceiling is 1.5 m high or more.
+If the home has a roof, the house button puts it on or takes it off, here and in the dollhouse of a home with one floor. In an attic, the list of rooms also gives the usable surface: where the ceiling is 1.5 m high or more.
 
 ![The attic example: the whole house and its bedroom](images/attic.jpg)
 

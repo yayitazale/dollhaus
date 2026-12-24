@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { equip } from './fixtures';
 import { mergeMeshes } from './merge';
 import { cellsOf, inside, verticalFaces, axisOf, stretches } from './geometry';
-import { outOf, pieces, profile, shellOf, skylightsOf, on, reachOf, roofAt, THICKNESS, type Piece } from './roofs';
+import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, THICKNESS, type Piece } from './roofs';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
 import { isLamp } from './lights';
 import { createMaterial, floorOf } from './materials';
@@ -160,6 +160,8 @@ const withGaps = (poly: Point[], gaps: Rect[], y: number, above: boolean) => {
   if (!own.length) return horizontal(poly, y, above);
   return mergeGeometries(cellsOf(poly, own).map((c) => horizontal(corners(c), y, above)));
 };
+/** What covers a flat roof nobody walks on */
+const GRAVEL: MaterialDef = { type: 'terrazzo', color: '#a9a59b', roughness: 1 };
 /** Clay tiles, for a style that does not say which ones */
 const TILES: MaterialDef = { type: 'brick', color: '#874e3e', joint: '#603628', piece: [0.24, 0.32], staggered: true, variation: 0.12, roughness: 0.95 };
 const without = (r: Rect, gaps: Rect[]) => gaps.reduce((q, g) => q.flatMap((c) => subtract(c, g)), [r]);
@@ -475,14 +477,22 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   /** The sloping roofs from outside, with their windows */
   function pitchedRoofs() {
     const batch = new Batch();
-    const [tiles, edge] = [createMaterial(style.materials[style.roof ?? ''] ?? TILES).clone(), plain('#e4dfd5', 0.9)];
-    for (const q of [tiles, edge]) q.userData = { outdoors: true };
+    const outdoors = (q: THREE.Material) => Object.assign(q, { userData: { outdoors: true } });
+    const [tiles, gravel, edge, wall] = [createMaterial(style.materials[style.roof ?? ''] ?? TILES).clone(), createMaterial(GRAVEL).clone(), plain('#e4dfd5', 0.9), mat(style.facade).clone()].map(outdoors);
     for (const r of v.pitchedRoofs ?? []) {
       const shell = shellOf(v, r);
-      batch.add(tiles, sloping(shell, THICKNESS, true));
+      batch.add(r.shape === 'flat' ? gravel : tiles, sloping(shell, THICKNESS, true));
       batch.add(edge, sloping(shell, 0.012, false));
       // The edge all around, where it ends in the air
       const [x0, z0, x1, z1] = reachOf(r);
+      const up = parapetOf(r);
+      if (up) {
+        const [foot, top, g] = [r.eaves + 0.012, r.eaves + THICKNESS + up, 0.2];
+        for (const [a, b, c, d] of [[x0, z0, x1, z0 + g], [x0, z1 - g, x1, z1], [x0, z0 + g, x0 + g, z1 - g], [x1 - g, z0 + g, x1, z1 - g]]) {
+          batch.box(wall, a, foot, b, c, top, d);
+          batch.box(edge, a - 0.02, top, b - 0.02, c + 0.02, top + 0.04, d + 0.02);
+        }
+      }
       for (const [axis, pos, n] of [['x', z0, -1], ['x', z1, 1], ['z', x0, -1], ['z', x1, 1]] as const)
         for (const { outline, slope } of shell) outline.forEach((a, i) => {
           const b = outline[(i + 1) % outline.length];

@@ -1,0 +1,62 @@
+{
+  "id": "roof-terrace",
+  "name": "As it is now",
+  "furniture": [
+    {
+      "id": "terrace-table",
+      "name": "Terrace table",
+      "type": "round-table",
+      "room": "roof-terrace",
+      "center": [2, 3.4],
+      "size": [0.9, 0.9, 0.74],
+      "turn": 0,
+      "color": "#efece4",
+      "legs": "#3f5560",
+      "cluster": "terrace"
+    },
+    {
+      "id": "terrace-chair-1",
+      "name": "Terrace chair",
+      "type": "chair",
+      "room": "roof-terrace",
+      "center": [1.25, 3.4],
+      "size": [0.46, 0.5, 0.8],
+      "turn": 90,
+      "color": "#3f5560",
+      "cluster": "terrace"
+    },
+    {
+      "id": "terrace-chair-2",
+      "name": "Terrace chair",
+      "type": "chair",
+      "room": "roof-terrace",
+      "center": [2.75, 3.4],
+      "size": [0.46, 0.5, 0.8],
+      "turn": 270,
+      "color": "#3f5560",
+      "cluster": "terrace"
+    },
+    {
+      "id": "terrace-armchair",
+      "name": "Terrace armchair",
+      "type": "armchair",
+      "room": "roof-terrace",
+      "center": [8.6, 6.3],
+      "size": [0.68, 0.74, 0.82],
+      "turn": 225,
+      "color": "#c9bfa9",
+      "legs": "#3f5560"
+    },
+    {
+      "id": "terrace-plant",
+      "name": "Small tree",
+      "type": "plant",
+      "room": "roof-terrace",
+      "center": [9.1, 0.6],
+      "size": [0.42, 0.42, 1.6],
+      "turn": 0,
+      "leaf": "tree",
+      "color": "#4a4c50"
+    }
+  ]
+}

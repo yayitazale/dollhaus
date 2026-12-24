@@ -6,6 +6,7 @@ export const USEFUL_HEIGHT = 1.5;
 /** From the ceiling under the slope to the tiles, measured straight up */
 export const THICKNESS = 0.24;
 const OVERHANG = 0.4;
+const PARAPET = 0.3;
 const EPS = 1e-6;
 
 /** A slope: its height is `y + x·dx + z·dz` */
@@ -18,13 +19,19 @@ export const on = (s: Slope, [x, z]: Point) => s.y + s.dx * x + s.dz * z;
 const less = (a: Slope, b: Slope): Slope => ({ y: a.y - b.y, dx: a.dx - b.dx, dz: a.dz - b.dz });
 const level = (y: number): Slope => ({ y, dx: 0, dz: 0 });
 
+/** The highest its lower side gets */
+export const crestOf = (r: PitchedRoof) => (r.shape === 'flat' ? r.eaves : r.ridge ?? r.eaves);
+/** The wall around a flat roof, over its top */
+export const parapetOf = (r: PitchedRoof) => (r.shape === 'flat' ? r.parapet ?? PARAPET : 0);
+
 /** Where the ridge of a gable or hip roof is, across it */
 const ridgeOf = ({ rect: [x0, z0, x1, z1], along, ridgeAt }: PitchedRoof) => ridgeAt ?? (along === 'z' ? (x0 + x1) / 2 : (z0 + z1) / 2);
 
 /** The slopes of a roof. It is as high as the lowest of them. */
 export function slopes(r: PitchedRoof): Slope[] {
   const [x0, z0, x1, z1] = r.rect;
-  const rise = r.ridge - r.eaves;
+  if (r.shape === 'flat') return [level(r.eaves)];
+  const rise = crestOf(r) - r.eaves;
   const from = (side: Side, k: number): Slope => {
     if (side === 'N') return { y: r.eaves - k * z0, dx: 0, dz: k };
     if (side === 'S') return { y: r.eaves + k * z1, dx: 0, dz: -k };
@@ -63,7 +70,7 @@ export const ceilingAt = (v: Home, room: string | undefined, p: Point) => Math.m
 /** Free height over a whole outline */
 export const ceilingOver = (v: Home, room: string | undefined, all: Outline[]) => Math.min(...all.flat().map((p) => ceilingAt(v, room, p)));
 /** The highest point of the walls and roofs of a floor */
-export const topOf = (v: Home) => Math.max(v.clearHeight, ...roofsOf(v).map((r) => r.ridge + THICKNESS));
+export const topOf = (v: Home) => Math.max(v.clearHeight, ...roofsOf(v).map((r) => crestOf(r) + THICKNESS + parapetOf(r)));
 
 /** The part of a convex outline where a slope is above 0 */
 function keep(p: Outline, s: Slope): Outline {
@@ -119,8 +126,8 @@ function facesOf(all: PitchedRoof[], roof: PitchedRoof, p: Outline, reach: (r: P
   });
 }
 /** How far a roof reaches, with its eaves */
-export function reachOf({ rect: [x0, z0, x1, z1], overhang = OVERHANG }: PitchedRoof): Rect {
-  const o = (s: Side) => (typeof overhang === 'number' ? overhang : overhang[s] ?? OVERHANG);
+export function reachOf({ rect: [x0, z0, x1, z1], shape, overhang = shape === 'flat' ? 0 : OVERHANG }: PitchedRoof): Rect {
+  const o = (s: Side) => (typeof overhang === 'number' ? overhang : overhang[s] ?? (shape === 'flat' ? 0 : OVERHANG));
   return [x0 - o('W'), z0 - o('N'), x1 + o('E'), z1 + o('S')];
 }
 /** What is seen of a roof from outside, with holes for its windows */

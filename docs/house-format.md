@@ -217,13 +217,14 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 | Field | |
 |---|---|
 | `rect` | From outer face to outer face of the walls it rests on, without the eaves that stick out |
-| `shape` | `gable` (two slopes), `hip` (four) or `shed` (one) |
+| `shape` | `gable` (two slopes), `hip` (four), `shed` (one) or `flat` |
 | `eaves` | Height over the **outer face** of the low walls. If you measured the inner height of the low wall, take away wall thickness × slope |
-| `ridge` | Height of the highest line |
+| `ridge` | Height of the highest line. Not in `flat` |
+| `parapet` | In `flat`: how far the wall goes up around it. Without it, 0.3; `0` for none |
 | `along` | In `gable` and `hip`: `x` or `z`, the way the ridge runs. Without it, `x` |
 | `ridgeAt` | Coordinate of the ridge across it, if it is not in the middle |
 | `high` | In `shed`: the high side, `N`, `S`, `E` or `W` |
-| `overhang` | How far the eaves stick out: a number, or by side, `{ "N": 0.4, "E": 0 }`. Without it, 0.4 |
+| `overhang` | How far the eaves stick out: a number, or by side, `{ "N": 0.4, "E": 0 }`. Without it, 0.4, or nothing in a `flat` one |
 | `skylights` | Roof windows. `rect` is the hole **seen from above**, which is shorter than the window: its length × the cosine of the slope. `fixed: true` if it does not open |
 
 - **Rooms under the slope**: `clearHeight` reaches the ridge, and each room says in `ceiling` the height of its flat part, or that of the ridge if it is open to the top. The ceiling is the lowest of the two at each point. Walls are cut by the slope on their own.
@@ -231,9 +232,18 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 - Where several roofs meet, in an L-shaped home, write one for each wing and let them overlap: the highest one wins at each point.
 - `surface` of a room is still that of its whole floor. The web also gives the usable one, where the ceiling is 1.5 m high or more.
 - The tiles are the material that `roof` names in the style. Without it, clay ones.
-- There are no dormers. `roof` is still there for the flat ones, and it is not drawn under a sloping one.
+- **A flat roof nobody walks on** is `flat`, with `eaves` at `clearHeight` or a little more. It is covered with gravel.
+- **A roof terrace** is not written here: it is one more floor, with its `elevation`, a terrace in `terraces`, its `railings` and the small room where the stairs come out. That room can have its own `flat` roof.
+- There are no dormers. The older `roof` list only closes the home on top, to stop the light. It is not drawn under a `pitchedRoofs` one.
 
-`houses/attic` is an example.
+| Example | Roof |
+|---|---|
+| `houses/attic` | Two slopes, with an attic under them |
+| `houses/roof-shed` | One slope, with the rooms open to it |
+| `houses/roof-hip` | Four slopes, over flat ceilings |
+| `houses/roof-l-shape` | Two roofs that cross, in an L-shaped home |
+| `houses/roof-flat` | Flat, with its parapet |
+| `houses/roof-terrace-house` | Flat, with a terrace the stairs lead to |
 
 ### Lights
 

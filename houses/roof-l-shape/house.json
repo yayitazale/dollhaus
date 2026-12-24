@@ -1,0 +1,15 @@
+{
+  "name": "L-shaped with two roofs",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Home",
+      "title": "L-shaped with two roofs",
+      "current": "Current home",
+      "whole": "The whole home",
+      "data": "home.json",
+      "style": "styles/current.json",
+      "layout": "layouts/home.json"
+    }
+  ]
+}
