@@ -102,6 +102,8 @@ export interface FixedLight {
   cool?: boolean;
   /** Light strip instead of round spotlights */
   strip?: boolean;
+  /** Which one each point was, once some have been taken away */
+  keys?: number[];
   /** Fixture that already draws the light */
   fixture?: string;
 }
@@ -237,6 +239,8 @@ export interface Furniture {
   color?: string;
   /** Catalogue material it is made of; `color` is its tone */
   finish?: string;
+  /** Held where it is by the person: it is neither moved nor given another size */
+  locked?: boolean;
   /** Pieces that may overlap each other, such as a table and its chairs */
   cluster?: string;
   /** Real plan when it is not a rectangle, in local coordinates */
@@ -259,12 +263,23 @@ export interface DerivedLayout {
   fixtures?: FixtureChanges;
 }
 
-/** What a proposal changes in the fixtures. The data of the home is not touched. */
+/** What can change in a window, a door or any other opening: its place along the wall and its height */
+export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel'>>;
+/** Parts of the plan moved in a design: openings, fixtures and the points of the fixed lights, by id. A point that is `null` has been taken away. */
+export interface PlanChanges {
+  openings?: Record<string, OpeningChange>;
+  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>>>;
+  lights?: Record<string, Record<string, Point | null>>;
+}
+
+/** What a proposal or a design changes in the plan. The data of the home is not touched. */
 export interface FixtureChanges {
   /** Takes away everything that is built in */
   none?: boolean;
   changes?: Record<string, Partial<Fixture>>;
   added?: Fixture[];
+  openings?: Record<string, OpeningChange>;
+  lights?: PlanChanges['lights'];
 }
 
 /** Piece that can be added from the web */

@@ -137,7 +137,10 @@ export class Storey {
     this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = alone));
     this.root.visible = yes;
     this.house.ceilings.visible = ceilings;
-    this.house.furniture.visible = this.house.hanging.visible = furniture;
+    this.house.furniture.visible = furniture;
+    // From outside there are no ceilings for them to hang from
+    this.house.hanging.visible = ceilings && furniture;
+    this.house.points.visible = ceilings;
     this.house.fixtures.visible = fixtures;
   }
 

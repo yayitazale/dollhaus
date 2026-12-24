@@ -37,6 +37,9 @@ const T: Record<string, string> = {
   key: 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12.200 19.500 3.700M16 7.200l3 3M13.500 9.700l2 2',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2',
   unlock: 'M6 11h12v9H6zM8.5 11V7.5a3.5 3.5 0 0 1 6.8-1.2M12 14.5v2',
+  window: 'M5 4h14v16H5zM12 4v16M5 12h14',
+  radiator: 'M5 6v12M9.7 6v12M14.3 6v12M19 6v12M5 8.5h14M5 15.5h14',
+  unit: 'M5 4h14v16H5zM5 12h14M11 8h2M11 16h2',
   below: 'M7 10l5 5 5-5',
 };
 

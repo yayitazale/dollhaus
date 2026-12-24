@@ -4,12 +4,13 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Controls, type Handle, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
-import { driving, fixtureName, flatShape, problems, lids } from './fitting';
+import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
 import { toGlb } from './model-export';
 import { prints } from './furniture';
+import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
 import { snapped, alongWall, nudged, withSnap, turned, tryOut, type Trial } from './move';
-import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
+import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { route } from './route';
 import { BELOW } from './fixtures';
@@ -185,6 +186,7 @@ export class Viewer {
   onBlindsMove: () => void = () => {};
   /** How far each door is open (0 closed, 1 open) and where it is heading */
   readonly doors: ReadonlyMap<string, { id: string; name: string; m: Wall; h: Opening; rect: Rect; value: number; meta: number }>;
+  private listParts = () => (this.parts = new Map(partsOf(this.home).map((m) => [m.id, m])));
   onDoorsMove: () => void = () => {};
   /** Someone tried to open a window that has no room */
   onOpenFail: (name: string) => void = () => {};
@@ -210,7 +212,18 @@ export class Viewer {
   /** A place, turn or height is being tried */
   onProbe: (m: Furniture) => void = () => {};
   /** With the redesign panel open, tapping a lamp chooses it instead of turning it on */
-  redesigning = false;
+  get redesigning() {
+    return this.changing;
+  }
+  set redesigning(yes: boolean) {
+    if (yes === this.changing) return;
+    this.changing = yes;
+    this.refresh();
+  }
+  private changing = false;
+  /** Parts of the plan that can be moved, by id, and those that have been unlocked. The rest are locked. */
+  private parts = new Map<string, Part>();
+  readonly unlocked = new Set<string>();
   /** An item was tapped, or nothing */
   onPick: (m: Furniture | null) => void = () => {};
   /** An item was released: those that move with their new place, or the reasons why it does not fit */
@@ -233,7 +246,7 @@ export class Viewer {
   readonly turnOff: () => void;
 
   /** The home with the building work of the layout on show */
-  private home: Home;
+  home: Home;
 
   /** The other floors, built the first time they are seen */
   private others: Storey[] | null = null;
@@ -262,6 +275,7 @@ export class Viewer {
     canvas = this.canvas = render.domElement;
     const home = (this.home = withFixed(original, layout));
     this.here = floors.findIndex((f) => f.space.data === original);
+    this.listParts();
     const { center } = home.framing;
     this.center = new THREE.Vector3(center[0], 0, center[1]);
     this.outline = aroundOf(home);
@@ -426,11 +440,17 @@ export class Viewer {
   /** Changes finishes, furniture and fixtures. If only the furniture changes it does not rebuild the house. */
   dressUp(style: Style, layout: Layout) {
     const sameFixed = JSON.stringify(layout.fixtures) === JSON.stringify(this.layout.fixtures);
-    if (!sameFixed) this.home = withFixed(this.original, layout);
+    if (!sameFixed) {
+      this.home = withFixed(this.original, layout);
+      this.listParts();
+      this.followOpenings();
+    }
     const same = sameFixed && JSON.stringify(style) === JSON.stringify(this.style);
     this.style = style;
     this.layout = layout;
     this.previousOne = null;
+    // The blinds may have moved with their window
+    for (const e of this.blinds.values()) e.m = this.own(e.m.id) ?? e.m;
     if (same) {
       putFurniture(this.house, this.home, layout, this.cut());
       this.recomputePassage();
@@ -439,12 +459,39 @@ export class Viewer {
       this.placeBlinds();
       this.refresh();
     } else this.raise();
-    if (this.chosen && !layout.furniture.some((m) => m.id === this.chosen)) this.choose(null);
+    if (this.chosen && !this.item(this.chosen)) this.choose(null);
     this.frameIt();
   }
 
-  item = (id: string) => this.layout.furniture.find((m) => m.id === id);
-  name = (id: string) => this.item(id)?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
+  /** Doors and windows that are now in another place, and the daylight that comes in through them */
+  private followOpenings() {
+    let moved = false;
+    for (const m of this.home.walls) for (const h of m.openings ?? []) {
+      const p = this.doors.get(h.id)!;
+      const rect = openingRect(m, h);
+      if ([h.sill, h.lintel, ...rect].some((n, i) => n !== [p.h.sill, p.h.lintel, ...p.rect][i])) moved = true;
+      Object.assign(p, { m, h, rect });
+    }
+    if (moved) this.map = dayMap(withDoorsClosed(this.home, this.closedOnes()));
+  }
+
+  /** A piece of furniture */
+  private own = (id: string) => this.layout.furniture.find((m) => m.id === id);
+  /** A piece of furniture or a part of the plan */
+  item = (id: string): Furniture | undefined => {
+    const part = this.parts.get(id);
+    return this.own(id) ?? (part && { ...part, locked: !this.unlocked.has(id) });
+  };
+  /** What can be moved in the plan, in the order of the home */
+  planParts = (): Part[] => [...this.parts.keys()].map((id) => this.item(id) as Part);
+  name = (id: string) => (this.own(id) ?? this.parts.get(id))?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
+
+  /** Locks or unlocks a part of the plan */
+  unlock(id: string, yes: boolean) {
+    if (yes) this.unlocked.add(id);
+    else this.unlocked.delete(id);
+    this.repaint();
+  }
 
   /** Whether the modules of a sofa move together */
   private wholeSofa = false;
@@ -461,7 +508,7 @@ export class Viewer {
   }
 
   /** Between which heights a wall item can go */
-  heights = (m: Furniture) => heightMargin(m, this.home);
+  heights = (m: Furniture) => (isPart(m) ? sillMargin(m, this.home) : heightMargin(m, this.home));
 
   /** Free place in a room for a new piece: in front of the viewer, if they are in it */
   spotFor(m: Furniture, room: string): Furniture | null {
@@ -483,15 +530,17 @@ export class Viewer {
       return p && onNearbyWall(m, [p.x, p.z], this.home);
     }
     let best: { t: number; q: Furniture } | null = null;
-    for (const c of panePieces(this.home)) {
+    for (const c of isOutlet(m) ? wallFaces(this.home) : panePieces(this.home)) {
       const [o, d] = c.axis === 'x' ? [ray.origin.z, ray.direction.z] : [ray.origin.x, ray.direction.x];
       if (d * c.normal > -0.02) continue;
       const t = (c.pos + c.normal * grip.z - o) / d;
       if (t <= 0 || (best && t > best.t)) continue;
       const p = ray.at(t, new THREE.Vector3());
       const u = c.axis === 'x' ? p.x : p.z;
-      if (u < c.u0 || u > c.u1 || p.y < 0 || p.y > this.cut()) continue;
-      const [min, max] = heightMargin({ ...m, room: c.finish }, this.home);
+      if (u < c.u0 || u > c.u1 || p.y < c.y0 || p.y > Math.min(c.y1, this.cut())) continue;
+      const [low, high] = heightMargin({ ...m, room: c.finish }, this.home);
+      const [min, max] = [Math.max(low, c.y0), Math.min(high, c.y1 - m.size[2])];
+      if (min > max) continue;
       const q = onPane(m, c, u - grip.x * direction(c), THREE.MathUtils.clamp(Math.round((p.y - grip.y) * 100) / 100, min, max));
       if (q) best = { t, q };
     }
@@ -517,6 +566,9 @@ export class Viewer {
   }
 
   private group(id: string) {
+    const part = this.own(id) ? undefined : this.parts.get(id);
+    if (part?.part === 'opening') return this.house.doors.get(id)?.group;
+    if (part) return this.house.fixtures.getObjectByName(id) ?? this.house.root.getObjectByName(id);
     return this.house.furniture.getObjectByName(id) ?? this.house.hanging.getObjectByName(id);
   }
 
@@ -525,14 +577,36 @@ export class Viewer {
   private locateGroup(m: Furniture) {
     const g = this.group(m.id);
     if (!g) return;
+    if (isPart(m)) return this.locatePart(m, g);
     g.position.set(m.center[0], this.level(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
   }
 
+  /** Shows a part of the plan where it is being tried. The wall is made again when it is released. */
+  private locatePart(m: Part, g: THREE.Object3D) {
+    if (m.part === 'light') return void g.position.set(m.center[0], g.position.y, m.center[1]);
+    const a = THREE.MathUtils.degToRad(m.turn);
+    if (m.part === 'fixture') {
+      const [w, d] = [m.size[0] / 2, m.size[1] / 2];
+      g.position.set(m.center[0] - w * Math.cos(a) - d * Math.sin(a), g.position.y, m.center[1] + w * Math.sin(a) - d * Math.cos(a));
+      g.rotation.y = a;
+      return;
+    }
+    const start = (g.userData.start ??= g.position.clone()) as THREE.Vector3;
+    const now = this.parts.get(m.id)!;
+    g.position.set(start.x + m.center[0] - now.center[0], start.y + m.y! - now.y!, start.z + m.center[1] - now.center[1]);
+  }
+
   private frameIt() {
     const g = this.chosen && this.group(this.chosen);
-    this.frame.visible = !!g && this.withFurniture;
-    if (g) {
+    const shown = this.chosen ? this.shownNow(this.chosen) : undefined;
+    const part = shown && isPart(shown) ? shown : null;
+    this.frame.visible = !!part || (!!g && this.withFurniture);
+    if (part) {
+      this.frame.scale.set(part.size[0] + 0.04, part.size[2] + 0.04, part.size[1] + 0.04);
+      this.frame.position.set(part.center[0], this.level(part.room) + part.y! + part.size[2] / 2, part.center[1]);
+      this.frame.rotation.y = THREE.MathUtils.degToRad(part.turn);
+    } else if (g) {
       // The box is measured unturned and turned afterwards, so that it follows the item
       const sofa = this.wholeSofa ? sofaOf(this.item(this.chosen!)!, this.layout.furniture).map((q) => this.group(q.id)!) : [g];
       const turn = sofa.length > 1 ? 0 : g.rotation.y;
@@ -550,6 +624,9 @@ export class Viewer {
     this.repaint();
   }
 
+  /** An item where it is being tried or, if it is not, where it is */
+  private shownNow = (id: string) => this.previousOne?.movedOnes.find((q) => q.id === id) ?? this.item(id);
+
   /** Shows a change without settling it */
   private probe(r: Trial) {
     this.previousOne = r;
@@ -558,10 +635,18 @@ export class Viewer {
     this.frameIt();
     this.onProbe(r.movedOnes.find((q) => q.id === this.chosen)!);
   }
-  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa);
+  private tryOut = (m: Furniture, a: Furniture) => (isPart(m) ? tryPart(m, a, this.layout.furniture, this.home, this.name) : tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa));
+
+  /** Tries an opening with another width and height. It grows from its middle and its sill. */
+  probeSize(width: number, height: number) {
+    const m = this.item(this.chosen!)!;
+    this.probe(this.tryOut(m, { ...m, size: [width, m.size[1], height] }));
+  }
 
   probeTurn(turn: number) {
-    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name, this.wholeSofa));
+    const m = this.item(this.chosen!)!;
+    if (isPart(m)) return this.probe(this.tryOut(m, { ...m, turn }));
+    this.probe(turned(m, turn, this.layout.furniture, this.home, this.name, this.wholeSofa));
   }
 
   probeHeight(y: number) {
@@ -572,9 +657,9 @@ export class Viewer {
 
   /** Moves the chosen item some metres to the right and up, as seen on the screen: what hangs goes up, and the rest goes away. False if there is nothing to move. */
   nudge(right: number, up: number, again: boolean): boolean {
-    const m = this.chosen && this.withFurniture && this.item(this.chosen);
+    const m = this.chosen && this.item(this.chosen);
     const like = m && driving(m);
-    if (!m || !like) return false;
+    if (!m || !like || (!this.withFurniture && !isPart(m))) return false;
     if (this.moving === 'drag') return true;
     const now = this.previousOne?.movedOnes.find((q) => q.id === m.id) ?? m;
     // The right of the screen, along whichever direction of the plan is nearest
@@ -586,6 +671,16 @@ export class Viewer {
       // Seen from behind, its right is the left of the screen
       const s = ax * x + az * z < -0.1 ? -right : right;
       to = [ax * s, az * s];
+    }
+    if (isPart(m)) {
+      const [min, max] = this.heights(m);
+      const y = like === 'wall' ? THREE.MathUtils.clamp(Math.round((now.y! + up) * 1000) / 1000, min, max) : now.y;
+      const trial = this.tryOut(m, { ...now, center: [now.center[0] + to[0], now.center[1] + to[1]], y });
+      if (!trial.problems.length) {
+        this.moving = 'keys';
+        this.probe(trial);
+      } else if (!this.previousOne && !again) this.onRelease([], trial.problems, true);
+      return true;
     }
     const { trial, why } = nudged(m, now, to, like === 'wall' ? up : 0, this.layout.furniture, this.home, this.name, this.wholeSofa);
     if (trial) {
@@ -630,9 +725,12 @@ export class Viewer {
 
   /** Where the ring or the arrows of the chosen item are drawn */
   private handles(): Handles | null {
-    const m = this.chosen && (this.previousOne?.movedOnes.find((q) => q.id === this.chosen) ?? this.item(this.chosen));
+    const m = this.chosen && this.shownNow(this.chosen);
     const like = m && driving(m);
-    if (!m || !like || !this.withFurniture) return null;
+    // What hangs from the ceiling or goes along a wall is only dragged, unless it has a long side to turn
+    if (!m || !like || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
+    if (like === 'ceiling' && m.size[0] === m.size[1]) return null;
+    if (isPart(m) && m.part === 'light') return null;
     const wrong = !!this.previousOne?.problems.length;
     const y = this.level(m.room) + (m.y ?? 0);
     const before = this.item(m.id)!;
@@ -780,7 +878,13 @@ export class Viewer {
     if (this.viewMode === 'interior') this.scene.background = (this.guest?.storey.home ?? this.home).underground ? new THREE.Color('#2b2b2a') : this.sky;
     this.illuminate();
     this.house.fixtures.visible = this.withFixtures;
-    this.house.furniture.visible = this.house.hanging.visible = this.withFurniture;
+    this.house.furniture.visible = this.withFurniture;
+    // From outside there are no ceilings, and what is fixed to them is only shown to change it. Enlarged, or it could not be seen.
+    const inside = this.viewMode === 'interior';
+    const lamps = inside || (this.changing && !this.posing);
+    this.house.hanging.visible = lamps && this.withFurniture;
+    this.house.points.visible = lamps;
+    for (const g of this.house.points.children) for (const p of g.children) p.scale.setScalar(inside ? 1 : 2.4);
     this.showFloors();
     this.newShadows();
     this.repaint();
@@ -1389,10 +1493,37 @@ export class Viewer {
     const limit = this.cut();
     const isVisible = (o: THREE.Object3D | null): boolean => !o || (o.visible && isVisible(o.parent));
     // In plan view, what hangs does not hide what is below, unless it is a lamp to be moved
-    const loose = (m?: Furniture) => this.redesigning && m?.type === 'pendant';
-    const hung = (o: THREE.Object3D | null): boolean => !!o && (((this.item(o.name)?.y ?? 0) > 1.3 && !loose(this.item(o.name))) || hung(o.parent));
+    const loose = (m?: Furniture) => this.redesigning && !!m && driving({ ...m, locked: false }) === 'ceiling';
+    const hung = (o: THREE.Object3D | null): boolean => !!o && (((this.own(o.name)?.y ?? 0) > 1.3 && !loose(this.own(o.name))) || hung(o.parent));
     const isValid = (o: THREE.Object3D) => isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
     return this.beam(x, y).intersectObject(this.house.root, true).find((h) => isValid(h.object) && h.point.y <= limit + 0.3) ?? null;
+  }
+
+  /** From outside, the lights of the ceiling are so small that being near is enough */
+  private lightNear(x: number, y: number, only?: string): string | null {
+    if (this.viewMode === 'interior' || !this.changing) return null;
+    const { left, top } = this.canvas.getBoundingClientRect();
+    let best: { id: string; d: number } | null = null;
+    for (const m of only ? [this.shownNow(only)!] : [...this.planParts().filter((q) => q.part === 'light'), ...(this.withFurniture ? this.layout.furniture : [])]) {
+      if (driving({ ...m, locked: false }) !== 'ceiling' || m.size[0] > 0.2) continue;
+      const p = this.onScreen(new THREE.Vector3(m.center[0], m.y!, m.center[1]));
+      const d = p ? Math.hypot(p[0] + left - x, p[1] + top - y) : Infinity;
+      if (d < 16 && (!best || d < best.d)) best = { id: m.id, d };
+    }
+    return best?.id ?? null;
+  }
+
+  /** The part of the plan at a point of the screen, if there is no furniture in front */
+  private partAt(x: number, y: number, hit: { object: THREE.Object3D; point: THREE.Vector3 } | null): string | null {
+    const light = this.lightNear(x, y);
+    if (light) return light;
+    if (!hit) return null;
+    for (let o: THREE.Object3D | null = hit.object; o; o = o.parent) {
+      if (this.own(o.name)) return null;
+      if (this.parts.has(o.name)) return o.name;
+    }
+    // The wall over a window, or the doorway itself. On foot, the floor under a door is for walking.
+    return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]);
   }
 
   private tap(x: number, y: number) {
@@ -1400,26 +1531,42 @@ export class Viewer {
     if (this.climb) return;
     const hit = this.hit(x, y);
     let o = hit?.object ?? null;
+    let seen = hit;
     // With the blind up, below it you tap the window
     if (hit && o?.name === 'tap') {
       let g: THREE.Object3D | null = o;
       while (g && !this.blinds.has(g.name)) g = g.parent;
       const e = g && this.blinds.get(g.name);
-      if (e && e.meta < BLIND_COVERS && hit.point.y < (e.m.y ?? 0) - 0.12) o = this.hit(x, y, (q) => q.name !== 'tap')?.object ?? o;
+      if (e && e.meta < BLIND_COVERS && hit.point.y < (e.m.y ?? 0) - 0.12) {
+        seen = this.hit(x, y, (q) => q.name !== 'tap') ?? hit;
+        o = seen!.object;
+      }
     }
+    // While redesigning, the house itself is chosen too
+    const part = this.changing ? this.partAt(x, y, seen) : null;
+    if (part) return this.choose(part === this.chosen ? null : part);
     const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
     // From inside, tapping a lamp turns it on or off
     const l = this.viewMode === 'interior' && !this.redesigning ? light(o) : null;
     if (l) return this.turnOn([l], !this.litOnes.has(l));
+    // And tapping a switch, the ceiling lights of its room or, if there are none, all of them
+    let s = this.viewMode === 'interior' && !this.redesigning ? o : null;
+    while (s && this.own(s.name)?.type !== 'switch') s = s.parent;
+    if (s) {
+      const room = this.lights.filter((q) => q.room === this.own(s.name)!.room);
+      const above = room.filter((q) => (this.own(q.id) ? driving({ ...this.own(q.id)!, locked: false }) === 'ceiling' : q.spotlights.some((f) => f.at[1] > 2)));
+      const ids = (above.length ? above : room).map((q) => q.id);
+      return this.turnOn(ids, !ids.some((id) => this.litOnes.has(id)));
+    }
     const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
     const p = door(o);
     if (p) return this.openDoors([p], this.doors.get(p)!.meta === 0);
     const flight = (q: THREE.Object3D | null): Climb | null => (q ? (this.climbs.find((c) => q.name === (c.base ? `well-${c.id}` : c.id)) ?? flight(q.parent)) : null);
     const stairs = this.viewMode === 'interior' && !this.redesigning ? flight(o) : null;
     if (stairs) return this.takeStairs(stairs) ? undefined : this.onUnreachable();
-    while (o && !this.item(o.name)) o = o.parent;
+    while (o && !this.own(o.name)) o = o.parent;
     // Tapping the floor, or a rug, walks there
-    if (this.viewMode === 'interior' && hit && hit.point.y < 0.06 && (!o || flatShape(this.item(o.name)!))) {
+    if (this.viewMode === 'interior' && hit && hit.point.y < 0.06 && (!o || flatShape(this.own(o.name)!))) {
       if (this.chosen) return this.choose(null);
       if (!this.goToPoint([hit.point.x, hit.point.z])) this.onUnreachable();
       return;
@@ -1793,7 +1940,7 @@ export class Viewer {
     const el = this.canvas;
     let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean } | null = null;
     const beam = (e: PointerEvent) => this.beam(e.clientX, e.clientY).ray;
-    const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.item(o.name) ? o.name : ownerPiece(o.parent)) : null);
+    const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.own(o.name) ? o.name : ownerPiece(o.parent)) : null);
     const grab = (e: PointerEvent, m: Furniture, move: (e: PointerEvent) => void, onTap?: () => void) => {
       this.moving = 'drag';
       a = { id: e.pointerId, x: e.clientX, y: e.clientY, m, move, onTap, moved: false };
@@ -1807,7 +1954,31 @@ export class Viewer {
       this.endNudge();
       const m = this.chosen && this.item(this.chosen);
       const like = m && driving(m);
-      if (!m || !like || a || !this.withFurniture || ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id) return false;
+      if (!m || !like || a || (!this.withFurniture && !isPart(m))) return false;
+      if (isPart(m) || like === 'ceiling') {
+        const near = like === 'ceiling' && this.lightNear(e.clientX, e.clientY, m.id) === m.id;
+        const hit = this.hit(e.clientX, e.clientY);
+        if (!near && (isPart(m) ? this.partAt(e.clientX, e.clientY, hit) : ownerPiece(hit?.object ?? null)) !== m.id) return false;
+        const ray = beam(e);
+        // On its wall, unless it is seen from above; everything else, at the height where it was grabbed
+        const normal = m.turn ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+        const upright = isPart(m) && m.part === 'opening' && this.viewMode !== 'plan' && Math.abs(ray.direction.dot(normal)) > 0.35;
+        const plane = upright ? new THREE.Plane().setFromNormalAndCoplanarPoint(normal, new THREE.Vector3(m.center[0], 0, m.center[1])) : new THREE.Plane(new THREE.Vector3(0, 1, 0), -(near ? m.y! : hit!.point.y));
+        const start = ray.intersectPlane(plane, new THREE.Vector3());
+        if (!start) return false;
+        const cm = (n: number) => Math.round(n * 100) / 100;
+        grab(e, m, (q) => {
+          const p = beam(q).intersectPlane(plane, new THREE.Vector3());
+          if (!p || p.distanceTo(this.center) > 30) return;
+          const [min, max] = this.heights(m);
+          const center: Point = [m.center[0] + cm(p.x - start.x), m.center[1] + cm(p.z - start.z)].map((n) => Math.round(n * 1000) / 1000) as Point;
+          const s = { ...m, center, ...(upright && like === 'wall' && { y: THREE.MathUtils.clamp(m.y! + cm(p.y - start.y), min, max) }), room: like === 'ceiling' && isPart(m) ? m.room : (zoneAt(center, this.home)?.id ?? m.room) };
+          const others = { ...this.home, fixtures: this.home.fixtures.filter((o) => o.id !== m.id) };
+          this.probe(this.tryOut(m, isPart(m) && like === 'floor' ? { ...snapped(m, s, this.layout.furniture, others) } : s));
+        });
+        return true;
+      }
+      if (ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id) return false;
       const tap = this.beam(e.clientX, e.clientY).intersectObject(this.group(m.id)!, true)[0]?.point;
       if (!tap) return false;
       const grip = tap.clone().sub(this.group(m.id)!.position);

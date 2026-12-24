@@ -1,0 +1,259 @@
+import { driving, fixedHeights, fixtureName, heights, heldOnes, problems, withLoad } from './fitting';
+import { asWork, withFixed } from './fixture-changes';
+import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope } from './geometry';
+import { t } from './i18n';
+import { covers } from './lights';
+import { carry, turning, type Trial } from './move';
+import type { Fixture, FixedLight, Furniture, Home, Opening, PlanChanges, Point, Rect, Side, Wall } from './types';
+import { onNearbyWall } from './wall';
+import { zoneAt } from './walk';
+
+/**
+ * Parts of the plan that can be moved: windows, doors, radiators, kitchen units, ceiling lights… They are handled as if they were furniture,
+ * so that they are chosen and dragged the same way, and what comes out is a change in the plan.
+ */
+export interface Part extends Furniture {
+  part: 'opening' | 'fixture' | 'light';
+  /** Along its wall, also up and down, freely over the floor or under the ceiling */
+  moves: 'along' | 'wall' | 'floor' | 'ceiling';
+  /** Rooms it is seen from */
+  rooms: string[];
+}
+export const isPart = (m: Furniture): m is Part => 'part' in m;
+
+const SIDES: Side[] = ['S', 'E', 'N', 'W'];
+const mm = (n: number) => Math.round(n * 1000) / 1000;
+/** What belongs to the building and is not moved in a design */
+const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell']);
+/** Fixtures that hang on a wall */
+const ON_WALL = new Set(['radiator', 'vertical-radiator', 'towel-rail', 'wall-units', 'pantry-cupboard', 'boiler', 'wall-basin', 'wall-hung-basin', 'folding-table', 'shelf-panel', 'charging-cable', 'car-charger', 'alarm']);
+/** Smallest opening, in metres */
+const MIN_OPENING = 0.3;
+
+const capital = (s: string) => s.replace(/^./, (c) => c.toUpperCase());
+
+function openingPart(v: Home, m: Wall, h: Opening): Part {
+  const [x0, z0, x1, z1] = openingRect(m, h);
+  const alongX = axisOf(m) === 'x';
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const sides: Point[] = alongX ? [[x, z1 + 0.05], [x, z0 - 0.05]] : [[x1 + 0.05, z], [x0 - 0.05, z]];
+  const rooms = sides.flatMap((p) => zoneAt(p, v)?.id ?? []);
+  return {
+    id: h.id, name: h.name ?? h.id, type: h.type, part: 'opening', moves: h.type === 'window' ? 'wall' : 'along',
+    rooms, room: rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0].id,
+    center: [mm(x), mm(z)], size: [mm(h.to - h.from), mm(alongX ? z1 - z0 : x1 - x0), mm(h.lintel - h.sill)], turn: alongX ? 0 : 90, y: h.sill,
+  };
+}
+
+function fixturePart(v: Home, q: Fixture): Part {
+  const [x0, z0, x1, z1] = q.rect;
+  const [y0, y1] = fixedHeights(q);
+  const across = q.front === 'E' || q.front === 'W';
+  return {
+    id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: ON_WALL.has(q.type) ? 'along' : 'floor',
+    rooms: [q.room], room: q.room, center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)],
+    size: across ? [mm(z1 - z0), mm(x1 - x0), mm(y1 - y0)] : [mm(x1 - x0), mm(z1 - z0), mm(y1 - y0)], turn: SIDES.indexOf(q.front) * 90, y: y0,
+  };
+}
+
+/** One point of a fixed light. The light of a fixture goes with it. */
+function lightParts(l: FixedLight): Part[] {
+  if (l.fixture) return [];
+  const size: Furniture['size'] = l.strip ? [0.7, 0.02, 0.02] : [0.09, 0.09, 0.02];
+  return l.points.map((p, i) => {
+    const key = l.keys?.[i] ?? i;
+    return { id: `${l.id}#${key}`, name: l.points.length > 1 ? `${l.name} ${i + 1}` : l.name, type: l.strip ? 'strip' : 'spotlight', part: 'light', moves: 'ceiling', rooms: [l.room], room: l.room, center: p, size, turn: 0, y: mm(l.elevation - size[2]) };
+  });
+}
+
+/** Everything in the plan that can be moved */
+export const partsOf = (v: Home): Part[] => [
+  ...v.walls.flatMap((m) => (m.openings ?? []).map((h) => openingPart(v, m, h))),
+  ...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type)).map((q) => fixturePart(v, q)),
+  ...v.lights.flatMap(lightParts),
+];
+
+/** What has to be written in the plan for a part to be like that */
+export function changeOf(m: Part): PlanChanges {
+  if (m.part === 'light') return pointChange(m.id, m.center);
+  const [x0, z0, x1, z1] = envelope(outlines(m)[0]).map(mm);
+  if (m.part === 'fixture') return { fixtures: { [m.id]: { rect: [x0, z0, x1, z1], front: SIDES[turning(m.turn) / 90], room: m.room } } };
+  const [from, to] = m.turn ? [z0, z1] : [x0, x1];
+  return { openings: { [m.id]: { from, to, sill: m.y!, lintel: mm(m.y! + m.size[2]) } } };
+}
+
+/** A point of a fixed light in another place, or taken away */
+export function pointChange(id: string, to: Point | null): PlanChanges {
+  const [light, key] = [id.slice(0, id.lastIndexOf('#')), id.slice(id.lastIndexOf('#') + 1)];
+  return { lights: { [light]: { [key]: to } } };
+}
+
+const wallOf = (v: Home, id: string) => {
+  const wall = v.walls.find((m) => m.openings?.some((h) => h.id === id))!;
+  return { wall, h: wall.openings!.find((h) => h.id === id)! };
+};
+const ends = (m: Wall): [number, number] => (axisOf(m) === 'x' ? [m.rect[0], m.rect[2]] : [m.rect[1], m.rect[3]]);
+
+/** Further along the same wall, if there is wall behind it and it stays in its room. This way it does not jump to another one while it is near its own. */
+function slidOnWall(v: Home, m: Part, to: Point): Part | null {
+  const i = m.turn % 180 ? 1 : 0;
+  if (Math.abs(to[1 - i] - m.center[1 - i]) > 0.3) return null;
+  const center: Point = [...m.center];
+  center[i] = mm(to[i]);
+  const slid = { ...m, center };
+  const zone = v.rooms.find((e) => e.id === m.room);
+  const [x0, z0, x1, z1] = envelope(outlines(slid)[0]);
+  const back = [[(x0 + x1) / 2, z0 - 0.05], [x0 - 0.05, (z0 + z1) / 2], [(x0 + x1) / 2, z1 + 0.05], [x1 + 0.05, (z0 + z1) / 2]][turning(m.turn) / 90];
+  const backed = v.walls.some(({ rect: r }) => back[0] > r[0] && back[0] < r[2] && back[1] > r[1] && back[1] < r[3]);
+  return zone && backed && outlines(slid).every((c) => fitsIn(c, zone.polygon)) ? slid : null;
+}
+
+/** The nearest place to `a` a part can take: an opening stays in its wall, and what hangs, on one */
+function settled(v: Home, m: Part, a: Part): Part {
+  if (m.part === 'opening') {
+    const { wall } = wallOf(v, m.id);
+    const [start, end] = ends(wall);
+    const width = mm(Math.min(Math.max(a.size[0], MIN_OPENING), end - start));
+    const height = mm(Math.min(Math.max(a.size[2], MIN_OPENING), v.clearHeight));
+    const u = mm(Math.min(Math.max(a.center[m.turn ? 1 : 0], start + width / 2), end - width / 2));
+    const y = m.moves === 'wall' ? mm(Math.min(Math.max(a.y!, 0.1), v.clearHeight - height)) : m.y!;
+    return { ...m, size: [width, m.size[1], height], center: m.turn ? [m.center[0], u] : [u, m.center[1]], y };
+  }
+  if (m.moves === 'along') {
+    const slid = slidOnWall(v, m, a.center);
+    if (slid) return slid;
+    const q = onNearbyWall(m, a.center, v, Infinity);
+    if (!q) return m;
+    // Flush with the wall, with no gap
+    const back = turning(q.turn) * (Math.PI / 180);
+    const center: Point = [mm(q.center[0] - Math.sin(back) * 0.002), mm(q.center[1] - Math.cos(back) * 0.002)];
+    return { ...m, center, turn: q.turn, room: q.room, rooms: [q.room] };
+  }
+  if (m.part === 'light') return { ...m, center: a.center };
+  const room = zoneAt(a.center, v)?.id ?? a.room;
+  return { ...m, center: a.center, turn: turning(Math.round(a.turn / 90) * 90), room, rooms: [room] };
+}
+
+/** Whether something against the wall is in front of an opening */
+function inFront(rect: Rect, [y0, y1]: [number, number], wall: Wall, h: Opening): boolean {
+  if (Math.min(y1, h.lintel) - Math.max(y0, h.sill) < 0.01) return false;
+  const [x0, z0, x1, z1] = openingRect(wall, h);
+  const near = 0.06;
+  return doOverlap(rect, axisOf(wall) === 'x' ? [x0, z0 - near, x1, z1 + near] : [x0 - near, z0, x1 + near, z1]);
+}
+/** What is fixed to the wall in front of an opening */
+const coveredBy = (v: Home, all: Furniture[], wall: Wall, h: Opening) => [
+  ...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type) && inFront(q.rect, fixedHeights(q), wall, h)).map((q) => q.id),
+  ...all.filter((q) => driving({ ...q, locked: false }) === 'wall' && inFront(envelope(outlines(q).flat()), heights(q), wall, h)).map((q) => q.id),
+];
+
+/** Reasons why a part cannot be where `v` has it */
+function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => string): string[] {
+  const bumps = (id: string) => t('it bumps into: {0}', name(id));
+  if (m.part === 'fixture') {
+    const covers = v.walls.flatMap((wall) => (wall.openings ?? []).filter((h) => inFront(envelope(outlines(m)[0]), heights(m), wall, h)).map((h) => bumps(h.id)));
+    return [...problems(m, all, { ...v, fixtures: v.fixtures.filter((q) => q.id !== m.id) }, name), ...covers];
+  }
+  if (m.part === 'light') {
+    const own = [...v.rooms, ...v.terraces].some((e) => (e.id === m.room || ('lightsWith' in e && e.lightsWith === m.room)) && inside(m.center, e.polygon));
+    return own ? [] : [t('it sticks out of the room')];
+  }
+  const { wall, h } = wallOf(v, m.id);
+  const r = wall.openings!.filter((o) => o !== h && o.from < h.to + 0.02 && o.to > h.from - 0.02).map((o) => bumps(o.id));
+  // Another wall that ends against this one
+  const [x0, z0, x1, z1] = openingRect(wall, h);
+  const faces: Rect[] = axisOf(wall) === 'x' ? [[x0, z0 - 0.02, x1, z0], [x0, z1, x1, z1 + 0.02]] : [[x0 - 0.02, z0, x0, z1], [x1, z0, x1 + 0.02, z1]];
+  if (v.walls.some((q) => q !== wall && faces.some((f) => doOverlap(f, q.rect)))) r.push(t('there is another wall there'));
+  return [...r, ...coveredBy(v, all, wall, h).map(bumps)];
+}
+
+/** The blinds of a window follow it, in place and in size */
+function withBlinds(v: Home, m: Part, a: Part, all: Furniture[]): Furniture[] {
+  if (m.part !== 'opening') return [];
+  const { wall, h } = wallOf(v, m.id);
+  const i = m.turn ? 1 : 0;
+  const k = a.size[0] / m.size[0];
+  const rect = openingRect(wall, h);
+  return all.filter((q) => q.type === 'blind' && covers(rect, q) > 0.02).map((q) => {
+    const center: Point = [...q.center];
+    center[i] = mm(a.center[i] + (q.center[i] - m.center[i]) * k);
+    return { ...q, center, size: [mm(q.size[0] * k), q.size[1], q.size[2]], y: mm(q.y! + a.y! + a.size[2] - m.y! - m.size[2]), end: mm((q.end as number) + a.y! - m.y!) };
+  });
+}
+
+/** Tries a part of the plan in another place. What it carries, or its blinds, go with it. */
+export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): Trial {
+  const a = settled(v, m, wanted as Part);
+  const next = withFixed(v, { fixtures: asWork(changeOf(a)) });
+  const load = m.part === 'fixture' ? withLoad(m, all).filter((q) => q.id !== m.id) : [];
+  const movedOnes = [...(load.length ? carry(m, a, [...load, m]) : [a]), ...withBlinds(v, m, a, all)];
+  const after = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
+  // What was already wrong does not keep it from moving, except being out of the room
+  const already = new Set(reasons(v, m, all, name));
+  const wrong = reasons(next, a, after, name).filter((p) => !already.has(p) || p === t('it sticks out of the room'));
+  wrong.push(...heldOnes(movedOnes.filter((q) => load.some((o) => o.id === q.id)), all, m.id, name));
+  // Furniture that no longer fits, such as what is in the way of a door
+  if (m.part !== 'light') after.forEach((q, i) => {
+    if (q.type === 'blind') return;
+    const now = problems(q, after, next, name);
+    if (!now.length) return;
+    const before = problems(all[i], all, v, name);
+    if (now.some((p) => !before.includes(p))) wrong.push(t('it bumps into: {0}', name(q.id)));
+  });
+  return { movedOnes, problems: [...new Set(wrong)] };
+}
+
+/** Between which heights the bottom of a window can be */
+export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0.1, Math.max(0.1, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
+/** Between which measurements an opening can change: width and height */
+export function openingLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
+  if (m.part !== 'opening') return null;
+  const [start, end] = ends(wallOf(v, m.id).wall);
+  return [[MIN_OPENING, Math.min(5, end - start)], [m.type === 'window' ? MIN_OPENING : 1.8, mm(v.clearHeight - m.y!)]];
+}
+
+/** Which movable part is at a point of the plan inside a wall, for what is tapped through it */
+export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =>
+  v.walls.flatMap((m) => (m.openings ?? []).filter((h) => {
+    const [x0, z0, x1, z1] = openingRect(m, h);
+    return inside([x, z], [[x0 - slack, z0 - slack], [x1 + slack, z0 - slack], [x1 + slack, z1 + slack], [x0 - slack, z1 + slack]]);
+  }))[0]?.id ?? null;
+
+/** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
+export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
+  const { openings, fixtures, lights } = (x ?? {}) as PlanChanges;
+  const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {} };
+  for (const m of partsOf(v)) {
+    if (m.part === 'opening') {
+      const c = openings?.[m.id];
+      if (!c || ![c.from, c.to, c.sill, c.lintel].every(isNumber)) continue;
+      const { from, to, sill, lintel } = c as Record<'from' | 'to' | 'sill' | 'lintel', number>;
+      const [start, end] = ends(wallOf(v, m.id).wall);
+      if (from < start - 0.001 || to > end + 0.001 || to - from < MIN_OPENING - 0.001 || lintel > v.clearHeight + 0.001 || lintel - sill < MIN_OPENING - 0.001 || (m.moves === 'wall' ? sill < 0.05 : sill !== m.y)) continue;
+      r.openings[m.id] = { from, to, sill, lintel };
+    } else if (m.part === 'light') {
+      const [light, key] = [m.id.slice(0, m.id.lastIndexOf('#')), m.id.slice(m.id.lastIndexOf('#') + 1)];
+      const p = lights?.[light]?.[key];
+      if (p === undefined || (p !== null && !(Array.isArray(p) && p.length === 2 && p.every(isNumber)))) continue;
+      const center = p && ([p[0], p[1]] as Point);
+      if (center && reasons(v, { ...m, center }, [], (id) => id).length) continue;
+      r.lights[light] = { ...r.lights[light], [key]: center };
+    } else {
+      const c = fixtures?.[m.id];
+      if (!c || !Array.isArray(c.rect) || c.rect.length !== 4 || !c.rect.every(isNumber) || !SIDES.includes(c.front!)) continue;
+      const [x0, z0, x1, z1] = c.rect;
+      const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
+      const zone = [...v.rooms, ...v.terraces].find((e) => e.id === c.room && !e.shared);
+      if (!zone || Math.abs(w - m.size[0]) > 0.01 || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
+      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room };
+    }
+  }
+  // Two openings that overlap would leave a wall with no sense
+  for (const m of v.walls) {
+    const list = (m.openings ?? []).map((h) => ({ ...h, ...r.openings[h.id] })).sort((a, b) => a.from - b.from);
+    if (list.some((h, i) => i && h.from < list[i - 1].to - 0.001)) for (const h of list) delete r.openings[h.id];
+  }
+  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }) };
+  return Object.keys(plan).length ? plan : undefined;
+}

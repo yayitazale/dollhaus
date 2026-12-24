@@ -1,4 +1,4 @@
-import { driving, fixedHeights, flatShape, heights, isChair, isLow, lids, problems, underCeiling } from './fitting';
+import { driving, fixedHeights, flatShape, heights, heldOnes, isChair, isLow, lids, problems, underCeiling } from './fitting';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
 import { goesWith, sofaOf } from './modules';
@@ -43,7 +43,7 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
   const movedOnes = carry(m, underCeiling(a, v), all, whole);
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
-  return { movedOnes, problems: [...new Set(movedOnes.flatMap((q) => problems(q, added, v, name)))] };
+  return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
 }
 
 const faces = new WeakMap<Home, Face[]>();
