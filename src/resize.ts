@@ -1,3 +1,4 @@
+import { onGlass } from './curtains';
 import { envelope, outlines } from './geometry';
 import { heldOnes, driving, withLoad, problems } from './fitting';
 import type { Trial } from './move';
@@ -87,6 +88,7 @@ export function measuresOf(m: Furniture): Measures | null {
   if (storage) return { ...plain, limits: storage };
   if (m.type === 'drawer-unit') return { ...plain, limits: [[0.3, 0.6], [0.4, 0.7], m.design === 'filing' ? [0.7, 1.5] : [0.45, 0.72]] };
   if (m.type === 'rug' && m.design) return { ...plain, limits: [[0.6, 4], [0.5, 3], null], usual: [1.2, 1.6, 2, 2.4, 3] };
+  if (m.type === 'blind') return { ...plain, limits: [[0.4, 4.9], null, null] };
   // It grows down, as far as the floor
   if (m.type === 'curtain') return { ...plain, limits: [[0.4, 4.9], null, [0.4, mm((m.y ?? 0) + m.size[2])]] };
   if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
@@ -125,7 +127,7 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
   /** Everything as it ends up when the piece slides `s` metres along */
   const slide = (s: number, aside: boolean): Trial => {
     // What hangs keeps its centre and its top
-    const hangs = driving(m) === 'ceiling' || m.type === 'curtain';
+    const hangs = driving(m) === 'ceiling' || onGlass(m);
     const movedOnes = [
       { ...(hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
       ...load.map((q) => {

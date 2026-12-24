@@ -46,7 +46,7 @@ export const heights = (m: Furniture): [number, number] => [m.y ?? 0, (m.y ?? 0)
 const matchAll = (a: number[], b: number[]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.005;
 
 /** What is built in or hangs from the ceiling, and is not moved from the web */
-export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'blind', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
+export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
 const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack']);
 /** Small enough to go on a table, even if it is on the floor now */
@@ -73,7 +73,7 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
-  if (m.type === 'curtain') return 'along';
+  if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';

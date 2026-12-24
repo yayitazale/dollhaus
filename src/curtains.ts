@@ -9,11 +9,12 @@ import { isGlazed } from './windows';
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** From the wall to the middle of the rod */
-const ROD = 0.07;
+const ROD = 0.105;
 /** What a long curtain leaves free above the floor */
 const FLOOR = 0.02;
 
-export const isCurtain = (m: Pick<Furniture, 'type'>) => m.type === 'curtain';
+/** Curtains and blinds: they are hung on a window and made to measure for it */
+export const onGlass = (m: Pick<Furniture, 'type'>) => m.type === 'curtain' || m.type === 'blind';
 
 /** Fabric with folds, from `x0` to `x1` */
 function cloth(p: Piece, material: THREE.Material, x0: number, x1: number, h: number, fold: number, depth: number) {
@@ -81,25 +82,32 @@ export function panesOf(v: Home): Pane[] {
   known.set(v, r);
   return r;
 }
-/** Which window a curtain is on */
+/** Which window a curtain or a blind is on */
 export function paneOf(m: Furniture, v: Home): Pane | undefined {
   const far = (w: Pane) => Math.hypot(w.at[0] - m.center[0], w.at[1] - m.center[1]);
   return panesOf(v).filter((w) => w.room === m.room && w.turn === m.turn && far(w) < w.width / 2 + 0.1).sort((a, b) => far(a) - far(b))[0];
 }
 
-/** The curtain made to measure for a window: down to the floor or, if there is something under it such as a radiator, a little below the sill */
+/** The curtain or blind made to measure for a window. A curtain goes down to the floor or, if there is something under it such as a radiator, a little below the sill */
 export function hungOn(m: Furniture, w: Pane, all: Furniture[], v: Home): Furniture {
   const r = (w.turn * Math.PI) / 180;
   const ceiling = v.rooms.find((e) => e.id === w.room)!.ceiling;
   const top = Math.min(w.lintel + 0.12, ceiling - 0.02);
   const out = m.size[1] / 2 + 0.002;
   const center: Point = [mm(w.at[0] + Math.sin(r) * out), mm(w.at[1] + Math.cos(r) * out)];
+  if (m.type === 'blind') {
+    // Its case goes just over the window, and its fabric comes down to a little below the sill
+    const y = mm(Math.min(w.lintel + 0.02, ceiling - m.size[2] - 0.005));
+    const end = mm(Math.max(FLOOR, w.sill - 0.05));
+    const wide = [0.05, 0].map((side): Furniture => ({ ...m, room: w.room, center, turn: w.turn, y, end, size: [mm(w.width + 2 * side), m.size[1], m.size[2]] }));
+    return wide.find((q) => !problems(q, all, v).length) ?? wide[0];
+  }
   const tries = [FLOOR, ...(w.sill > 0.3 ? [mm(w.sill - 0.1)] : [])].flatMap((y) =>
     [0.2, 0.12, 0.05, 0].map((side): Furniture => ({ ...m, room: w.room, center, turn: w.turn, y, size: [mm(w.width + 2 * side), m.size[1], mm(top - y)] })));
   return tries.find((q) => !problems(q, all, v).length) ?? tries[0];
 }
 
-/** A curtain that is dragged goes from one window to another. Over its own, it stays as it is. */
+/** A curtain or blind that is dragged goes from one window to another. Over its own, it stays as it is. */
 export function onWindow(m: Furniture, a: Furniture, all: Furniture[], v: Home): Furniture {
   const [x, z] = a.center;
   const far = (w: Pane) => {
@@ -115,11 +123,22 @@ export function onWindow(m: Furniture, a: Furniture, all: Furniture[], v: Home):
   return hungOn(m, near, all, v);
 }
 
-/** The nearest window of a room without a curtain, with this one on it */
+/** The window that is chosen, or the one of the curtain or blind that is, for something else to be hung there. From `room`, if it gives to two. */
+export function chosenPane(m: Furniture, chosen: Furniture | null, room: string, v: Home): Pane | undefined {
+  if (!chosen) return undefined;
+  if (chosen.part === 'opening') {
+    const both = panesOf(v).filter((w) => w.id === chosen.id);
+    return both.find((w) => w.room === room) ?? both[0];
+  }
+  return onGlass(chosen) && chosen.type !== m.type ? paneOf(chosen, v) : undefined;
+}
+/** Whether a window already has one of its kind */
+export const isTaken = (w: Pane, m: Furniture, all: Furniture[], v: Home) => all.some((q) => q.type === m.type && q.id !== m.id && ((p) => p?.id === w.id && p.room === w.room)(paneOf(q, v)));
+
+/** The nearest window of a room without another of its kind, with this one on it */
 export function freeWindow(m: Furniture, room: string, [x, z]: Point, all: Furniture[], v: Home): Furniture | null {
-  const taken = all.filter(isCurtain).map((q) => paneOf(q, v)).filter((w) => w?.room === room).map((w) => w!.id);
   return panesOf(v)
-    .filter((w) => w.room === room && !taken.includes(w.id))
+    .filter((w) => w.room === room && !isTaken(w, m, all, v))
     .sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - z) - Math.hypot(b.at[0] - x, b.at[1] - z))
     .map((w) => hungOn(m, w, all, v))
     .find((q) => !problems(q, all, v).length) ?? null;
