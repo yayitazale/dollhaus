@@ -443,6 +443,8 @@ function draw(d: MaterialDef): Drawing {
 
 /** Swatch of a material to choose it: a piece `metres` wide, with its turn */
 const swatches = new Map<string, string>();
+/** The swatch, if it has already been drawn */
+export const drawnSwatch = ({ name: _, ...d }: MaterialDef, metres = 1.6) => swatches.get(`${metres}${JSON.stringify(d)}`);
 export function swatchOf({ name: _, ...d }: MaterialDef, metres = 1.6): string {
   const k = `${metres}${JSON.stringify(d)}`;
   if (!swatches.has(k)) {
