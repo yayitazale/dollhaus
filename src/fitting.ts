@@ -1,3 +1,4 @@
+import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, outlinesOverlap } from './geometry';
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
@@ -83,7 +84,9 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   });
 }
 
-const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair';
+const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
+/** How tall a table has to be for this chair to go under it */
+const roomFor = (chair: Furniture) => (chair.type === 'bar-stool' ? chair.size[2] * STOOL_SEAT + 0.12 : 0.65);
 /** What each table touches the floor with, in its own coordinates. A chair fits in between. */
 const LEGS: Record<string, (w: number, d: number) => Rect[]> = {
   table: (w, d) => [0, w - 0.05].flatMap((x) => [0, d - 0.05].map((z): Rect => [x, z, x + 0.05, z + 0.05])),
@@ -99,8 +102,8 @@ function planOverlap(a: Furniture, b: Furniture): boolean {
   const [chair, table] = isChair(a) ? [a, b] : [b, a];
   // What stands on a table can only touch the backrest of a chair pushed under it
   if (isChair(chair) && (table.y ?? 0) >= 0.6) return overlap(backrest(chair), outlines(table));
-  const legs = LEGS[table.type];
-  if (!isChair(chair) || !legs || table.size[2] < 0.65) return overlap(outlines(a), outlines(b));
+  const legs = TABLE_FEET[table.design as string] ?? LEGS[table.type];
+  if (!isChair(chair) || !legs || table.size[2] < roomFor(chair)) return overlap(outlines(a), outlines(b));
   return overlap(backrest(chair), outlines(table)) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }
 

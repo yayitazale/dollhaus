@@ -8,16 +8,22 @@ import type { Furniture } from './types';
 /** Items whose main colour is of a hard material: wood, stone or lacquer */
 export const FINISHABLE = new Set([
   'table', 'coffee-table', 'round-table', 'drawer-table', 'nightstand', 'wall-nightstand', 'desk', 'tv-unit', 'panelled-unit', 'dresser', 'bookcase', 'built-in-bookcase',
-  'wall-shelving', 'wall-shelves', 'bed', 'tall-cabinet', 'shoe-cabinet',
+  'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'tall-cabinet', 'shoe-cabinet',
 ]);
 
 /** Items whose main colour is of fabric or leather */
 export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair']);
 
+/** Chairs of a single hard material */
+const WOODEN_CHAIRS = new Set(['cafe', 'slatted', 'ladder', 'windsor']);
+
 /** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
 export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
   if (m.type === 'bed' && m.design === 'upholstered') return 'upholstery';
   if (m.type === 'bed' && m.design === 'steel') return null;
+  if (m.type === 'chair' && WOODEN_CHAIRS.has(m.design as string)) return 'item';
+  // Plastic and steel only change colour
+  if ((m.type === 'chair' && m.design === 'shell') || (m.type === 'table' && m.design === 'tube')) return null;
   if (UPHOLSTERED.has(m.type)) return m.shell || m.model ? null : 'upholstery';
   return FINISHABLE.has(m.type) ? 'item' : null;
 }
