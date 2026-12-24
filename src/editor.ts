@@ -11,7 +11,7 @@ import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
-import { DATA } from './data';
+import { DATA, VIEW_ONLY } from './data';
 import type { Space, SpaceId } from './spaces';
 import { swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
@@ -117,6 +117,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Applies a change and leaves it in the undo list. Consecutive changes of one control count as one. */
   let lastOne = '';
   function change(key: string, f: (v: Variant) => void) {
+    if (VIEW_ONLY) return;
     if (key !== lastOne || !key) remember();
     lastOne = key;
     comparing = false;
@@ -832,8 +833,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   });
 
   // --- Variants ---
-  /** Those who can only view the house open designs and try changes, but do not save them */
-  const viewOnly = DATA.session?.permission === 'view';
   /** With users, only whoever administers the server or the house. On its own, whoever is looking at it. */
   const mayLock = !DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin';
   const name = $<HTMLInputElement>('variant-name');
@@ -850,7 +849,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     return !before || !sameDesign(goes, before);
   };
   const putVariant = (g: Variant = start()) => {
-    if (unsaved() && !viewOnly) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
+    if (unsaved() && !VIEW_ONLY) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
     remember();
     lastOne = '';
     viewer.unlocked.clear();
@@ -865,7 +864,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     dressUp();
   });
   const jump = (from: Variant[], a: Variant[]) => {
-    if (!from.length) return;
+    if (!from.length || VIEW_ONLY) return;
     a.push(structuredClone(goes));
     goes = from.pop()!;
     lastOne = '';
@@ -987,9 +986,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     dressUp();
     state(id === NOW ? t('It is again as in the files of the home.') : t('Variant deleted.'));
   });
-  if (viewOnly) {
-    $('save').hidden = $('panel-save').hidden = true;
-  }
+  if (VIEW_ONLY) $('save').hidden = true;
   /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
   function arrive(before: Variant) {
     if (goes.id !== NOW || sameDesign(before, start())) return paint();
@@ -1132,35 +1129,35 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       // Opened from a file, still without a place of its own
       ...(!mine && !fixed ? [row(goes, 'new')] : []),
     );
-    document.body.classList.toggle('unsaved', pending && !viewOnly);
+    document.body.classList.toggle('unsaved', pending && !VIEW_ONLY);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = goes.name;
     for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
     $('draft-as').hidden = !mine || fixed;
     $<HTMLButtonElement>('panel-save').disabled = !pending;
-    $('variant-note').textContent = viewOnly ? t('You can open the designs and try out changes, but not save them.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new variant is created.') : t('Changes are not saved on their own.');
+    $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new variant is created.') : t('Changes are not saved on their own.');
     const c = $<HTMLButtonElement>('compare');
     c.disabled = !changed;
     c.setAttribute('aria-pressed', String(comparing));
-    c.title = comparing ? t('Back to my changes') : shared ? t('Compare with the design as it was') : space.id === 'garage' ? t('Compare with the current garage') : t('Compare with the current house');
+    c.title = comparing ? t('Back to my changes') : space.id === 'garage' ? t('Compare with the current garage') : t('Compare with the current house');
     c.setAttribute('aria-label', c.title);
     $<HTMLButtonElement>('reset').disabled = !changed;
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
     const b = $('erase');
-    b.hidden = !mine || fixed || viewOnly || (mine.id === NOW && sameDesign(mine, ORIGINAL[0]));
+    b.hidden = !mine || fixed || VIEW_ONLY || (mine.id === NOW && sameDesign(mine, ORIGINAL[0]));
     b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
     delete b.dataset.sure;
   }
   // Direct link to a style or a proposal: ?style=…&layout=one,another
   const q = new URLSearchParams(location.search);
   const asks = (k: string, thereIs: { id: string }[]) => thereIs.find((x) => x.id === q.get(k))?.id ?? 'current';
-  if (!prior && !space.bare && !shared) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
+  if (!prior && !space.bare && !VIEW_ONLY) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
   // Something else than what the viewer has just drawn
   if (prior || shared || hasChanges() || start().empty) dressUp();
   else paint();
 
   /** Whether there are changes made here that would go with the page */
-  const toLose = () => !viewOnly && past.length > 0 && unsaved();
+  const toLose = () => !VIEW_ONLY && past.length > 0 && unsaved();
   return {
     paint,
     toLose,
@@ -1189,7 +1186,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const from = (n: string, v: Variant, use: () => void) => ({ name: n, view: () => apply(BASE, DERIVED, LAYOUT, v, PROPOSALS), use });
       const others = [
         ...built().map((g) => from(g.name, g, () => putVariant(g))),
-        ...(shared ? [] : PROPOSALS).map((p) => from(p.name, { ...start(), proposals: [p.id] }, () => putVariant({ ...start(), proposals: [p.id] }))),
+        ...(VIEW_ONLY ? [] : PROPOSALS).map((p) => from(p.name, { ...start(), proposals: [p.id] }, () => putVariant({ ...start(), proposals: [p.id] }))),
         ...named().map((g) => from(g.name, g, () => putVariant(g))),
       ];
       return hasChanges() ? [from(t('What you see now'), now, () => {}), ...others] : others;

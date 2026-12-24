@@ -16,8 +16,8 @@ The link works once and expires after 7 days. It carries the address you have op
 
 | Permission | |
 | --- | --- |
-| **Viewer** | Walks around, opens the designs and tries changes, without saving them |
-| **Editor** | Also saves, changes and deletes designs |
+| **Viewer** | Walks around, switches between the designs and saves images and the plan. Changes nothing, not even to try it |
+| **Editor** | Also redesigns: moves and adds furniture, changes materials, and saves and deletes designs. Downloads the design and the 3D model |
 | **House admin** | Also locks designs, decides who enters that home and creates links to show it |
 | **Administrator** | Enters every home and manages people, groups and permissions |
 
@@ -38,7 +38,7 @@ To show a home to a client or a friend, without giving them a user, create a lin
 1. Write who it is for, choose when it expires and which designs it shows. It opens on the first one you choose.
 2. Copy the link and send it. **Copy link** gives it again whenever you need it.
 
-Whoever has the link walks around that home and can try changes, but saves nothing. They do not see the other homes, the other designs by name, or who else enters. If you do not choose any design of the garage, the garage is not shown. They see each design as it is saved at that moment.
+Whoever has the link sees that home as a viewer does: they walk around it, open doors, change the light, switch between the designs you chose and save images and the plan. They cannot redesign, move or try anything, or download the design or the 3D model. They do not see the other homes, the other designs by name, or who else enters. If you do not choose any design of the garage, the garage is not shown. They see each design as it is saved at that moment.
 
 Each link has a secret part that cannot be guessed. The server keeps it in the data folder, in a file that only it can read, and gives it only to administrators and house admins of that home. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
 

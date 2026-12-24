@@ -376,7 +376,7 @@ function newPassword(label, name) {
 // ---------- Who can enter each house ----------
 const LEVELS = ['', 'view', 'save', 'admin'];
 const PERMISSION = {
-  view: { name: t('Viewer'), what: t('Walks around and tries out changes, without saving them'), icon: 'eye' },
+  view: { name: t('Viewer'), what: t('Walks around, sees the designs and saves images and the plan. Changes nothing'), icon: 'eye' },
   save: { name: t('Editor'), what: t('Also saves, changes and deletes designs'), icon: 'pencil' },
   admin: { name: t('House admin'), what: t('Also decides who enters this house and creates links to show it'), icon: 'keyIcon' },
 };
@@ -800,7 +800,7 @@ function invite(placedSet = []) {
 }
 // Links that show a house without a user
 const expiry = (l) => (!l.end ? t('Does not expire') : l.end < Date.now() ? t('Expired') : t('Expires in {0}', countOf(Math.ceil((l.end - Date.now()) / 86_400_000), t('day'), t('days'))));
-const showViewLink = (name, token) => showLink(t('Link for {0}', name), token, t('Whoever has it sees the designs you have chosen, without a user and without saving anything. You can cancel it at any time.'), { path: '/view', note: t('It carries the address you have open: whoever receives it has to be able to reach it. You can copy it again whenever you want.') });
+const showViewLink = (name, token) => showLink(t('Link for {0}', name), token, t('Whoever has it sees the designs you have chosen, without a user and without changing anything. You can cancel it at any time.'), { path: '/view', note: t('It carries the address you have open: whoever receives it has to be able to reach it. You can copy it again whenever you want.') });
 async function newLink(c) {
   let designs;
   try {

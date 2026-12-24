@@ -456,6 +456,8 @@ describe('variants', () => {
       expect((await save(who, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(423);
       expect(await state(who, 'DELETE', '/houses/one/api/variants/a')).toBe(423);
     }
+    await signUp(ana, 'leo', { houses: { one: 'view' } });
+    expect(await lock(await enter('leo'), false)).toBe(403);
     expect(await lock(eva, false)).toBe(403);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'A', locked: true }]);
     // As another one, yes; and nobody locks by just saving

@@ -6,6 +6,7 @@ import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from
 import { withFixed } from './fixture-changes';
 import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
 import { toGlb } from './model-export';
+import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
@@ -446,6 +447,7 @@ export class Viewer {
   }
 
   choose(id: string | null) {
+    if (VIEW_ONLY) return;
     this.discard();
     this.chosen = id;
     this.frameIt();
@@ -1359,8 +1361,8 @@ export class Viewer {
     const part = this.changing ? this.partAt(x, y, seen) : null;
     if (part) return this.choose(part === this.chosen ? null : part);
     const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
-    // From inside, tapping a lamp turns it on or off
-    const l = this.viewMode === 'interior' && !this.redesigning ? light(o) : null;
+    // From inside, tapping a lamp turns it on or off. Where nothing can be chosen, also from outside.
+    const l = VIEW_ONLY || (this.viewMode === 'interior' && !this.redesigning) ? light(o) : null;
     if (l) return this.turnOn([l], !this.litOnes.has(l));
     // And tapping a switch, the ceiling lights of its room or, if there are none, all of them
     let s = this.viewMode === 'interior' && !this.redesigning ? o : null;

@@ -1,3 +1,4 @@
+import { DATA } from './i18n';
 import type { SpaceId, Spaces } from './spaces';
 import type { Material, Palette, CatalogPiece } from './types';
 
@@ -25,4 +26,7 @@ export interface Data {
   session?: { house: string; permission: Permission; id?: string; me?: { name: string; admin: boolean }; houses?: { id: string; name: string; permission: Permission }[]; shared?: { space: SpaceId; id: string; variant?: unknown }[] };
 }
 
-export { DATA } from './i18n';
+export { DATA };
+
+/** Whoever can only view the home, with a link or with their user, looks and does not touch: nothing is chosen, moved or changed, not even to try it */
+export const VIEW_ONLY = DATA.session?.permission === 'view';
