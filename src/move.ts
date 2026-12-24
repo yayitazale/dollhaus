@@ -1,4 +1,4 @@
-import { driving, fixedHeights, flatShape, heights, isChair, lids, problems } from './fitting';
+import { driving, fixedHeights, flatShape, heights, isChair, isLow, lids, problems, underCeiling } from './fitting';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
 import { goesWith, sofaOf } from './modules';
@@ -41,7 +41,7 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 
 /** Tries an item in another place, turn or height */
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
-  const movedOnes = carry(m, a, all, whole);
+  const movedOnes = carry(m, underCeiling(a, v), all, whole);
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set(movedOnes.flatMap((q) => problems(q, added, v, name)))] };
 }
@@ -115,8 +115,10 @@ function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<string>, v
   const j = 1 - i;
   const [y0, y1] = heights(m);
   const sameHeight = ([a, b]: [number, number]) => Math.min(b, y1) - Math.max(a, y0) > 0.005;
-  // A chair goes under the table, and anything goes on a rug
-  const free = (q: Furniture) => moving.has(q.id) || q.room !== m.room || flatShape(q) || isChair(q) || !isStraight(q.turn) || !sameHeight(heights(q));
+  const isTable = (q: Furniture) => q.type === 'desk' || q.type === 'table' || q.type === 'round-table';
+  const goesUnder = (q: Furniture) => (isLow(m) && isTable(q)) || (isLow(q) && isTable(m));
+  // A chair goes under the table, low drawers under the desk, and anything goes on a rug
+  const free = (q: Furniture) => goesUnder(q) || moving.has(q.id) || q.room !== m.room || flatShape(q) || isChair(q) || !isStraight(q.turn) || !sameHeight(heights(q));
   const others = flatShape(m) || isChair(m) ? [] : [
     ...all.filter((q) => !free(q)).flatMap((q) => outlines(q).map((o) => ({ id: q.id, rect: envelope(o) }))),
     ...v.fixtures.filter((q) => sameHeight(fixedHeights(q))).map(({ id, rect }) => ({ id, rect })),

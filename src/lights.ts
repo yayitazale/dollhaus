@@ -34,7 +34,22 @@ const LAMPS: Record<string, { points: [number, number][]; color: string; strengt
   'wall-light': { points: [[0, 0]], color: WARM, strength: 0.6, below: 0 },
   spotlights: { points: [[0, -0.2]], color: NEUTRAL, strength: 5, below: 1 },
 };
-export const isLamp = (m: Furniture) => m.type in LAMPS;
+/** Those with a design, in the same way */
+const DESIGNS: typeof LAMPS = {
+  'table-lamp:globe': { points: [[0, 0.6]], color: WARM, strength: 0.9, below: 0 },
+  'table-lamp:articulated': { points: [[0.32, 0.68]], color: WARM, strength: 0.9, below: 1 },
+  'table-lamp:mushroom': { points: [[0, 0.6]], color: WARM, strength: 0.9, below: 0 },
+  'floor-lamp:tripod': { points: [[0, 0.88]], color: WARM, strength: 2.2, below: 0 },
+  'floor-lamp:arc': { points: [[0.36, 0.8]], color: WARM, strength: 2.6, below: 1 },
+  'floor-lamp:reading': { points: [[0.24, 0.85]], color: WARM, strength: 1.3, below: 1 },
+  'floor-lamp:paper': { points: [[0, 0.6]], color: WARM, strength: 1.6, below: 0 },
+  'pendant:dome': { points: [[0, 0]], color: WARM, strength: 4, below: 1 },
+  'pendant:linear': { points: [[-0.3, 0], [0.3, 0]], color: WARM, strength: 1.8, below: 1 },
+  'pendant:cluster': { points: [[0, 0]], color: WARM, strength: 3.4, below: 1 },
+  pendant: { points: [[0, 0]], color: WARM, strength: 4, below: 0 },
+};
+const lampOf = (m: Furniture) => DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
+export const isLamp = (m: Furniture) => !!lampOf(m);
 
 /** All the lights: the fixed ones of the house and the lamps of a layout */
 export function lightsOf(v: Home, d: Layout): Light[] {
@@ -45,9 +60,10 @@ export function lightsOf(v: Home, d: Layout): Light[] {
     spotlights: l.points.map(([x, z]): Spotlight => ({ at: [x, l.elevation - 0.04, z], color: l.cool ? '#e6f3ff' : NEUTRAL, strength: l.strength, below: l.downward === false ? 0 : 1 })),
   }));
   const furniture = d.furniture.filter(isLamp).map((m) => {
-    const t = LAMPS[m.type];
+    const t = lampOf(m);
+    const side = m.mirror ? -1 : 1;
     const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
-    const spotlights = t.points.map(([u, h]): Spotlight => ({
+    const spotlights = t.points.map(([across, h]) => [across * side, h]).map(([u, h]): Spotlight => ({
       at: [m.center[0] + u * m.size[0] * cos, (m.y ?? 0) + Math.max(-0.1, h * m.size[2]), m.center[1] - u * m.size[0] * sine],
       color: t.color, strength: t.strength, below: t.below,
     }));
