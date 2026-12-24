@@ -1,0 +1,28 @@
+{
+  "id": "study-guest-room",
+  "name": "Study with a guest bed",
+  "base": "current",
+  "reason": "A daybed goes along the bookcase wall, so that somebody who cannot climb the stairs can sleep on the ground floor. In exchange, the study keeps only one bookcase and loses the plan chest and the armchair.",
+  "furniture": {
+    "study-books-1": {"center": [15.25, 7.75], "turn": 90},
+    "study-books-2": {"removed": true},
+    "study-plans": {"removed": true},
+    "study-armchair": {"removed": true},
+    "plant-study": {"center": [20.0, 5.45]}
+  },
+  "added": [
+    {
+      "id": "study-daybed",
+      "name": "Daybed",
+      "type": "bed",
+      "room": "study",
+      "center": [20.67, 6.6],
+      "size": [0.95, 2.06, 0.8],
+      "turn": 0,
+      "design": "daybed",
+      "color": "#a77f4e",
+      "cover": "#6d4a58",
+      "mirror": true
+    }
+  ]
+}

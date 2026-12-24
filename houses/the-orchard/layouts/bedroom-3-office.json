@@ -1,0 +1,70 @@
+{
+  "id": "bedroom-3-office",
+  "name": "Bedroom 3 as an office",
+  "base": "first-floor",
+  "reason": "A large desk goes by the window and the fireplace gets a reading corner. In exchange, the house is left with four bedrooms.",
+  "furniture": {"bed-3": {"removed": true}, "dresser-3": {"removed": true}, "desk-3": {"removed": true}, "stool-3": {"removed": true}},
+  "added": [
+    {
+      "id": "office-desk",
+      "name": "Desk",
+      "type": "desk",
+      "room": "bedroom-3",
+      "center": [13.0, 8.05],
+      "size": [1.7, 0.8, 0.75],
+      "turn": 180,
+      "design": "drawers",
+      "color": "#a77f4e",
+      "legs": "#a77f4e"
+    },
+    {
+      "id": "office-chair",
+      "name": "Desk chair",
+      "type": "office-chair",
+      "room": "bedroom-3",
+      "center": [13.0, 7.35],
+      "size": [0.58, 0.58, 0.9],
+      "turn": 0,
+      "design": "low",
+      "color": "#5b7f92",
+      "finish": "wool"
+    },
+    {
+      "id": "office-lamp",
+      "name": "Desk lamp",
+      "type": "table-lamp",
+      "room": "bedroom-3",
+      "center": [13.6, 8.25],
+      "size": [0.5, 0.18, 0.5],
+      "turn": 145,
+      "y": 0.75,
+      "design": "articulated",
+      "color": "#a5493a"
+    },
+    {
+      "id": "office-armchair",
+      "name": "Reading armchair",
+      "type": "sofa",
+      "room": "bedroom-3",
+      "center": [11.2, 7.8],
+      "size": [0.8, 0.84, 0.9],
+      "turn": 225,
+      "design": "nordic",
+      "seats": 1,
+      "color": "#5b7f92",
+      "finish": "wool",
+      "legs": "#8b6a45"
+    },
+    {
+      "id": "office-shelves",
+      "name": "Bookcase",
+      "type": "bookcase",
+      "room": "bedroom-3",
+      "center": [14.7, 8.1],
+      "size": [1, 0.32, 1.95],
+      "turn": 270,
+      "design": "tall",
+      "color": "#a77f4e"
+    }
+  ]
+}

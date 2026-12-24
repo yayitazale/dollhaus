@@ -1,0 +1,33 @@
+{
+  "id": "bedroom-4-one-bed",
+  "name": "Bedroom 4 with a double bed",
+  "base": "first-floor",
+  "reason": "A double bed replaces the two single ones and the room suits a couple. In exchange, two children can no longer share it.",
+  "furniture": {"bed-4a": {"removed": true}, "bed-4b": {"removed": true}, "dresser-4": {"center": [15.32, 8.0], "turn": 90}},
+  "added": [
+    {
+      "id": "bed-4-double",
+      "name": "Double bed",
+      "type": "bed",
+      "room": "bedroom-4",
+      "center": [20.12, 7.2],
+      "size": [1.5, 2.06, 1.1],
+      "turn": 270,
+      "design": "slats",
+      "color": "#a77f4e",
+      "cover": "#d7cf9f"
+    },
+    {
+      "id": "night-4",
+      "name": "Bedside table",
+      "type": "nightstand",
+      "room": "bedroom-4",
+      "center": [20.97, 6.2],
+      "size": [0.42, 0.38, 0.55],
+      "turn": 270,
+      "design": "drawer",
+      "color": "#a77f4e",
+      "legs": "#a77f4e"
+    }
+  ]
+}

@@ -1,0 +1,521 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan. x to the right, z downwards. The street is at the bottom.",
+  "source": "After plan 13086A of “The Crescent”, in the Honor Bilt catalogue of Sears, Roebuck and Co. (1925 and 1926): 34 by 24 feet, with the size of each room written on the plan. Rooms are 9 feet high. The garage and the side hall are not in it: see docs/credits.md.",
+  "entrance": "living-room",
+  "clearHeight": 2.74,
+  "map": [-0.5, -0.5, 14.7, 12.5],
+  "site": {"latitude": 41.88, "longitude": -87.8, "planUpAzimuth": 0, "timeZone": "America/Chicago"},
+  "framing": {"center": [7, 5.4], "outline": [[0, 0], [10.36, 0], [14.16, 3.2], [14.16, 12], [3.33, 9.14], [0, 7.3]]},
+  "slab": [[0, 0, 10.363, 7.315], [3.33, 8.86, 4.03, 9.14], [6.3, 8.86, 7, 9.14], [10.363, 3.2, 14.16, 9.3]],
+  "roof": [[0, 0, 10.363, 7.315], [10.363, 3.2, 14.16, 9.3]],
+  "neighbours": [],
+  "walls": [
+    {
+      "id": "back",
+      "type": "facade",
+      "rect": [0, 0, 10.363, 0.14],
+      "openings": [
+        {
+          "id": "v-dining-1",
+          "name": "Dining room window, left",
+          "type": "window",
+          "from": 4,
+          "to": 4.79,
+          "sill": 0.85,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-dining-2",
+          "name": "Dining room window, right",
+          "type": "window",
+          "from": 6.53,
+          "to": 7.33,
+          "sill": 0.85,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-kitchen-back",
+          "name": "Kitchen window to the back",
+          "type": "window",
+          "from": 8.57,
+          "to": 9.32,
+          "sill": 1.1,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "left",
+      "type": "facade",
+      "rect": [0, 0.14, 0.14, 7.175],
+      "openings": [
+        {
+          "id": "v-back-bedroom",
+          "name": "Back bedroom window",
+          "type": "window",
+          "from": 1.78,
+          "to": 2.5,
+          "sill": 0.85,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-bathroom",
+          "name": "Bathroom window",
+          "type": "window",
+          "from": 3.15,
+          "to": 3.77,
+          "sill": 1.25,
+          "lintel": 2.15,
+          "leaves": 1,
+          "translucent": true,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "right",
+      "type": "facade",
+      "rect": [10.223, 0.14, 10.363, 7.175],
+      "openings": [
+        {
+          "id": "v-kitchen-side",
+          "name": "Kitchen window to the side",
+          "type": "window",
+          "from": 1.49,
+          "to": 2.22,
+          "sill": 1.1,
+          "lintel": 2.15,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "p-garage",
+          "name": "Door to the garage",
+          "type": "door",
+          "from": 4.04,
+          "to": 4.88,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "type": "facade",
+      "rect": [0, 7.175, 10.363, 7.315],
+      "openings": [
+        {
+          "id": "v-front-bedroom",
+          "name": "Front bedroom window",
+          "type": "window",
+          "from": 0.76,
+          "to": 2.94,
+          "sill": 0.75,
+          "lintel": 2.15,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"],
+          "paneRatios": [0.27, 0.46, 0.27]
+        },
+        {
+          "id": "v-side-light-1",
+          "name": "Side light of the front door, left",
+          "type": "window",
+          "from": 4.13,
+          "to": 4.59,
+          "sill": 0.35,
+          "lintel": 2.1,
+          "leaves": 1,
+          "hinges": ["fixed"]
+        },
+        {
+          "id": "p-entrance",
+          "name": "Front door",
+          "type": "door",
+          "from": 4.68,
+          "to": 5.63,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": -1,
+          "stainedGlass": true,
+          "panes": 3,
+          "color": "#e9e1cc"
+        },
+        {
+          "id": "v-side-light-2",
+          "name": "Side light of the front door, right",
+          "type": "window",
+          "from": 5.71,
+          "to": 6.2,
+          "sill": 0.35,
+          "lintel": 2.1,
+          "leaves": 1,
+          "hinges": ["fixed"]
+        },
+        {
+          "id": "v-living-room",
+          "name": "Living room window",
+          "type": "window",
+          "from": 7.38,
+          "to": 9.6,
+          "sill": 0.75,
+          "lintel": 2.15,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"],
+          "paneRatios": [0.26, 0.48, 0.26]
+        }
+      ]
+    },
+    {
+      "id": "bedrooms",
+      "type": "partition",
+      "rect": [3.7, 0.14, 3.8, 7.175],
+      "openings": [
+        {
+          "id": "p-back-bedroom",
+          "name": "Back bedroom door",
+          "type": "door",
+          "from": 1.8,
+          "to": 2.53,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        },
+        {
+          "id": "p-front-bedroom",
+          "name": "Front bedroom door",
+          "type": "door",
+          "from": 6.23,
+          "to": 7,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "dining-kitchen",
+      "type": "partition",
+      "rect": [7.46, 0.14, 7.56, 3.385],
+      "openings": [{"id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 1.89, "to": 2.66, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": -1}]
+    },
+    {"id": "dining-living-left", "type": "partition", "rect": [3.8, 3.385, 4.73, 3.485]},
+    {
+      "id": "dining-living-right",
+      "type": "partition",
+      "rect": [6.54, 3.385, 10.223, 3.485],
+      "openings": [
+        {
+          "id": "p-side-hall",
+          "name": "Side hall door",
+          "type": "door",
+          "from": 9.34,
+          "to": 10.1,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": -1
+        }
+      ]
+    },
+    {"id": "living-hall", "type": "partition", "rect": [9.134, 3.485, 9.234, 5]},
+    {"id": "hall-corner", "type": "partition", "rect": [9.134, 5, 10.223, 5.1]},
+    {"id": "flue", "type": "shaft", "rect": [7.56, 2.785, 8.11, 3.385]},
+    {
+      "id": "back-bedroom-bathroom",
+      "type": "partition",
+      "rect": [0.14, 2.64, 3.7, 2.74],
+      "openings": [
+        {
+          "id": "p-bath-back",
+          "name": "Bathroom door from the back bedroom",
+          "type": "door",
+          "from": 0.99,
+          "to": 1.7,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        },
+        {
+          "id": "p-closet-back",
+          "name": "Back bedroom closet",
+          "type": "door",
+          "from": 2.96,
+          "to": 3.56,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1,
+          "sliding": true
+        }
+      ]
+    },
+    {
+      "id": "bathroom-front-bedroom",
+      "type": "partition",
+      "rect": [0.14, 4.26, 3.7, 4.36],
+      "openings": [
+        {
+          "id": "p-bath-front",
+          "name": "Bathroom door from the front bedroom",
+          "type": "door",
+          "from": 1.79,
+          "to": 2.41,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": -1
+        },
+        {
+          "id": "p-closet-front",
+          "name": "Front bedroom closet",
+          "type": "door",
+          "from": 2.96,
+          "to": 3.56,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1,
+          "sliding": true
+        }
+      ]
+    },
+    {"id": "bathroom-closets", "type": "partition", "rect": [2.5, 2.74, 2.6, 4.26]},
+    {"id": "closets", "type": "partition", "rect": [2.6, 3.45, 3.7, 3.55]},
+    {
+      "id": "garage-back",
+      "type": "facade",
+      "rect": [10.363, 3.2, 14.16, 3.34],
+      "openings": [
+        {
+          "id": "v-garage-back",
+          "name": "Garage window to the back",
+          "type": "window",
+          "from": 11,
+          "to": 11.8,
+          "sill": 1.3,
+          "lintel": 2.1,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "garage-right",
+      "type": "facade",
+      "rect": [14.02, 3.34, 14.16, 9.16],
+      "openings": [
+        {
+          "id": "v-garage-side",
+          "name": "Garage window to the side",
+          "type": "window",
+          "from": 5.8,
+          "to": 6.8,
+          "sill": 1.3,
+          "lintel": 2.1,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {"id": "garage-left", "type": "facade", "rect": [10.363, 7.315, 10.503, 9.16]},
+    {
+      "id": "garage-front",
+      "type": "facade",
+      "rect": [10.363, 9.16, 14.16, 9.3],
+      "openings": [{"id": "gate", "name": "Garage gate", "type": "gate", "from": 10.95, "to": 13.57, "sill": 0, "lintel": 2.2}]
+    },
+    {"id": "column-1", "type": "pillar", "rect": [3.33, 8.86, 3.61, 9.14]},
+    {"id": "column-2", "type": "pillar", "rect": [3.75, 8.86, 4.03, 9.14]},
+    {"id": "column-3", "type": "pillar", "rect": [6.3, 8.86, 6.58, 9.14]},
+    {"id": "column-4", "type": "pillar", "rect": [6.72, 8.86, 7.0, 9.14]}
+  ],
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "surface": 22.12,
+      "ceiling": 2.74,
+      "polygon": [
+        [3.8, 3.485],
+        [4.73, 3.485],
+        [4.73, 3.385],
+        [6.54, 3.385],
+        [6.54, 3.485],
+        [9.134, 3.485],
+        [9.134, 5.1],
+        [10.223, 5.1],
+        [10.223, 7.175],
+        [3.8, 7.175]
+      ],
+      "view": {"pos": [4.5, 6.2], "lookAt": [8.4, 4.4]},
+      "label": [6.3, 5.9]
+    },
+    {
+      "id": "dining-room",
+      "name": "Dining room",
+      "surface": 11.88,
+      "ceiling": 2.74,
+      "polygon": [[3.8, 0.14], [7.46, 0.14], [7.46, 3.385], [3.8, 3.385]],
+      "view": {"pos": [4.25, 2.95], "lookAt": [6.6, 0.7]},
+      "lightsWith": "living-room"
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "surface": 8.31,
+      "ceiling": 2.74,
+      "polygon": [[7.56, 0.14], [10.223, 0.14], [10.223, 3.385], [8.11, 3.385], [8.11, 2.785], [7.56, 2.785]],
+      "view": {"pos": [8.8, 2.5], "lookAt": [8.2, 0.5]}
+    },
+    {
+      "id": "back-bedroom",
+      "name": "Back bedroom",
+      "surface": 8.9,
+      "ceiling": 2.74,
+      "polygon": [[0.14, 0.14], [3.7, 0.14], [3.7, 2.64], [0.14, 2.64]],
+      "view": {"pos": [1.3, 2.35], "lookAt": [3, 0.7]}
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom",
+      "surface": 3.59,
+      "ceiling": 2.74,
+      "polygon": [[0.14, 2.74], [2.5, 2.74], [2.5, 4.26], [0.14, 4.26]],
+      "view": {"pos": [1.8, 3.55], "lookAt": [0.4, 3.9]}
+    },
+    {
+      "id": "back-closet",
+      "name": "Back closet",
+      "surface": 0.78,
+      "ceiling": 2.74,
+      "polygon": [[2.6, 2.74], [3.7, 2.74], [3.7, 3.45], [2.6, 3.45]],
+      "view": {"pos": [3.2, 2.95], "lookAt": [2.7, 3.3]}
+    },
+    {
+      "id": "front-closet",
+      "name": "Front closet",
+      "surface": 0.78,
+      "ceiling": 2.74,
+      "polygon": [[2.6, 3.55], [3.7, 3.55], [3.7, 4.26], [2.6, 4.26]],
+      "view": {"pos": [3.2, 4.05], "lookAt": [2.7, 3.7]}
+    },
+    {
+      "id": "front-bedroom",
+      "name": "Front bedroom",
+      "surface": 10.02,
+      "ceiling": 2.74,
+      "polygon": [[0.14, 4.36], [3.7, 4.36], [3.7, 7.175], [0.14, 7.175]],
+      "view": {"pos": [2.75, 6.5], "lookAt": [0.8, 4.9]}
+    },
+    {
+      "id": "side-hall",
+      "name": "Side hall",
+      "surface": 1.5,
+      "ceiling": 2.74,
+      "polygon": [[9.234, 3.485], [10.223, 3.485], [10.223, 5], [9.234, 5]],
+      "view": {"pos": [9.95, 4.75], "lookAt": [9.3, 3.8]}
+    },
+    {
+      "id": "garage",
+      "name": "Garage",
+      "surface": 21.03,
+      "ceiling": 2.74,
+      "polygon": [[10.363, 3.34], [14.02, 3.34], [14.02, 9.16], [10.503, 9.16], [10.503, 7.315], [10.363, 7.315]],
+      "view": {"pos": [10.85, 8.6], "lookAt": [13, 4]}
+    }
+  ],
+  "terraces": [
+    {
+      "id": "porch",
+      "name": "Front porch",
+      "surface": 6.31,
+      "polygon": [[3.33, 7.315], [7, 7.315], [7, 8.86], [6.3, 8.86], [6.3, 9.14], [4.03, 9.14], [4.03, 8.86], [3.33, 8.86]],
+      "view": {"pos": [5.2, 8.7], "lookAt": [5.2, 6]}
+    },
+    {
+      "id": "driveway",
+      "name": "Driveway",
+      "surface": 10.25,
+      "polygon": [[10.363, 9.3], [14.16, 9.3], [14.16, 12], [10.363, 12]],
+      "view": {"pos": [11, 11.6], "lookAt": [12.6, 6]}
+    }
+  ],
+  "bulkheads": [],
+  "railings": [],
+  "dividers": [],
+  "bounds": [[[3.33, 7.315], [3.33, 9.14], [7, 9.14], [7, 7.315]], [[10.363, 9.3], [10.363, 12], [14.16, 12], [14.16, 9.3]]],
+  "fixtures": [
+    {"id": "fridge", "type": "fridge", "room": "kitchen", "rect": [7.56, 0.14, 8.2, 0.8], "front": "E"},
+    {
+      "id": "range",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [7.56, 0.8, 8.16, 1.8],
+      "front": "E",
+      "modules": ["oven", "drawers"],
+      "widths": [0.6, 0.4],
+      "plate": 0.02
+    },
+    {
+      "id": "kitchen-sink",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [8.11, 2.785, 9.26, 3.385],
+      "front": "N",
+      "modules": ["plain", "plain"],
+      "sink": true
+    },
+    {"id": "cupboard", "type": "base-units", "room": "kitchen", "rect": [9.623, 0.14, 10.223, 1.4], "front": "W", "modules": ["drawers", "plain"]},
+    {"id": "cupboard-top", "type": "wall-units", "room": "kitchen", "rect": [9.873, 0.14, 10.223, 1.4], "front": "W", "modules": 2},
+    {"id": "bathtub", "type": "bathtub", "room": "bathroom", "rect": [0.14, 2.74, 0.86, 4.26], "front": "E"},
+    {"id": "toilet", "type": "toilet", "room": "bathroom", "rect": [1.1, 3.6, 1.47, 4.26], "front": "N"},
+    {"id": "basin", "type": "wall-basin", "room": "bathroom", "rect": [1.93, 2.74, 2.45, 3.12], "front": "S"}
+  ],
+  "lights": [],
+  "pitchedRoofs": [
+    {
+      "id": "main-roof",
+      "rect": [0, 0, 10.363, 7.315],
+      "shape": "gable",
+      "along": "x",
+      "eaves": 2.84,
+      "ridge": 5.5,
+      "overhang": {"N": 0.5, "S": 0.5, "E": 0.35, "W": 0.35}
+    },
+    {"id": "porch-roof", "rect": [3.33, 4.6, 7, 9.14], "shape": "gable", "along": "z", "eaves": 2.8, "ridge": 4.13, "overhang": 0.3},
+    {
+      "id": "garage-roof",
+      "rect": [10.363, 3.2, 14.16, 9.3],
+      "shape": "gable",
+      "along": "z",
+      "eaves": 2.76,
+      "ridge": 4.14,
+      "overhang": {"N": 0.3, "S": 0.35, "E": 0.4, "W": 0.35}
+    }
+  ],
+  "chimneys": [{"id": "chimney", "rect": [7.56, 2.785, 8.11, 3.385], "top": 6.3, "color": "#8d4b38"}],
+  "measure": {
+    "routes": [
+      {"name": "Front door to the living room table", "from": {"entrance": "p-entrance"}, "to": {"item": "library-table"}},
+      {"name": "Kitchen to the dining table", "from": {"fixture": "range"}, "to": {"item": "dining-table"}},
+      {"name": "Front dresser to the bathroom", "from": {"item": "front-dresser"}, "to": {"fixture": "basin"}}
+    ],
+    "fronts": ["range", "kitchen-sink", "front-dresser"],
+    "floor": ["living-room", "front-bedroom"]
+  }
+}

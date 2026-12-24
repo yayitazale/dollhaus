@@ -36,6 +36,7 @@ const OPENING: Record<string, Shape> = { id: 'string', type: 'string', from: 'nu
 const ZONE: Record<string, Shape> = { id: 'string', name: 'string', surface: 'number', polygon: 'polygon', view: 'view' };
 const FIXTURE: Record<string, Shape> = { id: 'string', type: 'string', room: 'string', rect: 'rect' };
 const ROOF: Record<string, Shape> = { id: 'string', shape: 'string', rect: 'rect', eaves: 'number' };
+const CHIMNEY: Record<string, Shape> = { id: 'string', rect: 'rect', top: 'number' };
 const SKYLIGHT: Record<string, Shape> = { id: 'string', name: 'string', rect: 'rect' };
 const LIGHT: Record<string, Shape> = { id: 'string', name: 'string', room: 'string', points: 'points', elevation: 'number', strength: 'number' };
 const ITEM: Record<string, Shape> = { id: 'string', name: 'string', type: 'string', room: 'string', center: 'point', size: 'size', turn: 'number' };
@@ -88,6 +89,8 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
     if (r.ridgeAt !== undefined && !IS.number[0](r.ridgeAt)) say('data', `${where}: “ridgeAt” has to be a number`);
     r.skylights?.forEach((s, j) => look('data', `${where}, ${nameOf('skylights', s, j)}`, s, SKYLIGHT));
   });
+  if (home.chimneys !== undefined && !Array.isArray(home.chimneys)) say('data', '“chimneys” has to be a list');
+  else home.chimneys?.forEach((c, i) => look('data', nameOf('chimneys', c, i), c, CHIMNEY));
   home.lights?.forEach((l, i) => look('data', nameOf('lights', l, i), l, LIGHT));
   layout.furniture?.forEach((m, i) => look('layout', nameOf('furniture', m, i), m, ITEM));
 }
@@ -95,7 +98,7 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
 /** Walls, openings and rooms fit together as in a real house */
 function checkPlan(v: Home, say: (what: string) => void) {
   const zones: Zone[] = [...v.rooms, ...v.terraces];
-  const ids = [...v.walls, ...v.walls.flatMap((m) => m.openings ?? []), ...zones, ...v.fixtures, ...v.lights, ...(v.pitchedRoofs ?? []), ...skylightsOf(v)].map((x) => x.id);
+  const ids = [...v.walls, ...v.walls.flatMap((m) => m.openings ?? []), ...zones, ...v.fixtures, ...v.lights, ...(v.pitchedRoofs ?? []), ...(v.chimneys ?? []), ...skylightsOf(v)].map((x) => x.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
 
   for (const m of v.walls) {
@@ -175,7 +178,7 @@ function checkRoofs(v: Home, say: (what: string) => void) {
     const [from, to] = r.along === 'z' ? [x0, x1] : [z0, z1];
     if (r.ridgeAt !== undefined && r.shape !== 'shed' && r.shape !== 'flat' && (r.ridgeAt <= from || r.ridgeAt >= to)) { say(`${where}: “ridgeAt” (${r.ridgeAt}) has to be between ${from} and ${to}: it is a coordinate of the plan`); continue; }
     if (r.shape === 'hip' && r.ridgeAt === undefined && (r.along === 'z' ? z1 - z0 < x1 - x0 : x1 - x0 < z1 - z0)) say(`${where}: the ridge of a hip roof runs along its longest side. Look at “along”`);
-    if (!v.walls.some((m) => m.type === 'facade' && [0, 1].some((k) => Math.abs(m.rect[k] - r.rect[k]) < 0.02))) say(`${where}: “rect” does not start at the outer face of any “facade” wall. The eaves go apart, in “overhang”`);
+    if (!v.walls.some((m) => (m.type === 'facade' || m.type === 'pillar') && [0, 1].some((k) => Math.abs(m.rect[k] - r.rect[k]) < 0.02))) say(`${where}: “rect” does not start at the outer face of any “facade” wall or “pillar”. The eaves go apart, in “overhang”`);
     // Between a flat ceiling and the slope there is always some room
     if (r.shape === 'flat' && r.eaves < v.clearHeight - 0.01) say(`${where}: “eaves” (${r.eaves}) of a flat roof cannot be below “clearHeight” (${v.clearHeight})`);
     if (crestOf(r) > v.clearHeight + 0.01 && r.eaves < v.clearHeight - 0.01) say(`${where}: with rooms under the slope, “clearHeight” (${v.clearHeight}) has to reach the ridge (${r.ridge}). The height of a flat ceiling goes in each room, in “ceiling”`);
@@ -190,6 +193,11 @@ function checkRoofs(v: Home, say: (what: string) => void) {
       }
       if (!v.rooms.some((e) => fitsIn(fromRect(s.rect), e.polygon))) say(`${own} is not over a single room`);
     }
+  }
+  for (const c of v.chimneys ?? []) {
+    const highest = Math.max(...fromRect(c.rect).map((p) => roofAt(v, p)));
+    if (!Number.isFinite(highest)) say(`chimney “${c.id}” does not come out of any of the “pitchedRoofs”`);
+    else if (c.top < highest + 0.3) say(`chimney “${c.id}”: “top” (${c.top}) hardly comes out of the roof, which is ${highest.toFixed(2)} high there`);
   }
   if (!v.pitchedRoofs?.length) return;
   for (const m of v.walls) for (const h of m.openings ?? []) {

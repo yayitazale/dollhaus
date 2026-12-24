@@ -1,0 +1,34 @@
+{
+  "id": "current",
+  "name": "The Crescent",
+  "materials": {
+    "siding": {"type": "tile", "color": "#ece7da", "joint": "#b9b3a4", "piece": [3.6, 0.115], "staggered": true, "variation": 0.03, "roughness": 0.85},
+    "shingles": {"type": "tile", "color": "#5d6f61", "joint": "#46544a", "piece": [0.3, 0.14], "staggered": true, "variation": 0.16, "roughness": 0.95},
+    "white": {"type": "plain", "color": "#f3f1ec"},
+    "cream-wall": {"type": "plain", "color": "#ece2cb"},
+    "blue-wall": {"type": "plain", "color": "#cfd8d8"},
+    "green-wall": {"type": "plain", "color": "#d3d8c4"},
+    "pine-floor": {"name": "Yellow pine floor", "type": "wood", "color": "#bb8a51", "plank": [2.4, 0.08]},
+    "maple-floor": {"name": "Maple floor", "type": "wood", "color": "#d3b17f", "plank": [2.4, 0.06]},
+    "white-tile": {"name": "White tile", "type": "tile", "color": "#efece4", "joint": "#d2cec4", "piece": [0.15, 0.075], "staggered": true},
+    "hexagon-tile": {"name": "Small white tile", "type": "tile", "color": "#e6e3da", "joint": "#a9a69e", "piece": [0.05, 0.05], "staggered": true},
+    "concrete-floor": {"name": "Concrete", "type": "concrete", "color": "#bdb9af"}
+  },
+  "joinery": {"doors": "#f1ece0", "windows": "#f7f5ef", "skirting": "#f1ece0"},
+  "facade": "siding",
+  "roof": "shingles",
+  "rooms": {
+    "living-room": {"floor": "pine-floor", "wall": "cream-wall", "ceiling": "white", "skirting": true},
+    "dining-room": {"floor": "pine-floor", "wall": "cream-wall", "ceiling": "white", "skirting": true},
+    "back-bedroom": {"floor": "pine-floor", "wall": "blue-wall", "ceiling": "white", "skirting": true},
+    "front-bedroom": {"floor": "pine-floor", "wall": "green-wall", "ceiling": "white", "skirting": true},
+    "side-hall": {"floor": "pine-floor", "wall": "cream-wall", "ceiling": "white", "skirting": true},
+    "back-closet": {"floor": "pine-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "front-closet": {"floor": "pine-floor", "wall": "white", "ceiling": "white", "skirting": true},
+    "kitchen": {"floor": "maple-floor", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "bathroom": {"floor": "hexagon-tile", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "garage": {"floor": "concrete-floor", "wall": "white", "ceiling": "white", "skirting": false},
+    "porch": {"floor": "concrete-floor"},
+    "driveway": {"floor": "concrete-floor"}
+  }
+}
