@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
+import { onGlass } from '../src/curtains';
 import { PINNED, driving, problems } from '../src/fitting';
 import { SPACES, type Space } from '../src/spaces';
 import { existing } from '../src/existing';
@@ -17,7 +18,7 @@ describe('what is in the house is in its catalogue', () => {
   it('everything is there but what is built in', () => {
     for (const e of spaces)
       for (const m of e.layout.furniture) {
-        const here = all.some((p) => p.type === m.type && p.color === m.color && String(p.size) === String(m.size) && String(p.colors) === String(m.colors) && p.leaf === m.leaf);
+        const here = all.some((p) => p.type === m.type && p.color === m.color && (onGlass(m) || String(p.size) === String(m.size)) && String(p.colors) === String(m.colors) && p.leaf === m.leaf);
         expect(here, m.id).toBe(!PINNED.has(m.type));
       }
   });

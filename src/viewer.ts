@@ -5,7 +5,7 @@ import { Controls, type Handle, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
 import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
-import { isCurtain } from './curtains';
+import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
@@ -185,6 +185,8 @@ export class Viewer {
   private zone: Zone | null = null;
   /** How far each blind is down (0 up, 1 down) and where it is heading */
   private blinds = new Map<string, { m: Furniture; value: number; meta: number }>();
+  /** The same for those that have been taken away, in case they come back */
+  private knownBlinds: typeof this.blinds = new Map();
   onBlindsMove: () => void = () => {};
   /** How far each door is open (0 closed, 1 open) and where it is heading */
   readonly doors: ReadonlyMap<string, { id: string; name: string; m: Wall; h: Opening; rect: Rect; value: number; meta: number }>;
@@ -289,7 +291,7 @@ export class Viewer {
     })));
     this.map = dayMap(home);
     this.day = blendDay(this.map, this.map.windows.map(() => 1));
-    for (const m of layout.furniture) if (m.type === 'blind') this.blinds.set(m.id, { m, value: 0, meta: 0 });
+    this.listBlinds();
     this.render.toneMappingExposure = EXPOSURE;
     this.scene.environment = surroundings;
     this.scene.add(this.hemisphere, this.frame, this.meta);
@@ -451,8 +453,9 @@ export class Viewer {
     this.style = style;
     this.layout = layout;
     this.previousOne = null;
-    // The blinds may have moved with their window
-    for (const e of this.blinds.values()) e.m = this.own(e.m.id) ?? e.m;
+    const before = [...this.blinds.keys()].join();
+    this.listBlinds();
+    if ([...this.blinds.keys()].join() !== before) this.onBlindsMove();
     if (same) {
       putFurniture(this.house, this.home, layout, this.cut());
       this.recomputePassage();
@@ -662,7 +665,7 @@ export class Viewer {
   nudge(right: number, up: number, again: boolean): boolean {
     const m = this.chosen && this.item(this.chosen);
     const like = m && driving(m);
-    if (!m || !like || isCurtain(m) || (!this.withFurniture && !isPart(m))) return false;
+    if (!m || !like || onGlass(m) || (!this.withFurniture && !isPart(m))) return false;
     if (this.moving === 'drag') return true;
     const now = this.previousOne?.movedOnes.find((q) => q.id === m.id) ?? m;
     // The right of the screen, along whichever direction of the plan is nearest
@@ -919,6 +922,18 @@ export class Viewer {
     this.giveLight();
     this.placeBlinds();
     this.refresh();
+  }
+
+  /** The blinds there are now, each as far down as it was */
+  private listBlinds() {
+    this.blinds.clear();
+    for (const m of this.layout.furniture) {
+      if (m.type !== 'blind') continue;
+      const e = this.knownBlinds.get(m.id) ?? { m, value: 0, meta: 0 };
+      e.m = m;
+      this.knownBlinds.set(m.id, e);
+      this.blinds.set(m.id, e);
+    }
   }
 
   /** Blinds of a room, or all if none is given, and how far down they are */
@@ -1495,8 +1510,8 @@ export class Viewer {
   private hit(x: number, y: number, isValid0: (o: THREE.Object3D) => boolean = () => true) {
     const limit = this.cut();
     const isVisible = (o: THREE.Object3D | null): boolean => !o || (o.visible && isVisible(o.parent));
-    // In plan view, what hangs does not hide what is below, unless it is a lamp to be moved
-    const loose = (m?: Furniture) => this.redesigning && !!m && driving({ ...m, locked: false }) === 'ceiling';
+    // In plan view, what hangs does not hide what is below, unless it is a lamp or a blind to be moved
+    const loose = (m?: Furniture) => this.redesigning && !!m && (m.type === 'blind' || driving({ ...m, locked: false }) === 'ceiling');
     const hung = (o: THREE.Object3D | null): boolean => !!o && (((this.own(o.name)?.y ?? 0) > 1.3 && !loose(this.own(o.name))) || hung(o.parent));
     const isValid = (o: THREE.Object3D) => isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
     return this.beam(x, y).intersectObject(this.house.root, true).find((h) => isValid(h.object) && h.point.y <= limit + 0.3) ?? null;
@@ -1576,10 +1591,15 @@ export class Viewer {
     }
     if (!this.withFurniture) return;
     if (!o) return this.choose(null);
-    // Blinds are tapped from inside to move them; the rest is chosen
-    const e = this.blinds.get(o.name);
-    if (!e) return this.choose(o.name === this.chosen ? null : o.name);
-    e.meta = e.meta > 0.5 ? 0 : 1;
+    // Blinds are tapped to move them, except while redesigning; the rest is chosen
+    if (this.changing || !this.blinds.has(o.name)) return this.choose(o.name === this.chosen ? null : o.name);
+    this.moveBlind(o.name);
+  }
+
+  isLowered = (id: string) => (this.blinds.get(id)?.meta ?? 0) > 0.5;
+  /** Lowers a blind that is up, and the other way round */
+  moveBlind(id: string) {
+    this.blinds.get(id)!.meta = this.isLowered(id) ? 0 : 1;
     this.closeCovered();
     this.onBlindsMove();
   }

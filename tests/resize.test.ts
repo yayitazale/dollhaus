@@ -34,7 +34,8 @@ describe('pieces of any size', () => {
         const box = new THREE.Box3().setFromObject(piece.g);
         const near = (a: number, b: number, what: string) => expect(Math.abs(a - b), `${p.id} ${what} ${size}`).toBeLessThan(0.045);
         near(box.min.x, 0, 'left'); near(box.max.x, size[0], 'right');
-        near(box.min.y, 0, 'floor'); expect(box.max.y, `${p.id} top`).toBeGreaterThan(size[2] - 0.045);
+        // A blind measures what its case does: the fabric hangs from it
+        if (p.type !== 'blind') near(box.min.y, 0, 'floor'); expect(box.max.y, `${p.id} top`).toBeGreaterThan(size[2] - 0.045);
         near(box.min.z, 0, 'back'); near(box.max.z, size[1], 'front');
       }
     }

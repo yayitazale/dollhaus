@@ -1,3 +1,4 @@
+import { onGlass } from './curtains';
 import { t } from './i18n';
 import { PINNED, driving } from './fitting';
 import type { Space, Spaces } from './spaces';
@@ -5,7 +6,7 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(table|round-table|coffee-table|coat-stand|pouf|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|table|round-table|coffee-table|coat-stand|pouf|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
 const CATEGORIES: [RegExp, string][] = [
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],
@@ -14,7 +15,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^((wall-)?nightstand|drawer-table|dresser|sideboard|drawer-unit|coat-stand|wall-coat-rack|panelled-unit)$|tv-unit$|(bookcase|shelving|cabinet|wardrobe|shelf|shelves)$/, t('Storage')],
   [/(table|desk)$/, t('Tables')],
   [/(^|-)rug$/, t('Rugs')],
-  [/^curtain$/, t('Curtains')],
+  [/^(curtain|blind)$/, t('Curtains and blinds')],
   [/(lamp|wall-light)$|^pendant$|^ceiling-fitting$/, t('Lamps')],
   [/^(socket|switch)$/, t('Sockets and switches')],
   [/^plant$|mirror$/, t('Plants and mirrors')],
@@ -30,6 +31,11 @@ function categoryOf(m: Furniture, space: Space) {
 /** What tells one piece from another at a glance: neither its name nor its place */
 function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
   const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, ...rest } = p;
+  // They are made to measure, so another size is not another piece
+  if (onGlass(p as Furniture)) {
+    delete rest.size;
+    delete rest.end;
+  }
   return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 

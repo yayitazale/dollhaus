@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
-import { hungOn, paneOf, panesOf } from '../src/curtains';
+import { chosenPane, hungOn, isTaken, paneOf, panesOf } from '../src/curtains';
 import { driving, problems } from '../src/fitting';
 import { GEOMETRIC, RUG_DESIGNS } from '../src/motifs';
 import { tryOut } from '../src/move';
@@ -85,5 +85,46 @@ describe('curtains', () => {
     const r = sanitize(saved, v, layout)!;
     expect(r.furniture['n-1']).toMatchObject({ y: 0.8, size: [1.9, 0.12, 1.62] });
     expect(r.added![0].size).toEqual(m.size);
+  });
+});
+
+describe('blinds', () => {
+  const blind = (id = 'sheer-blind', x: Partial<Furniture> = {}) => curtain(id, x);
+  it('its case goes over the window and its fabric comes down to the sill, or to the floor', () => {
+    const [w, door] = [pane('v-living-room'), pane('b-living-room')];
+    const a = hungOn(blind(), w, [], v);
+    expect(a.y).toBeGreaterThanOrEqual(w.lintel);
+    expect(a.end).toBeCloseTo(w.sill - 0.05);
+    expect(a.size[0]).toBeGreaterThanOrEqual(w.width);
+    expect(hungOn(blind(), door, [], v).end).toBeCloseTo(0.02);
+    expect(problems(a, [a], v)).toEqual([]);
+  });
+  it('a window can have a blind and a curtain, but not two blinds', () => {
+    const c = [pane('v-living-room'), pane('b-living-room')].map((w, i) => hungOn(curtain('curtain-pair', { id: `c${i}` }), w, [], v));
+    const all = [...c];
+    for (const id of ['a', 'b']) all.push(findSpot(blind('blackout-blind', { id }), 'living-room', [2, 6], all, v)!);
+    expect(all.slice(2).map((m) => paneOf(m, v)!.id).sort()).toEqual(['b-living-room', 'v-living-room']);
+    expect(findSpot(blind(), 'living-room', [2, 6], all, v)).toBeNull();
+  });
+  it('it goes to the window that is chosen, or to the one of the curtain that is', () => {
+    const w = partsOf(v).find((q) => q.id === 'v-bedroom')!;
+    const m = blind();
+    expect(chosenPane(m, w, 'living-room', v)).toMatchObject({ id: 'v-bedroom', room: 'bedroom' });
+    const c = hungOn(curtain(), pane('v-living-room'), [], v);
+    expect(chosenPane(m, c, 'living-room', v)!.id).toBe('v-living-room');
+    // Another one like the chosen one goes to the next window
+    expect(chosenPane({ ...c, id: 'other' }, c, 'living-room', v)).toBeUndefined();
+    expect(chosenPane(m, partsOf(v).find((q) => q.part === 'light')!, 'living-room', v)).toBeUndefined();
+    expect(isTaken(pane('v-living-room'), m, [c], v)).toBe(false);
+    expect(isTaken(pane('v-living-room'), { ...c, id: 'other' }, [c], v)).toBe(true);
+  });
+  it('dragged, it is made again for the other window, and a saved design keeps how far down it comes', () => {
+    const m = hungOn(blind(), pane('b-living-room'), [], v);
+    const other = tryOut(m, { ...m, center: [0.6, 6.2] }, [m], v);
+    expect(other.problems).toEqual([]);
+    const [now] = other.movedOnes;
+    expect(now.end).toBeCloseTo(pane('v-living-room').sill - 0.05);
+    const saved = { id: 'x', name: 'x', style: 'current', proposals: [], rooms: {}, furniture: {}, added: [{ id: 'n-1', from: 'sheer-blind', room: now.room, center: now.center, turn: now.turn, y: now.y, end: now.end, size: now.size }] };
+    expect(sanitize(saved, v, layout)!.added![0]).toMatchObject({ y: now.y, end: now.end, size: now.size });
   });
 });
