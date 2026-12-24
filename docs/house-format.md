@@ -357,7 +357,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
 | Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `surface`, `disc`, `panel`, `rail`) |
 | Sockets and switches | `socket` (`gangs`: 1 to 3; `design`: `usb`, `data`), `switch` (`gangs`: 1 to 3; `design`: `dimmer`) |
-| Rugs and textiles | `rug` (`design`: `blocks`, `border`, `arches`, with `colors`), `curtain` (`design`: `pair`, `sheer`), `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |
+| Rugs and textiles | `rug` (`design`: `blocks`, `border`, `arches`, with `colors`), `curtain` (`design`: `pair`, `sheer`), `round-rug`, `block-rug`, `diamond-rug`, `blind` (`y`, the height of its case; `end`, how far down it comes; `opaque`, `rail`), `shower-curtain` |
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |

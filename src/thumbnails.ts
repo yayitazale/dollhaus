@@ -62,7 +62,7 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   p.g.scale.x = side;
   p.g.position.set(FAR_AWAY - (side * w) / 2, 0, -d / 2);
   scene.add(p.g);
-  const picture = m.type === 'picture';
+  const picture = m.type === 'picture' || m.type === 'blind';
   floor.visible = !picture && m.type !== 'pendant';
   wall.visible = picture;
   wall.position.z = -d / 2;
