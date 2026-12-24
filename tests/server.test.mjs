@@ -300,8 +300,8 @@ describe('variants', () => {
     expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(204);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'B' }, { id: 'c' }]);
   });
-  it('those every home has cannot be saved over', async () => {
-    for (const id of ['current', 'empty']) expect((await save(ana, 'one', id)).status).toBe(400);
+  it('today’s can be saved over and the empty one cannot', async () => {
+    expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([204, 400]);
   });
   it('a broken variant does not hide the others', async () => {
     await save(ana, 'one', 'good');

@@ -103,7 +103,7 @@ To put it on their server, see [Your homes on the server](install.md#your-homes-
 
 ## Other things people ask for
 
-**A change in the real home** (a new table, a painted wall): change `home.json`, `styles/current.json` or `layouts/current.json`. Keep the `id` if the thing is the same, and put the day of the change in `date`, in `house.json`. If a piece of furniture goes away and there are saved designs, move it to `retired`.
+**A change in the real home** (a new table, a painted wall): change `home.json`, `styles/current.json` or `layouts/current.json`. Keep the `id` if the thing is the same, and put the day of the change in `date`, in `house.json`. If the person had saved changes on **Current** in the web, those still go on top: **Back to the original**, in **Saved variants**, removes them. If a piece of furniture goes away and there are saved designs, move it to `retired`.
 
 **Another layout**: a file in `layouts/` with `"base": "current"`, for one room. Think first about what annoys them today, and measure the result:
 

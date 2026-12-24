@@ -17,7 +17,7 @@ import { swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface } from './types';
-import { type Setting, builtIn, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
+import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { measuresOf, resize } from './resize';
@@ -66,7 +66,7 @@ async function shrink(f: File): Promise<{ image: string; size: Furniture['size']
 }
 
 /** Unfinished changes of each space, to find them when coming back */
-const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; unsaved: boolean }>();
+const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; savedOnes: Variant[]; unsaved: boolean }>();
 /** Whether something is left unsaved in another space */
 export const unsavedElsewhere = (here: SpaceId) => [...pendingOnes].some(([id, p]) => id !== here && p.unsaved);
 
@@ -77,10 +77,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   // What was being changed here before moving to the other space
   const prior = pendingOnes.get(space.id);
   /** What every home has, and the one it opens with: today's or, if it is only a plan, the empty one */
-  const BUILT = builtIn(space);
-  const [START] = BUILT;
-  let goes: Variant = prior?.goes ?? structuredClone(START);
-  let savedOnes: Variant[] = [];
+  const ORIGINAL = builtIn(space);
+  const NOW = currentId(space.id);
+  let savedOnes: Variant[] = prior?.savedOnes ?? [];
+  /** Today's can be changed: what is saved on it takes the place of what the files say, which is still there to go back to */
+  const built = () => ORIGINAL.map((g) => {
+    const own = g.id === NOW && savedOnes.find((x) => x.id === NOW);
+    return own ? { ...own, name: g.name } : g;
+  });
+  const start = () => built()[0];
+  /** Those someone has given a name to */
+  const named = () => savedOnes.filter((x) => x.id !== NOW);
+  let goes: Variant = prior?.goes ?? structuredClone(start());
   let past: Variant[] = prior?.past ?? [];
   let future: Variant[] = prior?.future ?? [];
   let comparing = false;
@@ -89,9 +97,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** When moving to the other space the panels no longer belong to this one, even if something is still to arrive */
   let vivid = true;
   const zoneName = new Map([...home.rooms, ...home.terraces].filter((e) => !e.shared).map((e) => [e.id, e.name]));
-  const shown = () => apply(BASE, DERIVED, LAYOUT, comparing ? START : goes, PROPOSALS);
+  const shown = () => apply(BASE, DERIVED, LAYOUT, comparing ? start() : goes, PROPOSALS);
   /** The finishes it starts from: today's or, in the empty home, cement */
-  const starting = () => startOf(BASE, comparing ? START : goes);
+  const starting = () => startOf(BASE, comparing ? start() : goes);
 
   function dressUp() {
     const { style, layout } = shown();
@@ -684,12 +692,17 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const name = $<HTMLInputElement>('variant-name');
   const state = (t: string) => void (vivid && ($('variant-state').textContent = t));
   /** What the design on show was when it was opened or last saved. What comes from a file is not saved yet. */
-  const savedAs = () => savedOnes.find((x) => x.id === goes.id) ?? BUILT.find((x) => x.id === goes.id);
+  const savedAs = () => [...built(), ...named()].find((x) => x.id === goes.id);
+  /** Whether it can be saved on the variant on show, or it has to be another one */
+  const canKeep = () => {
+    const before = savedAs();
+    return !!before && !before.locked && before.id !== 'empty';
+  };
   const unsaved = () => {
     const before = savedAs();
     return !before || !sameDesign(goes, before);
   };
-  const putVariant = (g: Variant = START) => {
+  const putVariant = (g: Variant = start()) => {
     if (unsaved() && !viewOnly) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
     remember();
     lastOne = '';
@@ -718,8 +731,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     state(text);
     if (vivid && $('p-variants').hidden) say(text);
   };
+  /** Those that can be saved on, today's included even if nobody has changed it yet */
+  const savedAll = () => [...built().filter((x) => x.id === NOW), ...named()];
   const tooLate = (id: string) => {
-    savedOnes = savedOnes.map((x) => (x.id === id ? withLock(x, true) : x));
+    const known = savedAll().find((x) => x.id === id);
+    if (known) savedOnes = [...savedOnes.filter((x) => x.id !== id), withLock(known, true)];
     paint();
     tell(t('Someone has locked this variant. Save it with another name.'));
   };
@@ -752,8 +768,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   }
   /** Saves on the variant on show. If it cannot be changed or it is new, false: it needs a name. */
   const saveNow = () => {
-    const before = savedOnes.find((x) => x.id === goes.id);
-    if (!before || before.locked) return false;
+    if (!canKeep()) return false;
+    const before = savedAs()!;
     if (unsaved()) void keep(before.name, before);
     return true;
   };
@@ -773,8 +789,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const called = name.value.trim();
     if (!called) return name.focus();
     const is = (x: Variant) => x.name.toLowerCase() === called.toLowerCase();
-    const same = savedOnes.find(is);
-    if (BUILT.some(is)) return state(t('“{0}” cannot be changed. Choose another name.', called));
+    const same = savedAll().find(is);
+    if (!same && built().some(is)) return state(t('“{0}” cannot be changed. Choose another name.', called));
     if (same?.locked) return state(t('“{0}” is locked. Choose another name.', same.name));
     if (same && same.id !== goes.id && replaces !== same.id) {
       replaces = same.id;
@@ -789,12 +805,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (!store) return;
     const locked = !v.locked;
     try {
+      // Today's has no file of its own until something is done to it
+      if (!savedOnes.some((x) => x.id === v.id)) await store.save(withLock(v, false));
       await store.lock(v, locked);
     } catch (err) {
       console.error(err);
       return state(err instanceof NotAllowed ? err.message : t('It could not be done. Try again.'));
     }
-    savedOnes = savedOnes.map((x) => (x.id === v.id ? withLock(x, locked) : x));
+    savedOnes = [...savedOnes.filter((x) => x.id !== v.id), withLock(v, locked)];
     state(locked ? t('“{0}” is locked: nobody can change or delete it.', v.name) : t('“{0}” can be changed again.', v.name));
     paint();
   }
@@ -804,7 +822,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const b = $('erase');
     if (b.dataset.sure !== id) {
       b.dataset.sure = id;
-      b.textContent = t('Sure? Delete');
+      b.textContent = id === NOW ? t('Sure? Go back') : t('Sure? Delete');
       return;
     }
     try {
@@ -815,32 +833,44 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       return state(err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
     }
     savedOnes = savedOnes.filter((x) => x.id !== id);
-    goes = structuredClone(START);
+    goes = structuredClone(start());
     past = [];
     future = [];
-    state(t('Variant deleted.'));
     dressUp();
+    state(id === NOW ? t('It is again as in the files of the home.') : t('Variant deleted.'));
   });
   if (viewOnly) {
     $('save').hidden = $('panel-save').hidden = true;
   }
+  /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
+  function arrive(before: Variant) {
+    if (goes.id !== NOW || sameDesign(before, start())) return paint();
+    if (sameDesign(goes, before) && !past.length) {
+      goes = withLock(structuredClone(start()), false);
+      return dressUp();
+    }
+    for (const v of [goes, ...past, ...future]) if (v.id === NOW) Object.assign(v, { id: '', name: t('My design') });
+    paint();
+  }
   openStore()
     .then(async (a) => {
-      savedOnes = (await a.read()).filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
+      const read = await a.read();
+      const before = start();
+      savedOnes = read.filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
       store = a;
-      paint();
+      arrive(before);
     })
     .catch((err) => {
       console.error(err);
       state(t('The saved variants could not be read. Reload the page to try again.'));
     });
 
-  const hasChanges = () => !sameDesign(goes, START);
+  const hasChanges = () => !sameDesign(goes, start());
   /** Updates the panels with what is on show */
   function paint() {
     if (!vivid) return;
     const { style: e, layout: d } = shown();
-    const shownOne = comparing ? START : goes;
+    const shownOne = comparing ? start() : goes;
     const fromStyle = shownOne.style;
     const placedSet = PROPOSALS.filter((p) => !comparing && goes.proposals.includes(p.id));
     for (const { id, b } of styles) b.setAttribute('aria-pressed', String(id === fromStyle));
@@ -901,9 +931,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
 
     const changed = hasChanges();
     const pending = unsaved();
-    const mine = savedOnes.find((g) => g.id === goes.id);
+    const mine = savedAs();
     /** What is done on it can only be saved with another name */
-    const fixed = mine ? !!mine.locked : BUILT.some((g) => g.id === goes.id);
+    const fixed = !!mine && !canKeep();
     if (document.activeElement !== name) name.value = fixed ? '' : goes.name;
     const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
       const on = g.id === goes.id;
@@ -927,8 +957,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       return li;
     };
     $('variants').replaceChildren(
-      ...BUILT.map((g) => row(g, 'built')),
-      ...savedOnes.map((g) => row(g, 'saved')),
+      ...built().map((g) => row(g, g.id === NOW ? 'saved' : 'built')),
+      ...named().map((g) => row(g, 'saved')),
       // Opened from a file, still without a place of its own
       ...(!mine && !fixed ? [row(goes, 'new')] : []),
     );
@@ -947,8 +977,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
     const b = $('erase');
-    b.hidden = !mine || fixed || viewOnly;
-    b.textContent = t('Delete');
+    b.hidden = !mine || fixed || viewOnly || (mine.id === NOW && sameDesign(mine, ORIGINAL[0]));
+    b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
     delete b.dataset.sure;
   }
   // Direct link to a style or a proposal: ?style=…&layout=one,another
@@ -956,7 +986,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const asks = (k: string, thereIs: { id: string }[]) => thereIs.find((x) => x.id === q.get(k))?.id ?? 'current';
   if (!prior && !space.bare) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
   // Something else than what the viewer has just drawn
-  if (prior || hasChanges() || START.empty) dressUp();
+  if (prior || hasChanges() || start().empty) dressUp();
   else paint();
 
   /** Whether there are changes made here that would go with the page */
@@ -973,7 +1003,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     },
     /** Keeps the unfinished changes when moving to the other space */
     rememberPending() {
-      pendingOnes.set(space.id, { goes, past, future, unsaved: toLose() });
+      pendingOnes.set(space.id, { goes, past, future, savedOnes, unsaved: toLose() });
       vivid = false;
     },
     chooseRoom,
@@ -988,16 +1018,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const now = structuredClone(goes);
       const from = (n: string, v: Variant, use: () => void) => ({ name: n, view: () => apply(BASE, DERIVED, LAYOUT, v, PROPOSALS), use });
       const others = [
-        ...BUILT.map((g) => from(g.name, g, () => putVariant(g))),
-        ...PROPOSALS.map((p) => from(p.name, { ...START, proposals: [p.id] }, () => putVariant({ ...START, proposals: [p.id] }))),
-        ...savedOnes.map((g) => from(g.name, g, () => putVariant(g))),
+        ...built().map((g) => from(g.name, g, () => putVariant(g))),
+        ...PROPOSALS.map((p) => from(p.name, { ...start(), proposals: [p.id] }, () => putVariant({ ...start(), proposals: [p.id] }))),
+        ...named().map((g) => from(g.name, g, () => putVariant(g))),
       ];
       return hasChanges() ? [from(t('What you see now'), now, () => {}), ...others] : others;
     },
     /** Applies the style at that place in the list */
     style: (i: number) => styles[i]?.b.click(),
     async exportAll() {
-      const called = BUILT.some((g) => g.id === goes.id) ? t('My design') : goes.name;
+      const called = ORIGINAL.some((g) => g.id === goes.id) ? t('My design') : goes.name;
       const ok = await deliver(`${space.id === 'garage' ? 'garage' : 'house'}-${forFile(called)}.json`, new Blob([JSON.stringify({ ...goes, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) }, null, 2)], { type: 'application/json' }));
       if (ok) say(t('Design exported.'));
     },

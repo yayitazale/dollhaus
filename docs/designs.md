@@ -2,10 +2,8 @@
 
 ## The two every home starts with
 
-- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens.
-- **Empty, in cement**: the bare home, with no furniture, kitchen or bathrooms, and everything in the colour of cement. Start here to furnish it from nothing. A home that is only a plan so far opens with this one.
-
-Neither of them changes. What you do on them is saved with another name.
+- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in **Saved variants**, leaves it again as the files of the home say.
+- **Empty, in cement**: the bare home, with no furniture, kitchen or bathrooms, and everything in the colour of cement. Start here to furnish it from nothing. A home that is only a plan so far opens with this one. It never changes: what you do on it is saved with another name.
 
 ## Save a variant
 

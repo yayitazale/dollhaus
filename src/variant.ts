@@ -100,14 +100,15 @@ export function startOf(base: Style, goes: Variant): Style {
   };
 }
 
-/** Designs every space has without anyone saving them. They cannot be changed: what is done on them is saved with another name. */
-export const BUILT_IN_IDS = ['current', 'empty'];
+/** Id today's design is saved with once it is changed. The variants of a house are kept together, so each space needs its own. */
+export const currentId = (space: Space['id']) => (space === 'garage' ? 'current-garage' : 'current');
+/** Designs every space has without anyone saving them: today's, as the files of the home say, and the empty one, which never changes */
 export function builtIn(space: Pick<Space, 'id' | 'current' | 'date' | 'bare'>): Variant[] {
   const day = space.date ? new Date(`${space.date}T12:00`) : null;
   const name = day && !Number.isNaN(day.getTime()) ? t('Current, {0}', day.toLocaleDateString(LANG, { day: 'numeric', month: 'short', year: 'numeric' })) : space.current;
   const own = space.id === 'garage' && { space: 'garage' };
   return [
-    ...(space.bare ? [] : [{ ...inWhite(), ...own, id: 'current', name }]),
+    ...(space.bare ? [] : [{ ...inWhite(), ...own, id: currentId(space.id), name }]),
     { ...inWhite(CEMENT), ...own, id: 'empty', name: t('Empty, in cement'), empty: true },
   ];
 }
