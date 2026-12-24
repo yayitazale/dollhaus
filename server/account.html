@@ -800,7 +800,7 @@ function invite(placedSet = []) {
 }
 // Links that show a house without a user
 const expiry = (l) => (!l.end ? t('Does not expire') : l.end < Date.now() ? t('Expired') : t('Expires in {0}', countOf(Math.ceil((l.end - Date.now()) / 86_400_000), t('day'), t('days'))));
-const showViewLink = (name, token) => showLink(t('Link for {0}', name), token, t('Whoever has it sees the designs you have chosen, without a user and without saving anything. You can cancel it at any time.'), { path: '/view', note: t('It carries the address you have open: whoever receives it has to be able to reach it. After you close this window it is not shown again, but you can always create another one.') });
+const showViewLink = (name, token) => showLink(t('Link for {0}', name), token, t('Whoever has it sees the designs you have chosen, without a user and without saving anything. You can cancel it at any time.'), { path: '/view', note: t('It carries the address you have open: whoever receives it has to be able to reach it. You can copy it again whenever you want.') });
 async function newLink(c) {
   let designs;
   try {
@@ -825,12 +825,22 @@ async function newLink(c) {
     return true;
   }, { before: el('div', { className: 'fields' }, name, until), placedSet: options.length === 1 ? [options[0].x] : [], valid: (l) => l.some((o) => o.x.space === 'home'), what: t('Search designs'), hint: t('They see only the designs you choose, as they are saved at each moment. It opens on the first one you choose.') });
 }
+/** If the browser does not allow copying, as without HTTPS, the link is shown */
+async function copyLink(l) {
+  try {
+    const { token } = await request('GET', pathOf('links', l.id));
+    if (await (navigator.clipboard?.writeText(`${location.origin}/view#${token}`).then(() => true, () => false))) say(t('Link for {0} copied.', l.name));
+    else showViewLink(l.name, token);
+  } catch (err) {
+    say(err.message, null, true);
+  }
+}
 const viewLinks = (c) => part(t('View-only links'), [t('Create link'), () => newLink(c)], D.links.filter((l) => l.house === c.id).sort(byName).map((l) => ({ text: l.name, e: el('div', { className: 'row' }, badge('links', l), el('span', { className: 'text' }, el('strong', { textContent: l.name }), el('span', { className: 'note', textContent: `${countOf(l.designs.length, 'design', 'designs')} · ${expiry(l)}` })),
-  el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Create another link'), title: t('The previous one stops working'), onclick: async () => {
+  el('div', { className: 'buttons' }, l.end && l.end < Date.now() ? el('button', { className: 'button', textContent: t('Renew'), title: t('Creates another link with the same designs'), onclick: async () => {
     const r = await requestLink(pathOf('links', l.id));
     paint();
     if (r) showViewLink(l.name, r.token);
-  } }), erase('links', l, t('Cancel')))) })), t('Nobody can see this house without a user.'));
+  } }) : el('button', { className: 'button', textContent: t('Copy link'), onclick: () => copyLink(l) }), erase('links', l, t('Cancel')))) })), t('Nobody can see this house without a user.'));
 const insert = (g, u, here) => change([{ type: typeOf(u), id: u.id, group: g.id, here }], here ? t('{0}: now in {1}.', u.name, g.name) : t('{0}: no longer in {1}.', u.name, g.name));
 const extract = (what, f) => el('button', { className: 'round', 'aria-label': what, title: what, onclick: f }, icon('close'));
 

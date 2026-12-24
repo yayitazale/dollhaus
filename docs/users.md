@@ -36,11 +36,11 @@ A group gives the same homes to several people. If someone has a home on their o
 To show a home to a client or a friend, without giving them a user, create a link. It is on the page of the home, in **View-only links**, and administrators and house admins can create it.
 
 1. Write who it is for, choose when it expires and which designs it shows. It opens on the first one you choose.
-2. Copy the link and send it. It is only shown then.
+2. Copy the link and send it. **Copy link** gives it again whenever you need it.
 
 Whoever has the link walks around that home and can try changes, but saves nothing. They do not see the other homes, the other designs by name, or who else enters. If you do not choose any design of the garage, the garage is not shown. They see each design as it is saved at that moment.
 
-Each link has a secret part that cannot be guessed, and the server keeps only a hash of it. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it, or creating another in its place, closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
+Each link has a secret part that cannot be guessed. The server keeps it in the data folder, in a file that only it can read, and gives it only to administrators and house admins of that home. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
 
 The files of the home travel to the browser of whoever looks at it, as with any web: someone with technical knowledge could keep a copy, including the present layout and the proposals of the home.
 

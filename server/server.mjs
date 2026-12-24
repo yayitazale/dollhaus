@@ -262,6 +262,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
       if (scope && !scope.includes(id)) throw new Failure(404, 'It does not exist');
       return json(res, 200, await designsOf(id));
     }
+    if (req.method === 'GET' && what === 'links' && !more) return json(res, 200, await access.secretOf(id, scope));
     const key = [req.method, what, id && ':id', more].filter(Boolean).join(' ');
     const perform = HOUSE_ADMIN[key] ?? ADMIN[key];
     if (perform && scope && !HOUSE_ADMIN[key]) throw new Failure(403, 'Only for administrators');

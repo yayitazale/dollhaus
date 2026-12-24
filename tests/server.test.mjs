@@ -324,7 +324,9 @@ describe('links that show a house without a user', () => {
     const { token, links } = await create(ana);
     expect(links).toMatchObject([{ house: 'one', name: 'Client', from: 'ana', designs: HOME, days: 7 }]);
     expect(JSON.stringify(links)).not.toMatch(/[0-9a-f]{64}/);
-    expect(await readFile(join(data, 'access', 'users.json'), 'utf8')).not.toContain(token);
+    // It can be copied again, and only the server can read its file
+    const file = join(data, 'access', 'links.json');
+    expect([(await stat(file)).mode & 0o777, await (await request(ana, 'GET', `/api/admin/links/${links[0].id}`)).json()]).toEqual([0o600, { token }]);
     expect(await state(null, 'GET', '/view')).toBe(200);
     const r = await open(token);
     const { path } = await r.json();
@@ -378,9 +380,9 @@ describe('links that show a house without a user', () => {
     expect([await state(guest, 'GET', path), (await open(token)).status]).toEqual([410, 410]);
     const fresh = cookieOf(await open(other));
     expect(await state(fresh, 'GET', path)).toBe(200);
-    const file = join(data, 'access', 'users.json');
+    const file = join(data, 'access', 'links.json');
     const a = JSON.parse(await readFile(file, 'utf8'));
-    a.links[id].end = Date.now() - 1;
+    a[id].end = Date.now() - 1;
     await writeFile(file, JSON.stringify(a));
     expect([await state(fresh, 'GET', path), (await open(other)).status]).toEqual([410, 410]);
     const forever = await create(ana, { days: null });
@@ -400,6 +402,7 @@ describe('links that show a house without a user', () => {
     expect((await create(eva)).links.map((l) => l.house)).toEqual(['one']);
     expect(await state(eva, 'POST', `/api/admin/links/${foreign.id}`, {})).toBe(404);
     expect(await state(eva, 'DELETE', `/api/admin/links/${foreign.id}`)).toBe(404);
+    expect([await state(eva, 'GET', `/api/admin/links/${foreign.id}`), await state(leo, 'GET', `/api/admin/links/${foreign.id}`), await state(null, 'GET', `/api/admin/links/${foreign.id}`)]).toEqual([404, 403, 401]);
     for (const wrong of [{ days: 0 }, { days: undefined }, { days: 9999 }, { designs: [] }, { designs: [{ space: 'garage', id: 'a' }] }, { designs: [{ space: 'home', id: '../a' }] }, { name: '' }]) expect(await state(ana, 'POST', '/api/admin/links', { ...x, ...wrong }), JSON.stringify(wrong)).toBe(400);
     // Today's design is there only once, also after someone changes it
     await save(ana, 'one', 'current', { id: 'current', name: 'x' });

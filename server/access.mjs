@@ -76,6 +76,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
   const folder = join(data, 'access');
   const file = join(folder, 'users.json');
   const sessionsFile = join(folder, 'sessions.json');
+  const linksFile = join(folder, 'links.json');
   await mkdir(folder, { recursive: true, mode: 0o700 });
 
   /** Without a file there is nobody yet. If it is damaged it is not taken as empty: anyone could become administrator. */
@@ -84,13 +85,13 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     try {
       raw = await readFile(file, 'utf8');
     } catch (err) {
-      if (err.code === 'ENOENT') return { users: {}, groups: {}, invitations: {}, links: {} };
+      if (err.code === 'ENOENT') return { users: {}, groups: {}, invitations: {} };
       throw new BadData(`${file}: cannot be read (${err.code})`);
     }
     try {
-      const { users, groups = {}, invitations = {}, links = {} } = JSON.parse(raw);
+      const { users, groups = {}, invitations = {} } = JSON.parse(raw);
       if (!users || !Object.keys(users).length) throw new Error('“users” is missing');
-      return { users, groups, invitations, links };
+      return { users, groups, invitations };
     } catch (err) {
       throw new BadData(`${file}: ${err.message}`);
     }
@@ -114,6 +115,20 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     await f(a);
     if (!Object.values(a.users).some((u) => u.admin)) throw new Failure(409, 'There has to be at least one administrator left');
     await write(file, a);
+  });
+
+  /**
+   * The links that show a house, by id. Their secret part is kept as it is, so that the link can be copied again: it only lets see
+   * what is in this same data folder, it can be cancelled, and it is given only to whoever administers that house.
+   */
+  const readLinks = () => readFile(linksFile, 'utf8').then(JSON.parse).catch((err) => {
+    if (err.code === 'ENOENT') return {};
+    throw new BadData(`${linksFile}: ${err.message}`);
+  });
+  const changeLinks = (f) => inTurn(async () => {
+    const links = await readLinks();
+    f(links);
+    await write(linksFile, links);
   });
 
   // Against password guessing: after five failures in a row you have to wait, longer each time, up to a minute
@@ -176,8 +191,8 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     if (!i || i.username || !isWithin(i, scope)) throw new Failure(404, 'That invitation is no longer there. Reload the page.');
     return i;
   };
-  const linkIn = (a, id, scope) => {
-    const l = Object.hasOwn(a.links, id) ? a.links[id] : null;
+  const linkIn = (links, id, scope) => {
+    const l = Object.hasOwn(links, id) ? links[id] : null;
     if (!l || (scope && !scope.includes(l.house))) throw new Failure(404, 'That link is no longer there. Reload the page.');
     return l;
   };
@@ -185,7 +200,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
   function within(a, scope) {
     const groups = Object.fromEntries(Object.entries(a.groups).map(([id, g]) => [id, { name: g.name, houses: permissions(g.houses, scope) }]).filter(([, g]) => Object.keys(g.houses).length));
     const theirs = (list) => Object.fromEntries(Object.entries(list).filter(([, x]) => !x.admin && !x.username).map(([id, x]) => [id, { name: x.name, groups: (x.groups ?? []).filter((g) => Object.hasOwn(groups, g)), houses: permissions(x.houses, scope), ...(x.end && { end: x.end, whole: isWithin(x, scope) }) }]).filter(([, x]) => x.groups.length || Object.keys(x.houses).length));
-    return { users: theirs(a.users), groups, invitations: theirs(a.invitations), links: Object.fromEntries(Object.entries(a.links).filter(([, l]) => scope.includes(l.house))) };
+    return { users: theirs(a.users), groups, invitations: theirs(a.invitations) };
   }
   const byId = (a, id) => (Object.hasOwn(a.users, id) ? a.users[id] : null);
 
@@ -247,7 +262,8 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     async listAll(scope) {
       const everything = await read();
       const a = scope ? within(everything, scope) : everything;
-      return { users: Object.entries(a.users).map(([id, { password: _, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: Object.entries(a.links).map(([id, { hash: _, ...l }]) => ({ id, ...l })) };
+      const links = Object.entries(await readLinks()).filter(([, l]) => !scope || scope.includes(l.house));
+      return { users: Object.entries(a.users).map(([id, { password: _, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
     },
     async saveUser(id, x) {
       await change((a) => {
@@ -283,28 +299,29 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
       if (x.days !== null && !(Number.isInteger(x.days) && x.days > 0 && x.days <= MAX_LINK_DAYS)) throw new Failure(400, 'That expiry is not valid');
       const token = randomBytes(32).toString('hex');
       const id = randomBytes(6).toString('hex');
-      const l = { house: x.house, name: text(x.name, 'The name'), from, designs: validDesigns(x.designs), hash: hash(token), ...linkEnd(x.days) };
-      await change((a) => { a.links[id] = l; });
+      const l = { house: x.house, name: text(x.name, 'The name'), from, designs: validDesigns(x.designs), token, ...linkEnd(x.days) };
+      await changeLinks((links) => { links[id] = l; });
       return { id, token };
     },
     /** Another secret for the same link, with its whole time again. The previous one stops working. */
     async renewLink(id, scope) {
       const token = randomBytes(32).toString('hex');
-      await change((a) => {
-        const l = linkIn(a, id, scope);
-        Object.assign(l, { hash: hash(token), ...linkEnd(l.days) });
+      await changeLinks((links) => {
+        const l = linkIn(links, id, scope);
+        Object.assign(l, { token, ...linkEnd(l.days) });
       });
       return { id, token };
     },
-    removeLink: (id, scope) => change((a) => {
-      linkIn(a, id, scope);
-      delete a.links[id];
+    /** To copy it again */
+    secretOf: async (id, scope) => ({ token: linkIn(await readLinks(), id, scope).token }),
+    removeLink: (id, scope) => changeLinks((links) => {
+      linkIn(links, id, scope);
+      delete links[id];
     }),
     /** What a link shows, from its secret part and, if it is known, its id */
     async openLink(token, id) {
       const h = hash(String(token ?? ''));
-      const { links } = await read();
-      const [found, l] = Object.entries(links).find(([k, x]) => x.hash === h && (!id || k === id)) ?? [];
+      const [found, l] = Object.entries(await readLinks()).find(([k, x]) => hash(x.token) === h && (!id || k === id)) ?? [];
       return opened(found, l);
     },
     /** For those who forget their password. The old one works until they set another. */
