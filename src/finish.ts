@@ -11,15 +11,28 @@ export const FINISHABLE = new Set([
   'wall-shelving', 'wall-shelves', 'bed', 'tall-cabinet', 'shoe-cabinet',
 ]);
 
-/** Designs of those types whose main colour is of fabric or metal */
-const OTHER = new Set(['upholstered', 'steel']);
-export const isFinishable = (m: Pick<Furniture, 'type'> & { design?: unknown }) => FINISHABLE.has(m.type) && !(m.type === 'bed' && OTHER.has(m.design as string));
+/** Items whose main colour is of fabric or leather */
+export const UPHOLSTERED = new Set(['sofa', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair']);
+
+/** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
+export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
+  if (m.type === 'bed' && m.design === 'upholstered') return 'upholstery';
+  if (m.type === 'bed' && m.design === 'steel') return null;
+  if (UPHOLSTERED.has(m.type)) return m.shell || m.model ? null : 'upholstery';
+  return FINISHABLE.has(m.type) ? 'item' : null;
+}
+/** The chosen material, if it is one of those the item can take */
+const chosenOf = (m: Furniture) => {
+  const x = m.finish ? MATERIAL.get(m.finish) : undefined;
+  const kind = finishOf(m);
+  return x && kind && x.appliesTo.includes(kind) ? x : undefined;
+};
 
 const FIXTURES = new Set<THREE.Material>(Object.values(M));
 
 /** Puts the chosen material (`finish`) on the parts of an item that carry its main colour */
 export function reface(g: THREE.Object3D, m: Furniture) {
-  const whichOne = m.finish && isFinishable(m) ? MATERIAL.get(m.finish) : undefined;
+  const whichOne = chosenOf(m);
   if (!whichOne || !m.color) return;
   const newItem = createMaterial({ ...whichOne.def, color: m.color }, 'piece');
   const color = new THREE.Color(m.color).getHex();

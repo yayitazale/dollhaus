@@ -30,5 +30,12 @@
   { "id": "paint", "name": "Plain paint", "kind": "Paint and lacquer", "appliesTo": ["wall"], "def": { "type": "plain", "color": "#efece4" } },
   { "id": "matte-lacquer", "name": "Matt lacquer", "kind": "Paint and lacquer", "appliesTo": ["fronts", "item"], "def": { "type": "plain", "color": "#e9e7e1", "roughness": 0.75 } },
   { "id": "gloss-lacquer", "name": "Gloss lacquer", "kind": "Paint and lacquer", "appliesTo": ["fronts", "item"], "def": { "type": "plain", "color": "#f2f2ef", "roughness": 0.18 } },
-  { "id": "steel", "name": "Stainless steel", "kind": "Metal", "appliesTo": ["worktop", "fronts"], "def": { "type": "plain", "color": "#a8aaab", "roughness": 0.34, "metal": 0.75 } }
+  { "id": "steel", "name": "Stainless steel", "kind": "Metal", "appliesTo": ["worktop", "fronts"], "def": { "type": "plain", "color": "#a8aaab", "roughness": 0.34, "metal": 0.75 } },
+  { "id": "linen", "name": "Linen", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "fabric", "weave": "linen", "color": "#cfc6b4" } },
+  { "id": "wool", "name": "Wool", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "fabric", "weave": "wool", "color": "#8d9196" } },
+  { "id": "boucle", "name": "Bouclé", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "fabric", "weave": "boucle", "color": "#ece5d8" } },
+  { "id": "velvet", "name": "Velvet", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "fabric", "weave": "velvet", "color": "#4f6b5c", "roughness": 0.62 } },
+  { "id": "corduroy", "name": "Corduroy", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "fabric", "weave": "corduroy", "color": "#a49a89" } },
+  { "id": "smooth-leather", "name": "Smooth leather", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "leather", "color": "#2e2b29" } },
+  { "id": "aged-leather", "name": "Aged leather", "kind": "Fabric and leather", "appliesTo": ["upholstery"], "def": { "type": "leather", "color": "#8a5632", "variation": 0.05, "roughness": 0.55 } }
 ]

@@ -6,6 +6,7 @@ import { MICROCARS } from './microcars';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { MODELS } from './models';
 import { gloss, cache, drawing, mat } from './paint';
+import { SOFAS } from './sofas';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
@@ -231,6 +232,9 @@ export const FURNITURE: Record<string, Constructor> = {
       x += a;
     });
     for (const [px, pz] of [[0.1, 0.1], [p.w - 0.1, 0.1], [p.w - 0.1, depth - 0.1], [0.1, p.d - 0.1], [arm + (m.modules as number[])[0] - 0.1, p.d - 0.1]]) p.cyl(M.black, 0.025, 0.05, px, 0.025, pz);
+  },
+  sofa(p, m, h) {
+    (SOFAS[m.design as string] ?? SOFAS.straight)(p, m, h);
   },
   'block-rug'(p, _m, h) {
     const t = drawing(920, 640, (g) => {
