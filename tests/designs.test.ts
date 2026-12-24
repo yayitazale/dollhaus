@@ -101,6 +101,7 @@ describe('the designs every home has', () => {
   it('today’s says its day, and shows the home as it is', () => {
     expect([current.id, empty.id]).toEqual(['current', 'empty']);
     expect(current.name).toMatch(/2026/);
+    expect(builtIn(SPACES.garage!)[0].id).not.toBe(current.id);
     expect(builtIn({ ...SPACES.home, date: undefined })[0].name).toBe('Current house');
     expect(seen(current)).toEqual({ style: e, layout: d });
   });

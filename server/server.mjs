@@ -10,8 +10,8 @@ import { withData, BadData, readData, readLocales, listHouses, planOf } from './
 
 const MAX_BYTES = 256 * 1024;
 const VARIANT_ID = /^[A-Za-z0-9-]{1,64}$/;
-/** Those every home has in the web without a file: `builtIn` in `src/variant.ts` */
-const BUILT_IN = ['current', 'empty'];
+/** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
+const EMPTY = 'empty';
 
 async function readVariants(data) {
   const names = (await readdir(data).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => n.endsWith('.json')).sort();
@@ -119,7 +119,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
       return json(res, 200, await readVariants(folder));
     }
     const [, id, action] = /^\/([^/]*)(?:\/(lock))?$/.exec(rest) ?? [];
-    if (!VARIANT_ID.test(id ?? '') || BUILT_IN.includes(id)) throw new Failure(400, 'The identifier is not valid');
+    if (!VARIANT_ID.test(id ?? '') || id === EMPTY) throw new Failure(400, 'The identifier is not valid');
     if (req.method !== 'PUT' && (action || req.method !== 'DELETE')) throw new Failure(405, 'Method not allowed');
     if (permission === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     const file = join(folder, `${id}.json`);
