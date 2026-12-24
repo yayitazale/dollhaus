@@ -342,9 +342,9 @@
       "name": "Armchair",
       "type": "sofa",
       "room": "bedroom-5",
-      "center": [19.6, 4.2],
+      "center": [19.35, 3.75],
       "size": [0.8, 0.84, 0.9],
-      "turn": 200,
+      "turn": 290,
       "design": "nordic",
       "seats": 1,
       "color": "#6d4a58",
@@ -427,17 +427,6 @@
       "size": [1.2, 0.34, 0.82],
       "turn": 90,
       "design": "low",
-      "color": "#a77f4e"
-    },
-    {
-      "id": "landing-chair",
-      "name": "Chair",
-      "type": "chair",
-      "room": "landing",
-      "center": [14.55, 3.75],
-      "size": [0.46, 0.5, 1.05],
-      "turn": 270,
-      "design": "ladder",
       "color": "#a77f4e"
     },
     {
