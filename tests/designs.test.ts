@@ -10,11 +10,12 @@ import { MATERIAL, MATERIALS, turnList, withHerringbone, withPiece } from '../sr
 import { mat } from '../src/paint';
 import { projectOnto } from '../src/project-uv';
 import { unfold } from '../src/proposals';
+import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
 import { inHouse, seasonDay } from '../src/sun';
 import type { Furniture } from '../src/types';
-import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, inWhite, mount, sanitize, toggleProposal, type Variant } from '../src/variant';
+import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
 import { findSpot } from '../src/wall';
 import { obstacles } from '../src/walk';
 
@@ -91,6 +92,53 @@ describe('designs', () => {
     const r = apply(e, [{ id: 'x', name: 'X', base: 'current', worktops: { all: 'marble' }, fronts: { kitchen: 'walnut-veneer' } }], d, inWhite('x'));
     expect(r.style.rooms.kitchen).toMatchObject({ worktop: 'marble', fronts: 'walnut-veneer' });
     expect(r.style.rooms.bedroom.floor).toBe(e.rooms.bedroom.floor);
+  });
+});
+
+describe('the designs every home has', () => {
+  const [current, empty] = builtIn(SPACES.home);
+  const seen = (goes: Variant) => apply(e, derived, d, goes, proposals);
+  it('today’s says its day, and shows the home as it is', () => {
+    expect([current.id, empty.id]).toEqual(['current', 'empty']);
+    expect(current.name).toMatch(/2026/);
+    expect(builtIn({ ...SPACES.home, date: undefined })[0].name).toBe('Current house');
+    expect(seen(current)).toEqual({ style: e, layout: d });
+  });
+  it('the empty one has nothing in it and all of it is cement', () => {
+    const { style, layout } = seen(empty);
+    const home = withFixed(v, layout);
+    expect([layout.furniture, home.fixtures, home.lights.filter((l) => l.fixture)]).toEqual([[], [], []]);
+    expect(home.walls).toEqual(v.walls);
+    for (const [id, r] of Object.entries(style.rooms)) for (const m of [r.floor, r.wall, r.ceiling]) if (m) expect(m, id).toMatch(/^~cement/);
+    expect(style.facade).toMatch(/^~cement/);
+  });
+  it('the empty one can be furnished and painted, and is still empty when it is read again', () => {
+    const goes = sanitize({ ...empty, id: 'a', name: 'A', rooms: { study: { style: 'current' }, bedroom: { floor: { material: 'walnut' } } }, added: [{ id: 'n-1', from: 'pouf', room: 'study', center: [7, 2], turn: 0 }] }, v, d, proposals)!;
+    const { style, layout } = seen(goes);
+    expect(layout.furniture.map((m) => m.id)).toEqual(['n-1']);
+    expect(style.rooms.study).toEqual(e.rooms.study);
+    expect([style.rooms.bedroom.floor, style.rooms.bedroom.wall]).toEqual(['walnut', '~cement']);
+    expect(sanitize(structuredClone(goes), v, d, proposals)).toEqual(goes);
+  });
+  it('a proposal, or today’s layout, brings the furniture back', () => {
+    for (const f of [(g: Variant) => withoutProposals(g, v, d, proposals), (g: Variant) => toggleProposal(g, 'study-guests', v, d, proposals)]) {
+      const goes = structuredClone(empty);
+      f(goes);
+      expect(seen(goes).layout.furniture.length).toBeGreaterThan(5);
+    }
+  });
+  it('cement in one room leaves the others alone', () => {
+    const { style } = seen({ ...inWhite('dusk'), rooms: { study: { style: CEMENT } } });
+    expect(style.rooms.study.wall).toBe('~cement');
+    const { study: _, ...others } = style.rooms;
+    const { study: _s, ...before } = seen(inWhite('dusk')).style.rooms;
+    expect(others).toEqual(before);
+  });
+  it('a design is the same whatever its name or the order it was written in', () => {
+    const a: Variant = { ...inWhite(), rooms: { study: {} }, furniture: { bed: { color: '#112233', turn: 90 } } };
+    expect(sameDesign(a, { ...inWhite(), id: 'x', name: 'X', locked: true, furniture: { bed: { turn: 90, color: '#112233' }, sofa: {} } })).toBe(true);
+    expect(sameDesign(a, inWhite())).toBe(false);
+    expect(sameDesign(current, empty)).toBe(false);
   });
 });
 
