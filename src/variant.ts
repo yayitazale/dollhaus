@@ -30,7 +30,7 @@ export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('
 
 /** Which palette colour each type of item takes */
 const FROM_PALETTE: Record<string, [string, number][]> = {
-  sofa: [['color', 1]], 'sofa-module': [['color', 1]], 'modular-sofa': [['color', 1]], 'straight-sofa': [['color', 1]], easychair: [['color', 4]], armchair: [['color', 4]], 'reclined-armchair': [['color', 4]], pouf: [['color', 4]], chair: [['color', 3]],
+  sofa: [['color', 1]], 'sofa-module': [['color', 1]], 'modular-sofa': [['color', 1]], 'straight-sofa': [['color', 1]], easychair: [['color', 4]], armchair: [['color', 4]], 'reclined-armchair': [['color', 4]], pouf: [['color', 4]], chair: [['color', 3]], lounger: [['color', 4]], cot: [['cover', 2]],
   bed: [['cover', 2]], 'made-bed': [['cover', 2]], rug: [['color', 2]], 'round-rug': [['color', 2]], table: [['legs', 5]], 'round-table': [['legs', 5]], 'tv-unit': [['color', 5]],
 };
 

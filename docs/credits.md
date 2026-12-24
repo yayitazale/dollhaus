@@ -44,7 +44,7 @@ The other prints are drawings of our own. Copyright lasts longer in some countri
 
 ## Old designs
 
-Three pieces of the catalogue follow designs that are free because of their age: the bentwood café chair, after the No. 14 by Michael Thonet (1859), the batten chair, in the manner of those by Erich Dieckmann (around 1930, author died in 1944). And the flared pendant follows the lamp by Adolf Meyer for Zeiss Ikon (1929, the year he died). The ladder-back and Windsor chairs are traditional types without a known author. Other steel tube and shell furniture is of our own design.
+Four pieces of the catalogue follow designs that are free because of their age: the bentwood café chair, after the No. 14 by Michael Thonet (1859), the batten chair, in the manner of those by Erich Dieckmann (around 1930, author died in 1944). And the flared pendant follows the lamp by Adolf Meyer for Zeiss Ikon (1929, the year he died). The play cupboard is a simplified drawing in the manner of the one by Alma Siedhoff-Buscher for the children's room of the Haus am Horn, in Weimar (1923, author died in 1944); its sizes and colours are ours. The ladder-back and Windsor chairs are traditional types without a known author. Other steel tube and shell furniture is of our own design.
 
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 

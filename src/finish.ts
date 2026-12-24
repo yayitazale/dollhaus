@@ -9,14 +9,14 @@ import type { Furniture } from './types';
 export const FINISHABLE = new Set([
   'table', 'coffee-table', 'round-table', 'drawer-table', 'nightstand', 'wall-nightstand', 'desk', 'tv-unit', 'panelled-unit', 'dresser', 'bookcase', 'built-in-bookcase',
   'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'drawer-unit', 'tall-cabinet', 'shoe-cabinet',
-  'sideboard', 'glass-cabinet', 'wall-glass-cabinet', 'wall-tv-unit', 'coat-stand', 'wall-coat-rack', 'wardrobe',
+  'sideboard', 'glass-cabinet', 'wall-glass-cabinet', 'wall-tv-unit', 'coat-stand', 'wall-coat-rack', 'wardrobe', 'cot', 'toy-chest', 'play-set',
 ]);
 
 /** Items whose main colour is of fabric or leather */
-export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair']);
+export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair', 'lounger']);
 
 /** Chairs of a single hard material */
-const WOODEN_CHAIRS = new Set(['cafe', 'slatted', 'ladder', 'windsor']);
+const WOODEN_CHAIRS = new Set(['cafe', 'slatted', 'ladder', 'windsor', 'folding']);
 
 /** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
 export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
@@ -24,6 +24,7 @@ export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?
   if (m.type === 'bed' && m.design === 'steel') return null;
   if (m.type === 'chair' && WOODEN_CHAIRS.has(m.design as string)) return 'item';
   // Plastic and steel only change colour
+  if (m.design === 'stacking' || m.design === 'bistro') return null;
   if ((m.type === 'chair' && m.design === 'shell') || (m.type === 'table' && m.design === 'tube')) return null;
   if (m.type === 'drawer-unit' && m.design === 'filing') return null;
   if (m.type === 'office-chair' && m.design && !m.model) return 'upholstery';
