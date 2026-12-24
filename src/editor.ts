@@ -7,9 +7,9 @@ import { thumbnail } from './drawings';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
 import { deliver, forFile } from './downloads';
-import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, underCeiling } from './fitting';
+import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
-import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
+import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
@@ -392,9 +392,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       tone.className = 'tone';
       const colors = m.colors as string[] | undefined;
       tone.style.background = colors ? `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1] ?? colors[0]} 50%)` : (m.color ?? TONE[m.type] ?? '#8b8f8a');
-      const b = option(() => (outside ? remove(m.id, false) : viewer.choose(m.id)), tone, text('span', m.name));
+      const b = option(() => (outside ? remove(m.id, false) : gathered ? viewer.onGather(m.id) : viewer.choose(m.id)), tone, text('span', m.name));
       b.className = `choose${outside ? ' outside' : ''}`;
-      b.setAttribute('aria-pressed', String(chosen?.id === m.id));
+      b.setAttribute('aria-pressed', String(chosen?.id === m.id || !!gathered?.has(m.id)));
       const locked = !outside && isLocked(m);
       const x = option(() => (locked ? hold(m, false) : remove(m.id, !outside)), icon(outside ? 'back' : locked ? 'lock' : 'bin'));
       x.className = 'ico';
@@ -647,6 +647,70 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.moveWhole(whole);
     paint();
   });
+  /** The other pieces an item moves with because they are together, by hand or as a table and its chairs */
+  const companions = (m: Furniture) => {
+    const { furniture } = shown().layout;
+    return [...unitOf(m, furniture), ...setOf(m, furniture)].filter((q) => q.id !== m.id);
+  };
+  /** What stands on the floor, on something or hangs from the ceiling. What goes on a wall stays on it. */
+  const groups = (m: Furniture) => !isPart(m) && ['floor', 'on', 'ceiling'].includes(driving({ ...m, locked: false })!) && !isFixedLamp(m);
+  /** The pieces being put together with the chosen one, while they are */
+  let gathered: Set<string> | null = null;
+  const gather = (yes: boolean) => {
+    gathered = yes ? new Set(companions(chosen!).map((q) => q.id)) : null;
+    viewer.gathering = yes;
+    viewer.repaint();
+    notify('');
+    // On a phone the card covers the house, so they are chosen in the list
+    if (yes && matchMedia('(max-width: 760px)').matches && !$('panel').hidden) {
+      where.value = chosen!.room;
+      $('t-furniture').click();
+    }
+    paint();
+  };
+  viewer.onGather = (id) => {
+    if (!chosen || comparing) return;
+    const m = shown().layout.furniture.find((q) => q.id === id);
+    if (!gathered) {
+      if (!groups(chosen)) return viewer.choose(id);
+      gather(true);
+    }
+    if (!m || !groups(m)) return notify(t('Only furniture and hanging lamps can be grouped.'));
+    if (m.room !== chosen.room) return notify(t('Only pieces of the same room can be grouped.'));
+    notify('');
+    if (!gathered!.delete(id) && id !== chosen.id) gathered!.add(id);
+    paint();
+  };
+  /** Names in a row, once each, with how many there are */
+  const namesOf = (all: Furniture[]) => {
+    const times = new Map<string, number>();
+    for (const { name } of all) times.set(name, (times.get(name) ?? 0) + 1);
+    return new Intl.ListFormat(LANG).format([...times].map(([n, k]) => (k > 1 ? `${n} (${k})` : n)));
+  };
+  $('card-group').addEventListener('click', () => gather(true));
+  $('gather-cancel').addEventListener('click', () => gather(false));
+  /** Leaves the chosen item with these ones, and the ones it no longer goes with, on their own */
+  const group = (ids: string[]) => {
+    const all = [chosen!.id, ...ids];
+    const before = companions(chosen!).map((q) => q.id);
+    const key = ids.length ? `g-${newId().slice(0, 13)}` : '';
+    gathered = null;
+    viewer.gathering = false;
+    notify('');
+    change('', (v) => {
+      for (const id of before) v.furniture[id] = { ...v.furniture[id], group: '' };
+      for (const id of all) v.furniture[id] = { ...v.furniture[id], group: key };
+    });
+  };
+  $('gather-done').addEventListener('click', () => {
+    const n = gathered!.size;
+    group([...gathered!]);
+    say(n ? t('Grouped: {0} pieces.', n + 1) : t('Ungrouped.'));
+  });
+  $('card-ungroup').addEventListener('click', () => {
+    group([]);
+    say(t('Ungrouped.'));
+  });
   const finish = $<HTMLSelectElement>('card-finish');
   let offered: ReturnType<typeof finishOf> = null;
   /** Woods and stones for hard furniture, fabrics and leathers for upholstery */
@@ -704,6 +768,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
   viewer.onPick = (m) => {
+    if (gathered) {
+      gathered = null;
+      viewer.gathering = false;
+    }
     chosen = m;
     notify('');
     paint();
@@ -1103,7 +1171,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $<HTMLButtonElement>('go-where').disabled = !where.value;
     paintMaterials(e);
 
+    // What was being put together may have gone, by undoing
+    for (const id of gathered ?? []) if (!d.furniture.some((m) => m.id === id)) gathered!.delete(id);
+    const withIt = chosen && !isPart(chosen) ? companions(chosen) : [];
+    viewer.frameToo(gathered ? [...gathered] : withIt.map((m) => m.id));
     $('card').hidden = !chosen;
+    $('card').classList.toggle('gathering', !!gathered);
+    $('card-gather').hidden = !gathered;
     if (chosen) {
       const m = chosen;
       $('card-name').textContent = m.name;
@@ -1118,6 +1192,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
             : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
               : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
+      if (withIt.length) $('card-hint').textContent += ` ${withIt.length > 1 ? t('It goes with {0} more pieces.', withIt.length) : t('It goes with: {0}.', withIt[0].name)}`;
+      if (gathered) $('gather-note').textContent = [t('Tap the pieces that go with it, in the house or in the list. Tap one again to leave it out.'), gathered.size ? t('Chosen: {0}.', namesOf(d.furniture.filter((q) => gathered!.has(q.id)))) : ''].join(' ');
+      $('card-group').hidden = !groups(m);
+      $('card-group').textContent = withIt.length ? t('Change the group') : t('Group pieces');
+      $('card-ungroup').hidden = !withIt.length;
       const padlock = $('card-lock');
       padlock.hidden = !ofPlan && !driving({ ...m, locked: false });
       padlock.replaceChildren(icon(locked ? 'lock' : 'unlock'));

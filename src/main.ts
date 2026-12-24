@@ -591,6 +591,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Move a picture up or down'), '', t('tap it and use the arrows')],
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
+      [t('Group with the chosen item'), t('Shift'), t('and a tap')],
       [t('Turn what you are dragging'), 'Q E R', t('another finger')],
       [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
       [t('Save the design'), t('Ctrl S'), ''],

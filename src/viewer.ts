@@ -543,6 +543,23 @@ export class Viewer {
     this.frameIt();
   }
 
+  /** Other pieces with a frame, besides the chosen one */
+  private framedToo: string[] = [];
+  private readonly moreFrames: THREE.Object3D[] = [];
+  frameToo(ids: string[]) {
+    if (ids.join() === this.framedToo.join()) return;
+    this.framedToo = ids;
+    this.frameIt();
+  }
+  /** Whether what is tapped is being put together with the chosen item, instead of choosing it */
+  gathering = false;
+  onGather: (id: string) => void = () => {};
+  /** What a tap on an item does. `more`: with Shift, which puts it together with the chosen one. */
+  private pick(id: string | null, more = false) {
+    if (!this.gathering && !(more && this.redesigning && this.chosen && id)) return this.choose(id);
+    if (id) this.onGather(id);
+  }
+
   choose(id: string | null) {
     if (VIEW_ONLY) return;
     this.discard();
@@ -664,6 +681,22 @@ export class Viewer {
       box.getCenter(this.frame.position).sub(g.position).applyAxisAngle(axis, turn).add(g.position);
       this.frame.rotation.y = turn;
     }
+    // Of the rest of a group, a frame each
+    const axis = new THREE.Vector3(0, 1, 0);
+    this.framedToo.forEach((id, i) => {
+      const f = (this.moreFrames[i] ??= this.scene.add(this.frame.clone()).children.at(-1)!);
+      const q = this.group(id);
+      f.visible = !!q && this.withFurniture;
+      if (!q) return;
+      const turn = q.rotation.y;
+      q.rotation.y = 0;
+      const box = new THREE.Box3().setFromObject(q).expandByScalar(0.02);
+      q.rotation.y = turn;
+      box.getSize(f.scale);
+      box.getCenter(f.position).sub(q.position).applyAxisAngle(axis, turn).add(q.position);
+      f.rotation.y = turn;
+    });
+    for (const f of this.moreFrames.slice(this.framedToo.length)) f.visible = false;
     this.frame.material.color.set(this.previousOne?.problems.length ? '#ff2a1a' : '#0f95a1');
     this.repaint();
   }
@@ -903,7 +936,7 @@ export class Viewer {
     const m = this.chosen && this.shownNow(this.chosen);
     const like = m && driving(m);
     // What hangs from the ceiling or goes along a wall is only dragged, unless it has a long side to turn
-    if (!m || !like || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
+    if (!m || !like || this.gathering || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
     if (like === 'ceiling' && m.size[0] === m.size[1]) return null;
     if (isPart(m) && m.part === 'light') return null;
     const wrong = !!this.previousOne?.problems.length;
@@ -1715,7 +1748,7 @@ export class Viewer {
     return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]);
   }
 
-  private tap(x: number, y: number) {
+  private tap(x: number, y: number, more = false) {
     if (this.viewMode === 'whole') return this.tapFloor(x, y);
     if (this.climb) return;
     const hit = this.hit(x, y);
@@ -1733,7 +1766,7 @@ export class Viewer {
     }
     // While redesigning, the house itself is chosen too
     const part = this.changing ? this.partAt(x, y, seen) : null;
-    if (part) return this.choose(part === this.chosen ? null : part);
+    if (part) return this.pick(part === this.chosen ? null : part, more);
     const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
     // From inside, tapping a lamp turns it on or off. Where nothing can be chosen, also from outside.
     const l = VIEW_ONLY || (this.viewMode === 'interior' && !this.redesigning) ? light(o) : null;
@@ -1761,9 +1794,9 @@ export class Viewer {
       return;
     }
     if (!this.withFurniture) return;
-    if (!o) return this.choose(null);
+    if (!o) return this.pick(null);
     // Blinds are tapped to move them, except while redesigning; the rest is chosen
-    if (this.changing || !this.blinds.has(o.name)) return this.choose(o.name === this.chosen ? null : o.name);
+    if (this.changing || !this.blinds.has(o.name)) return this.pick(o.name === this.chosen ? null : o.name, more);
     this.moveBlind(o.name);
   }
 
@@ -1909,8 +1942,8 @@ export class Viewer {
 
   /** PNG image of what is on show, without the frame of the chosen item */
   photo(): Promise<Blob | null> {
-    const frame = this.frame.visible;
-    this.frame.visible = false;
+    const frames = [this.frame, ...this.moreFrames].filter((f) => f.visible);
+    for (const f of frames) f.visible = false;
     const [w, h] = [this.canvas.width, this.canvas.height];
     // At least 2400 pixels wide, even if the screen is small
     const k = Math.max(1, 2400 / Math.max(w, h));
@@ -1918,7 +1951,7 @@ export class Viewer {
     this.render.setSize(Math.round(w * k), Math.round(h * k), false);
     this.realism.finished(this.camera, 24);
     const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/png'));
-    this.frame.visible = frame;
+    for (const f of frames) f.visible = true;
     this.measure();
     return r;
   }
@@ -2210,7 +2243,7 @@ export class Viewer {
           const s = this.onWall(m, beam(q), grip);
           if (s) this.probe(this.tryOut(m, s));
         });
-      } else if (like === 'on') {
+      } else if (like === 'on' && !m.group) {
         grab(e, m, (q) => {
           const s = this.onSurface(m, beam(q), grip);
           if (s) this.probe(this.tryOut(m, snapped(m, asSpun(s), this.layout.furniture, this.home)));
@@ -2224,7 +2257,7 @@ export class Viewer {
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
           const s = asSpun({ ...m, center, room: zoneAt(center, this.home)?.id ?? m.room });
           // A module goes to its sofa rather than to the wall or to other furniture
-          const joined = this.wholeSofa ? s : attracted(s, this.layout.furniture, this.home);
+          const joined = this.wholeSofa || m.group ? s : attracted(s, this.layout.furniture, this.home);
           const spun = this.spun?.turn ?? null;
           const r = this.tryOut(m, joined === s || (spun !== null && joined.turn !== spun) ? snapped(m, s, this.layout.furniture, this.home, this.wholeSofa) : joined);
           // Turned against a wall it needs some room, as with the ring
@@ -2272,7 +2305,8 @@ export class Viewer {
       grab(e, m, (q) => {
         const g = start === null ? (q.clientX - e.clientX) * 0.7 : (bearing(q) ?? start) - start;
         this.probeTurn(withSnap(m.turn + g));
-      });
+        // The ring does not keep what is under it from being tapped with Shift
+      }, e.shiftKey ? () => this.tap(e.clientX, e.clientY, true) : undefined);
     };
 
     el.addEventListener('pointerdown', (e) => void (e.button > 0 || body(e)), { capture: true, signal: this.last.signal });
@@ -2323,7 +2357,7 @@ export class Viewer {
     const release = () => (finger = null);
     el.addEventListener('pointerup', (e) => {
       if (finger?.id !== e.pointerId) return;
-      if (finger && trip < 6) this.tap(e.clientX, e.clientY);
+      if (finger && trip < 6) this.tap(e.clientX, e.clientY, e.shiftKey);
       release();
     }, { signal });
     el.addEventListener('pointercancel', release, { signal });

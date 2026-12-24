@@ -119,6 +119,10 @@
     <header><h2 id="card-name"></h2><button type="button" class="ico" id="card-lock"></button><button type="button" class="ico" id="card-close" aria-label="Close"><i data-i="close"></i></button></header>
     <p class="note" id="card-credit"></p>
     <p class="note" id="card-hint"></p>
+    <div id="card-gather" hidden>
+      <p class="note" id="gather-note"></p>
+      <div class="buttons"><button type="button" class="primary" id="gather-done">Group pieces</button><button type="button" id="gather-cancel">Cancel</button></div>
+    </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
     <label id="card-kind"><span>Type of light</span><select id="card-fitting"></select></label>
     <div id="card-colors"></div>
@@ -139,6 +143,8 @@
       <button type="button" id="card-blind">Lower</button>
       <button type="button" id="card-rotate">Turn 90°</button>
       <button type="button" id="card-whole" title="What you do to this module is done to the whole sofa">Whole sofa</button>
+      <button type="button" id="card-group" title="Pieces that move and turn together">Group pieces</button>
+      <button type="button" id="card-ungroup">Ungroup</button>
       <button type="button" id="card-swap">Swap sides</button>
       <button type="button" id="card-restore">Put back</button>
       <button type="button" id="card-remove">Remove</button>

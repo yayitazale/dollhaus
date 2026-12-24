@@ -181,7 +181,7 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border-radius: 7px; border: 1px solid var(--line); background: color-mix(in srgb, var(--ink) 5%, transparent); white-space: nowrap; }
 .menu kbd { color: var(--muted); }
 .segments.three { grid-template-columns: repeat(3, 1fr); }
-#spin { position: absolute; z-index: 4; left: 50%; bottom: 24px; translate: -50% 0; margin: 0; padding: 9px 16px; font-size: 14px; font-weight: 500; width: max-content; max-width: calc(100% - 20px); pointer-events: none; }
+#spin { position: absolute; z-index: 4; left: 50%; bottom: 80px; translate: -50% 0; margin: 0; padding: 9px 16px; font-size: 14px; font-weight: 500; width: max-content; max-width: calc(100% - 20px); pointer-events: none; }
 #warn { position: absolute; z-index: 5; left: 50%; bottom: 24px; translate: -50% 0; margin: 0; padding: 11px 18px; font-weight: 500; max-width: calc(100% - 20px); width: max-content; background: var(--ink); color: var(--panel); }
 #show { display: none; position: absolute; right: 20px; bottom: 20px; width: 40px; height: 40px; place-items: center; border-radius: 50%; opacity: 0.55; }
 #show:is(:hover, :focus-visible) { opacity: 1; }
@@ -330,6 +330,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 #card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 250px; padding: 10px 16px 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
 #card h2 { flex: 1; }
+#card.gathering > :not(header, #card-gather, #card-warn) { display: none; }
 #card-lock[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 #card input[type='color'] { width: 44px; height: 30px; border-radius: 9px; border: var(--border); }
 
@@ -398,7 +399,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #card { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; z-index: 3; background: var(--panel); }
   #card-hint { display: none; }
   #card-colors { display: flex; flex-wrap: wrap; column-gap: 24px; }
-  #spin { bottom: auto; top: 128px; }
+  #spin { bottom: auto; top: 176px; }
   #warn { bottom: auto; top: 128px; padding: 8px 14px; font-size: 14px; }
   #tags button { font-size: 12px; padding: 3px 7px; }
   #tags small { display: none; }

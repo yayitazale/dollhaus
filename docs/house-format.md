@@ -322,7 +322,7 @@ In `walls` go colours; `painted` stands for all the walls without tiles. In the 
 | `color` | Main colour. Other parts have their own option, such as `legs` |
 | `finish` | `id` of a material of the library, for furniture that takes it |
 | `mirror` | `true` for the same piece made for the other side: a chaise longue, the arm of a sofa, the ladder of a bunk bed |
-| `cluster` | The same word in a table and its chairs lets them overlap, and makes them move together |
+| `cluster` | The same word in a table and its chairs lets them overlap, and makes the chairs move with the table |
 | `footprint` | Rectangles, around its centre, if it is not a rectangle, such as a corner sofa. With `overhang`, only what touches the floor: the rest is in the air, as in an arc lamp |
 | `closed`, `open` | Both lengths of an extending table |
 
