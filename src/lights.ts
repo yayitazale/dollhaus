@@ -1,4 +1,5 @@
 import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
+import { holes } from './stairs';
 import type { Layout, Opening, Furniture, Point, Rect, Home } from './types';
 
 /** A point light comes from */
@@ -108,6 +109,8 @@ export const zoneNumber = (v: Home) => (id: string) => {
 };
 
 export const CELL = 0.1;
+/** Light that comes down the stairs, against that of a window of the same size */
+const WELL_LIGHT = 0.3;
 export interface DayMap {
   x0: number;
   z0: number;
@@ -116,8 +119,8 @@ export interface DayMap {
   windows: (Span & { layer: Float32Array })[];
   /** Room number of each cell, with rooms that share light together; 0 in walls and outside */
   zones: Uint8Array;
-  /** 1 where it is open air */
-  air: Float32Array;
+  /** What there is with every window covered: 1 where it is open air, and what comes down the stairs from the floor above */
+  base: Float32Array;
 }
 
 /** How much skylight reaches each point of the house through each window, counting the bounce in its room. */
@@ -136,7 +139,7 @@ export function dayMap(v: Home): DayMap {
   const steps = v.walls.flatMap((m) => (m.openings ?? []).filter((h) => h.type === 'door').map((h) => openingRect(m, h)));
   if (v.underground) {
     const zones = Uint8Array.from({ length: n }, (_, i) => 1 + v.rooms.findIndex((e) => inside(pointAt(i), e.polygon)));
-    return { x0, z0, width, height, windows: [], zones, air: new Float32Array(n) };
+    return { x0, z0, width, height, windows: [], zones, base: new Float32Array(n) };
   }
   /** -2 open air, -1 wall, -3 doorway, or the index of the room */
   const zone = Int16Array.from({ length: n }, (_, i) => {
@@ -176,6 +179,9 @@ export function dayMap(v: Home): DayMap {
         direct[i] += ((h.lintel - h.sill) * long * Math.abs(alongX ? dz : dx)) / l / (l * l + 0.8);
       }
     }
+    return spread(direct);
+  };
+  const spread = (direct: Float32Array<ArrayBuffer>) => {
     // Bounce: each room spreads part of what it gets, and it slips through the doors
     const plus = v.rooms.map(() => [0, 0]);
     for (let i = 0; i < n; i++) if (zone[i] >= 0) (plus[zone[i]][0] += direct[i]), plus[zone[i]][1]++;
@@ -196,9 +202,26 @@ export function dayMap(v: Home): DayMap {
   };
   const windows = v.walls.flatMap((m) =>
     (m.openings ?? []).filter((h) => h.type === 'window' || h.type === 'balcony-door').map((h) => ({ rect: openingRect(m, h), y0: h.sill, y1: h.lintel, layer: layerOf(openingRect(m, h), h, axisOf(m) === 'x') })));
+  const base = Float32Array.from(zone, (z) => (z === -2 ? 1 : 0));
+  // Stairs that go up to another floor let its light down
+  const wells = v.fixtures.some((q) => q.type === 'stairs' && q.rise !== undefined) ? holes(v, 'stairs') : [];
+  for (const [a, b, c, d] of wells) {
+    const direct = new Float32Array(n);
+    const M = 3;
+    const area = ((c - a) * (d - b)) / (M * M);
+    for (const i of freeOnes) {
+      const [x, z] = pointAt(i);
+      for (let k = 0; k < M * M; k++) {
+        const [dx, dz] = [a + ((c - a) * ((k % M) + 0.5)) / M - x, b + ((d - b) * (Math.floor(k / M) + 0.5)) / M - z];
+        const l = Math.hypot(dx, dz) || 1e-3;
+        if (!walls.some((q) => collision(x, z, dx / l, dz / l, q) < l - 0.01)) direct[i] += (WELL_LIGHT * area) / (l * l + v.clearHeight ** 2);
+      }
+    }
+    spread(direct).forEach((l, i) => (base[i] += l));
+  }
   const numbers = zoneNumber(v);
   const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
-  return { x0, z0, width, height, windows, zones, air: Float32Array.from(zone, (z) => (z === -2 ? 1 : 0)) };
+  return { x0, z0, width, height, windows, zones, base };
 }
 
 /** Opening of a window: its plan and the heights where it starts and ends */
@@ -233,8 +256,8 @@ export function aperture({ rect, y0, y1 }: Span, blinds: { m: Furniture; value: 
 }
 
 /** Merges the windows into one map, from 0 (no light) to 1.5 */
-export function blendDay(map: DayMap, apertures: number[], destination = new Float32Array(map.air.length)): Float32Array<ArrayBuffer> {
-  destination.set(map.air);
+export function blendDay(map: DayMap, apertures: number[], destination = new Float32Array(map.base.length)): Float32Array<ArrayBuffer> {
+  destination.set(map.base);
   map.windows.forEach(({ layer }, k) => {
     for (let i = 0; i < layer.length; i++) destination[i] += layer[i] * apertures[k];
   });

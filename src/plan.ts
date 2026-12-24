@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { addDimensions } from './dimensions';
-import { svg } from './drawings';
+import { stairDrawings, svg } from './drawings';
+import { isStairs } from './stairs';
 import { withFixed } from './fixture-changes';
 import { outlines, axisOf, envelope } from './geometry';
 import { flatShape } from './fitting';
@@ -69,11 +70,18 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const [nx, ny] = [R - 0.9, foot - 0.05];
   const north = svg('g', { transform: `translate(${nx} ${ny}) rotate(${-v.site.planUpAzimuth}) scale(0.7)` }, svg('path', { d: 'M0 -0.55L0.2 0.3L0 0.16L-0.2 0.3Z', fill: '#174d3c' }));
   const note = (t: string, y: number) => text(t, L + 0.4, y, { 'text-anchor': 'start', 'font-size': 0.15, fill: '#6c6070' });
+  const stairs = stairDrawings(v);
+  for (const g of stairs) {
+    for (const [k, x] of Object.entries({ stroke: '#a9a499', 'stroke-width': 0.012, 'stroke-linejoin': 'round' })) g.setAttribute(k, String(x));
+    g.querySelector('.outline')!.setAttribute('fill', '#f7f6f2');
+    g.querySelector('.way')!.setAttribute('stroke', '#6d756f');
+  }
   const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
     svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
     ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
     ...furniture.map((m) => m.drawing),
-    ...fixtures.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
+    ...fixtures.filter((e) => !isStairs(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
+    ...stairs,
     ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3d323f' })),
     ...openings,
     ...lines, marks, ...texts,

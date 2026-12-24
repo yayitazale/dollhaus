@@ -120,6 +120,8 @@ export interface Home {
   /** Room where the walk starts when coming from outside */
   entrance: string;
   clearHeight: number;
+  /** With another floor above, what there is between this ceiling and that floor. `linkFloors` works it out. */
+  gapAbove?: number;
   /** Zone in which daylight is worked out: the house with some margin */
   map: Rect;
   /** Parts of that zone that belong to another home or to the stairwell: neither inside nor open air */

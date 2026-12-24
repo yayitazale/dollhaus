@@ -108,6 +108,24 @@ export function verticalFaces(v: Home): Face[] {
   return faces;
 }
 
+/** The part of a zone with straight corners that is left after making holes in it, as rectangles */
+export function cellsOf(poly: Point[], gaps: Rect[]): Rect[] {
+  const cuts = ([0, 1] as const).map((k) => [...new Set([...poly.map((p) => p[k]), ...gaps.flatMap((g) => [g[k], g[k + 2]])])].sort((a, b) => a - b));
+  const r: Rect[] = [];
+  for (let j = 1; j < cuts[1].length; j++) {
+    const [z0, z1] = [cuts[1][j - 1], cuts[1][j]];
+    let last: Rect | null = null;
+    for (let i = 1; i < cuts[0].length; i++) {
+      const [x0, x1] = [cuts[0][i - 1], cuts[0][i]];
+      const mid: Point = [(x0 + x1) / 2, (z0 + z1) / 2];
+      if (!inside(mid, poly) || gaps.some((g) => inRect(mid, g))) last = null;
+      else if (last) last[2] = x1;
+      else r.push((last = [x0, z0, x1, z1]));
+    }
+  }
+  return r;
+}
+
 /** Convex polygon in plan */
 export type Outline = Point[];
 export const fromRect = ([x0, z0, x1, z1]: Rect): Outline => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];

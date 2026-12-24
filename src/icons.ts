@@ -28,6 +28,7 @@ const T: Record<string, string> = {
   up: 'M14 3H6v18h12V7zM14 3v4h4M12 17v-6.5M9.5 13 12 10.5l2.5 2.5',
   keyboard: 'M3 6h18v12H3zM7 10h.01M10.5 10h.01M14 10h.01M17 10h.01M8 14h8',
   layers: 'M12 4l8.5 4.5L12 13 3.5 8.5zM4 13l8 4.5 8-4.5',
+  apart: 'M4 10h16M4 14h16M12 7V2.5M9.5 5 12 2.5 14.5 5M12 17v4.5M9.5 19l2.5 2.5 2.5-2.5',
   picture: 'M4 4h16v16H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M14.5 8.5h.01',
   images: 'M8 4h12v12H8zM4 8v12h12M8 13l3.5-3.5 3 3 2-2L20 14',
   two: 'M4 5h7v14H4zM13 5h7v14h-7z',

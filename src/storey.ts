@@ -1,0 +1,173 @@
+import * as THREE from 'three';
+import { withFixed } from './fixture-changes';
+import { BELOW } from './fixtures';
+import { cellsOf } from './geometry';
+import { buildHouse, CEILING_GLOW, outsideLevel, type House } from './house';
+import { aperture, blendDay, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
+import { createMaterial } from './materials';
+import { lightUp, newFloorLight, putSilhouettes, putSpotlights, setDay } from './shading';
+import type { Space } from './spaces';
+import type { Home, Layout, Style } from './types';
+
+/** How a floor was left: which lamps are on, and how open its doors and blinds are */
+export interface Kept {
+  automatic: boolean;
+  night: boolean;
+  lit: string[];
+  doors: Map<string, number>;
+  blinds: Map<string, number>;
+}
+/** One of the floors of the house, for those who are on another one */
+export interface Floor {
+  space: Space;
+  /** What it looks like now, with its unfinished changes */
+  design(): { style: Style; layout: Layout };
+  kept?: Kept;
+}
+
+/**
+ * A floor seen from another one: through the stairs, from a terrace or in the view of the whole house.
+ * It is there to be looked at. It has its own copy of the materials, because each floor has its own light.
+ */
+export class Storey {
+  readonly home: Home;
+  private house: House;
+  private light = newFloorLight();
+  private lights;
+  private lit: Set<string>;
+  private automatic: boolean;
+
+  constructor(readonly floor: Floor, readonly index: number, private night: boolean) {
+    const { style, layout } = floor.design();
+    const { kept } = floor;
+    const home = (this.home = withFixed(floor.space.data, layout));
+    // The nearby buildings are already those of the floor one is on
+    this.house = buildHouse({ ...home, neighbours: [] }, style, layout);
+    const { root, doors, furniture } = this.house;
+
+    this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = false));
+
+    const closed = new Set<string>();
+    for (const m of home.walls) for (const h of m.openings ?? []) {
+      const open = kept?.doors.get(h.id) ?? Number(h.type === 'door' || h.type === 'gate');
+      const leaf = doors.get(h.id);
+      leaf?.set(open);
+      if (leaf?.blocks) leaf.group.visible = open < 0.5;
+      if (!open) closed.add(h.id);
+    }
+    const blinds = layout.furniture.filter((m) => m.type === 'blind').map((m) => ({ m, value: kept?.blinds.get(m.id) ?? 0 }));
+    for (const { m, value } of blinds) {
+      const g = furniture.getObjectByName(m.id)!;
+      const long = Math.max(0.001, value * ((m.y ?? 0) - (m.end as number)));
+      g.getObjectByName('fabric')!.scale.y = long;
+      g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
+    }
+
+    const own = new Map<THREE.Material, THREE.Material>();
+    const copyOf = (m: THREE.Material) => {
+      if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+      if (!own.has(m)) {
+        const c = m.clone();
+        delete c.userData.lighting;
+        c.clippingPlanes = null;
+        lightUp(c, this.light);
+        own.set(m, c);
+      }
+      return own.get(m)!;
+    };
+    root.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.material = Array.isArray(o.material) ? o.material.map(copyOf) : copyOf(o.material);
+    });
+    for (const [id, list] of this.house.glosses) this.house.glosses.set(id, list.map((m) => copyOf(m) as THREE.MeshStandardMaterial));
+
+    const map = dayMap(withDoorsClosed(home, closed));
+    setDay(map, blendDay(map, map.windows.map((w) => aperture(w, blinds))), this.light);
+    this.lights = lightsOf(home, layout);
+    const spotlights = this.lights.flatMap((l) => l.spotlights);
+    putSilhouettes(silhouettes(withDoorsClosed(home, closed), spotlights), spotlights.length, this.light);
+    this.automatic = kept?.automatic ?? true;
+    const all = () => new Set(night || home.underground ? this.lights.map((l) => l.id) : []);
+    this.lit = kept && (kept.night === night || !kept.automatic || home.underground) ? new Set(kept.lit) : all();
+    this.turnOn();
+  }
+
+  get root() {
+    return this.house.root;
+  }
+  /** What is not solid enough to hide what is around */
+  get loose() {
+    return [this.house.furniture, this.house.fixtures, this.house.hanging];
+  }
+
+  /** Height at which it is drawn, from the floor one is on */
+  putAt(y: number) {
+    this.root.position.y = y;
+    this.light.storey.value = y;
+  }
+
+  show(yes: boolean, ceilings: boolean, furniture: boolean, fixtures: boolean) {
+    this.root.visible = yes;
+    this.house.ceilings.visible = ceilings;
+    this.house.furniture.visible = this.house.hanging.visible = furniture;
+    this.house.fixtures.visible = fixtures;
+  }
+
+  /** `day`: from 0, at night, to 1 */
+  atHour(night: boolean, day: number) {
+    for (const o of this.house.ceilings.children) if (o instanceof THREE.Mesh && o.material.userData.ceiling) o.material.emissiveIntensity = CEILING_GLOW * day;
+    if (night === this.night) return;
+    this.night = night;
+    if (!this.automatic || this.home.underground) return;
+    this.lit = new Set(night ? this.lights.map((l) => l.id) : []);
+    this.turnOn();
+  }
+
+  private turnOn() {
+    const zone = zoneNumber(this.home);
+    let row = 0;
+    const list: Parameters<typeof putSpotlights>[0] = [];
+    for (const l of this.lights) {
+      const yes = this.lit.has(l.id);
+      for (const spotlight of l.spotlights) {
+        if (yes) list.push({ spotlight, row, zone: zone(l.room) });
+        row++;
+      }
+      for (const m of this.house.glosses.get(l.id) ?? []) m.emissiveIntensity = yes ? ((m.userData.brightness as number | undefined) ?? 1.5) : 0;
+    }
+    putSpotlights(list, this.light);
+  }
+
+  release() {
+    this.root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      o.geometry.dispose();
+      for (const m of [o.material].flat()) m.dispose();
+    });
+    this.light.day.value?.dispose();
+    this.light.silhouettes.value?.dispose();
+  }
+}
+
+const boxes = (list: [THREE.Material, number, number, number, number, number, number][]) => {
+  const g = new THREE.Group();
+  for (const [mat, x0, y0, z0, x1, y1, z1] of list) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), mat);
+    m.castShadow = m.receiveShadow = true;
+    g.add(m);
+  }
+  return g;
+};
+
+/** Outer wall between the ceiling of a floor and the one above, which belongs to neither. Drawn from the upper one. */
+export function band({ data, style }: Pick<Space, 'data' | 'style'>, gap: number) {
+  const mat = createMaterial(style.materials[style.facade]);
+  const out = 0.004;
+  return boxes(data.walls.filter((m) => m.type === 'facade' || m.type === 'party-wall').map(({ rect: [x0, z0, x1, z1] }) => [mat, x0 - out, -gap, z0 - out, x1 + out, outsideLevel(data) + 0.001, z1 + out]));
+}
+
+/** Roof of what a floor has outside the one above, for the view of the whole house. Drawn from the lower one. */
+export function exposedRoof(lower: Home, upper: Home) {
+  const mat = new THREE.MeshStandardMaterial({ color: '#b9b6af', roughness: 1 });
+  const above = [...upper.slab, ...upper.terraces.flatMap((t) => cellsOf(t.polygon, []))];
+  return boxes(lower.roof.flatMap(([x0, z0, x1, z1]) => cellsOf([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], above)).map(([x0, z0, x1, z1]) => [mat, x0, lower.clearHeight + 0.005, z0, x1, lower.clearHeight + 0.26, z1]));
+}

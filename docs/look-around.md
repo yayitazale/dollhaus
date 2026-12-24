@@ -11,6 +11,17 @@
 
 The button at the top left, with the name of the home, lists the rooms. Tap one to go into it, or its footprints to walk there. If the home has a garage, the car next to it takes you there.
 
+## Several floors
+
+If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
+
+- **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
+- **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right, separates them to look inside.
+
+Designs, layouts and the 3D model are of the floor you are on.
+
+![The two-floor example, whole and with its floors apart](images/floors.jpg)
+
 ![The floor plan view of the sample house](images/plan.jpg)
 
 Going to the bedroom on foot, from the list of rooms:

@@ -1,5 +1,6 @@
 import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, outlinesOverlap } from './geometry';
+import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** From which height to which each type of fixture reaches */
@@ -7,6 +8,7 @@ const HEIGHTS: Record<string, [number, number]> = {
   'base-units': [0, 0.88], 'wall-units': [1.4, 2.3], fridge: [0, 2.3], 'built-in-fridge': [0, 2.3], 'pantry-cupboard': [1.3, 2.4], pantry: [0, 2.3], wardrobe: [0, 2.5], 'modular-wardrobe': [0, 2.5],
   washbasin: [0.3, 0.88], toilet: [0, 0.8], bathtub: [0, 0.55], shower: [0, 2], 'towel-rail': [0.8, 1.7], radiator: [0.15, 0.75], lattice: [0, 2.3],
   duct: [2.5, 2.85], 'light-tube': [2.75, 2.85], 'gate-motor': [2.45, 2.85], sensor: [2.79, 2.85], downpipe: [2.6, 2.85], stripes: [0, 0.004], 'charging-cable': [0.85, 1.4], 'car-charger': [1.2, 1.75], alarm: [1.85, 1.97],
+  stairs: [0, 2.4], stairwell: [0, 1],
   'door-wardrobe': [0, 2.4], 'oven-tower': [0, 2.35], 'folding-table': [0.72, 0.76], 'shelf-panel': [1.26, 1.41], washer: [0, 0.85], boiler: [1.35, 2.1], 'wall-hung-basin': [0.35, 0.86], 'wall-basin': [0.65, 0.86], 'vertical-radiator': [0.2, 2.1],
 };
 /** A pantry cupboard can come down to the worktop */
@@ -115,7 +117,14 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
   }
-  if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
+  /** Stairs leave room under their steps, and one that turns, also in its corner */
+  const underStairs = (q: Fixture) => {
+    const s = stairsOf(q);
+    return s.treads.every((step) => heights(m)[1] <= step.y - FLIGHT + 0.005 || heights(m)[0] >= step.y + 1.9 || !overlap(mine, [step.outline]));
+  };
+  if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (isStairs(q)) {
+    if (q.type === 'stairs' ? !underStairs(q) : matchAll(heights(m), fixedHeights(q)) && fixtureRects(q).some(overlaps)) r.push(t('it bumps into: {0}', name(q.id)));
+  } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
   for (const wall of v.walls)
     for (const h of wall.openings ?? []) {
       if ((h.type !== 'door' && h.type !== 'entrance') || h.sliding || (m.y ?? 0) > h.lintel) continue;
@@ -138,7 +147,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
 
 const FIXTURE_NAMES: Record<string, string> = {
   'base-units': 'worktop', 'built-in-fridge': 'fridge', 'door-wardrobe': 'wardrobe', 'modular-wardrobe': 'wardrobe', 'pantry-cupboard': 'pantry cupboard',
-  'wall-basin': 'washbasin', 'wall-hung-basin': 'washbasin', 'shelf-panel': 'shelf', 'vertical-radiator': 'radiator', duct: 'duct',
+  'wall-basin': 'washbasin', 'wall-hung-basin': 'washbasin', 'shelf-panel': 'shelf', 'vertical-radiator': 'radiator', duct: 'duct', stairwell: 'stairs',
 };
 /** What a fixture is called in the messages */
 export function fixtureName(fixtures: Fixture[], id: string) {

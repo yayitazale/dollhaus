@@ -14,7 +14,8 @@ export const LAMP_FAR = 6;
 /** Radius of the lamp, which is what softens its shadows */
 const LAMP_RADIUS = 0.09;
 
-const u = {
+/** The light of one floor: what comes in through its windows and its lamps */
+const lightOfFloor = () => ({
   spotlightAt: { value: Array.from({ length: MAXIMUM }, () => new THREE.Vector4()) },
   spotlightColor: { value: Array.from({ length: MAXIMUM }, () => new THREE.Vector4()) },
   spotlights: { value: 0 },
@@ -23,6 +24,13 @@ const u = {
   day: { value: null as THREE.DataTexture | null },
   dayBox: { value: new THREE.Vector4() },
   spotlightZone: { value: new Array<number>(MAXIMUM).fill(0) },
+  /** Height of the floor in the scene */
+  storey: { value: 0 },
+});
+export type FloorLight = ReturnType<typeof lightOfFloor>;
+
+const u = {
+  ...lightOfFloor(),
   /** Minimum daylight left inside the house */
   minDay: { value: 0.1 },
   /** Contact shadows of the view being painted */
@@ -221,8 +229,10 @@ if (contact > 0.5) {
 }
 `;
 
-/** Prepares a material for the light of the house. It can be called several times. */
-export function lightUp(m: THREE.Material) {
+/** Light for a floor that is seen from another one */
+export const newFloorLight = lightOfFloor;
+/** Prepares a material for the light of the house, or for that of another floor. It can be called several times. */
+export function lightUp(m: THREE.Material, floor: FloorLight = u) {
   if (!(m instanceof THREE.MeshStandardMaterial) || m.userData.lighting) return;
   m.userData.lighting = true;
   const ceiling = !!m.userData.ceiling;
@@ -230,10 +240,10 @@ export function lightUp(m: THREE.Material) {
   const contact = !m.transparent;
   m.customProgramCacheKey = () => `house${ceiling}${contact}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
+    Object.assign(s.uniforms, u, floor);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vHouse;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvHouse = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHouse;\nuniform float storey;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvHouse = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, storey, 0.0);');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${SHARED}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${LIGHT}${contact ? CONTACT : ''}${ceiling ? 'totalEmissiveRadiance *= dayShare;' : ''}`);
@@ -241,45 +251,44 @@ export function lightUp(m: THREE.Material) {
   m.needsUpdate = true;
 }
 
-export function putSilhouettes(data: Float32Array, rows: number) {
-  u.silhouettes.value?.dispose();
+export function putSilhouettes(data: Float32Array, rows: number, floor: FloorLight = u) {
+  floor.silhouettes.value?.dispose();
   const t = new THREE.DataTexture(Uint16Array.from(data, (x) => THREE.DataUtils.toHalfFloat(x)), ANGLES, Math.max(1, rows), THREE.RedFormat, THREE.HalfFloatType);
   t.wrapS = THREE.RepeatWrapping;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
-  u.silhouettes.value = t;
-  u.rows.value = Math.max(1, rows);
+  floor.silhouettes.value = t;
+  floor.rows.value = Math.max(1, rows);
 }
 
 const color = new THREE.Color();
 /** Lit spotlights, each with the row of its silhouette */
-export function putSpotlights(list: { spotlight: Spotlight; row: number; zone: number }[]) {
-  u.spotlights.value = Math.min(MAXIMUM, list.length);
-  litRows = list.slice(0, MAXIMUM).map((l) => l.row);
+export function putSpotlights(list: { spotlight: Spotlight; row: number; zone: number }[], floor: FloorLight = u) {
+  floor.spotlights.value = Math.min(MAXIMUM, list.length);
+  if (floor === u) litRows = list.slice(0, MAXIMUM).map((l) => l.row);
   list.slice(0, MAXIMUM).forEach(({ spotlight, row, zone }, i) => {
-    u.spotlightAt.value[i].set(...spotlight.at, spotlight.below);
-    u.spotlightZone.value[i] = zone;
+    floor.spotlightAt.value[i].set(...spotlight.at, spotlight.below);
+    floor.spotlightZone.value[i] = zone;
     color.set(spotlight.color).multiplyScalar(spotlight.strength);
-    u.spotlightColor.value[i].set(color.r, color.g, color.b, row);
+    floor.spotlightColor.value[i].set(color.r, color.g, color.b, row);
   });
 }
 
-let pixels: Uint16Array<ArrayBuffer> | null = null;
-export function setDay(map: DayMap, values: Float32Array) {
+export function setDay(map: DayMap, values: Float32Array, floor: FloorLight = u) {
   // Each space has its map, and they can differ in size
-  if (u.day.value?.image.width !== map.width || u.day.value.image.height !== map.height) {
-    u.day.value?.dispose();
-    pixels = new Uint16Array(values.length * 2);
-    const t = new THREE.DataTexture(pixels, map.width, map.height, THREE.RGFormat, THREE.HalfFloatType);
+  if (floor.day.value?.image.width !== map.width || floor.day.value.image.height !== map.height) {
+    floor.day.value?.dispose();
+    const t = new THREE.DataTexture(new Uint16Array(values.length * 2), map.width, map.height, THREE.RGFormat, THREE.HalfFloatType);
     t.minFilter = t.magFilter = THREE.LinearFilter;
-    u.day.value = t;
+    floor.day.value = t;
   }
-  u.dayBox.value.set(map.x0, map.z0, 1 / (map.width * CELL), 1 / (map.height * CELL));
+  floor.dayBox.value.set(map.x0, map.z0, 1 / (map.width * CELL), 1 / (map.height * CELL));
+  const pixels = floor.day.value.image.data as Uint16Array;
   for (let i = 0; i < values.length; i++) {
-    pixels![2 * i] = THREE.DataUtils.toHalfFloat(Math.min(DAY_LIMIT, values[i]));
-    pixels![2 * i + 1] = THREE.DataUtils.toHalfFloat(map.zones[i]);
+    pixels[2 * i] = THREE.DataUtils.toHalfFloat(Math.min(DAY_LIMIT, values[i]));
+    pixels[2 * i + 1] = THREE.DataUtils.toHalfFloat(map.zones[i]);
   }
-  u.day.value!.needsUpdate = true;
+  floor.day.value.needsUpdate = true;
 }
 export function dayMinimum(x: number) {
   u.minDay.value = x;

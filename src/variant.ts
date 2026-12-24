@@ -72,7 +72,10 @@ export interface Variant {
   space?: string;
 }
 /** Space of a variant just read */
-export const spaceOf = (x: unknown) => ((x as Partial<Variant> | null)?.space === 'garage' ? 'garage' : 'home');
+export const spaceOf = (x: unknown): string => {
+  const space = (x as Partial<Variant> | null)?.space;
+  return typeof space === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(space) ? space : 'home';
+};
 
 export const inWhite = (style = 'current'): Variant => ({ id: '', name: '', style, proposals: [], rooms: {}, furniture: {} });
 
@@ -238,7 +241,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const o = x as Partial<Variant>;
   if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
   const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-  const r: Variant = { ...(spaceOf(o) === 'garage' && { space: 'garage' }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40) };
+  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40) };
   const placement = (s: Surface, x: unknown): Placed | undefined => {
     const { material, color: tone, turn, herringbone } = (x ?? {}) as Placed;
     const p: Placed = {

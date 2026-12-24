@@ -57,8 +57,8 @@ function cut(start: Point3, dir: Point3, { rect: [x0, z0, x1, z1], y0, y1 }: Box
   return [enters, comesOut];
 }
 
-/** How far the camera can move from a point, along a unit direction, without colliding. `ceiling`: height at each spot. */
-export function zoomOut(start: Point3, dir: Point3, farOff: number, boxes: Box[], ceiling: (x: number, z: number) => number): number {
+/** How far the camera can move from a point, along a unit direction, without colliding. `ceiling`: height at each spot; `floor`: the one it cannot go under. */
+export function zoomOut(start: Point3, dir: Point3, farOff: number, boxes: Box[], ceiling: (x: number, z: number) => number, floor = 0): number {
   let limit = farOff;
   for (const c of boxes) {
     const [enters, comesOut] = cut(start, dir, c, SLACK);
@@ -68,7 +68,7 @@ export function zoomOut(start: Point3, dir: Point3, farOff: number, boxes: Box[]
     if (typeof t === 'number') limit = Math.min(limit, t);
     else if (t[0] >= 0 && t[0] < t[1]) limit = Math.min(limit, t[0]);
   }
-  if (dir[1] < 0) limit = Math.min(limit, (FLOOR - start[1]) / dir[1]);
+  if (dir[1] < 0) limit = Math.min(limit, (floor + FLOOR - start[1]) / dir[1]);
   // The ceiling height changes from one room to another
   for (let t = 0; t < limit; t += 0.05)
     if (start[1] + dir[1] * t > ceiling(start[0] + dir[0] * t, start[2] + dir[2] * t) - SLACK) return Math.max(0, t - 0.05);

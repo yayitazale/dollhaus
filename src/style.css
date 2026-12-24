@@ -100,6 +100,7 @@ canvas:active { cursor: grabbing; }
 #map .piece { fill: light-dark(#efebe4, #3b3b3d); }
 #map .open-air { fill: light-dark(#f8f6f2, #313133); }
 #map .current { fill: light-dark(#f9cf85, #8a6526); }
+#map .stairs { stroke: light-dark(#a79f92, #77777a); stroke-width: 0.05; }
 #map .wall { fill: light-dark(#4b4249, #b9b6b8); }
 #map .here path { fill: var(--action); opacity: 0.3; }
 #map .here circle { fill: var(--action); stroke: var(--panel); stroke-width: 0.16; }

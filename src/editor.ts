@@ -12,7 +12,7 @@ import { withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
 import { DATA } from './data';
-import type { Space, SpaceId } from './spaces';
+import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, unfold, incompatible, zonesOf } from './proposals';
@@ -66,6 +66,9 @@ async function shrink(f: File): Promise<{ image: string; size: Furniture['size']
 
 /** Unfinished changes of each space, to find them when coming back */
 const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[] }>();
+
+/** What a space looks like now, with its unfinished changes */
+export const designOf = (e: Space) => apply(e.style, e.derived, e.layout, pendingOnes.get(e.id)?.goes ?? inWhite(), e.proposals);
 
 /** Connects the finishes, chosen item and variants panels to the viewer. */
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) => void) {
@@ -879,6 +882,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     },
     async open(f: File) {
       const x = await f.text().then(JSON.parse).catch(() => null);
+      const theirs = x && FLOORS.length > 1 ? SPACES[spaceOf(x)] : null;
+      if (theirs && theirs !== space) return say(t('That design is for another floor: {0}. Go to it to open it.', theirs.name));
       if (x && spaceOf(x) !== space.id) return say(space.id === 'garage' ? t('That design is for the house. Switch to Home to open it.') : t('That design is for the garage. Switch to Garage to open it.'));
       const v = sanitize({ ...x, id: '' }, home, LAYOUT, PROPOSALS);
       if (!v) return say(t('That file is not a design for this house.'));

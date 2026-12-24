@@ -1,9 +1,9 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
-import { setUpChanges } from './editor';
+import { designOf, setUpChanges } from './editor';
 import { DATA } from './data';
 import { miniPlan } from './drawings';
-import { SPACES, type SpaceId } from './spaces';
+import { FLOORS, SPACES, type SpaceId } from './spaces';
 import { setUpGallery } from './gallery';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
@@ -13,7 +13,8 @@ import { setUpTheme, type Theme } from './theme';
 import type { Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
-import { Viewer, type Mode } from './viewer';
+import type { Kept } from './storey';
+import { Viewer, type Mode, type Passage } from './viewer';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
@@ -33,14 +34,30 @@ let warned = false;
 /** Removes what is still listening outside those elements */
 let leave = () => {};
 
-function show(whichOne: SpaceId) {
+/** How each space was left, and the time of day, which is the same for all */
+const keptOnes = new Map<SpaceId, Kept>();
+let daylight: { season: Season | 'now'; min: number } | null = null;
+/** What is shown and what is not goes from one floor to another */
+const SWITCHES = ['show-furniture', 'show-fixtures', 'show-names', 'show-cut'];
+
+/** How a space is entered: looking at it in some way, or by its stairs */
+interface Entry {
+  view?: Mode;
+  third?: boolean;
+  /** Coming up or down the stairs, with the keys that are still pressed */
+  passage?: Passage & { which: 1 | -1 };
+  keys?: Set<string>;
+  switches?: Map<string, boolean>;
+}
+
+function show(whichOne: SpaceId, entry?: Entry) {
   leave();
   for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
   document.body.classList.remove('inside', 'redesigning', 'no-controls');
-  start(whichOne);
+  start(whichOne, entry);
 }
 
-function start(whichOne: SpaceId) {
+function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches }: Entry = {}) {
   const space = SPACES[whichOne]!;
   const home = space.data;
   const zones: Zone[] = [...home.rooms, ...home.terraces];
@@ -51,23 +68,36 @@ function start(whichOne: SpaceId) {
   putIcons();
 document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
-  $('title').textContent = (whichOne === 'home' && DATA.session && t(DATA.session.house)) || space.title;
+  $('title').textContent = (whichOne !== 'garage' && DATA.session && t(DATA.session.house)) || space.title;
   $('menu-account').hidden = !DATA.session;
-  // The selector only makes sense if the house has a garage, and the car credit, if the library brings the mesh of one
-  $('spaces').hidden = !('garage' in SPACES);
+  // The floors, from the lowest to the highest, all of them together, and the garage. It only makes sense if there are two or more.
+  const level = FLOORS.findIndex((e) => e.id === whichOne);
+  const ground = FLOORS.findIndex((e) => e.id === 'home');
+  const several = FLOORS.length > 1;
+  const choices = [
+    ...(several ? [{ id: 'whole', name: t('Whole house'), sign: icon('layers') }] : []),
+    ...FLOORS.map((e, i) => ({ id: e.id, name: e.name, sign: several ? Object.assign(document.createElement('b'), { textContent: String(i - ground) }) : icon('house') })),
+    ...(SPACES.garage ? [{ id: 'garage', name: SPACES.garage.name, sign: icon('car') }] : []),
+  ];
+  $('spaces').hidden = choices.length < 2;
+  $('spaces').replaceChildren(...choices.map(({ id, name, sign }) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', title: name });
+    b.dataset.space = id;
+    b.setAttribute('aria-label', name);
+    b.append(sign, Object.assign(document.createElement('span'), { textContent: name }));
+    return b;
+  }));
+  const spaceButtons = [...$('spaces').querySelectorAll<HTMLElement>('button')];
   $('credit-car').hidden = !DATA.models.car?.credit;
   $('credit-car').textContent = `${t('Garage car')}: ${DATA.models.car?.credit}`;
-  for (const b of document.querySelectorAll<HTMLElement>('[data-space]:not(body)')) {
-    b.setAttribute('aria-pressed', String(b.dataset.space === whichOne));
-    b.addEventListener('click', () => b.dataset.space !== whichOne && show(b.dataset.space as SpaceId));
-  }
   try {
-    const viewer = new Viewer($('canvas'), home, space.style, space.layout);
+    const viewer = new Viewer($('canvas'), home, space.style, space.layout, several && level >= 0 ? FLOORS.map((e) => ({ space: e, design: () => designOf(e), kept: keptOnes.get(e.id) })) : []);
     const changes = setUpChanges(viewer, space, (id) => enter(zones.find((z) => z.id === id)!));
     const narrow = matchMedia('(max-width: 760px)');
     let current: Zone | null = null;
     signal.addEventListener('abort', () => {
       changes.rememberPending();
+      keptOnes.set(whichOne, viewer.keep());
       viewer.turnOff();
     });
     if (whichOne === 'garage') {
@@ -93,7 +123,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     viewer.onReady = () => ($('preparing').hidden = true);
     viewer.onPaint = () => {
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
-      const view = viewer.viewMode !== 'interior' && $<HTMLInputElement>('show-names').checked;
+      const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
       if (!view) return;
       const { clientWidth: W, clientHeight: H } = $('tags');
@@ -163,6 +193,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (whichOne === 'add') changes.chooseRoom();
     }
     function redesign(yes: boolean, whichOne?: string) {
+      // The whole house is only for looking at: changes are made floor by floor
+      if (yes && viewer.viewMode === 'whole') fromAfar('dollhouse');
       $('panel').hidden = !yes;
       document.body.classList.toggle('redesigning', yes);
       viewer.redesigning = yes;
@@ -255,16 +287,20 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const view = inside && viewer.third ? 'third' : viewer.viewMode;
       for (const m of ['interior', 'third', 'dollhouse', 'plan'] as const) $(`view-${m}`).setAttribute('aria-pressed', String(view === m));
       for (const { z, b } of list) b.setAttribute('aria-pressed', String(inside && current === z));
-      $('where-am-i').textContent = inside && current ? current.name : space.whole;
-      $<HTMLInputElement>('show-cut').disabled = inside;
-      $<HTMLInputElement>('show-names').disabled = inside;
+      const whole = viewer.viewMode === 'whole';
+      $('where-am-i').textContent = inside && current ? current.name : whole ? t('The whole house') : space.whole;
+      for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
+      $('separate').hidden = !whole;
+      $('separate').setAttribute('aria-pressed', String(viewer.separated));
+      $<HTMLInputElement>('show-cut').disabled = inside || whole;
+      $<HTMLInputElement>('show-names').disabled = inside || whole;
       rule();
       changes.inZone(inside ? (current?.id ?? null) : null);
       document.body.classList.toggle('inside', inside);
       stop();
       lamps();
       const touch = matchMedia('(pointer: coarse)').matches;
-      $('help').textContent = inside ? (touch ? t('Walk with the stick') : t('W A S D to walk, drag to look around')) : viewer.viewMode === 'plan' ? t('Drag to pan') : t('Drag to turn');
+      $('help').textContent = inside ? (touch ? t('Walk with the stick') : t('W A S D to walk, drag to look around')) : viewer.viewMode === 'plan' ? t('Drag to pan') : whole ? t('Drag to turn, tap a floor to go to it') : t('Drag to turn');
     }
     function enter(z: Zone) {
       current = z;
@@ -272,6 +308,25 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       open(null);
       markAs();
     }
+    // --- Floors ---
+    const others = (): Entry => ({ switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
+    function goToFloor(id: SpaceId) {
+      if (id === 'whole') {
+        // From the garage or a basement, with no daylight, the house is seen from its main floor
+        if (level < 0 || home.underground) show('home', { ...(level < 0 ? {} : others()), view: 'whole' });
+        else fromAfar('whole');
+      } else if (id === whichOne) {
+        if (viewer.viewMode === 'whole') fromAfar('dollhouse');
+      } else if (level < 0 || id === 'garage') show(id);
+      else show(id, { ...others(), view: viewer.viewMode === 'whole' ? 'dollhouse' : viewer.viewMode });
+    }
+    for (const b of spaceButtons) b.addEventListener('click', () => goToFloor(b.dataset.space!));
+    viewer.onPickFloor = goToFloor;
+    viewer.onFloor = (which, p) => show(FLOORS[level + which].id, { ...others(), passage: { ...p, which }, keys: new Set(keys) });
+    $('separate').addEventListener('click', () => {
+      viewer.separate(!viewer.separated);
+      markAs();
+    });
     viewer.onUnreachable = () => notify(t('You cannot walk there.'));
     function walkTo(z: Zone) {
       if (viewer.viewMode !== 'interior') enter(entrance);
@@ -310,7 +365,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $<HTMLInputElement>('hour').value = String(now.min);
     };
     putNow();
-    let season: Season | 'now' = 'now';
+    let season: Season | 'now' = daylight?.season ?? 'now';
+    if (daylight) $<HTMLInputElement>('hour').value = String(daylight.min);
     const seasons = (Object.entries({ now: t('Now'), winter: t('Winter'), spring: t('Spring'), summer: t('Summer'), autumn: t('Autumn') }) as [Season | 'now', string][]).map(([id, textContent]) => {
       const b = Object.assign(document.createElement('button'), { type: 'button', textContent });
       b.dataset.season = id;
@@ -326,6 +382,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const e = season === 'now' ? now.day : seasonDay(home.site, season);
       for (const { id, b } of seasons) b.setAttribute('aria-pressed', String(id === season));
       const min = Number($<HTMLInputElement>('hour').value);
+      daylight = { season, min };
       viewer.setHour(e, min);
       $('clock').textContent = clock(min);
       $('hour').setAttribute('aria-valuetext', clock(min));
@@ -334,6 +391,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     $('hour').addEventListener('input', light);
     light();
+    const kept = keptOnes.get(whichOne);
+    if (kept) {
+      viewer.restore(kept);
+      $<HTMLInputElement>('auto-lights').checked = kept.automatic;
+    }
 
     // --- Doors ---
     const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door';
@@ -465,7 +527,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
 
     // Keyboard: the physical key is checked so that W A S D works on any layout
-    const keys = new Set<string>();
     const MOVE: Record<string, [keyof typeof viewer.gait, number]> = {
       KeyW: ['forward', 1], KeyS: ['forward', -1], ArrowUp: ['forward', 1], ArrowDown: ['forward', -1],
       KeyD: ['right', 1], KeyA: ['right', -1], ArrowRight: ['turn', 1], ArrowLeft: ['turn', -1], KeyE: ['turn', 1], KeyQ: ['turn', -1],
@@ -499,7 +560,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const shortcut = SHORTCUTS[e.key.toLowerCase()];
       if (shortcut) return e.repeat ? undefined : shortcut();
       const rotating = e.code === 'KeyQ' || e.code === 'KeyE';
-      if (viewer.viewMode === 'plan' || (viewer.viewMode === 'dollhouse' && !rotating)) return;
+      if (viewer.viewMode === 'plan' || ((viewer.viewMode === 'dollhouse' || viewer.viewMode === 'whole') && !rotating)) return;
       const inOrder = e.target instanceof HTMLInputElement && e.target.type === 'range' && e.code.startsWith('Arrow');
       if (inOrder || !(e.code in MOVE || e.code.startsWith('Shift'))) return;
       keys.add(e.code);
@@ -545,7 +606,24 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     const theme = new MutationObserver(paintBackdrop);
     theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
     signal.addEventListener('abort', () => theme.disconnect());
-    fromAfar('dollhouse');
+    for (const [id, yes] of switches ?? []) {
+      const i = $<HTMLInputElement>(id);
+      if (i.checked === yes) continue;
+      i.checked = yes;
+      i.dispatchEvent(new Event('change'));
+    }
+    if (passage) {
+      $('preparing').hidden = true;
+      const pressed = [...keys];
+      const held = pressed.some((k) => k in MOVE);
+      viewer.arrive(held || passage.auto ? passage : { ...passage, auto: passage.which });
+      markAs(); // lets go of every key
+      for (const k of pressed) keys.add(k);
+      applyKeys();
+    } else if (view === 'interior') {
+      viewer.seenFromOutside(third);
+      enter(entrance);
+    } else fromAfar(view);
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {
     console.error(e);
@@ -553,4 +631,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
   }
 }
 
-start(new URLSearchParams(location.search).get('space') === 'garage' && 'garage' in SPACES ? 'garage' : 'home');
+const asked = new URLSearchParams(location.search).get('space') ?? '';
+if (asked === 'whole' && FLOORS.length > 1) start('home', { view: 'whole' });
+else start(asked in SPACES ? asked : 'home');

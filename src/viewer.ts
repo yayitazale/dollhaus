@@ -10,19 +10,23 @@ import { prints } from './furniture';
 import { attracted, sofaOf } from './modules';
 import { withSnap, turned, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
-import { inside, planRects, openingRect } from './geometry';
+import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { route } from './route';
+import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
-import { walk, setAside, openLeaf, obstacles, zoneAt } from './walk';
+import { RADIUS, walk, setAside, openLeaf, obstacles, zoneAt } from './walk';
 import { Person } from './person';
 import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
+import { along, isStairs, landing, pathLength, stairsOf, type Stairs } from './stairs';
+import { band, exposedRoof, Storey, type Floor, type Kept } from './storey';
 import { Realism, type Quality } from './realism';
 import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
 import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
 import { isGlazed, MIN_TURN, freeTurns, panels } from './windows';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
 
-export type Mode = 'dollhouse' | 'plan' | 'interior';
+/** `whole`: all the floors, on top of each other */
+export type Mode = 'dollhouse' | 'plan' | 'interior' | 'whole';
 const EYE_HEIGHT = 1.6;
 const CUT = 1.2;
 const EXPOSURE = 0.92;
@@ -45,6 +49,10 @@ const THIRD_BOB = -0.36;
 const BLIND_COVERS = 0.25;
 /** At this distance from a balcony door, the walker makes it open */
 const CAN_OPEN = 1;
+/** On the stairs, less than on the flat */
+const CLIMB_STEP = 1.05;
+/** Metres between floors when they are drawn apart */
+const APART = 4.2;
 const stretch = (x: number, a: number, b: number) => THREE.MathUtils.smoothstep(x, a, b);
 /** Colour by the height of the sun: night, low sun and full day */
 const bySun = (elevation: number, night: string, lowUnit: string, day: string) =>
@@ -99,6 +107,22 @@ function lend(canvas: HTMLCanvasElement) {
   render.toneMapping = THREE.NeutralToneMapping;
   const surroundings = new THREE.PMREMGenerator(render).fromScene(new RoomEnvironment(), 0.04).texture;
   return (shared = { render, surroundings });
+}
+
+/** Stairs that can be climbed from this floor (`base` 0) or that come up to it (`base`, how far below they start) */
+interface Climb {
+  id: string;
+  stairs: Stairs;
+  long: number;
+  base: number;
+}
+/** What goes with someone from one floor to another, halfway up or down the stairs */
+export interface Passage {
+  stairs: string;
+  at: number;
+  off: number;
+  auto: 0 | 1 | -1;
+  pose: Record<string, number | boolean | null>;
 }
 
 export class Viewer {
@@ -189,7 +213,7 @@ export class Viewer {
   /** Where to walk: forward, right and turn, from -1 to 1 */
   gait = { forward: 0, right: 0, turn: 0, hurry: false };
   /** Points still to pass when walking somewhere, and where to look on arrival */
-  private path: { points: Point[]; lookAt?: Point; standing: number } | null = null;
+  private path: { points: Point[]; lookAt?: Point; standing: number; stairs?: Climb } | null = null;
   private meta = new THREE.Mesh(new THREE.RingGeometry(0.11, 0.15, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#0f95a1', transparent: true, opacity: 0.85, depthWrite: false }));
   private obstacles: Rect[] = [];
   private light = EXPOSURE;
@@ -204,11 +228,31 @@ export class Viewer {
   /** The home with the building work of the layout on show */
   private home: Home;
 
-  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, private layout: Layout) {
+  /** The other floors, built the first time they are seen */
+  private others: Storey[] | null = null;
+  /** What joins each floor to the next, seen from outside */
+  private joints: { group: THREE.Group; index: number; roof: boolean }[] = [];
+  private readonly here: number;
+  private ground: THREE.Mesh;
+  /** How far apart the floors are drawn in the view of the whole house, from 0 to 1, and where it is heading */
+  private apart = { value: 0, meta: 0 };
+  private climbs: Climb[] = [];
+  /** On the stairs: where, how far from the middle, whether they climb by themselves and how much is left to turn with them */
+  private climb: { on: Climb; at: number; off: number; auto: 0 | 1 | -1; bend: number } | null = null;
+  private leaving = false;
+  /** Height of the feet over this floor */
+  private rise = 0;
+  /** Halfway up or down the stairs: 1 for the floor above, -1 for the one below */
+  onFloor: (which: 1 | -1, passage: Passage) => void = () => {};
+  /** In the view of the whole house, a floor was tapped */
+  onPickFloor: (id: string) => void = () => {};
+
+  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, private layout: Layout, private readonly floors: Floor[] = []) {
     const { render, surroundings } = lend(canvas);
     this.render = render;
     canvas = this.canvas = render.domElement;
     const home = (this.home = withFixed(original, layout));
+    this.here = floors.findIndex((f) => f.space.data === original);
     const { center, outline } = home.framing;
     this.center = new THREE.Vector3(center[0], 0, center[1]);
     this.outline = outline.flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.8, z)]);
@@ -250,6 +294,7 @@ export class Viewer {
     floor.position.y = -0.32;
     floor.receiveShadow = true;
     this.scene.add(floor);
+    this.ground = floor;
 
     this.controlSet = new Controls(canvas, this.dragFurniture());
     this.orbit = new OrbitControls(this.camera, canvas);
@@ -279,6 +324,7 @@ export class Viewer {
       this.person?.release();
       this.controlSet.remove();
       this.realism.release();
+      this.others?.forEach((o) => o.release());
       this.last.abort();
       this.house.root.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
       this.sun.dispose();
@@ -293,6 +339,7 @@ export class Viewer {
       if (this.viewMode !== 'interior') this.orbit.update();
       this.animateBlinds();
       this.animateDoors();
+      this.animateFloors();
       if (this.pending && !this.list) this.paint();
       else if (this.pending) {
         if (inARow++) this.realism.measure(ms);
@@ -350,6 +397,7 @@ export class Viewer {
     this.measure();
     if (this.viewMode === 'dollhouse') this.dollhouse();
     else if (this.viewMode === 'plan') this.plan();
+    else if (this.viewMode === 'whole') this.whole();
     this.repaint();
   }
 
@@ -363,7 +411,7 @@ export class Viewer {
   }
 
   private cut() {
-    return this.cutaway && this.viewMode !== 'interior' ? CUT : this.home.clearHeight;
+    return this.cutaway && (this.viewMode === 'dollhouse' || this.viewMode === 'plan') ? CUT : this.home.clearHeight;
   }
 
   /** Changes finishes, furniture and fixtures. If only the furniture changes it does not rebuild the house. */
@@ -390,9 +438,9 @@ export class Viewer {
   name = (id: string) => this.item(id)?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
 
   /** Whether the modules of a sofa move together */
-  private whole = false;
+  private wholeSofa = false;
   moveWhole(yes: boolean) {
-    this.whole = yes;
+    this.wholeSofa = yes;
     this.frameIt();
   }
 
@@ -477,7 +525,7 @@ export class Viewer {
     this.frame.visible = !!g && this.withFurniture;
     if (g) {
       // The box is measured unturned and turned afterwards, so that it follows the item
-      const sofa = this.whole ? sofaOf(this.item(this.chosen!)!, this.layout.furniture).map((q) => this.group(q.id)!) : [g];
+      const sofa = this.wholeSofa ? sofaOf(this.item(this.chosen!)!, this.layout.furniture).map((q) => this.group(q.id)!) : [g];
       const turn = sofa.length > 1 ? 0 : g.rotation.y;
       if (sofa.length === 1) g.rotation.y = 0;
       const box = new THREE.Box3();
@@ -501,10 +549,10 @@ export class Viewer {
     this.frameIt();
     this.onProbe(r.movedOnes.find((q) => q.id === this.chosen)!);
   }
-  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name, this.whole);
+  private tryOut = (m: Furniture, a: Furniture) => tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa);
 
   probeTurn(turn: number) {
-    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name, this.whole));
+    this.probe(turned(this.item(this.chosen!)!, turn, this.layout.furniture, this.home, this.name, this.wholeSofa));
   }
 
   probeHeight(y: number) {
@@ -639,7 +687,7 @@ export class Viewer {
 
   /** Connects the lights to a house just built or furniture just placed */
   private wire() {
-    this.house.root.traverse((o) => o instanceof THREE.Mesh && [o.material].flat().forEach(lightUp));
+    this.house.root.traverse((o) => o instanceof THREE.Mesh && [o.material].flat().forEach((m) => lightUp(m)));
     this.realism.markAs(this.house.root, [this.house.furniture, this.house.fixtures, this.house.hanging]);
     this.lights = lightsOf(this.home, this.layout);
     const spotlights = this.lights.flatMap((l) => l.spotlights);
@@ -679,7 +727,9 @@ export class Viewer {
     if (this.home.underground) return;
     if (this.automatic && night !== this.atNight) this.turnOn(this.lights.map((l) => l.id), night);
     this.atNight = night;
+    this.lightOthers();
   }
+
 
   private refresh() {
     this.openBalconyDoors();
@@ -689,6 +739,7 @@ export class Viewer {
     this.illuminate();
     this.house.fixtures.visible = this.withFixtures;
     this.house.furniture.visible = this.house.hanging.visible = this.withFurniture;
+    this.showFloors();
     this.newShadows();
     this.repaint();
   }
@@ -906,8 +957,13 @@ export class Viewer {
     this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
     // The leaf of the entrance door only takes up room when open; you do not go out to the landing
     for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(openLeaf(p.m, p.h));
+    this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
+      const stairs = stairsOf(q);
+      const up = q.type === 'stairs';
+      return { id: up ? q.id : String(q.stairs), stairs, long: pathLength(stairs.path), base: up ? 0 : -stairs.rise };
+    }) : [];
     this.recomputeBoxes();
-    if (this.viewMode !== 'interior' || !this.zone) return;
+    if (this.viewMode !== 'interior' || !this.zone || this.climb) return;
     // If something new takes the walker's place, they are moved without leaving the room
     const p = setAside(this.foot, this.obstructions());
     const before = zoneAt(this.foot, this.home)?.id;
@@ -925,19 +981,30 @@ export class Viewer {
     const fixtureList: Box[] = [];
     if (this.withFixtures)
       for (const q of this.home.fixtures) {
+        if (isStairs(q)) {
+          if (q.type === 'stairs' && !this.climb) for (const { outline, y } of stairsOf(q).treads) fixtureList.push({ rect: envelope(outline), y0: Math.max(0, y - 0.4), y1: y });
+          continue;
+        }
         const g = this.house.fixtures.getObjectByName(q.id) ?? this.house.ceilings.getObjectByName(q.id);
         if (!g) continue;
         const b = new THREE.Box3().setFromObject(g);
         fixtureList.push({ rect: [b.min.x, b.min.z, b.max.x, b.max.z], y0: b.min.y, y1: b.max.y });
       }
     this.boxes = boxesOf(this.home, this.withFurniture ? this.layout : null, fixtureList, this.closedOnes());
+    if (!this.climb) return;
+    // On the stairs, the walls of the floor they lead to are also in the way
+    const d = this.climb.on.base ? -1 : 1;
+    const { data } = this.floors[this.here + d].space;
+    const up = d * this.climb.on.stairs.rise;
+    for (const m of data.walls) for (const c of stretches(m, data.clearHeight)) this.boxes.push({ ...c, y0: c.y0 + up, y1: c.y1 + up });
   }
 
   /** How far the camera can go from someone at p, along a unit direction */
   private opening(p: Point, y: number, dir: Point3, farOff: number) {
     const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m).map((rect) => ({ rect, y0: 0, y1: e.m.y ?? 0 }))) : [];
-    const ceiling = (x: number, z: number) => this.home.rooms.find((e) => e.id === zoneAt([x, z], this.home)?.id)?.ceiling ?? Infinity;
-    return zoomOut([p[0], y, p[1]], dir, farOff, [...this.boxes, ...blinds], ceiling);
+    const gaps = this.climb ? this.climb.on.stairs.parts : [];
+    const ceiling = (x: number, z: number) => gaps.some((g) => inRect([x, z], g)) || (this.climb?.on.base ?? 0) < 0 ? Infinity : this.home.rooms.find((e) => e.id === zoneAt([x, z], this.home)?.id)?.ceiling ?? Infinity;
+    return zoomOut([p[0], y + this.rise, p[1]], dir, farOff, [...this.boxes, ...blinds], ceiling, this.climb?.on.base);
   }
 
   /** The same, right behind someone facing `turn` */
@@ -988,7 +1055,7 @@ export class Viewer {
   }
 
   private moveOn(dt: number) {
-    if (this.viewMode === 'dollhouse' && this.gait.turn) {
+    if ((this.viewMode === 'dollhouse' || this.viewMode === 'whole') && this.gait.turn) {
       const { target } = this.orbit;
       this.camera.position.sub(target).applyAxisAngle(new THREE.Vector3(0, 1, 0), -this.gait.turn * dt * 1.2).add(target);
       this.repaint();
@@ -1048,9 +1115,9 @@ export class Viewer {
     const d = this.fits;
     this.separates = d <= this.separates ? d : Math.min(d, this.separates + Math.max(0.004, (d - this.separates) * Math.min(1, dt * 6)));
     const c = Math.cos(this.bob) * this.separates;
-    this.camera.position.set(pivot[0] + Math.sin(g) * c, y - Math.sin(this.bob) * this.separates, pivot[1] + Math.cos(g) * c);
+    this.camera.position.set(pivot[0] + Math.sin(g) * c, this.rise + y - Math.sin(this.bob) * this.separates, pivot[1] + Math.cos(g) * c);
     if (this.person) {
-      this.person.group.position.set(this.foot[0], 0, this.foot[1]);
+      this.person.group.position.set(this.foot[0], this.rise, this.foot[1]);
       this.person.group.rotation.y = this.bearing;
       this.person.opacity(this.query ? stretch(Math.hypot(c, this.shoulder), 0.28, 0.42) : 0);
     }
@@ -1062,6 +1129,7 @@ export class Viewer {
     const lacks = Math.abs(this.light - this.render.toneMappingExposure) + Math.abs(this.ambience.hemisphere - this.hemisphere.intensity);
     if (lacks > 0.003) this.adapt(Math.min(1, dt * 6));
     const { forward, right, turn, hurry } = this.gait;
+    if (this.climb) return this.climbOn(dt);
     if (forward || right || turn) this.stop();
     if (this.path) return this.follow(dt);
     if (turn) {
@@ -1072,12 +1140,114 @@ export class Viewer {
     if (l < 0.05) return;
     const v = (STEP * (hurry ? 1.8 : 1) * dt) / Math.max(1, l);
     const [s, c] = [Math.sin(this.turn), Math.cos(this.turn)];
-    this.locate(walk(this.foot, (-s * forward + c * right) * v, (-c * forward - s * right) * v, this.obstructions()));
+    const go: Point = [(-s * forward + c * right) * v, (-c * forward - s * right) * v];
+    if (!this.stepOn(go)) this.locate(walk(this.foot, go[0], go[1], this.obstructions()));
+  }
+
+  /** Someone who walks into the stairs starts climbing them, or going down */
+  private stepOn([dx, dz]: Point): boolean {
+    for (const on of this.climbs) {
+      const top = on.base < 0;
+      const { at, dir } = along(on.stairs.path, top ? on.long : 0);
+      const [ix, iz] = top ? [-dir[0], -dir[1]] : dir;
+      const [x, z] = [this.foot[0] - at[0], this.foot[1] - at[1]];
+      const before = -(x * ix + z * iz);
+      const off = -x * dir[1] + z * dir[0];
+      if (before < -0.1 || before > RADIUS + 0.06 || Math.abs(off) > on.stairs.width / 2 || (dx * ix + dz * iz) / Math.hypot(dx, dz) < 0.5) continue;
+      this.startClimb(on, top ? on.long + before : -before, off, 0);
+      return true;
+    }
+    return false;
+  }
+
+  private startClimb(on: Climb, at: number, off: number, auto: 0 | 1 | -1) {
+    this.climb = { on, at, off, auto, bend: 0 };
+    this.recomputeBoxes();
+  }
+
+  /**
+   * On the stairs you follow their line, and what you see turns with them: holding one key is enough for any shape.
+   * Halfway, the other floor takes over.
+   */
+  private climbOn(dt: number) {
+    if (this.leaving) return;
+    const c = this.climb!;
+    const { path, rise } = c.on.stairs;
+    const { forward, right, turn, hurry } = this.gait;
+    const l = Math.hypot(forward, right);
+    if (l > 0.05) c.auto = 0;
+    const before = along(path, c.at);
+    const heading = (d: Point) => Math.atan2(-d[0], -d[1]);
+    const short = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    const [s, k] = [Math.sin(this.turn), Math.cos(this.turn)];
+    const speed = c.auto ? c.auto * 1.2 : (((-s * forward + k * right) * before.dir[0] + (-k * forward - s * right) * before.dir[1]) / Math.max(1, l)) * (hurry ? 1.8 : 1);
+    const step = speed * CLIMB_STEP * dt;
+    c.at += step;
+    c.off *= Math.exp(-6 * dt);
+    const now = along(path, c.at);
+    if (c.auto) this.turn += short(heading(now.dir) + (c.auto < 0 ? Math.PI : 0) - this.turn) * Math.min(1, dt * 4);
+    else {
+      c.bend += short(heading(now.dir) - heading(before.dir));
+      const part = c.bend * Math.min(1, dt * 7);
+      c.bend -= part;
+      this.turn += part - turn * dt * 1.7;
+    }
+    const top = c.on.base < 0;
+    this.rise = c.on.base + now.y;
+    const edge = RADIUS + 0.08;
+    const next: Point = [now.at[0] - now.dir[1] * c.off, now.at[1] + now.dir[0] * c.off];
+    if (top ? c.at > c.on.long + edge : c.at < -edge) {
+      const free = setAside(next, this.obstructions());
+      this.climb = null;
+      this.rise = 0;
+      this.recomputeBoxes();
+      this.orient();
+      return this.locate(free);
+    }
+    this.orient();
+    this.locate(next);
+    if (!top && step > 0 && now.y > rise * 0.55) this.changeFloor(1);
+    else if (top && step < 0 && now.y < rise * 0.45) this.changeFloor(-1);
+  }
+
+  private changeFloor(which: 1 | -1) {
+    if (this.leaving) return;
+    this.leaving = true;
+    const { on, at, off, auto } = this.climb!;
+    const { turn, bob, bobTarget, bearing, inThird, behind, query, separates, stuck, shoulder } = this;
+    const passage: Passage = { stairs: on.id, at, off, auto, pose: { turn, bob, bobTarget, bearing, behind, query, separates, stuck, shoulder, inThird, fov: this.camera.fov } };
+    // Once this frame is finished, because the viewer changes
+    setTimeout(() => this.onFloor(which, passage));
+  }
+
+  /** Takes over from another floor. `auto`: whether they go on by themselves, because the control they were using is gone. */
+  arrive({ stairs, at, off, auto, pose: { fov, inThird, ...pose } }: Passage) {
+    this.change('interior');
+    this.lens(fov as number);
+    this.seenFromOutside(inThird as boolean);
+    Object.assign(this, pose);
+    const on = this.climbs.find((c) => c.id === stairs)!;
+    this.startClimb(on, at, off, auto);
+    const { at: p, y } = along(on.stairs.path, at);
+    this.rise = on.base + y;
+    this.zone = null;
+    this.refresh();
+    this.locate(p);
+    this.orient();
+    this.adapt(1);
+  }
+
+  /** Walks to some stairs and takes them. Returns false if they cannot be reached. */
+  private takeStairs(on: Climb): boolean {
+    const end = on.base < 0 ? 'top' : 'foot';
+    if (!this.goToPoint(landing(on.stairs, end))) return false;
+    this.path!.stairs = on;
+    return true;
   }
 
   /** Walks to a point and opens the doors on the way. Returns false if it cannot be reached. */
   goToPoint(end: Point, lookAt?: Point): boolean {
-    if (this.viewMode !== 'interior') return false;
+    if (this.viewMode !== 'interior' || this.climb) return false;
     const [x, z] = this.foot;
     // Closed doors do not count, because they will open; lowered blinds do
     const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m)) : [];
@@ -1110,6 +1280,12 @@ export class Viewer {
   private follow(dt: number) {
     const r = this.path!;
     const [x, z] = this.foot;
+    if (r.stairs && !r.points.length) {
+      const { stairs } = r;
+      this.stop();
+      const top = stairs.base < 0;
+      return this.startClimb(stairs, top ? stairs.long + RADIUS + 0.07 : -RADIUS - 0.07, 0, top ? -1 : 1);
+    }
     const p = r.points[0] ?? r.lookAt;
     if (!p) return this.stop();
     const [dx, dz] = [p[0] - x, p[1] - z];
@@ -1175,6 +1351,8 @@ export class Viewer {
   }
 
   private tap(x: number, y: number) {
+    if (this.viewMode === 'whole') return this.tapFloor(x, y);
+    if (this.climb) return;
     const hit = this.hit(x, y);
     let o = hit?.object ?? null;
     // With the blind up, below it you tap the window
@@ -1191,6 +1369,9 @@ export class Viewer {
     const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
     const p = door(o);
     if (p) return this.openDoors([p], this.doors.get(p)!.meta === 0);
+    const flight = (q: THREE.Object3D | null): Climb | null => (q ? (this.climbs.find((c) => q.name === (c.base ? `well-${c.id}` : c.id)) ?? flight(q.parent)) : null);
+    const stairs = this.viewMode === 'interior' && !this.redesigning ? flight(o) : null;
+    if (stairs) return this.takeStairs(stairs) ? undefined : this.onUnreachable();
     while (o && !this.item(o.name)) o = o.parent;
     // Tapping the floor, or a rug, walks there
     if (this.viewMode === 'interior' && hit && hit.point.y < 0.06 && (!o || flatShape(this.item(o.name)!))) {
@@ -1213,11 +1394,13 @@ export class Viewer {
 
   private change(viewMode: Mode) {
     this.stop();
-    const prior = this.viewMode;
+    const prior = this.cut();
     this.viewMode = viewMode;
+    this.climb = null;
+    this.rise = 0;
     this.orbit.enabled = viewMode !== 'interior';
     if (this.person) this.person.group.visible = viewMode === 'interior' && this.query > 0;
-    if (this.cutaway && (prior === 'interior') !== (viewMode === 'interior')) this.raise();
+    if (prior !== this.cut()) this.raise();
     else this.refresh();
   }
 
@@ -1317,7 +1500,7 @@ export class Viewer {
   }
 
   /** Places the camera in a direction at the exact distance for the whole house to fit. */
-  private frameView(heading: THREE.Vector3) {
+  private frameView(heading: THREE.Vector3, outline = this.outline) {
     const dir = heading.normalize();
     const goal = this.center.clone();
     let d = 40;
@@ -1327,7 +1510,7 @@ export class Viewer {
       this.camera.position.copy(goal).addScaledVector(dir, d);
       this.camera.lookAt(goal);
       this.camera.updateMatrixWorld();
-      const p = this.outline.map((c) => c.clone().project(this.camera));
+      const p = outline.map((c) => c.clone().project(this.camera));
       const [x0, x1] = [Math.min(...p.map((q) => q.x)), Math.max(...p.map((q) => q.x))];
       const [y0, y1] = [Math.min(...p.map((q) => q.y)), Math.max(...p.map((q) => q.y))];
       const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)) * d;
@@ -1336,8 +1519,8 @@ export class Viewer {
       goal.addScaledVector(new THREE.Vector3(e[4], e[5], e[6]), ((y0 + y1) / 2 - lidBelow + lidAbove) * t);
       d *= Math.max((x1 - x0) / 2, (y1 - y0) / 2 / (1 - lidAbove - lidBelow)) / 0.94;
     }
-    // The centre of rotation stays at floor level
-    goal.addScaledVector(dir, -goal.y / dir.y);
+    // The centre of rotation stays at floor level, or in the middle of a house with several
+    if (this.viewMode !== 'whole') goal.addScaledVector(dir, -goal.y / dir.y);
     this.orbit.maxDistance = Math.max(45, d * 1.5);
     this.orbit.target.copy(goal);
     this.camera.position.copy(goal).addScaledVector(dir, d);
@@ -1356,6 +1539,114 @@ export class Viewer {
     this.orbit.enableRotate = true;
     this.orbit.maxPolarAngle = Math.PI * 0.47;
     this.frameView(new THREE.Vector3(-0.22, 0.98, 0.62));
+  }
+
+  /** All the floors, one on top of the other or with some air between them */
+  whole() {
+    this.choose(null);
+    this.change('whole');
+    this.lens(38);
+    this.orbit.enableRotate = true;
+    this.orbit.maxPolarAngle = Math.PI * 0.49;
+    const outline = this.floors.flatMap((f, i) => f.space.data.framing.outline.flatMap(([x, z]) => [0, f.space.data.clearHeight].map((h) => new THREE.Vector3(x, this.levelOf(i, this.apart.meta) + h, z))));
+    this.frameView(new THREE.Vector3(-0.5, 0.5, 0.8), outline);
+  }
+
+  get separated() {
+    return this.apart.meta === 1;
+  }
+  /** Draws the floors apart, to see inside all of them, or as they are */
+  separate(yes: boolean) {
+    this.apart.meta = Number(yes);
+    if (this.viewMode === 'whole') this.whole();
+  }
+
+  /** Height of a floor over the one this viewer is for */
+  private levelOf(i: number, apart: number) {
+    const at = (f: Floor) => f.space.elevation ?? 0;
+    return at(this.floors[i]) - at(this.floors[this.here]) + (i - this.here) * APART * apart;
+  }
+
+  private animateFloors() {
+    const a = this.apart;
+    if (a.value === a.meta) return;
+    a.value = this.viewMode !== 'whole' || Math.abs(a.meta - a.value) < 0.04 ? a.meta : a.value + Math.sign(a.meta - a.value) * 0.04;
+    this.showFloors();
+    this.newShadows();
+    this.repaint();
+  }
+
+  private buildFloors() {
+    const { floors, here } = this;
+    this.others = floors.flatMap((f, i) => (i === here ? [] : [new Storey(f, i, this.atNight)]));
+    for (const o of this.others) {
+      this.scene.add(o.root);
+      this.realism.markAs(o.root, o.loose);
+    }
+    for (let i = 1; i < floors.length; i++) {
+      const [lower, upper] = [floors[i - 1].space, floors[i].space];
+      const gap = (upper.elevation ?? 0) - (lower.elevation ?? 0) - lower.data.clearHeight;
+      this.joints.push({ group: band(upper, gap), index: i, roof: false }, { group: exposedRoof(lower.data, upper.data), index: i - 1, roof: true });
+    }
+    for (const { group } of this.joints) {
+      this.scene.add(group);
+      this.realism.markAs(group, []);
+    }
+    this.lightOthers();
+  }
+
+  /** The other floors are seen from inside, through the stairs or from a terrace, and in the view of the whole house */
+  private showFloors() {
+    if (this.floors.length < 2) return;
+    const [inside, whole] = [this.viewMode === 'interior', this.viewMode === 'whole'];
+    if ((inside || whole) && !this.others) this.buildFloors();
+    this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = !inside && !whole));
+    const apart = whole ? THREE.MathUtils.smoothstep(this.apart.value, 0, 1) : 0;
+    for (const o of this.others ?? []) {
+      o.putAt(this.levelOf(o.index, apart));
+      o.show(inside || whole, inside, this.withFurniture, this.withFixtures);
+    }
+    for (const j of this.joints) {
+      j.group.position.y = this.levelOf(j.index, apart);
+      j.group.visible = j.roof ? whole && apart < 0.02 : inside || whole;
+    }
+    // The ground goes under the house, not under the floor one is on
+    const home = this.floors.findIndex((f) => f.space.id === 'home');
+    this.ground.position.y = -0.32 + (inside ? this.levelOf(home, 0) : whole ? this.levelOf(0, apart) : 0);
+    const { camera } = this.sun.shadow;
+    const reach = whole ? 14 + 3 * (this.floors.length - 1) * (1 + apart) : 14;
+    if (camera.right === reach) return;
+    Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+    camera.updateProjectionMatrix();
+  }
+
+  private lightOthers() {
+    for (const o of this.others ?? []) o.atHour(this.atNight, stretch(this.elevation, -7, 9));
+  }
+
+  private tapFloor(x: number, y: number) {
+    const ray = this.beam(x, y);
+    const seen = (o: THREE.Object3D | null): boolean => !o || (o.visible && seen(o.parent));
+    const hits = [{ id: this.floors[this.here].space.id, root: this.house.root }, ...(this.others ?? []).map((o) => ({ id: o.floor.space.id, root: o.root }))]
+      .flatMap(({ id, root }) => ray.intersectObject(root, true).filter((h) => seen(h.object)).slice(0, 1).map((h) => ({ id, d: h.distance })));
+    if (hits.length) this.onPickFloor(hits.sort((a, b) => a.d - b.d)[0].id);
+  }
+
+  /** How this floor is left, to find it the same later or to see it from another one */
+  keep = (): Kept => ({
+    automatic: this.automatic, night: this.atNight, lit: [...this.litOnes],
+    doors: new Map([...this.doors.values()].map((p) => [p.id, p.meta])), blinds: new Map([...this.blinds.values()].map((e) => [e.m.id, e.meta])),
+  });
+  restore(k: Kept) {
+    this.automatic = k.automatic;
+    if (k.night === this.atNight || !k.automatic || this.home.underground) this.litOnes = new Set(k.lit);
+    for (const p of this.doors.values()) p.value = p.meta = k.doors.get(p.id) ?? p.meta;
+    for (const e of this.blinds.values()) e.value = e.meta = k.blinds.get(e.m.id) ?? e.meta;
+    this.recomputePassage();
+    this.placeDoors();
+    this.spreadLight();
+    this.onDoorsMove();
+    this.onLightsChange();
   }
 
   plan() {
@@ -1447,7 +1738,7 @@ export class Viewer {
           if (!p || p.distanceTo(this.center) > 30) return;
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
           const s = { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room };
-          this.probe(this.tryOut(m, this.whole ? s : attracted(s, this.layout.furniture, this.home)));
+          this.probe(this.tryOut(m, this.wholeSofa ? s : attracted(s, this.layout.furniture, this.home)));
         });
       }
       return true;

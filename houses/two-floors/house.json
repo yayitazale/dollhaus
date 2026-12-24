@@ -1,0 +1,26 @@
+{
+  "name": "Two-floor house",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Ground floor",
+      "title": "Two-floor house",
+      "current": "Current ground floor",
+      "whole": "The whole ground floor",
+      "data": "ground-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/ground-floor.json"
+    },
+    {
+      "id": "first-floor",
+      "name": "First floor",
+      "elevation": 2.9,
+      "title": "Two-floor house",
+      "current": "Current first floor",
+      "whole": "The whole first floor",
+      "data": "first-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/first-floor.json"
+    }
+  ]
+}
