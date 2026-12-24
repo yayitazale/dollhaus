@@ -19,7 +19,7 @@ Tap an item in the home, or choose it in the list. Then:
 
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 
-**Add** has the catalogue: furniture, lamps, plants and pictures. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
+**Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
 
 **Curtains and blinds** are made to measure for a window when you add them: the one you have chosen or, if none is, the nearest free one. Drag one to hang it on another window. While you redesign, **Lower** and **Raise** on the card of a blind move it; the rest of the time, tapping it does.
 

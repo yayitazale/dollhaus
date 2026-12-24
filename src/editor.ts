@@ -45,8 +45,6 @@ function option(f: () => void, ...inside: (Node | string)[]) {
 const text = (type: string, t: string) => Object.assign(document.createElement(type), { textContent: t });
 /** Sample tone for what has no colour to change */
 const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
-/** Catalogue categories only offered in the garage */
-const GARAGE_TYPES = [t('Garage'), t('Vehicles')];
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
 const NO_CARD = new Set(['split', 'outdoor-unit']);
@@ -611,10 +609,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     return b;
   };
   const category = $<HTMLSelectElement>('category');
-  // Garage things are offered in the garage, and first
-  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].filter((c) => !GARAGE_TYPES.includes(c)).sort((a, b) => a.localeCompare(b, LANG));
-  if (space.id === 'garage') categories.unshift(...GARAGE_TYPES);
+  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].sort((a, b) => a.localeCompare(b, LANG));
+  // Everything is offered everywhere, since a home can have its garage on the same floor. In the garage, its things come first.
+  const first = space.id === 'garage' ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
+  category.value = first;
   const viewCategory = () => {
     const pictures = category.value === PICTURES;
     $('own-print').hidden = !pictures;
@@ -623,7 +622,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
   const offer = (what: 'furniture' | 'pictures') => {
     if ((what === 'pictures') === (category.value === PICTURES)) return;
-    category.value = what === 'pictures' ? PICTURES : categories[0];
+    category.value = what === 'pictures' ? PICTURES : first;
     viewCategory();
   };
   category.addEventListener('change', viewCategory);
