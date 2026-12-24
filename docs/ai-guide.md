@@ -31,7 +31,7 @@ Create `my-houses/<name>/measurements.md` with a table: what, value, where it co
 
 ## 3. The plan: `home.json`
 
-Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete what is not needed, such as the garage and the proposals, and take it out of `house.json` too. Then:
+Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete what is not needed, such as the garage and the proposals, and take it out of `house.json` too. Take out `style` and `layout` as well until you get to them: meanwhile the home opens empty and in the colour of cement, and the person can already walk through it. Then:
 
 1. **Fix the origin** in the outer corner at the top left. Write, for each wall that goes down the page, its two `x`; for each one that goes across, its two `z`. Work out everything in this list of coordinates, adding up walls and rooms from left to right and from top to bottom, before writing any JSON.
 2. **Check that it adds up**: the rooms and walls in a row have to give the total. If they do not, find out why before going on. Rounding on a plan gives 1 or 2 cm; 20 cm is a mistake.
@@ -62,11 +62,15 @@ Kitchen, bathrooms, wardrobes and radiators, from the photos. Standard measureme
 
 ## 5. Finishes: `styles/current.json`
 
+Put `"style": "styles/current.json"` back in `house.json`.
+
 - Take colours from the photos in a part with daylight and no shadow. Photos at night are orange: correct them. Walls that look grey in a photo are usually white or cream.
 - Look at the size of the tiles and the direction of the planks. `turn` of each room gives that direction.
 - Every room needs its entry, and every terrace its floor.
 
 ## 6. Furniture: `layouts/current.json`
+
+Put `"layout": "layouts/current.json"` back in `house.json`, and next to it the `date` of the photos, such as `"date": "2026-12-24"`. That is what makes the **Current** variant, with its date, next to the empty one every home has.
 
 Go room by room, with two photos from different sides if there are any.
 
@@ -99,7 +103,7 @@ To put it on their server, see [Your homes on the server](install.md#your-homes-
 
 ## Other things people ask for
 
-**A change in the real home** (a new table, a painted wall): change `home.json`, `styles/current.json` or `layouts/current.json`. Keep the `id` if the thing is the same. If a piece of furniture goes away and there are saved designs, move it to `retired`.
+**A change in the real home** (a new table, a painted wall): change `home.json`, `styles/current.json` or `layouts/current.json`. Keep the `id` if the thing is the same, and put the day of the change in `date`, in `house.json`. If the person had saved changes on **Current** in the web, those still go on top: **Back to the original**, in **Saved variants**, removes them. If a piece of furniture goes away and there are saved designs, move it to `retired`.
 
 **Another layout**: a file in `layouts/` with `"base": "current"`, for one room. Think first about what annoys them today, and measure the result:
 
