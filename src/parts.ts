@@ -167,16 +167,22 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
   return [...r, ...coveredBy(v, all, wall, h).map(bumps)];
 }
 
-/** The blinds of a window follow it, in place and in size */
+/** The blinds and curtains of a window follow it, in place and in size */
 function withBlinds(v: Home, m: Part, a: Part, all: Furniture[]): Furniture[] {
   if (m.part !== 'opening') return [];
   const { wall, h } = wallOf(v, m.id);
   const i = m.turn ? 1 : 0;
   const k = a.size[0] / m.size[0];
   const rect = openingRect(wall, h);
-  return all.filter((q) => q.type === 'blind' && covers(rect, q) > 0.02).map((q) => {
+  return all.filter((q) => (q.type === 'blind' || q.type === 'curtain') && covers(rect, q) > 0.02).map((q) => {
     const center: Point = [...q.center];
     center[i] = mm(a.center[i] + (q.center[i] - m.center[i]) * k);
+    if (q.type === 'curtain') {
+      // Its top follows the lintel, and its bottom the sill unless it reaches the floor
+      const top = q.y! + q.size[2] + a.y! + a.size[2] - m.y! - m.size[2];
+      const y = q.y! < 0.1 ? q.y! : Math.max(0, q.y! + a.y! - m.y!);
+      return { ...q, center, size: [mm(q.size[0] * k), q.size[1], mm(top - y)], y: mm(y) };
+    }
     return { ...q, center, size: [mm(q.size[0] * k), q.size[1], q.size[2]], y: mm(q.y! + a.y! + a.size[2] - m.y! - m.size[2]), end: mm((q.end as number) + a.y! - m.y!) };
   });
 }

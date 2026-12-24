@@ -1,6 +1,6 @@
 # Credits
 
-Everything seen in Dollhaus is drawn by its own code: the furniture, the vehicles, the pictures, the textures and the icons. No 3D model or picture of others is included. The libraries and the typeface are in the [notices](https://github.com/yayitazale/dollhaus/blob/main/THIRD-PARTY-NOTICES.md).
+Everything seen in Dollhaus is drawn by its own code: the furniture, the vehicles, the prints, the textures and the icons. The only exception is the [museum pictures](#museum-pictures) of the catalogue. No 3D model of others is included. The libraries and the typeface are in the [notices](https://github.com/yayitazale/dollhaus/blob/main/THIRD-PARTY-NOTICES.md).
 
 ## Inspiration
 
@@ -23,7 +23,24 @@ Dollhaus began by looking at [Petal Row Studio](https://petal-row-studio.openai.
 | Zero LS3 | The scooter by Zero |
 | Motorbike of the garage | Zero DS, by Zero |
 
-The rest of the furniture, the pictures, the materials and the palettes are generic and do not follow a specific product on purpose.
+The rest of the furniture, the prints, the materials and the palettes are generic and do not follow a specific product on purpose.
+
+## Museum pictures
+
+Eight pictures of the catalogue are photos of real works, in `library/pictures/`. Their authors died more than 80 years ago, and the [Art Institute of Chicago](https://www.artic.edu/image-licensing) marks the works as public domain and offers their photos under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), without conditions. They have been made smaller, and the lozenge has been cropped and turned. The museum has no relation with this project.
+
+| In the catalogue | Work | Author | Date | Museum number |
+| --- | --- | --- | --- | --- |
+| The Great Wave | [Under the Wave off Kanagawa](https://www.artic.edu/artworks/24645) | Katsushika Hokusai (1760–1849) | 1830–1833 | 1925.3245 |
+| Mount Fuji on a fine day | [A Mild Breeze on a Fine Day](https://www.artic.edu/artworks/87005) | Katsushika Hokusai | around 1830–1833 | 1925.3243 |
+| Chrysanthemums and horsefly | [Chrysanthemum and Horsefly](https://www.artic.edu/artworks/25110) | Katsushika Hokusai | around 1831–1833 | 1925.3373 |
+| Improvisation 30 | [Improvisation No. 30 (Cannons)](https://www.artic.edu/artworks/8991) | Vasily Kandinsky (1866–1944) | 1913 | 1931.511 |
+| Painting with green centre | [Painting with Green Center](https://www.artic.edu/artworks/8987) | Vasily Kandinsky | 1913 | 1931.510 |
+| Houses at Murnau | [Houses at Murnau](https://www.artic.edu/artworks/129849) | Vasily Kandinsky | 1909 | 1994.33 |
+| Lozenge composition | [Lozenge Composition with Yellow, Black, Blue, Red, and Gray](https://www.artic.edu/artworks/109819) | Piet Mondrian (1872–1944) | 1921 | 1957.307 |
+| Farm near Duivendrecht | [Farm near Duivendrecht](https://www.artic.edu/artworks/144467) | Piet Mondrian | around 1916 | 2001.479 |
+
+The other prints are drawings of our own. Copyright lasts longer in some countries: check yours before selling anything made with these photos.
 
 ## Old designs
 

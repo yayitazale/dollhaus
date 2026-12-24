@@ -348,7 +348,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
     // The blind of a window that has been moved goes with it
-    if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind') && elevation(c.y)) q.y = c.y;
+    if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind' || m.type === 'curtain') && elevation(c.y)) q.y = c.y;
     if (m.type === 'blind' && elevation(c.end)) q.end = c.end;
     if (typeof c.locked === 'boolean') q.locked = c.locked;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
