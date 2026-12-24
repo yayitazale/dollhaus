@@ -1,4 +1,4 @@
-import { onGlass } from './curtains';
+import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
 import { openStore, type Store, Locked, NotAllowed, withLock } from './storage';
@@ -519,10 +519,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     paint();
   };
   function add(p: CatalogPiece, extra: Partial<New> = {}) {
-    chooseRoom();
-    const zone = where.value;
     const id = `n-${newId().slice(0, 13)}`;
-    const base: New = { id, from: p.id, room: zone, center: [0, 0], turn: 0, ...extra };
+    const made = (room: string): New => ({ id, from: p.id, room, center: [0, 0], turn: 0, ...extra });
+    // A curtain goes to the window that is chosen, whatever its room
+    const pane = onGlass(p) ? chosenPane(mount(made('')), chosen, where.value, viewer.home) : undefined;
+    if (pane) {
+      if (where.value) where.value = pane.room;
+    } else chooseRoom();
+    const zone = pane?.room ?? where.value;
+    const base = made(zone);
     const piece = mount(base);
     const hung = driving(piece) === 'wall';
     if (hung && home.terraces.some((t) => t.id === zone)) return say(p.type === 'picture' ? t('Pictures cannot be hung on terraces.') : t('Nothing can be hung on terrace walls.'));
@@ -532,7 +537,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const { furniture } = shown().layout;
     const others = isModule(piece) ? furniture.filter((q) => isModule(q) && q.room === zone && (q.design === piece.design || piece.module === 'pouf')) : [];
     const beside = others.find((q) => q.id === chosen?.id) ?? others.at(-1);
-    const s = (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
+    if (pane && isTaken(pane, piece, furniture, viewer.home)) return say(t(piece.type === 'blind' ? 'That window already has a blind.' : 'That window already has a curtain.'));
+    const onIt = pane && hungOn(piece, pane, furniture, viewer.home);
+    if (onIt && viewer.issuesOf(onIt).length) return say(reasonText(viewer.issuesOf(onIt)));
+    const s = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     change('', (v) => {

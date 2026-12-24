@@ -123,11 +123,22 @@ export function onWindow(m: Furniture, a: Furniture, all: Furniture[], v: Home):
   return hungOn(m, near, all, v);
 }
 
+/** The window that is chosen, or the one of the curtain or blind that is, for something else to be hung there. From `room`, if it gives to two. */
+export function chosenPane(m: Furniture, chosen: Furniture | null, room: string, v: Home): Pane | undefined {
+  if (!chosen) return undefined;
+  if (chosen.part === 'opening') {
+    const both = panesOf(v).filter((w) => w.id === chosen.id);
+    return both.find((w) => w.room === room) ?? both[0];
+  }
+  return onGlass(chosen) && chosen.type !== m.type ? paneOf(chosen, v) : undefined;
+}
+/** Whether a window already has one of its kind */
+export const isTaken = (w: Pane, m: Furniture, all: Furniture[], v: Home) => all.some((q) => q.type === m.type && q.id !== m.id && ((p) => p?.id === w.id && p.room === w.room)(paneOf(q, v)));
+
 /** The nearest window of a room without another of its kind, with this one on it */
 export function freeWindow(m: Furniture, room: string, [x, z]: Point, all: Furniture[], v: Home): Furniture | null {
-  const taken = all.filter((q) => q.type === m.type).map((q) => paneOf(q, v)).filter((w) => w?.room === room).map((w) => w!.id);
   return panesOf(v)
-    .filter((w) => w.room === room && !taken.includes(w.id))
+    .filter((w) => w.room === room && !isTaken(w, m, all, v))
     .sort((a, b) => Math.hypot(a.at[0] - x, a.at[1] - z) - Math.hypot(b.at[0] - x, b.at[1] - z))
     .map((w) => hungOn(m, w, all, v))
     .find((q) => !problems(q, all, v).length) ?? null;

@@ -1,7 +1,7 @@
 import { existsSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
-import { hungOn, paneOf, panesOf } from '../src/curtains';
+import { chosenPane, hungOn, isTaken, paneOf, panesOf } from '../src/curtains';
 import { driving, problems } from '../src/fitting';
 import { GEOMETRIC, RUG_DESIGNS } from '../src/motifs';
 import { tryOut } from '../src/move';
@@ -105,6 +105,18 @@ describe('blinds', () => {
     for (const id of ['a', 'b']) all.push(findSpot(blind('blackout-blind', { id }), 'living-room', [2, 6], all, v)!);
     expect(all.slice(2).map((m) => paneOf(m, v)!.id).sort()).toEqual(['b-living-room', 'v-living-room']);
     expect(findSpot(blind(), 'living-room', [2, 6], all, v)).toBeNull();
+  });
+  it('it goes to the window that is chosen, or to the one of the curtain that is', () => {
+    const w = partsOf(v).find((q) => q.id === 'v-bedroom')!;
+    const m = blind();
+    expect(chosenPane(m, w, 'living-room', v)).toMatchObject({ id: 'v-bedroom', room: 'bedroom' });
+    const c = hungOn(curtain(), pane('v-living-room'), [], v);
+    expect(chosenPane(m, c, 'living-room', v)!.id).toBe('v-living-room');
+    // Another one like the chosen one goes to the next window
+    expect(chosenPane({ ...c, id: 'other' }, c, 'living-room', v)).toBeUndefined();
+    expect(chosenPane(m, partsOf(v).find((q) => q.part === 'light')!, 'living-room', v)).toBeUndefined();
+    expect(isTaken(pane('v-living-room'), m, [c], v)).toBe(false);
+    expect(isTaken(pane('v-living-room'), { ...c, id: 'other' }, [c], v)).toBe(true);
   });
   it('dragged, it is made again for the other window, and a saved design keeps how far down it comes', () => {
     const m = hungOn(blind(), pane('b-living-room'), [], v);
