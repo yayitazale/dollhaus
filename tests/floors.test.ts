@@ -8,6 +8,8 @@ import { floorsOf, linkFloors, type Spaces } from '../src/spaces';
 import { along, fixtureRects, holes, landing, pathLength, stairsOf } from '../src/stairs';
 import { dayAt, blendDay, dayMap } from '../src/lights';
 import { obstacles } from '../src/walk';
+import { withFixed } from '../src/fixture-changes';
+import { builtIn } from '../src/variant';
 import type { Data } from '../src/data';
 import type { Fixture, Rect } from '../src/types';
 
@@ -115,4 +117,16 @@ describe('the checker, with floors', () => {
   it('stairs that come out where there is no room', () => expect(broken((s) => { s['first-floor'].data.rooms = s['first-floor'].data.rooms.filter((r) => r.id !== 'landing'); })).toMatch(/come out/));
   it('a shape that does not exist', () => expect(broken((s) => { stairsIn(s).shape = 'zigzag'; })).toMatch(/zigzag/));
   it('steps that are too high', () => expect(broken((s) => { stairsIn(s).steps = 8; })).toMatch(/each step/));
+});
+
+describe('designs of a house with floors', () => {
+  it('each floor keeps today’s design under its own name', () => {
+    const ids = floorsOf(two.spaces).map((e) => builtIn(e)[0]).map(({ id, space }) => [id, space]);
+    expect(ids).toEqual([['current', undefined], ['current-first-floor', 'first-floor']]);
+  });
+  it('the empty house keeps its stairs, and the hole above them', () => {
+    const { home, 'first-floor': first } = linkFloors(two.spaces);
+    const empty = (e: typeof home) => withFixed(e.data, { ...e.layout, fixtures: { none: true } }).fixtures.map((q) => q.type);
+    expect([empty(home), empty(first)]).toEqual([['stairs'], ['stairwell']]);
+  });
 });

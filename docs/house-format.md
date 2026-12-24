@@ -53,14 +53,14 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
   "spaces": [
     {
       "id": "home", "name": "Home", "title": "Sample house",
-      "current": "Current house", "whole": "The whole house",
+      "current": "Current house", "date": "2026-12-24", "whole": "The whole house",
       "data": "home.json", "style": "styles/current.json", "layout": "layouts/current.json"
     }
   ]
 }
 ```
 
-`id` is `home` (required), `garage` or that of [another floor](#several-floors). `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+`id` is `home` (required), `garage` or that of [another floor](#several-floors). `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
 
 ### Several floors
 

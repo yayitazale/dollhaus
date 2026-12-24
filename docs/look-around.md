@@ -18,7 +18,7 @@ If the home has more than one floor, their numbers are next to its name: 0 is th
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
 - **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right, separates them to look inside.
 
-Designs, layouts and the 3D model are of the floor you are on.
+Designs, layouts and the 3D model are of the floor you are on. **Images and plan** is of the whole house: at the top you can choose a single floor.
 
 ![The two-floor example, whole and with its floors apart](images/floors.jpg)
 
@@ -67,6 +67,6 @@ There you can also hide the furniture, cut the walls and show the names of the r
 
 In the menu:
 
-- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together.
+- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together. With several floors, there is a plan of each one and two pictures of the whole house.
 - **Save an image** keeps what you are seeing.
 - **Download the 3D model** creates a `.glb` file, which programs such as Blender open.

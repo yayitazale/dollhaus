@@ -125,6 +125,11 @@ export interface Passage {
   pose: Record<string, number | boolean | null>;
 }
 
+/** What a picture shows: a floor from outside, all of them together or with air between them, or a room from a point */
+export type View = 'dollhouse' | 'plan' | 'whole' | 'apart' | { pos: Point; lookAt: Point };
+/** Points that must be seen when looking at a floor from outside */
+const aroundOf = (v: Home) => v.framing.outline.flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.8, z)]);
+
 export class Viewer {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
@@ -242,6 +247,8 @@ export class Viewer {
   /** On the stairs: where, how far from the middle, whether they climb by themselves and how much is left to turn with them */
   private climb: { on: Climb; at: number; off: number; auto: 0 | 1 | -1; bend: number } | null = null;
   private leaving = false;
+  /** While a picture of another floor is taken: that floor, and whether it is seen on its own from outside */
+  private guest: { storey: Storey; alone: boolean } | null = null;
   /** Height of the feet over this floor */
   private rise = 0;
   /** Halfway up or down the stairs: 1 for the floor above, -1 for the one below */
@@ -255,9 +262,9 @@ export class Viewer {
     canvas = this.canvas = render.domElement;
     const home = (this.home = withFixed(original, layout));
     this.here = floors.findIndex((f) => f.space.data === original);
-    const { center, outline } = home.framing;
+    const { center } = home.framing;
     this.center = new THREE.Vector3(center[0], 0, center[1]);
-    this.outline = outline.flatMap(([x, z]) => [new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 1.8, z)]);
+    this.outline = aroundOf(home);
     prints.onLoad = () => this.repaint();
     // Inside the house doors start open; those leading outside, closed
     this.doors = new Map(home.walls.flatMap((m) => (m.openings ?? []).map((h) => {
@@ -770,7 +777,7 @@ export class Viewer {
     this.openBalconyDoors();
     this.house.ceilings.visible = this.viewMode === 'interior';
     this.showDoors();
-    if (this.viewMode === 'interior') this.scene.background = this.home.underground ? new THREE.Color('#2b2b2a') : this.sky;
+    if (this.viewMode === 'interior') this.scene.background = (this.guest?.storey.home ?? this.home).underground ? new THREE.Color('#2b2b2a') : this.sky;
     this.illuminate();
     this.house.fixtures.visible = this.withFixtures;
     this.house.furniture.visible = this.house.hanging.visible = this.withFurniture;
@@ -947,8 +954,9 @@ export class Viewer {
     const day = stretch(this.elevation, -7, 9);
     dayMinimum(inside ? 0.07 : THREE.MathUtils.lerp(0.35, 0.5, day));
     // The eye adapts: in a dark place you see a little lighter
-    const here = inside ? Math.min(1, dayAt(this.map, this.day, this.foot)) : 1;
-    const lamp = this.lights.some((l) => l.room === this.zone?.id && this.litOnes.has(l.id));
+    const { storey } = this.guest ?? {};
+    const here = inside ? Math.min(1, storey ? storey.daylight(this.foot) : dayAt(this.map, this.day, this.foot)) : 1;
+    const lamp = storey ? storey.isLit(storey.standing(this.foot, false, false).room) : this.lights.some((l) => l.room === this.zone?.id && this.litOnes.has(l.id));
     this.light = EXPOSURE * (1 + (lamp ? 0.15 : 0.7) * (1 - here) * day);
     this.ambience.color.set('#8fa3d6').lerp(new THREE.Color('#ffffff'), day);
     this.ambience.hemisphere = THREE.MathUtils.lerp(0.3, inside ? 1.25 : 1.3, day);
@@ -1459,7 +1467,15 @@ export class Viewer {
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
   /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
-  portray(view: 'dollhouse' | 'plan' | { pos: Point; lookAt: Point }, width: number, height: number, withX?: { style: Style; layout: Layout }): Promise<Blob | null> {
+  portray(view: View, width: number, height: number, withX?: { style: Style; layout: Layout }, floor?: string): Promise<Blob | null> {
+    const index = this.floors.findIndex((f) => f.space.id === floor);
+    const other = index >= 0 && index !== this.here;
+    if ((other || view === 'whole' || view === 'apart') && !this.others) this.buildFloors();
+    const storey = other ? this.others!.find((o) => o.index === index)! : null;
+    const apart = { ...this.apart };
+    const { cutaway } = this;
+    const limits = { maxPolarAngle: this.orbit.maxPolarAngle, maxDistance: this.orbit.maxDistance };
+    let asBefore = () => {};
     const before = { viewMode: this.viewMode, zone: this.zone, turn: this.turn, bob: this.bob, marginBox: this.marginBox, style: this.style, layout: this.layout, chosen: this.chosen, litOnes: this.litOnes, foot: this.foot, query: this.query, separates: this.separates, stuck: this.stuck, shoulder: this.shoulder };
     const camera = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov, white: this.orbit.target.clone(), turns: this.orbit.enableRotate };
     const { onZoneChange, onPick, onPaint } = this;
@@ -1473,9 +1489,33 @@ export class Viewer {
     this.render.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.marginBox = { above: 0, below: 0 };
-    if (typeof view === 'string') {
+    // The other floors are not cut, so none is
+    if (this.floors.length > 1 && cutaway) {
+      this.cutaway = false;
+      this.raise();
+    }
+    if (view === 'whole' || view === 'apart') {
+      this.apart.value = this.apart.meta = Number(view === 'apart');
+      this.whole();
+      this.adapt(1);
+    } else if (typeof view === 'string') {
+      if (storey) this.guest = { storey, alone: true };
       this[view]();
       this.adapt(1);
+    } else if (storey) {
+      this.guest = { storey, alone: false };
+      this.change('interior');
+      this.lens(56);
+      const { at, room } = storey.standing(view.pos, this.withFurniture, this.withFixtures);
+      this.foot = at;
+      this.rise = this.levelOf(index, 0);
+      if (storey.daylight(at) < 0.45) asBefore = storey.brighten(room);
+      this.illuminate();
+      this.adapt(1);
+      this.turn = Math.atan2(at[0] - view.lookAt[0], at[1] - view.lookAt[1]);
+      this.bob = -0.09;
+      this.orient();
+      this.camera.position.y = this.rise + 1.45;
     } else {
       this.change('interior');
       this.lens(56);
@@ -1494,15 +1534,21 @@ export class Viewer {
     this.realism.finished(this.camera, 8);
     const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/jpeg', 0.9));
     // Everything goes back to its place before it can be seen
+    asBefore();
+    this.guest = null;
+    this.cutaway = cutaway;
+    Object.assign(this.apart, apart);
     this.litOnes = before.litOnes;
     if (withX) this.dressUp(before.style, before.layout);
     this.change(before.viewMode);
+    if (this.floors.length > 1 && cutaway) this.raise();
     Object.assign(this, { zone: before.zone, turn: before.turn, bob: before.bob, marginBox: before.marginBox, foot: before.foot, query: before.query, separates: before.separates, stuck: before.stuck, shoulder: before.shoulder });
     this.camera.position.copy(camera.p);
     this.camera.quaternion.copy(camera.q);
     this.camera.fov = camera.fov;
     this.orbit.target.copy(camera.white);
     this.orbit.enableRotate = camera.turns;
+    Object.assign(this.orbit, limits);
     if (this.viewMode === 'interior') this.placeCamera();
     this.giveLight();
     this.refresh();
@@ -1575,7 +1621,12 @@ export class Viewer {
     this.lens(38);
     this.orbit.enableRotate = true;
     this.orbit.maxPolarAngle = Math.PI * 0.47;
-    this.frameView(new THREE.Vector3(-0.22, 0.98, 0.62));
+    this.frameView(new THREE.Vector3(-0.22, 0.98, 0.62), this.outlineSeen());
+  }
+
+  /** What has to fit: this floor or, in a picture of another one, that one */
+  private outlineSeen() {
+    return this.guest ? aroundOf(this.guest.storey.home) : this.outline;
   }
 
   /** All the floors, one on top of the other or with some air between them */
@@ -1638,10 +1689,12 @@ export class Viewer {
     const [inside, whole] = [this.viewMode === 'interior', this.viewMode === 'whole'];
     if ((inside || whole) && !this.others) this.buildFloors();
     this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = !inside && !whole));
+    const alone = !inside && !whole && this.guest?.alone ? this.guest.storey : null;
+    this.house.root.visible = !alone;
     const apart = whole ? THREE.MathUtils.smoothstep(this.apart.value, 0, 1) : 0;
     for (const o of this.others ?? []) {
-      o.putAt(this.levelOf(o.index, apart));
-      o.show(inside || whole, inside, this.withFurniture, this.withFixtures);
+      o.putAt(o === alone ? 0 : this.levelOf(o.index, apart));
+      o.show(inside || whole || o === alone, inside, this.withFurniture, this.withFixtures, o === alone);
     }
     for (const j of this.joints) {
       j.group.position.y = this.levelOf(j.index, apart);

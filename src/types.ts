@@ -261,6 +261,8 @@ export interface DerivedLayout {
 
 /** What a proposal changes in the fixtures. The data of the home is not touched. */
 export interface FixtureChanges {
+  /** Takes away everything that is built in */
+  none?: boolean;
   changes?: Record<string, Partial<Fixture>>;
   added?: Fixture[];
 }

@@ -204,7 +204,7 @@ function checkStyle(space: Space, shared: { rooms: Set<string>; items: Set<strin
 }
 
 /** The furniture fits, doors open and every room can be walked to */
-function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false) {
+function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false, bare = false) {
   const zones = [...v0.rooms, ...v0.terraces];
   const ids = d.furniture.map((m) => m.id);
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
@@ -216,7 +216,8 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
   if (!known) return;
   const report = assess(v0, d);
   for (const [id, why] of Object.entries(report.problems)) say(`“${id}”: ${why.join(', ')}`);
-  for (const r of report.trips) if (r.metres === null) say(`there is no way on foot for “${r.name}”. If the item or fixture it names exists, something is in the way`);
+  // Without furniture yet, the trips to it wait
+  for (const r of report.trips) if (r.metres === null && !(bare && r.missing)) say(`there is no way on foot for “${r.name}”. If the item or fixture it names exists, something is in the way`);
 
   const v = withFixed(v0, d);
   // A proposal may put something there: whoever walks in is set aside
@@ -249,7 +250,7 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
 }
 
 /** Everything that is wrong in a house. Empty if it is ready to be opened. */
-export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { data: string; style: string; layout: string }>): Mistake[] {
+export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { data: string; style?: string; layout?: string }>): Mistake[] {
   const r: Mistake[] = [];
   const attempt = (file: string, f: (say: (what: string) => void) => void) => {
     try {
@@ -258,12 +259,19 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
       r.push({ file, what: `it could not be checked to the end: ${(err as Error).message}` });
     }
   };
+  /** Without a style or a layout, what is wrong with them comes from the plan */
+  const filesOf = (space: Space) => {
+    const { data: plan, style = plan, layout = plan } = files[space.id];
+    return { data: plan, style, layout };
+  };
   const bad = new Set<string>();
-  for (const space of Object.values(data.spaces) as Space[])
+  for (const space of Object.values(data.spaces) as Space[]) {
     checkShape(space.data, space.layout, (file, what) => {
       bad.add(space.id);
-      r.push({ file: files[space.id][file], what });
+      r.push({ file: filesOf(space)[file], what });
     });
+    if (space.date !== undefined && (!/^\d{4}-\d\d-\d\d$/.test(space.date) || Number.isNaN(Date.parse(space.date)))) r.push({ file: 'house.json', what: `“date” is “${space.date}” and has to be a day such as 2026-12-24` });
+  }
   // With something badly written, the rest would only say the same in a more confusing way
   let spaces = data.spaces;
   if (!bad.size) attempt('house.json', (say) => {
@@ -274,15 +282,15 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
   const all = Object.values(spaces) as Space[];
   for (const space of all) {
     if (bad.has(space.id)) continue;
-    const f = files[space.id];
-    const twin = all.find((e) => e !== space && e.layout.id === space.layout.id);
+    const f = filesOf(space);
+    const twin = all.find((e) => e !== space && !e.bare && !space.bare && e.layout.id === space.layout.id);
     if (twin) r.push({ file: f.layout, what: `its “id”, “${space.layout.id}”, is also that of the layout of “${twin.id}”, and proposals would not know which of the two they are for` });
     if (!bad.size && floors.includes(space)) attempt(f.data, (say) => checkStairs(space, floors[floors.indexOf(space) + 1], say));
     attempt(f.data, (say) => checkPlan(space.data, say));
     const sharing = all.filter((e) => e.style.id === space.style.id && !bad.has(e.id));
     const shared = { rooms: new Set(sharing.flatMap((e) => [...e.data.rooms, ...e.data.terraces].map((z) => z.id))), items: new Set(sharing.flatMap((e) => e.layout.furniture.map((m) => m.id))) };
     attempt(f.style, (say) => checkStyle(space, shared, say));
-    attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true));
+    attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true, space.bare));
     for (const p of space.proposals) attempt(`layouts, “${p.id}”`, (say) => {
       for (const id of Object.keys(p.furniture ?? {})) if (!space.layout.furniture.some((m) => m.id === id)) say(`there is no item “${id}”`);
       const stairs = (q: Partial<Fixture> & { id?: string }) => space.data.fixtures.some((x) => x.id === q.id && x.type.startsWith('stair')) || q.type === 'stairs';

@@ -1,6 +1,7 @@
 // Reads a house and the library from their files, and puts them in the web. Used by the server, Vite and the tests.
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { bareStyle } from './bare.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
 export class BadData extends Error {}
@@ -19,6 +20,8 @@ const BRINGS = {
   style: ['id', 'name', 'materials', 'rooms'],
   layout: ['id', 'name', 'furniture'],
 };
+/** A home that is only a plan does without these: it opens empty and in the colour of cement */
+const OPTIONAL = ['style', 'layout'];
 const LIBRARY = {
   finishes: ['walls', 'woods', 'stones'],
   catalog: ['furniture', 'pictures'],
@@ -59,10 +62,10 @@ async function readCard(folder) {
   const card = requireId(await readJson(file), ['spaces'], file);
   requireId(card.spaces, null, `${file}, “spaces”`);
   for (const e of card.spaces) {
-    requireId(e, ['id', 'name', 'title', 'current', 'whole', ...Object.keys(BRINGS)], `${file}, “spaces”`);
+    requireId(e, ['id', 'name', 'title', 'current', 'whole', 'data'], `${file}, “spaces”`);
     if (!SPACES.includes(e.id) && (!FLOOR.test(e.id) || e.id === 'whole')) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')} or, for another floor, lowercase letters, numbers and hyphens`);
     if (e.elevation === undefined ? !SPACES.includes(e.id) : !Number.isFinite(e.elevation)) wrong(file, `the space “${e.id}” needs “elevation”: how many metres its floor is above that of “home”`);
-    for (const k of Object.keys(BRINGS)) if (!PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
+    for (const k of Object.keys(BRINGS)) if (!(OPTIONAL.includes(k) && e[k] === undefined) && !PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
   }
   const ids = card.spaces.map((e) => e.id);
   if (!ids.includes('home')) wrong(file, 'the “home” space is missing');
@@ -73,7 +76,9 @@ async function readCard(folder) {
 /** A space as the web wants it. Derived styles and layouts go with the space they start from. */
 async function readSpace(folder, card, derived, proposals) {
   const e = { ...card };
-  for (const [k, keys] of Object.entries(BRINGS)) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  for (const [k, keys] of Object.entries(BRINGS)) if (card[k] !== undefined) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  e.style ??= bareStyle(e.data.rooms.map((z) => z.id), e.data.terraces.map((z) => z.id));
+  if (!e.layout) Object.assign(e, { bare: true, layout: { id: 'current', name: '', furniture: [] } });
   return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: proposals.filter((x) => x.base === e.layout.id) };
 }
 

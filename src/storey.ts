@@ -3,11 +3,12 @@ import { withFixed } from './fixture-changes';
 import { BELOW } from './fixtures';
 import { cellsOf } from './geometry';
 import { buildHouse, CEILING_GLOW, outsideLevel, type House } from './house';
-import { aperture, blendDay, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
+import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
 import { lightUp, newFloorLight, putSilhouettes, putSpotlights, setDay } from './shading';
 import type { Space } from './spaces';
-import type { Home, Layout, Style } from './types';
+import type { Home, Layout, Point, Style } from './types';
+import { obstacles, setAside, zoneAt } from './walk';
 
 /** How a floor was left: which lamps are on, and how open its doors and blinds are */
 export interface Kept {
@@ -36,16 +37,18 @@ export class Storey {
   private lights;
   private lit: Set<string>;
   private automatic: boolean;
+  private readonly layout: Layout;
+  private readonly map;
+  private readonly day: Float32Array<ArrayBuffer>;
 
   constructor(readonly floor: Floor, readonly index: number, private night: boolean) {
     const { style, layout } = floor.design();
+    this.layout = layout;
     const { kept } = floor;
     const home = (this.home = withFixed(floor.space.data, layout));
     // The nearby buildings are already those of the floor one is on
     this.house = buildHouse({ ...home, neighbours: [] }, style, layout);
     const { root, doors, furniture } = this.house;
-
-    this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = false));
 
     const closed = new Set<string>();
     for (const m of home.walls) for (const h of m.openings ?? []) {
@@ -80,8 +83,9 @@ export class Storey {
     });
     for (const [id, list] of this.house.glosses) this.house.glosses.set(id, list.map((m) => copyOf(m) as THREE.MeshStandardMaterial));
 
-    const map = dayMap(withDoorsClosed(home, closed));
-    setDay(map, blendDay(map, map.windows.map((w) => aperture(w, blinds))), this.light);
+    const map = (this.map = dayMap(withDoorsClosed(home, closed)));
+    this.day = blendDay(map, map.windows.map((w) => aperture(w, blinds)));
+    setDay(map, this.day, this.light);
     this.lights = lightsOf(home, layout);
     const spotlights = this.lights.flatMap((l) => l.spotlights);
     putSilhouettes(silhouettes(withDoorsClosed(home, closed), spotlights), spotlights.length, this.light);
@@ -99,13 +103,38 @@ export class Storey {
     return [this.house.furniture, this.house.fixtures, this.house.hanging];
   }
 
+  /** Where a photographer would stand to take a picture from a point, and in which room that is */
+  standing(p: Point, furniture: boolean, fixtures: boolean): { at: Point; room: string | null } {
+    const at = setAside(p, obstacles(this.home, furniture ? this.layout : null, fixtures));
+    return { at, room: zoneAt(at, this.home)?.id ?? null };
+  }
+  daylight(p: Point) {
+    return dayAt(this.map, this.day, p);
+  }
+  isLit(room: string | null) {
+    return this.lights.some((l) => l.room === room && this.lit.has(l.id));
+  }
+  /** Turns on the lamps of a room, and returns how to leave them as they were */
+  brighten(room: string | null): () => void {
+    const before = this.lit;
+    const zone = zoneNumber(this.home);
+    this.lit = new Set([...before, ...this.lights.filter((l) => room && zone(l.room) === zone(room)).map((l) => l.id)]);
+    this.turnOn();
+    return () => {
+      this.lit = before;
+      this.turnOn();
+    };
+  }
+
   /** Height at which it is drawn, from the floor one is on */
   putAt(y: number) {
     this.root.position.y = y;
     this.light.storey.value = y;
   }
 
-  show(yes: boolean, ceilings: boolean, furniture: boolean, fixtures: boolean) {
+  /** `alone`: without the one below, whose stairs are seen through the hole */
+  show(yes: boolean, ceilings: boolean, furniture: boolean, fixtures: boolean, alone = false) {
+    this.house.fixtures.traverse((o) => o.name === BELOW && (o.visible = alone));
     this.root.visible = yes;
     this.house.ceilings.visible = ceilings;
     this.house.furniture.visible = this.house.hanging.visible = furniture;

@@ -281,6 +281,28 @@ describe('variants', () => {
     expect((await save(ana, 'one', 'a', { id: 'a', x: 'x'.repeat(300_000) })).status).toBe(413);
     expect(await list(ana, 'one')).toEqual([]);
   });
+  it('a locked one is not changed or deleted until it is unlocked, and only whoever administers does that', async () => {
+    const lock = (who, locked, id = 'a') => state(who, 'PUT', `/houses/one/api/variants/${id}/lock`, { locked });
+    await save(ana, 'one', 'a', { id: 'a', name: 'A' });
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    const eva = await enter('eva');
+    expect(await lock(eva, true)).toBe(403);
+    expect([await lock(ana, 'yes'), await lock(ana, true, 'b'), await lock(ana, true)]).toEqual([400, 404, 204]);
+    for (const who of [ana, eva]) {
+      expect((await save(who, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(423);
+      expect(await state(who, 'DELETE', '/houses/one/api/variants/a')).toBe(423);
+    }
+    expect(await lock(eva, false)).toBe(403);
+    expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'A', locked: true }]);
+    // As another one, yes; and nobody locks by just saving
+    expect((await save(eva, 'one', 'c', { id: 'c', locked: true })).status).toBe(204);
+    expect(await lock(ana, false)).toBe(204);
+    expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(204);
+    expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'B' }, { id: 'c' }]);
+  });
+  it('today’s can be saved over and the empty one cannot', async () => {
+    expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([204, 400]);
+  });
   it('a broken variant does not hide the others', async () => {
     await save(ana, 'one', 'good');
     await writeFile(join(data, 'variants', 'one', 'wrong.json'), '{');
@@ -342,6 +364,17 @@ describe('the house is read from its files', () => {
     expect(d.detail).toContain(name);
     expect(d.detail).toContain(why);
     expect((await open('other')).state).toBe(200);
+  });
+  it('a home that is only a plan opens, empty and in cement', async () => {
+    await set('one');
+    const file = join(data, 'houses', 'one', 'house.json');
+    const card = JSON.parse(await readFile(file, 'utf8'));
+    await writeFile(file, JSON.stringify({ ...card, spaces: card.spaces.slice(0, 1).map(({ style, layout, ...s }) => s) }));
+    await rm(join(data, 'houses', 'one', 'layouts'), { recursive: true });
+    await rm(join(data, 'houses', 'one', 'styles'), { recursive: true });
+    const { home } = (await open('one')).data.spaces;
+    expect([home.bare, home.layout.furniture, home.proposals]).toEqual([true, [], []]);
+    expect(Object.keys(home.style.rooms).sort()).toEqual([...home.data.rooms, ...home.data.terraces].map((z) => z.id).sort());
   });
   it('house.json cannot point outside its folder', async () => {
     await set('one');

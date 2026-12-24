@@ -1,6 +1,6 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
-import { designOf, setUpChanges } from './editor';
+import { designOf, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA } from './data';
 import { miniPlan } from './drawings';
 import { FLOORS, SPACES, type SpaceId } from './spaces';
@@ -68,7 +68,7 @@ interface Entry {
 function show(whichOne: SpaceId, entry?: Entry) {
   leave();
   for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
-  document.body.classList.remove('inside', 'redesigning', 'no-controls');
+  document.body.classList.remove('inside', 'redesigning', 'no-controls', 'unsaved');
   start(whichOne, entry);
 }
 
@@ -274,10 +274,19 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     });
     $('redesign').addEventListener('click', () => redesign(true));
     $('panel-close').addEventListener('click', () => redesign(false));
-    $('panel-save').addEventListener('click', () => {
+    /** On the variant on show or, if that one cannot be changed, with a name */
+    function save(asNew = false) {
+      if (!asNew && changes.saveNow()) return;
       open('p-variants');
-      $('variant-name').focus();
-    });
+      changes.newName();
+    }
+    $('panel-save').addEventListener('click', () => save());
+    $('draft-save').addEventListener('click', () => save());
+    $('draft-as').addEventListener('click', () => save(true));
+    // The browser asks before closing the page with something unsaved
+    addEventListener('beforeunload', (e) => {
+      if (changes.toLose() || unsavedElsewhere(whichOne)) e.preventDefault();
+    }, { signal });
     /** The house is framed in the space the bars leave */
     function margins() {
       viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 70) : 40 };
@@ -522,7 +531,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const b = await viewer.photo();
       if (b && (await deliver(`${whichOne === 'garage' ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
     }
-    const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs);
+    const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs, level < 0 ? [] : FLOORS.map((e) => ({
+      id: e.id, name: e.name, home: e.data, zones: [...e.data.rooms, ...e.data.terraces],
+      layout: () => (e === space ? changes.current() : designOf(e)).layout,
+    })));
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
     menu('model', async () => {
@@ -565,6 +577,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
       [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
+      [t('Save the design'), t('Ctrl S'), ''],
       [t('Save an image'), 'C', ''],
       [t('Hide the controls'), 'H', ''],
       [t('Go back'), t('Esc'), ''],
@@ -604,6 +617,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape' && openButton()) return open(null);
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        return DATA.session?.permission === 'view' ? undefined : save();
+      }
       const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text');
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
