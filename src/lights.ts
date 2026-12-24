@@ -1,4 +1,5 @@
 import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
+import { roofAt, skylightsOf } from './roofs';
 import { holes } from './stairs';
 import type { Layout, Opening, Furniture, Point, Rect, Home } from './types';
 
@@ -132,6 +133,8 @@ export const zoneNumber = (v: Home) => (id: string) => {
 export const CELL = 0.1;
 /** Light that comes down the stairs, against that of a window of the same size */
 const WELL_LIGHT = 0.3;
+/** That of a window in the roof, which faces the sky and not the horizon */
+const SKYLIGHT = 1.6;
 export interface DayMap {
   x0: number;
   z0: number;
@@ -140,7 +143,7 @@ export interface DayMap {
   windows: (Span & { layer: Float32Array })[];
   /** Room number of each cell, with rooms that share light together; 0 in walls and outside */
   zones: Uint8Array;
-  /** What there is with every window covered: 1 where it is open air, and what comes down the stairs from the floor above */
+  /** What there is with every window covered: 1 where it is open air, and what comes down the stairs from the floor above or through the roof windows, which have no blinds */
   base: Float32Array;
 }
 
@@ -226,7 +229,8 @@ export function dayMap(v: Home): DayMap {
   const base = Float32Array.from(zone, (z) => (z === -2 ? 1 : 0));
   // Stairs that go up to another floor let its light down
   const wells = v.fixtures.some((q) => q.type === 'stairs' && q.rise !== undefined) ? holes(v, 'stairs') : [];
-  for (const [a, b, c, d] of wells) {
+  const fromAbove = [...wells.map((rect) => ({ rect, strength: WELL_LIGHT, high: v.clearHeight })), ...skylightsOf(v).map(({ rect, middle }) => ({ rect, strength: SKYLIGHT, high: Math.max(0.8, roofAt(v, middle) - 0.8) }))];
+  for (const { rect: [a, b, c, d], strength, high } of fromAbove) {
     const direct = new Float32Array(n);
     const M = 3;
     const area = ((c - a) * (d - b)) / (M * M);
@@ -235,7 +239,7 @@ export function dayMap(v: Home): DayMap {
       for (let k = 0; k < M * M; k++) {
         const [dx, dz] = [a + ((c - a) * ((k % M) + 0.5)) / M - x, b + ((d - b) * (Math.floor(k / M) + 0.5)) / M - z];
         const l = Math.hypot(dx, dz) || 1e-3;
-        if (!walls.some((q) => collision(x, z, dx / l, dz / l, q) < l - 0.01)) direct[i] += (WELL_LIGHT * area) / (l * l + v.clearHeight ** 2);
+        if (!walls.some((q) => collision(x, z, dx / l, dz / l, q) < l - 0.01)) direct[i] += (strength * area) / (l * l + high ** 2);
       }
     }
     spread(direct).forEach((l, i) => (base[i] += l));

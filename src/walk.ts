@@ -1,5 +1,6 @@
 import { inside, axisOf, planRects, openingRect, stretches } from './geometry';
 import { fixtureRects } from './stairs';
+import { lowParts } from './roofs';
 import { isOutlet } from './fitting';
 import { panels } from './windows';
 import type { Layout, Opening, Wall, Point, Rect, Home } from './types';
@@ -7,7 +8,7 @@ import type { Layout, Opening, Wall, Point, Rect, Home } from './types';
 /** Radius of the walker's body */
 export const RADIUS = 0.2;
 /** What is above this height is not in the way when walking */
-const STEP_HEIGHT = 1.7;
+export const STEP_HEIGHT = 1.7;
 /** Hung fixtures that do not block the way */
 const HUNG = new Set(['wall-units', 'towel-rail', 'stripes', 'charging-cable', 'car-charger', 'alarm', 'boiler', 'shelf-panel']);
 
@@ -46,6 +47,8 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
   for (const b of v.railings) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const b of v.bounds ?? []) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const [a, b] of v.dividers) line(a, b, 0.06);
+  // Where the roof comes down, one would have to walk bent over
+  if (v.pitchedRoofs) r.push(...lowParts(v, STEP_HEIGHT));
   if (withFixtures) for (const q of v.fixtures) if (!q.onCeiling && !HUNG.has(q.type)) r.push(...fixtureRects(q));
   for (const m of d?.furniture ?? []) {
     const y = m.y ?? 0;

@@ -1,0 +1,26 @@
+{
+  "name": "Flat roof with terrace",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Ground floor",
+      "title": "Flat roof with terrace",
+      "current": "Current ground floor",
+      "whole": "The whole ground floor",
+      "data": "ground-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/ground-floor.json"
+    },
+    {
+      "id": "roof-terrace-floor",
+      "name": "Roof terrace",
+      "elevation": 2.8,
+      "title": "Flat roof with terrace",
+      "current": "Current roof terrace",
+      "whole": "The whole roof terrace",
+      "data": "roof-terrace.json",
+      "style": "styles/current.json",
+      "layout": "layouts/roof-terrace.json"
+    }
+  ]
+}

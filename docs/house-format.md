@@ -31,6 +31,7 @@ Everything is in **metres**, seen from above as in a plan.
 - `x` grows to the right and `z` **downwards**. The origin is the outer corner at the top left.
 - A point is `[x, z]`. A rectangle is `[x0, z0, x1, z1]`, with the smaller values first.
 - Heights go apart: `elevation`, `sill`, `lintel`, `y`, `ceiling`.
+- Heights under a sloping roof are those of its lower side: what you would measure from the floor to the ceiling.
 - Walls follow `x` or `z`. There are no slanted ones.
 - `turn` is in degrees and says where the front of an item faces:
 
@@ -199,6 +200,50 @@ They are written once, on the floor they start from. The hole in the floor above
 | `color` | Of everything but the treads, which are like the floor of the room |
 
 They come out opposite the first step if they are straight, to one side in `l`, and next to where they started in `u`. There has to be a room or a terrace there on the floor above, and nothing in the way at either end. Furniture up to the height of the steps can go under them.
+
+### Sloping roofs
+
+`pitchedRoofs` is a list, in the plan of the floor right under the roof. It works for an attic with rooms under the slope and for a home with flat ceilings and an empty loft above.
+
+```json
+"pitchedRoofs": [
+  {
+    "id": "main-roof", "rect": [0, 0, 9.6, 7.4], "shape": "gable", "along": "x", "eaves": 0.9, "ridge": 3.9,
+    "skylights": [{ "id": "s-bedroom", "name": "Bedroom roof window", "rect": [1.6, 5.3, 2.4, 6.2] }]
+  }
+]
+```
+
+| Field | |
+|---|---|
+| `rect` | From outer face to outer face of the walls it rests on, without the eaves that stick out |
+| `shape` | `gable` (two slopes), `hip` (four), `shed` (one) or `flat` |
+| `eaves` | Height over the **outer face** of the low walls. If you measured the inner height of the low wall, take away wall thickness × slope |
+| `ridge` | Height of the highest line. Not in `flat` |
+| `parapet` | In `flat`: how far the wall goes up around it. Without it, 0.3; `0` for none |
+| `along` | In `gable` and `hip`: `x` or `z`, the way the ridge runs. Without it, `x` |
+| `ridgeAt` | Coordinate of the ridge across it, if it is not in the middle |
+| `high` | In `shed`: the high side, `N`, `S`, `E` or `W` |
+| `overhang` | How far the eaves stick out: a number, or by side, `{ "N": 0.4, "E": 0 }`. Without it, 0.4, or nothing in a `flat` one |
+| `skylights` | Roof windows. `rect` is the hole **seen from above**, which is shorter than the window: its length × the cosine of the slope. `fixed: true` if it does not open |
+
+- **Rooms under the slope**: `clearHeight` reaches the ridge, and each room says in `ceiling` the height of its flat part, or that of the ridge if it is open to the top. The ceiling is the lowest of the two at each point. Walls are cut by the slope on their own.
+- **Flat ceilings and a loft that is not used**: `clearHeight` as always, and `eaves` at that height or a little more.
+- Where several roofs meet, in an L-shaped home, write one for each wing and let them overlap: the highest one wins at each point.
+- `surface` of a room is still that of its whole floor. The web also gives the usable one, where the ceiling is 1.5 m high or more.
+- The tiles are the material that `roof` names in the style. Without it, clay ones.
+- **A flat roof nobody walks on** is `flat`, with `eaves` at `clearHeight` or a little more. It is covered with gravel.
+- **A roof terrace** is not written here: it is one more floor, with its `elevation`, a terrace in `terraces`, its `railings` and the small room where the stairs come out. That room can have its own `flat` roof.
+- There are no dormers. The older `roof` list only closes the home on top, to stop the light. It is not drawn under a `pitchedRoofs` one.
+
+| Example | Roof |
+|---|---|
+| `houses/attic` | Two slopes, with an attic under them |
+| `houses/roof-shed` | One slope, with the rooms open to it |
+| `houses/roof-hip` | Four slopes, over flat ceilings |
+| `houses/roof-l-shape` | Two roofs that cross, in an L-shaped home |
+| `houses/roof-flat` | Flat, with its parapet |
+| `houses/roof-terrace-house` | Flat, with a terrace the stairs lead to |
 
 ### Lights
 
