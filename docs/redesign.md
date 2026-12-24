@@ -12,14 +12,15 @@ Another layout, a wall colour and a style, one after the other:
 
 Tap an item in the home, or choose it in the list. Then:
 
-- **Drag it** to move it, and drag the ring to turn it. Near a wall or another item, it goes against it by itself.
+- **Drag it** to move it, and drag the ring to turn it. Near a wall or another item, it goes against it by itself. While you drag it, `Q` and `E` turn it 15° and `R` a quarter turn; on a touch screen, tap with another finger. It works too with what you bring from the catalogue.
 - **Arrow keys** move it 1 cm at a time in the direction you see on the screen, or 10 cm with `Shift`. It stops just before a wall or another item, and you can leave it as near a wall as you like. A picture goes along its wall, and up and down.
+- **Group pieces** on its card puts it together with other pieces of the room, to move and turn them as one: tap them and accept. With a keyboard, `Shift` and a tap does the same. **Ungroup** separates them, also a table and the chairs it came with.
 - On its card, change its colour or material, open it if it is extendable, or remove it.
 - Drag a picture along its wall. The arrows move it up and down.
 
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 
-**Add** has the catalogue: furniture, lamps, plants and pictures. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
+**Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
 
 **Curtains and blinds** are made to measure for a window when you add them: the one you have chosen or, if none is, the nearest free one. Drag one to hang it on another window. While you redesign, **Lower** and **Raise** on the card of a blind move it; the rest of the time, tapping it does.
 

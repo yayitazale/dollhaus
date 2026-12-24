@@ -2,7 +2,7 @@ import { onGlass, onWindow } from './curtains';
 import { driving, fixedHeights, flatShape, heights, heldOnes, isChair, isLow, lids, problems, underCeiling } from './fitting';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
-import { goesWith, sofaOf } from './modules';
+import { goesWith, unitOf } from './modules';
 import type { Furniture, Point, Home } from './types';
 import { heightMargin, panePieces, VEHICLE } from './wall';
 import { zoneAt } from './walk';
@@ -26,13 +26,14 @@ export const withSnap = (g: number, snap = 3) => {
   return turning(Math.abs(g - straightOne) <= snap ? straightOne : Math.round(g));
 };
 
-/** Takes an item to its new place with what it carries and, if it is a table, its chairs. `whole`: with the rest of its modular sofa. */
+/** Takes an item to its new place with what it carries and, if it is a table, its chairs, and whatever it is grouped with. `whole`: with the rest of its modular sofa. */
 export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = false): Furniture[] {
   const turn = a.turn - m.turn;
   const r = (turn * Math.PI) / 180;
   const straightOne = Math.abs(turn % 90) < 1e-6;
   const [sine, cos] = straightOne ? [Math.round(Math.sin(r)), Math.round(Math.cos(r))] : [Math.sin(r), Math.cos(r)];
-  const up = (a.y ?? 0) - (m.y ?? 0);
+  // A group stays on the floor whichever of its pieces is dragged
+  const up = m.group ? 0 : (a.y ?? 0) - (m.y ?? 0);
   return goesWith(m, all, whole).map((q) => {
     if (q.id === m.id) return a;
     const [x, z] = [q.center[0] - m.center[0], q.center[1] - m.center[1]];
@@ -42,7 +43,7 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 
 /** Tries an item in another place, turn or height */
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
-  const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole);
+  const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole).map((q) => (q.id === m.id ? q : underCeiling(q, v)));
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
 }
@@ -143,6 +144,13 @@ function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<string>, v
 const isHeld = (m: Furniture, all: Furniture[], v: Home) =>
   !m.y || driving(m) === 'wall' || lids(all.filter((q) => q.id !== m.id), v).some((l) => Math.abs(l.height - m.y!) < 0.03 && l.outlines.some((c) => inside(m.center, c)));
 
+/** All the furniture with what goes with a grouped item already in its new place, since it may stand on something of its group */
+const after = (m: Furniture, a: Furniture, all: Furniture[], whole: boolean) => {
+  if (!m.group) return all;
+  const moved = new Map(carry(m, a, all, whole).map((q) => [q.id, q]));
+  return all.map((q) => moved.get(q.id) ?? q);
+};
+
 /** How near a wall, or another item, something has to be left for it to go against it. On a table everything is near, so it has to be nearer. */
 const PULL = { floor: { wall: 0.12, item: 0.08 }, on: { wall: 0.04, item: 0.03 } };
 /** The gap left between them, as with what is hung */
@@ -151,11 +159,11 @@ const BEHIND = 0.002;
 export function snapped(m: Furniture, a: Furniture, all: Furniture[], v: Home, whole = false): Furniture {
   if (driving(m) === 'wall' || VEHICLE.has(m.type)) return a;
   const pull = a.y ? PULL.on : PULL.floor;
-  const sofa = new Set((whole ? sofaOf(m, all) : [m]).map((q) => q.id));
+  const unit = new Set(unitOf(m, all, whole).map((q) => q.id));
   const moving = new Set(goesWith(m, all, whole).map((q) => q.id));
   /** Shorter ones first, and staying as it is at the end */
   const shifts = (p: Furniture, i: 0 | 1) => {
-    const near = (whole ? carry(m, p, all, true).filter((q) => sofa.has(q.id)) : [p]).flatMap((q) => gapsOf(q, i, all, moving, v))
+    const near = (unit.size > 1 ? carry(m, p, all, whole).filter((q) => unit.has(q.id)) : [p]).flatMap((q) => gapsOf(q, i, all, moving, v))
       // It can be pushed into a wall, but another item is gone past
       .filter((c) => (c.id ? Math.abs(c.gap) < pull.item : c.gap < pull.wall));
     return [...new Set(near.sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap)).map((c) => mm(c.normal * (BEHIND - c.gap))))].slice(0, 2);
@@ -167,7 +175,7 @@ export function snapped(m: Furniture, a: Furniture, all: Furniture[], v: Home, w
   const once = (first ? z : x).map((n) => shift(a, first, n));
   const twice = once.flatMap((p) => shifts(p, first ? 0 : 1).map((n) => shift(p, first ? 0 : 1, n)));
   const other = (first ? x : z).map((n) => shift(a, first ? 0 : 1, n));
-  return [...twice, ...once, ...other].find((q) => isHeld(q, all, v) && !tryOut(m, q, all, v, undefined, whole).problems.length) ?? a;
+  return [...twice, ...once, ...other].find((q) => isHeld(q, after(m, q, all, whole), v) && !tryOut(m, q, all, v, undefined, whole).problems.length) ?? a;
 }
 
 /** Which way of the plan is the right of something hung, seen from its front */
@@ -183,7 +191,7 @@ export const alongWall = (m: Furniture): Point => {
 export function nudged(m: Furniture, now: Furniture, [x, z]: Point, up: number, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): { trial: Trial | null; why: string[] } {
   const hung = driving(m) === 'wall';
   const already = tryOut(m, now, all, v, name, whole).problems;
-  const held = isHeld(now, all, v);
+  const held = isHeld(now, after(m, now, all, whole), v);
   const length = Math.round((Math.abs(x) + Math.abs(z) + Math.abs(up)) * 1000);
   const [min, max] = heightMargin(now, v);
   // What hangs does not leave its stretch of wall
@@ -206,7 +214,7 @@ export function nudged(m: Furniture, now: Furniture, [x, z]: Point, up: number, 
     // One that was already in the way does not keep it from getting out
     const wrong = r.problems.filter((p) => !already.includes(p));
     if (leavesWall(a)) wrong.push(t('the wall ends there'));
-    if (held && !isHeld(a, all, v)) wrong.push(t('there is nothing under it there'));
+    if (held && !isHeld(a, after(m, a, all, whole), v)) wrong.push(t('there is nothing under it there'));
     return { ...r, problems: wrong };
   };
   // The rules forgive a centimetre inside the wall or another item, which would show when going little by little

@@ -278,6 +278,8 @@ export interface Furniture {
   locked?: boolean;
   /** Pieces that may overlap each other, such as a table and its chairs */
   cluster?: string;
+  /** Pieces the person has put together, which move as one. Empty: taken out of the ones it came with. */
+  group?: string;
   /** Real plan when it is not a rectangle, in local coordinates */
   footprint?: Rect[];
   [option: string]: unknown;
