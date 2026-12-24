@@ -1,5 +1,5 @@
 import { envelope, outlines } from './geometry';
-import { driving, withLoad, problems } from './fitting';
+import { heldOnes, driving, withLoad, problems } from './fitting';
 import type { Trial } from './move';
 import type { Furniture, Home, Point } from './types';
 
@@ -118,7 +118,7 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
       ...(aside ? beside.flatMap((n) => n.with.map((q) => at(q, s + (n.side * wide) / 2, 0))) : []),
     ];
     const after = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
-    const reasons = movedOnes.flatMap((q) => problems(q, after, v, name));
+    const reasons = [...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, after, v, name))];
     return { movedOnes, problems: [...new Set(reasons)] };
   };
   const first = slide(0, true);

@@ -29,6 +29,8 @@ export interface House {
   fixtures: THREE.Group;
   furniture: THREE.Group;
   hanging: THREE.Group;
+  /** Fixed lights of the ceiling */
+  points: THREE.Group;
   /** Doors and windows that open and close */
   doors: Map<string, Leaf>;
   /** What glows when each light is on */
@@ -496,17 +498,20 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
 
   // --- Fixed lights ---
   const glosses: House['glosses'] = new Map();
+  const points = new THREE.Group();
   for (const l of v.lights) {
     if (l.fixture) continue;
     const g = new THREE.Group();
     g.name = l.id;
     const light = new THREE.MeshStandardMaterial({ color: '#f4f1ea', emissive: '#fff0d8', emissiveIntensity: 0 });
     glosses.set(l.id, [light]);
-    for (const [x, z] of l.points) {
-      const geo = l.strip ? new THREE.BoxGeometry(0.7, 0.012, 0.02) : new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20);
-      g.add(new THREE.Mesh(geo.translate(x, l.elevation - 0.008, z), light));
-    }
-    (l.strip && !v.underground ? root : ceilings).add(g);
+    l.points.forEach(([x, z], i) => {
+      const point = new THREE.Mesh(l.strip ? new THREE.BoxGeometry(0.7, 0.012, 0.02) : new THREE.CylinderGeometry(0.045, 0.045, 0.012, 20), light);
+      point.name = `${l.id}#${l.keys?.[i] ?? i}`;
+      point.position.set(x, l.elevation - 0.008, z);
+      g.add(point);
+    });
+    (l.strip && !v.underground ? root : points).add(g);
   }
 
   walls.dump(root);
@@ -522,8 +527,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   for (const e of [...fixtures.children, ...onCeiling.children]) mergeMeshes(e);
   // With the walls cut, what stands out is clipped at the same height
   trimTo(fixtures, cutHeight, v);
-  root.add(fixtures, ceilings);
-  const house: House = { root, ceilings, fixtures, furniture: new THREE.Group(), hanging: new THREE.Group(), doors, glosses };
+  root.add(fixtures, ceilings, points);
+  const house: House = { root, ceilings, fixtures, furniture: new THREE.Group(), hanging: new THREE.Group(), points, doors, glosses };
   putFurniture(house, v, layout, cutHeight);
   return house;
 }
@@ -571,7 +576,7 @@ export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number
   trimTo(furniture, cutHeight, v);
   for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));
   for (const g of [...furniture.children, ...hanging.children]) mergeMeshes(g);
-  house.ceilings.add(hanging);
+  house.root.add(hanging);
   house.root.add(furniture);
   house.furniture = furniture;
   house.hanging = hanging;

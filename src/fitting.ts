@@ -1,7 +1,7 @@
 import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { DESK_FEET } from './office';
 import { t } from './i18n';
-import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, outlinesOverlap } from './geometry';
+import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, openingRect, outlinesOverlap } from './geometry';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** From which height to which each type of fixture reaches */
@@ -54,10 +54,26 @@ const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaste
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|bookcase$|^(tv|panelled)-unit$|cabinet$|wardrobe$|-shelving$|^(workbench|base-units)$/;
 
-/** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all */
-export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'ceiling' | null {
+/** Sockets and switches: so thin that furniture goes in front of them */
+export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch';
+/** Lamps that come with the home, held in place until they are unlocked */
+export const isFixedLamp = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'linear-lamp';
+/** Whether it is held where it is */
+export const isLocked = (m: Furniture) => m.locked ?? isFixedLamp(m);
+/** Reasons not to move what is locked and would go with something else */
+export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, name: (id: string) => string = (x) => x): string[] =>
+  movedOnes.filter((q) => {
+    const before = all.find((o) => o.id === q.id);
+    return q.id !== id && before && isLocked(before) && (q.turn !== before.turn || (q.y ?? 0) !== (before.y ?? 0) || q.center.some((n, i) => Math.abs(n - before.center[i]) > 0.0005));
+  }).map((q) => t('{0} is locked', name(q.id)));
+
+/** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all. A part of the plan says so itself: `along` is on a wall and always at the same height. */
+export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
+  if (isLocked(m)) return null;
+  if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
+  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || isFixedLamp(m)) return 'ceiling';
+  if (isOutlet(m)) return 'wall';
   if (PINNED.has(m.type)) return null;
-  if (m.type === 'pendant') return 'ceiling';
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
   if (m.type === 'floor-mirror') return 'floor';
@@ -66,7 +82,7 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'ceiling' | nul
 
 const ceilingAt = (room: string, v: Home) => v.rooms.find((e) => e.id === room)?.ceiling;
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
-export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' ? { ...m, y: Math.round(((ceilingAt(m.room, v) ?? v.clearHeight) - m.size[2]) * 1000) / 1000 } : m);
+export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round(((ceilingAt(m.room, v) ?? v.clearHeight) - m.size[2]) * 1000) / 1000 } : m);
 
 /** Surfaces on which something can be left, with their height */
 export function lids(all: Furniture[], v: Home): { height: number; outlines: Outline[] }[] {
@@ -127,9 +143,21 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
   if (flatShape(m) || m.type === 'pergola') return r;
   const overlaps = (q: Rect) => overlap(mine, [fromRect(q)]);
+  const outlet = isOutlet(m);
   for (const q of all) {
+    if (outlet !== isOutlet(q)) continue;
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
+  }
+  if (outlet) {
+    // In the wall, there is only something in the way if the wall is missing
+    for (const wall of v.walls)
+      for (const h of wall.openings ?? []) {
+        const [x0, z0, x1, z1] = openingRect(wall, h);
+        const near: Rect = axisOf(wall) === 'x' ? [x0, z0 - 0.03, x1, z1 + 0.03] : [x0 - 0.03, z0, x1 + 0.03, z1];
+        if (matchAll(heights(m), [h.sill, h.lintel]) && overlaps(near)) r.push(t('it bumps into: {0}', name(h.id)));
+      }
+    return r;
   }
   if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
   for (const wall of v.walls)

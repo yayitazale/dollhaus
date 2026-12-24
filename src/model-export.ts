@@ -39,7 +39,7 @@ export async function toGlb(house: House, name: (id: string) => string): Promise
     duplicate(from, g, exceptFor);
     root.add(g);
   };
-  part(t('Structure'), house.root, [house.ceilings, house.fixtures, house.furniture]);
+  part(t('Structure'), house.root, [house.ceilings, house.fixtures, house.furniture, house.hanging, house.points]);
   part(t('Kitchen, bathrooms and wardrobes'), house.fixtures);
   for (const g of [...house.furniture.children, ...house.hanging.children]) part(name(g.name), g);
   const r = (await new GLTFExporter().parseAsync(root, { binary: true, onlyVisible: false })) as ArrayBuffer;

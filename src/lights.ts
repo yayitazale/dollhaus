@@ -46,6 +46,11 @@ const DESIGNS: typeof LAMPS = {
   'pendant:linear': { points: [[-0.3, 0], [0.3, 0]], color: WARM, strength: 1.8, below: 1 },
   'pendant:cluster': { points: [[0, 0]], color: WARM, strength: 3.4, below: 1 },
   pendant: { points: [[0, 0]], color: WARM, strength: 4, below: 0 },
+  'ceiling-fitting:recessed': { points: [[0, -1]], color: NEUTRAL, strength: 1.5, below: 1 },
+  'ceiling-fitting:surface': { points: [[0, -0.3]], color: NEUTRAL, strength: 1.7, below: 1 },
+  'ceiling-fitting:panel': { points: [[0, -1]], color: NEUTRAL, strength: 4.5, below: 1 },
+  'ceiling-fitting:rail': { points: [[-0.33, -0.2], [0.33, -0.2]], color: NEUTRAL, strength: 2, below: 1 },
+  'ceiling-fitting': { points: [[0, -0.6]], color: WARM, strength: 4.5, below: 0 },
 };
 const lampOf = (m: Furniture) => DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
 export const isLamp = (m: Furniture) => !!lampOf(m);
