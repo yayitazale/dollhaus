@@ -98,5 +98,11 @@ export function firstPlace(m: Furniture, find: (m: Furniture) => Furniture | nul
   return find(m);
 }
 
-/** What moves with an item: its load and, if `whole`, the rest of the sofa with theirs */
-export const goesWith = (m: Furniture, all: Furniture[], whole: boolean) => (whole ? [...new Set(sofaOf(m, all).flatMap((q) => withLoad(q, all)))] : withLoad(m, all));
+/** What moves as one with an item: the rest of its sofa, if `whole`, and what the person has grouped it with */
+export function unitOf(m: Furniture, all: Furniture[], whole = false): Furniture[] {
+  const base = whole ? sofaOf(m, all) : [m];
+  const groups = new Set(base.map((q) => q.group).filter(Boolean));
+  return groups.size ? [...base, ...all.filter((q) => groups.has(q.group) && q.room === m.room && !base.some((o) => o.id === q.id))] : base;
+}
+/** What moves with an item: what is one with it, and what all of that carries */
+export const goesWith = (m: Furniture, all: Furniture[], whole: boolean) => [...new Set(unitOf(m, all, whole).flatMap((q) => withLoad(q, all)))];

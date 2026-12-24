@@ -1,3 +1,4 @@
+import { bringable, type Bringing } from './bring';
 import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
@@ -6,9 +7,9 @@ import { thumbnail } from './drawings';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
 import { deliver, forFile } from './downloads';
-import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, underCeiling } from './fitting';
+import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
-import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
+import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
 import { icon } from './icons';
 import { isLamp } from './lights';
@@ -44,8 +45,6 @@ function option(f: () => void, ...inside: (Node | string)[]) {
 const text = (type: string, t: string) => Object.assign(document.createElement(type), { textContent: t });
 /** Sample tone for what has no colour to change */
 const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
-/** Catalogue categories only offered in the garage */
-const GARAGE_TYPES = [t('Garage'), t('Vehicles')];
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
 const NO_CARD = new Set(['split', 'outdoor-unit']);
@@ -393,9 +392,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       tone.className = 'tone';
       const colors = m.colors as string[] | undefined;
       tone.style.background = colors ? `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1] ?? colors[0]} 50%)` : (m.color ?? TONE[m.type] ?? '#8b8f8a');
-      const b = option(() => (outside ? remove(m.id, false) : viewer.choose(m.id)), tone, text('span', m.name));
+      const b = option(() => (outside ? remove(m.id, false) : gathered ? viewer.onGather(m.id) : viewer.choose(m.id)), tone, text('span', m.name));
       b.className = `choose${outside ? ' outside' : ''}`;
-      b.setAttribute('aria-pressed', String(chosen?.id === m.id));
+      b.setAttribute('aria-pressed', String(chosen?.id === m.id || !!gathered?.has(m.id)));
       const locked = !outside && isLocked(m);
       const x = option(() => (locked ? hold(m, false) : remove(m.id, !outside)), icon(outside ? 'back' : locked ? 'lock' : 'bin'));
       x.className = 'ico';
@@ -556,14 +555,48 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const s = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
+    settle(base, s, beside);
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+  }
+  /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
+  function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(piece) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
-      if (beside) v.furniture[id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(s) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
-    if (piece.type === 'blind') viewer.lowerBlinds(0.5, [id]);
-    viewer.choose(id);
-    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    if (s.type === 'blind') viewer.lowerBlinds(0.5, [base.id]);
+    viewer.choose(base.id);
+  }
+  /** Drags a piece from the catalogue to a place of the house */
+  function bring(p: CatalogPiece): Bringing | null {
+    if (VIEW_ONLY) return null;
+    viewer.choose(null);
+    if (comparing) {
+      comparing = false;
+      dressUp();
+    }
+    const shows = $<HTMLInputElement>('show-furniture');
+    if (!shows.checked) shows.click();
+    const id = `n-${newId().slice(0, 13)}`;
+    const rooms = [...home.rooms, ...home.terraces].filter((z) => !z.shared);
+    const made: New = { id, from: p.id, room: where.value || rooms[0].id, center: [0, 0], turn: 0 };
+    return {
+      over: (at) => void (at ? viewer.bring(mount(made), ...at) : viewer.leave()),
+      cancel: () => void viewer.leave(),
+      drop() {
+        const r = viewer.leave();
+        if (!r) return;
+        if (r.problems.length) return say(reasonText(r.problems));
+        const { m } = r;
+        const { furniture } = shown().layout;
+        // A module left by a sofa takes its fabric
+        const beside = isModule(m) ? furniture.filter((q) => isModule(q) && sofaOf(m, [...furniture, m]).some((o) => o.id === q.id)).at(-1) : undefined;
+        if (where.value) where.value = m.room;
+        settle({ ...made, room: m.room }, m, beside);
+        say(t('Added: {0}.', p.credit ? p.name : p.name.toLowerCase()));
+      },
+    };
   }
   const tile = (p: CatalogPiece) => {
     const photo = document.createElement('span');
@@ -571,14 +604,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const m = { ...p, room: '', center: [0, 0], turn: 0 } as unknown as Furniture;
     photo.append(thumbnailOf(m));
     const b = option(() => add(p), photo, text('span', p.name));
+    bringable(b, viewer.isHere, () => bring(p));
     b.title = t('Add: {0}', p.name);
     return b;
   };
   const category = $<HTMLSelectElement>('category');
-  // Garage things are offered in the garage, and first
-  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].filter((c) => !GARAGE_TYPES.includes(c)).sort((a, b) => a.localeCompare(b, LANG));
-  if (space.id === 'garage') categories.unshift(...GARAGE_TYPES);
+  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].sort((a, b) => a.localeCompare(b, LANG));
+  // Everything is offered everywhere, since a home can have its garage on the same floor. In the garage, its things come first.
+  const first = space.id === 'garage' ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
+  category.value = first;
   const viewCategory = () => {
     const pictures = category.value === PICTURES;
     $('own-print').hidden = !pictures;
@@ -587,7 +622,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
   const offer = (what: 'furniture' | 'pictures') => {
     if ((what === 'pictures') === (category.value === PICTURES)) return;
-    category.value = what === 'pictures' ? PICTURES : categories[0];
+    category.value = what === 'pictures' ? PICTURES : first;
     viewCategory();
   };
   category.addEventListener('change', viewCategory);
@@ -611,6 +646,70 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     whole = !whole;
     viewer.moveWhole(whole);
     paint();
+  });
+  /** The other pieces an item moves with because they are together, by hand or as a table and its chairs */
+  const companions = (m: Furniture) => {
+    const { furniture } = shown().layout;
+    return [...unitOf(m, furniture), ...setOf(m, furniture)].filter((q) => q.id !== m.id);
+  };
+  /** What stands on the floor, on something or hangs from the ceiling. What goes on a wall stays on it. */
+  const groups = (m: Furniture) => !isPart(m) && ['floor', 'on', 'ceiling'].includes(driving({ ...m, locked: false })!) && !isFixedLamp(m);
+  /** The pieces being put together with the chosen one, while they are */
+  let gathered: Set<string> | null = null;
+  const gather = (yes: boolean) => {
+    gathered = yes ? new Set(companions(chosen!).map((q) => q.id)) : null;
+    viewer.gathering = yes;
+    viewer.repaint();
+    notify('');
+    // On a phone the card covers the house, so they are chosen in the list
+    if (yes && matchMedia('(max-width: 760px)').matches && !$('panel').hidden) {
+      where.value = chosen!.room;
+      $('t-furniture').click();
+    }
+    paint();
+  };
+  viewer.onGather = (id) => {
+    if (!chosen || comparing) return;
+    const m = shown().layout.furniture.find((q) => q.id === id);
+    if (!gathered) {
+      if (!groups(chosen)) return viewer.choose(id);
+      gather(true);
+    }
+    if (!m || !groups(m)) return notify(t('Only furniture and hanging lamps can be grouped.'));
+    if (m.room !== chosen.room) return notify(t('Only pieces of the same room can be grouped.'));
+    notify('');
+    if (!gathered!.delete(id) && id !== chosen.id) gathered!.add(id);
+    paint();
+  };
+  /** Names in a row, once each, with how many there are */
+  const namesOf = (all: Furniture[]) => {
+    const times = new Map<string, number>();
+    for (const { name } of all) times.set(name, (times.get(name) ?? 0) + 1);
+    return new Intl.ListFormat(LANG).format([...times].map(([n, k]) => (k > 1 ? `${n} (${k})` : n)));
+  };
+  $('card-group').addEventListener('click', () => gather(true));
+  $('gather-cancel').addEventListener('click', () => gather(false));
+  /** Leaves the chosen item with these ones, and the ones it no longer goes with, on their own */
+  const group = (ids: string[]) => {
+    const all = [chosen!.id, ...ids];
+    const before = companions(chosen!).map((q) => q.id);
+    const key = ids.length ? `g-${newId().slice(0, 13)}` : '';
+    gathered = null;
+    viewer.gathering = false;
+    notify('');
+    change('', (v) => {
+      for (const id of before) v.furniture[id] = { ...v.furniture[id], group: '' };
+      for (const id of all) v.furniture[id] = { ...v.furniture[id], group: key };
+    });
+  };
+  $('gather-done').addEventListener('click', () => {
+    const n = gathered!.size;
+    group([...gathered!]);
+    say(n ? t('Grouped: {0} pieces.', n + 1) : t('Ungrouped.'));
+  });
+  $('card-ungroup').addEventListener('click', () => {
+    group([]);
+    say(t('Ungrouped.'));
   });
   const finish = $<HTMLSelectElement>('card-finish');
   let offered: ReturnType<typeof finishOf> = null;
@@ -669,6 +768,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
   viewer.onPick = (m) => {
+    if (gathered) {
+      gathered = null;
+      viewer.gathering = false;
+    }
     chosen = m;
     notify('');
     paint();
@@ -1068,7 +1171,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $<HTMLButtonElement>('go-where').disabled = !where.value;
     paintMaterials(e);
 
+    // What was being put together may have gone, by undoing
+    for (const id of gathered ?? []) if (!d.furniture.some((m) => m.id === id)) gathered!.delete(id);
+    const withIt = chosen && !isPart(chosen) ? companions(chosen) : [];
+    viewer.frameToo(gathered ? [...gathered] : withIt.map((m) => m.id));
     $('card').hidden = !chosen;
+    $('card').classList.toggle('gathering', !!gathered);
+    $('card-gather').hidden = !gathered;
     if (chosen) {
       const m = chosen;
       $('card-name').textContent = m.name;
@@ -1083,6 +1192,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
             : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
               : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
+      if (withIt.length) $('card-hint').textContent += ` ${withIt.length > 1 ? t('It goes with {0} more pieces.', withIt.length) : t('It goes with: {0}.', withIt[0].name)}`;
+      if (gathered) $('gather-note').textContent = [t('Tap the pieces that go with it, in the house or in the list. Tap one again to leave it out.'), gathered.size ? t('Chosen: {0}.', namesOf(d.furniture.filter((q) => gathered!.has(q.id)))) : ''].join(' ');
+      $('card-group').hidden = !groups(m);
+      $('card-group').textContent = withIt.length ? t('Change the group') : t('Group pieces');
+      $('card-ungroup').hidden = !withIt.length;
       const padlock = $('card-lock');
       padlock.hidden = !ofPlan && !driving({ ...m, locked: false });
       padlock.replaceChildren(icon(locked ? 'lock' : 'unlock'));

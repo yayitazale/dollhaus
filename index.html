@@ -119,6 +119,10 @@
     <header><h2 id="card-name"></h2><button type="button" class="ico" id="card-lock"></button><button type="button" class="ico" id="card-close" aria-label="Close"><i data-i="close"></i></button></header>
     <p class="note" id="card-credit"></p>
     <p class="note" id="card-hint"></p>
+    <div id="card-gather" hidden>
+      <p class="note" id="gather-note"></p>
+      <div class="buttons"><button type="button" class="primary" id="gather-done">Group pieces</button><button type="button" id="gather-cancel">Cancel</button></div>
+    </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
     <label id="card-kind"><span>Type of light</span><select id="card-fitting"></select></label>
     <div id="card-colors"></div>
@@ -139,6 +143,8 @@
       <button type="button" id="card-blind">Lower</button>
       <button type="button" id="card-rotate">Turn 90°</button>
       <button type="button" id="card-whole" title="What you do to this module is done to the whole sofa">Whole sofa</button>
+      <button type="button" id="card-group" title="Pieces that move and turn together">Group pieces</button>
+      <button type="button" id="card-ungroup">Ungroup</button>
       <button type="button" id="card-swap">Swap sides</button>
       <button type="button" id="card-restore">Put back</button>
       <button type="button" id="card-remove">Remove</button>
@@ -233,6 +239,7 @@
     <p class="note">Inspired by <a href="https://petal-row-studio.openai.chatgpt.site/" target="_blank" rel="noopener">Petal Row Studio</a>.</p>
     <p class="note" id="credit-car" hidden></p>
   </section>
+  <p id="spin" class="tile" hidden></p>
   <p id="warn" class="tile" role="status" hidden></p>
   <button type="button" class="tile" id="show" title="Show the controls" aria-label="Show the controls"><i data-i="eye"></i></button>
 </main>
@@ -271,6 +278,7 @@
         <p class="note">Your image is made smaller and is only saved with the variant.</p>
         <input type="file" id="print" accept="image/*" hidden>
       </div>
+      <p class="note">Tap a piece to add it, or drag it to its place in the house.</p>
       <div class="catalog" id="catalog"></div>
     </section>
     <section role="tabpanel" id="s-layout" aria-labelledby="t-layout"><p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p><div id="layouts"></div><p class="note">You can also tap an item and drag it.</p></section>

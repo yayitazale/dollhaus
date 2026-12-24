@@ -4,14 +4,14 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Controls, type Handle, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
-import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
+import { driving, underCeiling, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
 import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
-import { snapped, alongWall, nudged, withSnap, turned, tryOut, type Trial } from './move';
+import { snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { route } from './route';
@@ -543,6 +543,23 @@ export class Viewer {
     this.frameIt();
   }
 
+  /** Other pieces with a frame, besides the chosen one */
+  private framedToo: string[] = [];
+  private readonly moreFrames: THREE.Object3D[] = [];
+  frameToo(ids: string[]) {
+    if (ids.join() === this.framedToo.join()) return;
+    this.framedToo = ids;
+    this.frameIt();
+  }
+  /** Whether what is tapped is being put together with the chosen item, instead of choosing it */
+  gathering = false;
+  onGather: (id: string) => void = () => {};
+  /** What a tap on an item does. `more`: with Shift, which puts it together with the chosen one. */
+  private pick(id: string | null, more = false) {
+    if (!this.gathering && !(more && this.redesigning && this.chosen && id)) return this.choose(id);
+    if (id) this.onGather(id);
+  }
+
   choose(id: string | null) {
     if (VIEW_ONLY) return;
     this.discard();
@@ -664,6 +681,22 @@ export class Viewer {
       box.getCenter(this.frame.position).sub(g.position).applyAxisAngle(axis, turn).add(g.position);
       this.frame.rotation.y = turn;
     }
+    // Of the rest of a group, a frame each
+    const axis = new THREE.Vector3(0, 1, 0);
+    this.framedToo.forEach((id, i) => {
+      const f = (this.moreFrames[i] ??= this.scene.add(this.frame.clone()).children.at(-1)!);
+      const q = this.group(id);
+      f.visible = !!q && this.withFurniture;
+      if (!q) return;
+      const turn = q.rotation.y;
+      q.rotation.y = 0;
+      const box = new THREE.Box3().setFromObject(q).expandByScalar(0.02);
+      q.rotation.y = turn;
+      box.getSize(f.scale);
+      box.getCenter(f.position).sub(q.position).applyAxisAngle(axis, turn).add(q.position);
+      f.rotation.y = turn;
+    });
+    for (const f of this.moreFrames.slice(this.framedToo.length)) f.visible = false;
     this.frame.material.color.set(this.previousOne?.problems.length ? '#ff2a1a' : '#0f95a1');
     this.repaint();
   }
@@ -761,6 +794,137 @@ export class Viewer {
     this.onRelease(wrong.length ? [] : movedOnes, wrong, withKeys);
   }
 
+  /** Whether a point of the screen is over the house, and not over a panel */
+  isHere = (x: number, y: number) => {
+    const { left, right, top, bottom } = this.canvas.getBoundingClientRect();
+    return x > left && x < right && y > top && y < bottom && !document.elementFromPoint(x, y)?.closest('#panel, #card, .popover');
+  };
+
+  /** Angle given with `spin` to what is being dragged, and how to try it again where it is */
+  private spun: { turn: number | null; again: () => void } | null = null;
+  /** When something that can be turned begins and ends to be dragged */
+  onSpinnable: (yes: boolean) => void = () => {};
+  private spinnable(again: (() => void) | null) {
+    if (!again === !this.spun) return;
+    this.spun = again && { turn: null, again };
+    this.onSpinnable(!!again);
+  }
+  /** Turns what is being dragged some degrees to the left. False if nothing that can be turned is. */
+  spin(degrees: number): boolean {
+    if (!this.spun || !this.chosen) return false;
+    this.spun.turn = turning((this.spun.turn ?? this.shownNow(this.chosen)!.turn) + degrees);
+    this.spun.again();
+    return true;
+  }
+
+  /** The layout without what is being brought from the catalogue */
+  private without: Layout | null = null;
+  /** Shows a new piece under the cursor, before it is in the design. It moves like one that is already there. */
+  bring(m: Furniture, x: number, y: number) {
+    if (!this.without) {
+      // Far from everything, so that it takes nothing with it
+      m = { ...m, center: [-1000, -1000] };
+      const without = this.layout;
+      if (m.type === 'blind') this.knownBlinds.set(m.id, { m, value: 0.5, meta: 0.5 });
+      this.dressUp(this.style, { ...without, furniture: [...without.furniture, m] });
+      this.without = without;
+      this.moving = 'drag';
+      this.chosen = m.id;
+    }
+    const now = this.own(m.id)!;
+    if (['floor', 'on', 'ceiling'].includes(driving(m)!)) {
+      this.spinnable(() => {});
+      this.spun!.again = () => this.bring(m, x, y);
+    }
+    const a = this.under(now, this.beam(x, y).ray, x, y);
+    if (!a) return;
+    this.probe(driving(m) === 'floor' || driving(m) === 'ceiling' ? this.nearest(now, a) : this.tryOut(now, a));
+  }
+
+  /** The nearest place where a new piece fits, as it is or turned a quarter, or the very same point with what prevents it */
+  private nearest(m: Furniture, a: Furniture): Trial {
+    const at = (center: Point, turn: number) => this.tryOut(m, { ...a, center, turn, room: zoneAt(center, this.home)?.id ?? a.room });
+    const first = at(a.center, a.turn);
+    if (!first.problems.length) return first;
+    // Turned by hand, it stays as it was left
+    const turns = this.spun?.turn != null ? [a.turn] : [a.turn, (a.turn + 90) % 360];
+    if (turns[1] !== undefined) {
+      const across = at(a.center, turns[1]);
+      if (!across.problems.length) return across;
+    }
+    // As far as from its middle to its edge, so that pointing at a wall leaves it against it
+    const reach = Math.min(Math.max(m.size[0], m.size[1]) / 2 + 0.2, 1.2);
+    for (let d = 0.1; d <= reach; d += 0.1)
+      for (let k = 0; k < 16; k++) {
+        const center: Point = [Math.round((a.center[0] + d * Math.cos((k * Math.PI) / 8)) * 100) / 100, Math.round((a.center[1] + d * Math.sin((k * Math.PI) / 8)) * 100) / 100];
+        const room = zoneAt(center, this.home);
+        if (!room) continue;
+        for (const turn of turns) {
+          // With a corner in another room there is no need to look further
+          const [w, l] = (turn % 180 ? [m.size[1], m.size[0]] : m.size).map((s) => s / 2 - 0.03);
+          if (turn % 90 === 0 && [[-w, -l], [w, -l], [-w, l], [w, l]].some(([u, v]) => zoneAt([center[0] + u, center[1] + v], this.home) !== room)) continue;
+          const r = at(center, turn);
+          if (!r.problems.length) return r;
+        }
+      }
+    return first;
+  }
+
+  /** Where it has been left and why it does not fit there, or null if it was nowhere. The house goes back to how it was. */
+  leave(): { m: Furniture; problems: string[] } | null {
+    if (!this.without) return null;
+    this.spinnable(null);
+    const { previousOne, chosen, without } = this;
+    const m = previousOne?.movedOnes.find((q) => q.id === chosen);
+    this.moving = this.without = this.previousOne = this.chosen = null;
+    this.dressUp(this.style, without);
+    return m ? { m, problems: previousOne!.problems } : null;
+  }
+
+  /** Place for a new piece at a point of the screen */
+  private under(m: Furniture, ray: THREE.Ray, x: number, y: number): Furniture | null {
+    const spun = this.spun?.turn ?? null;
+    const last = { ...this.shownNow(m.id)!, ...(spun !== null && { turn: spun }) };
+    const like = driving(m);
+    const at = (height: number): Point | null => {
+      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
+      return p && p.distanceTo(this.center) < 30 ? [Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100] : null;
+    };
+    const to = (p: Point | null, q: Furniture = last): Furniture | null => p && { ...q, center: p, room: zoneAt(p, this.home)?.id ?? m.room };
+    if (onGlass(m)) {
+      const p = this.viewMode === 'plan' ? null : this.hit(x, y, (o) => !this.isOf(o, m.id))?.point;
+      return to(p ? [p.x, p.z] : at(0));
+    }
+    if (like === 'wall') {
+      const s = this.onWall({ ...m, y: m.y ?? 1.5 - m.size[2] / 2 }, ray, new THREE.Vector3(0, m.size[2] / 2, m.size[1]));
+      const p = at(0);
+      return s ?? (p && onNearbyWall({ ...m, y: last.y ?? 1.5 - m.size[2] / 2 }, p, this.home));
+    }
+    if (like === 'on') {
+      const s = this.onSurface({ ...last, y: 0 }, ray, new THREE.Vector3());
+      return s && snapped(m, s, this.layout.furniture, this.home);
+    }
+    // From inside, it does not go through the walls: it stops before the one that is pointed at
+    const ahead = (): Point | null => {
+      const h = this.hit(x, y, (o) => !this.isFurniture(o));
+      const p = h && h.point.addScaledVector(ray.direction, -0.05);
+      return p && [Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100];
+    };
+    const inside = this.viewMode === 'interior';
+    if (like === 'ceiling') return to(inside ? ahead() : at(underCeiling({ ...m, room: last.room }, this.home).y!) ?? at(0));
+    const p = inside ? ahead() : at(0);
+    if (!p) return null;
+    // What goes against a wall turns its back to the one it is near
+    const wall = m.againstWall && spun === null ? onNearbyWall(m, p, this.home, m.size[1] / 2 + 0.35) : null;
+    if (wall && !this.tryOut(m, wall).problems.length) return wall;
+    // Away from it, it faces the front again
+    const s = to(p, { ...last, turn: spun ?? m.turn })!;
+    const joined = attracted(s, this.layout.furniture, this.home);
+    return joined === s || (spun !== null && joined.turn !== spun) ? snapped(m, s, this.layout.furniture, this.home) : joined;
+  }
+  private isFurniture = (o: THREE.Object3D | null): boolean => !!o && (!!this.own(o.name) || this.isFurniture(o.parent));
+  private isOf = (o: THREE.Object3D | null, id: string): boolean => !!o && (o.name === id || this.isOf(o.parent, id));
+
   /** Canvas pixels where a point is seen, or null if it is behind */
   private onScreen(p: THREE.Vector3): [number, number] | null {
     const q = this.projectOnto(p.x, p.y, p.z);
@@ -772,7 +936,7 @@ export class Viewer {
     const m = this.chosen && this.shownNow(this.chosen);
     const like = m && driving(m);
     // What hangs from the ceiling or goes along a wall is only dragged, unless it has a long side to turn
-    if (!m || !like || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
+    if (!m || !like || this.gathering || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
     if (like === 'ceiling' && m.size[0] === m.size[1]) return null;
     if (isPart(m) && m.part === 'light') return null;
     const wrong = !!this.previousOne?.problems.length;
@@ -1584,7 +1748,7 @@ export class Viewer {
     return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]);
   }
 
-  private tap(x: number, y: number) {
+  private tap(x: number, y: number, more = false) {
     if (this.viewMode === 'whole') return this.tapFloor(x, y);
     if (this.climb) return;
     const hit = this.hit(x, y);
@@ -1602,7 +1766,7 @@ export class Viewer {
     }
     // While redesigning, the house itself is chosen too
     const part = this.changing ? this.partAt(x, y, seen) : null;
-    if (part) return this.choose(part === this.chosen ? null : part);
+    if (part) return this.pick(part === this.chosen ? null : part, more);
     const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
     // From inside, tapping a lamp turns it on or off. Where nothing can be chosen, also from outside.
     const l = VIEW_ONLY || (this.viewMode === 'interior' && !this.redesigning) ? light(o) : null;
@@ -1630,9 +1794,9 @@ export class Viewer {
       return;
     }
     if (!this.withFurniture) return;
-    if (!o) return this.choose(null);
+    if (!o) return this.pick(null);
     // Blinds are tapped to move them, except while redesigning; the rest is chosen
-    if (this.changing || !this.blinds.has(o.name)) return this.choose(o.name === this.chosen ? null : o.name);
+    if (this.changing || !this.blinds.has(o.name)) return this.pick(o.name === this.chosen ? null : o.name, more);
     this.moveBlind(o.name);
   }
 
@@ -1778,8 +1942,8 @@ export class Viewer {
 
   /** PNG image of what is on show, without the frame of the chosen item */
   photo(): Promise<Blob | null> {
-    const frame = this.frame.visible;
-    this.frame.visible = false;
+    const frames = [this.frame, ...this.moreFrames].filter((f) => f.visible);
+    for (const f of frames) f.visible = false;
     const [w, h] = [this.canvas.width, this.canvas.height];
     // At least 2400 pixels wide, even if the screen is small
     const k = Math.max(1, 2400 / Math.max(w, h));
@@ -1787,7 +1951,7 @@ export class Viewer {
     this.render.setSize(Math.round(w * k), Math.round(h * k), false);
     this.realism.finished(this.camera, 24);
     const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/png'));
-    this.frame.visible = frame;
+    for (const f of frames) f.visible = true;
     this.measure();
     return r;
   }
@@ -2017,7 +2181,7 @@ export class Viewer {
   /** Moves the chosen item with finger or mouse. Registered before the orbit so that it can stop it. Returns what happens when a control is grabbed. */
   private dragFurniture(): (e: PointerEvent, handle: Handle) => void {
     const el = this.canvas;
-    let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean } | null = null;
+    let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean; last?: PointerEvent } | null = null;
     const beam = (e: PointerEvent) => this.beam(e.clientX, e.clientY).ray;
     const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.own(o.name) ? o.name : ownerPiece(o.parent)) : null);
     const grab = (e: PointerEvent, m: Furniture, move: (e: PointerEvent) => void, onTap?: () => void) => {
@@ -2028,6 +2192,16 @@ export class Viewer {
       e.preventDefault();
     };
 
+    /** What the ring does with its angle, the keys do while it is dragged */
+    const spins = (e: PointerEvent, m: Furniture) => {
+      if (!a || isPart(m)) return;
+      a.last = e;
+      this.spinnable(() => {
+        a!.moved = true;
+        a!.move(a!.last!);
+      });
+    };
+    const asSpun = <T extends Furniture>(q: T): T => (this.spun?.turn != null ? { ...q, turn: this.spun.turn } : q);
     /** Grabs the item itself, if it is what is under the cursor */
     const body = (e: PointerEvent): boolean => {
       this.endNudge();
@@ -2053,8 +2227,9 @@ export class Viewer {
           const center: Point = [m.center[0] + cm(p.x - start.x), m.center[1] + cm(p.z - start.z)].map((n) => Math.round(n * 1000) / 1000) as Point;
           const s = { ...m, center, ...(upright && like === 'wall' && { y: THREE.MathUtils.clamp(m.y! + cm(p.y - start.y), min, max) }), room: like === 'ceiling' && isPart(m) ? m.room : (zoneAt(center, this.home)?.id ?? m.room) };
           const others = { ...this.home, fixtures: this.home.fixtures.filter((o) => o.id !== m.id) };
-          this.probe(this.tryOut(m, isPart(m) && like === 'floor' ? { ...snapped(m, s, this.layout.furniture, others) } : s));
+          this.probe(this.tryOut(m, isPart(m) && like === 'floor' ? { ...snapped(m, s, this.layout.furniture, others) } : asSpun(s)));
         });
+        spins(e, m);
         return true;
       }
       if (ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id) return false;
@@ -2068,22 +2243,27 @@ export class Viewer {
           const s = this.onWall(m, beam(q), grip);
           if (s) this.probe(this.tryOut(m, s));
         });
-      } else if (like === 'on')
+      } else if (like === 'on' && !m.group) {
         grab(e, m, (q) => {
           const s = this.onSurface(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, snapped(m, s, this.layout.furniture, this.home)));
+          if (s) this.probe(this.tryOut(m, snapped(m, asSpun(s), this.layout.furniture, this.home)));
         });
-      else {
+        spins(e, m);
+      } else {
         const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -tap.y);
         grab(e, m, (q) => {
           const p = beam(q).intersectPlane(plan, new THREE.Vector3());
           if (!p || p.distanceTo(this.center) > 30) return;
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
-          const s = { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room };
+          const s = asSpun({ ...m, center, room: zoneAt(center, this.home)?.id ?? m.room });
           // A module goes to its sofa rather than to the wall or to other furniture
-          const joined = this.wholeSofa ? s : attracted(s, this.layout.furniture, this.home);
-          this.probe(this.tryOut(m, joined === s ? snapped(m, s, this.layout.furniture, this.home, this.wholeSofa) : joined));
+          const joined = this.wholeSofa || m.group ? s : attracted(s, this.layout.furniture, this.home);
+          const spun = this.spun?.turn ?? null;
+          const r = this.tryOut(m, joined === s || (spun !== null && joined.turn !== spun) ? snapped(m, s, this.layout.furniture, this.home, this.wholeSofa) : joined);
+          // Turned against a wall it needs some room, as with the ring
+          this.probe(spun !== null && r.problems.length ? this.nearest(m, s) : r);
         });
+        spins(e, m);
       }
       return true;
     };
@@ -2125,7 +2305,8 @@ export class Viewer {
       grab(e, m, (q) => {
         const g = start === null ? (q.clientX - e.clientX) * 0.7 : (bearing(q) ?? start) - start;
         this.probeTurn(withSnap(m.turn + g));
-      });
+        // The ring does not keep what is under it from being tapped with Shift
+      }, e.shiftKey ? () => this.tap(e.clientX, e.clientY, true) : undefined);
     };
 
     el.addEventListener('pointerdown', (e) => void (e.button > 0 || body(e)), { capture: true, signal: this.last.signal });
@@ -2135,12 +2316,14 @@ export class Viewer {
       // A finger tap always shakes a little
       if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return;
       a.moved = true;
+      a.last = e;
       if (this.chosen === a.m.id) a.move(e);
     }, { capture: true, signal: this.last.signal });
     const last = (e: PointerEvent) => {
       if (!a || e.pointerId !== a.id) return;
       e.stopImmediatePropagation();
       const { moved, onTap } = a;
+      this.spinnable(null);
       a = this.moving = null;
       if (e.type === 'pointercancel') {
         this.discard();
@@ -2174,7 +2357,7 @@ export class Viewer {
     const release = () => (finger = null);
     el.addEventListener('pointerup', (e) => {
       if (finger?.id !== e.pointerId) return;
-      if (finger && trip < 6) this.tap(e.clientX, e.clientY);
+      if (finger && trip < 6) this.tap(e.clientX, e.clientY, e.shiftKey);
       release();
     }, { signal });
     el.addEventListener('pointercancel', release, { signal });

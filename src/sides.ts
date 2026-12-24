@@ -1,6 +1,6 @@
 import { envelope, outlines } from './geometry';
-import { problems } from './fitting';
-import { goesWith, sofaOf } from './modules';
+import { problems, withLoad } from './fitting';
+import { sofaOf } from './modules';
 import type { Trial } from './move';
 import type { Furniture, Home, Point } from './types';
 
@@ -39,7 +39,7 @@ export function swapped(m: Furniture, all: Furniture[], v: Home, name?: (id: str
   const along = (q: Point) => q[0] * u[0] + q[1] * u[1];
   // The sofa keeps the stretch it took up, seen from its longest side
   const [x0, , x1] = envelope(sofa.flatMap((q) => outlines(q)[0]).map((p): Point => [along(p), 0]));
-  const goes = goesWith(m, all, true);
+  const goes = [...new Set(sofa.flatMap((q) => withLoad(q, all)))];
   const at = (slide: number) => tryIt(goes.map((q) => {
     const d = x0 + x1 - 2 * along(q.center) + slide;
     // A corner seen in a mirror is the same corner with a quarter turn

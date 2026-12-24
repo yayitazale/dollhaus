@@ -97,13 +97,17 @@ export function lids(all: Furniture[], v: Home): { height: number; outlines: Out
   ];
 }
 
+/** The other pieces of a table with chairs, unless the person has grouped them in another way */
+export const setOf = (m: Furniture, all: Furniture[]) =>
+  (m.type === 'table' || m.type === 'round-table') && m.cluster && m.group === undefined ? all.filter((q) => q.id !== m.id && q.cluster === m.cluster && q.group === undefined) : [];
+
 /** The item with what it carries and, if it is a table, its chairs. What stands on a rug does not go with it. */
 export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   if (flatShape(m)) return [m];
   const height = heights(m)[1];
+  const chairs = new Set(setOf(m, all));
   return all.filter((q) => {
-    if (q.id === m.id) return true;
-    if (m.type === 'table' && m.cluster && q.cluster === m.cluster) return true;
+    if (q.id === m.id || chairs.has(q)) return true;
     return Math.abs((q.y ?? 0) - height) < 0.03 && outlines(m).some((c) => inside(q.center, c));
   });
 }

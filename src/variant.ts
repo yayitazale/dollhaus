@@ -147,8 +147,8 @@ export function range(s: Surface, base: Style, v: Home): string[] {
 /** What a style or a palette replaces on an item: its colours and its material */
 const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
 export const dropLook = (m: Partial<Furniture>) => LOOK_KEYS.forEach((k) => delete m[k]);
-/** Leaves only the looks of what was changed on an item, and whether it is locked */
-const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }) });
+/** Leaves only the looks of what was changed on an item, whether it is locked and what it is grouped with */
+const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
 
 /** What worktops and fronts are like when only their colour is changed */
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
@@ -226,7 +226,7 @@ function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Hom
     const moved = (id: string) => !newItem(id) && ['center', 'turn', 'room', 'size', 'y'].some((k) => k in (goes.furniture[id] ?? {}));
     const badOnes = all.filter((m) => (newItem(m.id) || moved(m.id)) && now.get(m.id)!.some((p) => !before.problems.get(m.id)?.includes(p)));
     // First the house's own goes back; that way added pieces only leave if they really do not fit
-    const comeBack = badOnes.filter((m) => !newItem(m.id)).flatMap((m) => [...withLoad(m, all), ...all.filter((q) => q.cluster && q.cluster === m.cluster)]).filter((m) => moved(m.id));
+    const comeBack = badOnes.filter((m) => !newItem(m.id)).flatMap((m) => [...withLoad(m, all), ...all.filter((q) => (q.cluster && q.cluster === m.cluster) || (q.group && q.group === m.group))]).filter((m) => moved(m.id));
     if (comeBack.length) {
       const ids = new Set(comeBack.map((m) => m.id));
       for (const id of ids) goes.furniture[id] = onlyColors(goes.furniture[id]);
@@ -353,6 +353,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind' || m.type === 'curtain') && elevation(c.y)) q.y = c.y;
     if (m.type === 'blind' && elevation(c.end)) q.end = c.end;
     if (typeof c.locked === 'boolean') q.locked = c.locked;
+    if (typeof c.group === 'string' && /^(g-[a-z0-9-]{1,40})?$/.test(c.group)) q.group = c.group;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
