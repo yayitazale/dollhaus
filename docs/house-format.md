@@ -265,7 +265,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 |---|---|
 | Sofas and seats | `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair`, `easychair`, `reclined-armchair`, `pouf`, `chair`, `rush-chair`, `office-chair` (`arms`), `rod-seat`, `booth`, `stool` |
 | Tables | `table` (`legs`, `stone`), `round-table` (`fourLegs`), `coffee-table`, `desk` (`legs`, `radius`, `monitor`, `screenColor`), `drawer-table` |
-| Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
+| Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design; `mirror` puts the open side of `daybed` and the ladder of `bunk` on the other side), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase`, `built-in-bookcase` (`units`), `dresser`, `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`tabletop`), `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
 | Lamps | `floor-lamp`, `shade-lamp`, `reading-lamp`, `table-lamp`, `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
 | Rugs and textiles | `rug`, `round-rug`, `block-rug`, `diamond-rug`, `blind` (`opaque`), `shower-curtain` |

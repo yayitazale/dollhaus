@@ -19,6 +19,7 @@ import { type Setting, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { measuresOf, resize } from './resize';
+import { HANDED } from './bedroom';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -521,6 +522,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.probeTurn(chosen!.turn + 90);
     viewer.release();
   });
+  $('card-swap').addEventListener('click', () => {
+    const { id, mirror } = chosen!;
+    change('', (v) => (v.furniture[id] = { ...v.furniture[id], mirror: !mirror }));
+  });
   $('card-remove').addEventListener('click', () => {
     remove(chosen!.id, true);
   });
@@ -758,6 +763,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-extend').hidden = !isExtendable(m);
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
+      $('card-swap').hidden = !HANDED.has(m.design as string);
       $('card-raise').hidden = !m.liftable;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');

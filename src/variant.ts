@@ -277,6 +277,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
+    if (typeof c.mirror === 'boolean') q.mirror = c.mirror;
     if (c.removed === true) q.removed = true;
     r.furniture[m.id] = q;
   }

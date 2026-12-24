@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bar, cushion } from './fitted-furniture';
-import { M, type Piece } from './fixtures';
+import { M, Piece } from './fixtures';
 import { mat } from './paint';
 import { BED_FRAME } from './resize';
 import type { Constructor } from './furniture';
@@ -35,6 +35,18 @@ function bedding(p: Piece, m: Furniture, [x0, x1, z0, z1]: [number, number, numb
     cushion(p, sheet, c, top - 0.06, z0 + 0.24, width, 0.42, -1.2);
     cushion(p, cover, c, top - 0.005, z0 + 0.36, width * 0.86, 0.34, -1.1);
   }
+}
+
+/** Designs with one side different from the other, which can be made for either hand */
+export const HANDED = new Set(['daybed', 'bunk']);
+/** The same piece seen in a mirror, if it is made for the other hand */
+function handed(p: Piece, m: Furniture): Piece {
+  if (!m.mirror) return p;
+  const q = new Piece(p.w, p.d);
+  q.g = p.g;
+  const { box } = q;
+  q.box = (material, x0, x1, ...rest) => box.call(q, material, p.w - x1, p.w - x0, ...rest);
+  return q;
 }
 
 /** Upright pieces spread between two points, both ends included, no further apart than `step` */
@@ -141,7 +153,8 @@ export const BEDS: Record<string, Constructor> = {
     bedding(p, m, hollow(p, m), 0.26);
   },
   /** Closed on three sides, with another bed that comes out from under it */
-  daybed(p, m, h) {
+  daybed(whole, m, h) {
+    const p = handed(whole, m);
     const c = mat(m.color!, 0.55);
     const b = 0.028;
     for (const z of [0, p.d - b]) p.box(c, 0, p.w, 0, h, z, z + b, 0.006);
@@ -150,10 +163,11 @@ export const BEDS: Record<string, Constructor> = {
     p.box(mat('#2b2724', 0.9), b, p.w - 0.03, 0.02, 0.31, b, p.d - b);
     p.box(c, p.w - 0.025, p.w - 0.005, 0.03, 0.303, b + 0.006, p.d - b - 0.006, 0.004);
     for (const z of [p.d * 0.3, p.d * 0.7]) p.box(M.black, p.w - 0.006, p.w, 0.2, 0.215, z - 0.07, z + 0.07);
-    bedding(p, m, hollow(p, m), 0.36, 0.18);
+    bedding(whole, m, hollow(whole, m), 0.36, 0.18);
   },
   /** Two beds, one above the other, with a ladder at the foot */
-  bunk(p, m, h) {
+  bunk(whole, m, h) {
+    const p = handed(whole, m);
     const c = mat(m.color!, 0.55);
     const post = 0.05;
     const beds = [0.26, h - 0.52];
@@ -162,7 +176,7 @@ export const BEDS: Record<string, Constructor> = {
       for (const x of [0.01, p.w - post + 0.01]) p.box(c, x, x + 0.03, y - 0.04, y + 0.08, post, p.d - post);
       for (const z of [0.01, p.d - post + 0.01]) p.box(c, post, p.w - post, y - 0.04, y + 0.08, z, z + 0.03);
       p.box(c, post, p.w - post, y - 0.03, y, post, p.d - post);
-      bedding(p, m, hollow(p, m), y, 0.15);
+      bedding(whole, m, hollow(whole, m), y, 0.15);
     }
     // Rails so as not to fall from the upper one
     for (const y of [h - 0.2, h - 0.08]) {
