@@ -67,6 +67,22 @@ interface Entry {
   passage?: Passage & { which: 1 | -1 };
   keys?: Set<string>;
   switches?: Map<string, boolean>;
+  /** What was open on the page */
+  left?: Left;
+}
+/** What was open when going to another floor, for everything to stay in its place */
+interface Left {
+  /** The tab of the panel, if it is open, and how far down it was */
+  tab: string | null;
+  scroll: number;
+  popover: string | null;
+  rooms: boolean;
+  controls: boolean;
+  /** Which category, type of material and surface were on show */
+  selects: Map<string, string>;
+  surface: number;
+  /** Whether the keyboard was on the buttons of the floors */
+  onFloors: boolean;
 }
 
 function show(whichOne: SpaceId, entry?: Entry) {
@@ -99,7 +115,7 @@ function setUpHouses() {
   }));
 }
 
-function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches }: Entry = {}) {
+function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches, left }: Entry = {}) {
   const space = SPACES[whichOne]!;
   const home = space.data;
   const zones: Zone[] = [...home.rooms, ...home.terraces];
@@ -247,7 +263,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as Element;
-      if (openButton() && !t.closest('.popover, [data-opens]')) open(null);
+      if (openButton() && !t.closest('.popover, [data-opens], #spaces')) open(null);
     }, { signal });
 
     // --- Redesign panel ---
@@ -395,7 +411,35 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       markAs();
     }
     // --- Floors ---
-    const others = (): Entry => ({ switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
+    const surfaces = () => [...$('surfaces').querySelectorAll('button')];
+    const asLeft = (): Left => ({
+      tab: $('panel').hidden ? null : (TABS.find((p) => $(`t-${p}`).getAttribute('aria-selected') === 'true') ?? null),
+      scroll: document.querySelector('.body')!.scrollTop,
+      popover: openButton()?.dataset.opens ?? null,
+      rooms: !$('rooms').hidden,
+      controls: !document.body.classList.contains('no-controls'),
+      selects: new Map(['category', 'kind'].map((id) => [id, $<HTMLSelectElement>(id).value])),
+      surface: surfaces().findIndex((b) => b.getAttribute('aria-pressed') === 'true'),
+      onFloors: $('spaces').contains(document.activeElement),
+    });
+    function putBack({ tab: which, scroll, popover, rooms: list, controls, selects, surface, onFloors }: Left) {
+      const button = surfaces()[surface];
+      if (button && !button.hidden) button.click();
+      for (const [id, value] of selects) {
+        const s = $<HTMLSelectElement>(id);
+        if (s.value === value || ![...s.options].some((o) => o.value === value)) continue;
+        s.value = value;
+        s.dispatchEvent(new Event('change'));
+      }
+      $('preparing').hidden = true;
+      if (which) redesign(true, TABS.includes(which) ? which : 'furniture');
+      document.querySelector('.body')!.scrollTop = scroll;
+      if (popover) open(popover);
+      rooms(list);
+      document.body.classList.toggle('no-controls', !controls);
+      if (onFloors) spaceButtons.find((b) => b.dataset.space === whichOne)?.focus();
+    }
+    const others = (): Entry => ({ left: asLeft(), switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
     function goToFloor(id: SpaceId) {
       if (id === 'whole') {
         // From the garage or a basement, with no daylight, the house is seen from its main floor
@@ -743,9 +787,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       i.checked = yes;
       i.dispatchEvent(new Event('change'));
     }
+    const pressed = [...keys];
+    if (left) putBack(left);
     if (passage) {
       $('preparing').hidden = true;
-      const pressed = [...keys];
       const held = pressed.some((k) => k in MOVE);
       viewer.arrive(held || passage.auto ? passage : { ...passage, auto: passage.which });
       markAs(); // lets go of every key
