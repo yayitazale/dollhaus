@@ -8,7 +8,7 @@ import { driving, fixtureName, flatShape, problems, lids } from './fitting';
 import { toGlb } from './model-export';
 import { prints } from './furniture';
 import { attracted, sofaOf } from './modules';
-import { withSnap, turned, tryOut, type Trial } from './move';
+import { snapped, alongWall, nudged, withSnap, turned, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, direction } from './wall';
 import { inside, planRects, openingRect } from './geometry';
 import { route } from './route';
@@ -185,7 +185,9 @@ export class Viewer {
   /** An item was tapped, or nothing */
   onPick: (m: Furniture | null) => void = () => {};
   /** An item was released: those that move with their new place, or the reasons why it does not fit */
-  onRelease: (movedOnes: Furniture[], problems: string[]) => void = () => {};
+  onRelease: (movedOnes: Furniture[], problems: string[], withKeys?: boolean) => void = () => {};
+  /** How the chosen item is being moved */
+  private moving: 'drag' | 'keys' | null = null;
   /** Where to walk: forward, right and turn, from -1 to 1 */
   gait = { forward: 0, right: 0, turn: 0, hurry: false };
   /** Points still to pass when walking somewhere, and where to look on arrival */
@@ -513,8 +515,39 @@ export class Viewer {
     this.probe(this.tryOut(m, { ...m, y: THREE.MathUtils.clamp(Math.round(y * 100) / 100, min, max) }));
   }
 
+  /** Moves the chosen item some metres to the right and up, as seen on the screen: what hangs goes up, and the rest goes away. False if there is nothing to move. */
+  nudge(right: number, up: number, again: boolean): boolean {
+    const m = this.chosen && this.withFurniture && this.item(this.chosen);
+    const like = m && driving(m);
+    if (!m || !like) return false;
+    if (this.moving === 'drag') return true;
+    const now = this.previousOne?.movedOnes.find((q) => q.id === m.id) ?? m;
+    // The right of the screen, along whichever direction of the plan is nearest
+    const { x, z } = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
+    const [rx, rz] = Math.abs(x) >= Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)];
+    let to: Point = [rx * right + rz * up, rz * right - rx * up];
+    if (like === 'wall') {
+      const [ax, az] = alongWall(m);
+      // Seen from behind, its right is the left of the screen
+      const s = ax * x + az * z < -0.1 ? -right : right;
+      to = [ax * s, az * s];
+    }
+    const { trial, why } = nudged(m, now, to, like === 'wall' ? up : 0, this.layout.furniture, this.home, this.name, this.whole);
+    if (trial) {
+      this.moving = 'keys';
+      this.probe(trial);
+    } else if (!this.previousOne && !again) this.onRelease([], why, true);
+    return true;
+  }
+
+  /** Settles the item where the keys have taken it */
+  endNudge() {
+    if (this.moving === 'keys') this.release();
+  }
+
   /** Leaves the furniture as it was before trying */
   private discard() {
+    if (this.moving === 'keys') this.moving = null;
     if (!this.previousOne) return;
     const { movedOnes } = this.previousOne;
     this.previousOne = null;
@@ -525,11 +558,13 @@ export class Viewer {
 
   /** Accepts what was being tried or, if it does not fit, puts it back */
   release() {
+    const withKeys = this.moving === 'keys';
+    if (withKeys) this.moving = null;
     if (!this.previousOne) return;
     const { movedOnes, problems: wrong } = this.previousOne;
     if (wrong.length) this.discard();
     this.previousOne = null;
-    this.onRelease(wrong.length ? [] : movedOnes, wrong);
+    this.onRelease(wrong.length ? [] : movedOnes, wrong, withKeys);
   }
 
   /** Canvas pixels where a point is seen, or null if it is behind */
@@ -1414,6 +1449,7 @@ export class Viewer {
     const beam = (e: PointerEvent) => this.beam(e.clientX, e.clientY).ray;
     const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.item(o.name) ? o.name : ownerPiece(o.parent)) : null);
     const grab = (e: PointerEvent, m: Furniture, move: (e: PointerEvent) => void, onTap?: () => void) => {
+      this.moving = 'drag';
       a = { id: e.pointerId, x: e.clientX, y: e.clientY, m, move, onTap, moved: false };
       el.setPointerCapture(e.pointerId);
       e.stopImmediatePropagation();
@@ -1422,6 +1458,7 @@ export class Viewer {
 
     /** Grabs the item itself, if it is what is under the cursor */
     const body = (e: PointerEvent): boolean => {
+      this.endNudge();
       const m = this.chosen && this.item(this.chosen);
       const like = m && driving(m);
       if (!m || !like || a || !this.withFurniture || ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id) return false;
@@ -1438,7 +1475,7 @@ export class Viewer {
       } else if (like === 'on')
         grab(e, m, (q) => {
           const s = this.onSurface(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, s));
+          if (s) this.probe(this.tryOut(m, snapped(m, s, this.layout.furniture, this.home)));
         });
       else {
         const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -tap.y);
@@ -1447,13 +1484,16 @@ export class Viewer {
           if (!p || p.distanceTo(this.center) > 30) return;
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
           const s = { ...m, center, room: zoneAt(center, this.home)?.id ?? m.room };
-          this.probe(this.tryOut(m, this.whole ? s : attracted(s, this.layout.furniture, this.home)));
+          // A module goes to its sofa rather than to the wall or to other furniture
+          const joined = this.whole ? s : attracted(s, this.layout.furniture, this.home);
+          this.probe(this.tryOut(m, joined === s ? snapped(m, s, this.layout.furniture, this.home, this.whole) : joined));
         });
       }
       return true;
     };
 
     const joystick = (e: PointerEvent, handle: Handle) => {
+      this.endNudge();
       const m = this.chosen && this.item(this.chosen);
       if (!m || a || e.button > 0) return;
       e.stopPropagation();
@@ -1505,7 +1545,7 @@ export class Viewer {
       if (!a || e.pointerId !== a.id) return;
       e.stopImmediatePropagation();
       const { moved, onTap } = a;
-      a = null;
+      a = this.moving = null;
       if (e.type === 'pointercancel') {
         this.discard();
         this.onRelease([], []);
