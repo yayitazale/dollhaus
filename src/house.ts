@@ -483,7 +483,6 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       const shell = shellOf(v, r);
       batch.add(r.shape === 'flat' ? gravel : tiles, sloping(shell, THICKNESS, true));
       batch.add(edge, sloping(shell, 0.012, false));
-      // The edge all around, where it ends in the air
       const [x0, z0, x1, z1] = reachOf(r);
       const up = parapetOf(r);
       if (up) {
@@ -493,7 +492,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
           batch.box(edge, a - 0.02, top, b - 0.02, c + 0.02, top + 0.04, d + 0.02);
         }
       }
-      for (const [axis, pos, n] of [['x', z0, -1], ['x', z1, 1], ['z', x0, -1], ['z', x1, 1]] as const)
+      // The edge all around, where it ends in the air. A parapet already covers it.
+      else for (const [axis, pos, n] of [['x', z0, -1], ['x', z1, 1], ['z', x0, -1], ['z', x1, 1]] as const)
         for (const { outline, slope } of shell) outline.forEach((a, i) => {
           const b = outline[(i + 1) % outline.length];
           const [k, u] = axis === 'x' ? [1, 0] : [0, 1];

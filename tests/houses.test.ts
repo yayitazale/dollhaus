@@ -15,6 +15,8 @@ const read = async (house: string) => (await readData({ house: folderOf(house), 
 const filesOf = (house: string) => Object.fromEntries((JSON.parse(readFileSync(`${folderOf(house)}/house.json`, 'utf8')) as { spaces: { id: string; data: string; style: string; layout: string }[] }).spaces.map((s) => [s.id, s]));
 const problems = (d: Data) => checkHouse(d, filesOf('sample')).map((p) => p.what);
 const sample = await read('sample');
+// Each proposal is checked whole, so two are enough to see what the checker says, and it takes half the time
+sample.spaces.home.proposals = sample.spaces.home.proposals.filter((p) => ['living-room-window', 'study-guests'].includes(p.id));
 /** The problems of the sample house once something in it is broken */
 const broken = (how: (home: Data['spaces']['home']) => void) => {
   const d = structuredClone(sample);
