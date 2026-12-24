@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equip } from './fixtures';
 import { mergeMeshes } from './merge';
-import { cellsOf, inside, verticalFaces, axisOf, stretches } from './geometry';
+import { trimmed } from './curves';
+import { curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces, axisOf, wallBlocks, type Facet } from './geometry';
 import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
 import { drawRailing, railingColor, railingDesign, terraceOf } from './railings';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
@@ -11,7 +12,7 @@ import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
 import { actionOf, BARN_DEPTH, designOf, EDGE, SURROUND } from './doors';
 import { leafHeights, isGlazed, innerSide, FRAME, panels, HIGHLIGHT } from './windows';
-import type { Fixture, Layout, MaterialDef, Style, Opening, Wall, Point, Rect, Home } from './types';
+import type { Fixture, Layout, MaterialDef, Style, Opening, Outline, Wall, Point, Rect, Home } from './types';
 
 export interface Leaf {
   group: THREE.Group;
@@ -101,6 +102,50 @@ function gableEnd(axis: 'x' | 'z', pos: number, n: 1 | -1, u0: number, u1: numbe
   return picture([P(a, y0), P(b, y0), P(b, tb), P(a, ta)], axis === 'x' ? [0, 0, n] : [n, 0, 0], [[a, y0], [b, y0], [b, tb], [a, ta]]);
 }
 
+/** Piece of a curved face, from `y0` up to `ya` at its start and `yb` at its end, shaded as part of the curve */
+function facet({ a, b, na, nb, u0, u1 }: Facet, y0: number, ya: number, yb: number) {
+  if (ya <= y0 && yb <= y0) return null;
+  const p = [[...a, u0, ya], [...b, u1, yb]].map(([x, z, u, y]) => ({ low: [x, y0, z], top: [x, Math.max(y, y0), z], u, y: Math.max(y, y0) }));
+  // Counterclockwise seen from the side it faces, and with the texture growing to the right
+  const right = (b[0] - a[0]) * na[1] - (b[1] - a[1]) * na[0] > 0;
+  const [l, r, nl, nr, s] = right ? [p[0], p[1], na, nb, 1] : [p[1], p[0], nb, na, -1];
+  const g = new THREE.BufferGeometry();
+  const o = [[l.low, nl, [l.u * s, y0]], [r.low, nr, [r.u * s, y0]], [r.top, nr, [r.u * s, r.y]], [l.low, nl, [l.u * s, y0]], [r.top, nr, [r.u * s, r.y]], [l.top, nl, [l.u * s, l.y]]] as const;
+  g.setAttribute('position', new THREE.Float32BufferAttribute(o.flatMap((q) => q[0]), 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(o.flatMap(([, n]) => [n[0], 0, n[1]]), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(o.flatMap((q) => q[2]), 2));
+  return g;
+}
+/** The same soft darkening as `contact`, along a piece of a curve */
+function contactOn({ a, b, na, nb }: Facet, y: number, above: boolean) {
+  const at = (p: Point, n: Point, d: number): Point => [p[0] + n[0] * d, p[1] + n[1] * d];
+  const strips = [[0, 0.1], [0.1, 0.4]].map(([d, e]) => {
+    const g = horizontal([at(a, na, d), at(b, nb, d), at(b, nb, e), at(a, na, e)], y, above).toNonIndexed();
+    const p = g.getAttribute('position');
+    const [l, dx, dz] = [Math.hypot(b[0] - a[0], b[1] - a[1]), b[0] - a[0], b[1] - a[1]];
+    const color: number[] = [];
+    for (let i = 0; i < p.count; i++) {
+      const far = Math.abs((p.getX(i) - a[0]) * dz - (p.getZ(i) - a[1]) * dx) / l;
+      color.push(0, 0, 0, (above ? 1 : 0.6) * (far < 0.01 ? 0.28 : far < 0.2 ? 0.1 : 0));
+    }
+    g.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+    return g;
+  });
+  return mergeGeometries(strips);
+}
+/** Block with a convex outline, from one height to another. `has`: which of its sides it has, when others go against it. */
+export function prism(outline: Outline, y0: number, y1: number, has: (a: Point, b: Point) => boolean = () => true) {
+  const turn = outline.reduce((t, [x, z], i) => { const [a, b] = outline[(i + 1) % outline.length]; return t + x * b - a * z; }, 0);
+  const p = turn > 0 ? outline : [...outline].reverse();
+  const sides = p.flatMap((a, i) => {
+    const b = p[(i + 1) % p.length];
+    if (!has(a, b)) return [];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return picture([[b[0], y0, b[1]], [a[0], y0, a[1]], [a[0], y1, a[1]], [b[0], y1, b[1]]], [(b[1] - a[1]) / l, 0, (a[0] - b[0]) / l], [[0, y0], [l, y0], [l, y1], [0, y1]]);
+  });
+  return mergeGeometries([horizontal(p, y1, true).toNonIndexed(), horizontal(p, y0, false).toNonIndexed(), ...sides]);
+}
+
 /** Pieces of ceiling or roof, each on its slope, raised by `up`. The texture runs down the slope, in metres. */
 function sloping(all: Piece[], up: number, above: boolean) {
   const [position, normal, uv]: number[][] = [[], [], []];
@@ -157,9 +202,9 @@ const corners = ([x0, z0, x1, z1]: number[]): Point[] => [[x0, z0], [x1, z0], [x
 
 /** A floor or a ceiling, with the gaps stairs go through */
 const withGaps = (poly: Point[], gaps: Rect[], y: number, above: boolean) => {
-  const own = gaps.filter((g) => cellsOf(poly, []).some((c) => Math.min(c[2], g[2]) - Math.max(c[0], g[0]) > 0.01 && Math.min(c[3], g[3]) - Math.max(c[1], g[1]) > 0.01));
+  const own = gaps.filter((g) => tilesOf(poly, []).some((c) => outlinesOverlap(c, fromRect(g), 0.01)));
   if (!own.length) return horizontal(poly, y, above);
-  return mergeGeometries(cellsOf(poly, own).map((c) => horizontal(corners(c), y, above)));
+  return mergeGeometries(tilesOf(poly, own).map((c) => horizontal(c, y, above)));
 };
 /** What covers a flat roof nobody walks on */
 const GRAVEL: MaterialDef = { type: 'terrazzo', color: '#a9a59b', roughness: 1 };
@@ -242,15 +287,35 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       else walls.box(m.skirting, p0, 0, c.u0, p1, 0.08, c.u1);
     }
   }
+  for (const c of curvedFaces(v)) {
+    const y1 = Math.min(c.y1, cutHeight);
+    const styleX = style.rooms[c.finish];
+    const material = styleX?.wall ? mat(styleX.wall) : c.finish === 'facade' ? mat(style.facade) : m.exterior;
+    // A little inside the wall: on its very face, where the roof ends, there would be none
+    const under = (p: Point, n: Point) => (sloped ? roofAt(v, [p[0] - n[0] * 1e-4, p[1] - n[1] * 1e-4]) : Infinity);
+    const [ra, rb] = [under(c.a, c.na), under(c.b, c.nb)];
+    const g = facet(c, c.finish === 'facade' ? TERRACE_LEVEL : c.y0, Math.min(y1, ra), Math.min(y1, rb));
+    if (g) walls.add(material, g);
+    const ceiling = ceilingOf.get(c.finish);
+    if (ceiling) {
+      walls.add(m.contact, contactOn(c, 0.003, true));
+      if (Math.min(ra, rb) > ceiling - 0.001) above.add(m.contact, contactOn(c, ceiling - 0.003, false));
+    }
+    if (styleX?.skirting) {
+      const out = (p: Point, n: Point): Point => [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012];
+      walls.add(m.skirting, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, 0.08, 0.08)!);
+      walls.add(m.skirting, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], 0.08, true));
+    }
+  }
   for (const wall of v.walls)
-    for (const t of stretches(wall, v.clearHeight)) {
+    for (const t of wallBlocks(wall, v.clearHeight)) {
       if (t.y0 >= cutHeight) continue;
       const summit = Math.min(t.y1, cutHeight);
       if (sloped) {
-        const top = pieces(v, corners(t.rect), summit).filter((p) => p.outline.some((q) => on(p.slope, q) > t.y0));
+        const top = pieces(v, t.outline, summit).filter((p) => p.outline.some((q) => on(p.slope, q) > t.y0));
         if (top.length) walls.add(summit === cutHeight ? m.cut : m.jamb, sloping(top, 0, true));
-      } else walls.add(summit === cutHeight ? m.cut : m.jamb, horizontal(corners(t.rect), summit, true));
-      if (t.y0 > 0) walls.add(m.jamb, horizontal(corners(t.rect), t.y0, false));
+      } else walls.add(summit === cutHeight ? m.cut : m.jamb, horizontal(t.outline, summit, true));
+      if (t.y0 > 0) walls.add(m.jamb, horizontal(t.outline, t.y0, false));
     }
 
   // --- Joinery ---
@@ -840,13 +905,13 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       }
   for (const t of v.terraces) {
     if (wells.length) {
-      for (const [x0, z0, x1, z1] of cellsOf(t.polygon, wells)) floors.box(m.concrete, x0, TERRACE_LEVEL - 0.245, z0, x1, TERRACE_LEVEL - 0.005, z1);
+      for (const c of tilesOf(t.polygon, wells)) floors.add(m.concrete, prism(c, TERRACE_LEVEL - 0.245, TERRACE_LEVEL - 0.005));
       continue;
     }
     const s = new THREE.Shape(t.polygon.map(([x, z]) => new THREE.Vector2(x, -z)));
     floors.add(m.concrete, new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, TERRACE_LEVEL - 0.245, 0));
   }
-  for (const r of v.slab.flatMap((q) => without(q, wells))) floors.box(m.concrete, r[0], TERRACE_LEVEL - 0.24, r[1], r[2], -0.01, r[3]);
+  slabs(v, v.slab.flatMap((q) => without(q, wells)), floors, m.concrete, TERRACE_LEVEL - 0.24, -0.01);
 
   // --- Railings and dividers ---
   const outside = new Batch();
@@ -878,7 +943,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   for (const e of v.rooms) {
     const material = ceilingMat(style.rooms[e.id].ceiling);
     if (!sloped) above.add(material, withGaps(e.polygon, climbs, e.ceiling, false));
-    else above.add(material, sloping(cellsOf(e.polygon, climbs).flatMap((c) => outOf(corners(c), skylights.map((s) => s.rect))).flatMap((p) => pieces(v, p, e.ceiling)), 0, false));
+    else above.add(material, sloping(tilesOf(e.polygon, climbs).flatMap((c) => outOf(c, skylights.map((s) => s.rect))).flatMap((p) => pieces(v, p, e.ceiling)), 0, false));
   }
   for (const d of v.bulkheads) {
     const e = v.rooms.find((x) => x.id === d.room)!;
@@ -886,7 +951,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   }
   // Under another floor, without showing through it
   const roofTop = v.clearHeight + Math.min(0.26, (v.gapAbove ?? 1) - 0.05);
-  for (const [x0, z0, x1, z1] of v.roof.flatMap((q) => without(q, [...climbs, ...underSlopes(v)]))) above.box(m.concrete, x0, v.clearHeight + 0.01, z0, x1, roofTop, z1);
+  slabs(v, v.roof.flatMap((q) => without(q, [...climbs, ...underSlopes(v)])), above, m.concrete, v.clearHeight + 0.01, roofTop);
   // The building next door makes room for the landing
   for (const { rect, start = TERRACE_LEVEL, height, color } of v.neighbours) for (const [x0, z0, x1, z1] of landings.reduce((q, r) => q.flatMap((c) => subtract(c, r)), [rect])) above.box(color ? plain(color, 0.9) : mat(style.facade), x0, start, z0, x1, height, z1);
   above.dump(ceilings);
@@ -930,6 +995,14 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   return house;
 }
 
+/** Slabs of floor or roof, that follow the curved walls of the façade */
+function slabs(v: Home, all: Rect[], batch: Batch, mat: THREE.Material, y0: number, y1: number) {
+  const bent = v.walls.some((m) => m.arc);
+  for (const r of all)
+    if (!bent) batch.box(mat, r[0], y0, r[1], r[2], y1, r[3]);
+    else for (const p of trimmed(r, v.walls, (q) => v.rooms.some((e) => inside(q, e.polygon)))) batch.add(mat, prism(p, y0, y1));
+}
+
 /** Where the sloping roofs are: a flat one would go through them */
 const underSlopes = (v: Home) => (v.pitchedRoofs ?? []).map((r) => r.rect);
 
@@ -938,12 +1011,15 @@ function lightCap(v: Home, cutHeight: number) {
   const TERRACE_LEVEL = outsideLevel(v);
   const l = new Batch();
   const nothing = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
-  for (const [x0, z0, x1, z1] of v.roof.flatMap((q) => without(q, underSlopes(v)))) l.box(nothing, x0, v.clearHeight + 0.01, z0, x1, v.clearHeight + 0.26, z1);
+  slabs(v, v.roof.flatMap((q) => without(q, underSlopes(v))), l, nothing, v.clearHeight + 0.01, v.clearHeight + 0.26);
   for (const { rect: [x0, z0, x1, z1], height } of v.neighbours) l.box(nothing, x0, TERRACE_LEVEL, z0, x1, height, z1);
   if (cutHeight < v.clearHeight)
-    for (const m of v.walls) for (const t of stretches(m, v.clearHeight + 0.02)) {
-      const top = Math.min(t.y1, ...corners(t.rect).map((p) => roofAt(v, p)));
-      if (top > Math.max(t.y0, cutHeight)) l.box(nothing, t.rect[0], Math.max(t.y0, cutHeight), t.rect[1], t.rect[2], top, t.rect[3]);
+    for (const m of v.walls) for (const t of wallBlocks(m, v.clearHeight + 0.02)) {
+      // The blocks of a curve have no side between them, nor at its ends: it would cast a shadow on the wall they go against
+      const far = ([x, z]: Point) => (m.arc ? Math.hypot(x - m.arc.center[0], z - m.arc.center[1]) : 0);
+      const along = (a: Point, b: Point) => Math.abs(far(a) - far(b)) < 0.001;
+      const top = Math.min(t.y1, ...t.outline.map((p) => roofAt(v, p)));
+      if (top > Math.max(t.y0, cutHeight)) l.add(nothing, prism(t.outline, Math.max(t.y0, cutHeight), top, along));
     }
   for (const r of v.pitchedRoofs ?? []) l.add(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }), sloping(shellOf(v, r), 0.04, true));
   const g = new THREE.Group();

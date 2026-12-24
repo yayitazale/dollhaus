@@ -3,6 +3,8 @@ import type { RadiatorLook } from './radiators';
 export type Point = [number, number];
 /** [x0, z0, x1, z1] in metres */
 export type Rect = [number, number, number, number];
+/** Convex polygon in plan */
+export type Outline = Point[];
 export type Side = 'N' | 'S' | 'E' | 'W';
 
 export interface Site {
@@ -84,8 +86,22 @@ export interface Opening {
 export interface Wall {
   id: string;
   type: 'facade' | 'partition' | 'pillar' | 'shaft' | 'party-wall';
+  /** What it takes up. That of a curved one is worked out from its arc, and it only fills a part of it. */
   rect: Rect;
+  arc?: Arc;
   openings?: Opening[];
+}
+
+/** Curve of a wall. Angles are in degrees, like the turn of an item: 0 is down the plan, 90 to the right, 180 up. */
+export interface Arc {
+  center: Point;
+  /** From the centre to the face nearest to it, and to the other one */
+  inner: number;
+  outer: number;
+  from: number;
+  to: number;
+  /** Straight pieces it is drawn with. `server/curves.mjs` works it out. */
+  steps: number;
 }
 
 export interface Zone {

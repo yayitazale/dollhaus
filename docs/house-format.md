@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example, and there are three famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, and `houses/the-orchard`, with two floors and a roof of many slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, `houses/curved-walls` is a small one with [curved walls](#curved-walls), and there are three famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, and `houses/the-orchard`, with two floors and a roof of many slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -32,7 +32,7 @@ Everything is in **metres**, seen from above as in a plan.
 - A point is `[x, z]`. A rectangle is `[x0, z0, x1, z1]`, with the smaller values first.
 - Heights go apart: `elevation`, `sill`, `lintel`, `y`, `ceiling`.
 - Heights under a sloping roof are those of its lower side: what you would measure from the floor to the ceiling.
-- Walls follow `x` or `z`. There are no slanted ones.
+- Walls follow `x` or `z`, or are part of a circle. There are no slanted ones.
 - `turn` is in degrees and says where the front of an item faces:
 
 | `turn` | Faces | `front` of a fixture |
@@ -116,6 +116,24 @@ Each floor is one more space, with its own plan and its own furniture:
 - `rect` is the real thickness of the wall, seen from above. Its long side is the direction of the wall.
 - Walls touch but do not overlap. In a corner, one of them takes the corner and the other ends where it begins.
 
+#### Curved walls
+
+A wall that is part of a circle has `arc` instead of `rect`:
+
+```json
+{ "id": "corner", "type": "facade", "arc": { "center": [8.5, 2.5], "inner": 2.2, "outer": 2.5, "from": 90, "to": 180 } }
+```
+
+- `center` is that of the circle, and `inner` and `outer` the distances from it to the two faces of the wall. The thickness is what there is between them.
+- `from` and `to` are the angles where it starts and ends, in degrees, like [`turn`](#coordinates): 0 is the bottom of the plan, 90 the right, 180 the top and 270 the left. `to` is always the greater: from the left to the bottom is `270` to `360`. A round room is `0` to `360`.
+- **In the polygon of a room**, put the `id` of the wall between the two points where its curve starts and ends. The web works out the points in between: `[[6.6, 0.3], [8.5, 0.3], "corner", [10.7, 2.5], [10.7, 4.4], [6.6, 4.4]]`. Both points have to be on the same face of the wall. In a whole circle, one point is enough: `[[5, 3], "ring"]`.
+- `slab` and `roof` are still rectangles: the web cuts from them what is outside a curved façade.
+- The end of a curve goes against a straight wall, with no gap. If a curve and a straight wall meet at an angle, one of them can go into the other.
+- **They have no `openings` yet.** Put a window or a door in a straight stretch, with a curve at each side, as in the bow window of the example.
+- Nothing can be hung on them, and furniture is not drawn towards them. `pitchedRoofs` do not follow them either: they are always over a rectangle.
+
+`houses/curved-walls` has a round corner, a bow window and a curved partition.
+
 ### Openings
 
 They go inside their wall:
@@ -183,7 +201,7 @@ They go inside their wall:
   "view": { "pos": [3.6, 3], "lookAt": [1.2, 0.9] } }
 ```
 
-- `polygon` goes around the room **along the inner faces of its walls**, exactly. That is how each wall knows which room it belongs to.
+- `polygon` goes around the room **along the inner faces of its walls**, exactly. Along a [curved one](#curved-walls), it names it. That is how each wall knows which room it belongs to.
 - `surface` is the floor area the plan gives. The checker compares it with the polygon: it is the best way to find a wrong measurement.
 - `view` is where you stand when you enter the room, and what you look at. Not inside a piece of furniture.
 - `ceiling` is the height of the ceiling. Terraces have none.

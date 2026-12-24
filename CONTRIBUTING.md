@@ -40,6 +40,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | `access.mjs` | Users, groups, invitations, permissions, sessions and view-only links |
 | `account.html` | Log in, choose a home and administration |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
+| `curves.mjs` | Works out the curved walls of a home, and the outlines that follow them, when its files are read |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
 | `bare.mjs` | The finishes of an empty home, in the colour of cement |
 | `password.mjs` | A new password, from outside |
@@ -51,7 +52,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | The home in 3D | `house.ts` (walls, floors, ceilings), `storey.ts` (the other floors, seen from one), `windows.ts`, `window-types.ts` (those offered in the web), `doors.ts` (how each door opens and what it needs), `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
 | Furniture | `furniture.ts`, `fitted-furniture.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
-| Rules | `geometry.ts` (without Three.js), `stairs.ts`, `fitting.ts` (what fits), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
+| Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `stairs.ts`, `fitting.ts` (what fits), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `finish.ts`, `project-uv.ts`, `existing.ts` |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
 | Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |

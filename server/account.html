@@ -62,7 +62,7 @@ form { display: grid; gap: 16px; }
 .plan { display: block; width: 100%; height: 100%; }
 .plan polygon { fill: var(--floor); }
 .plan .open-air { fill: var(--open-air); }
-.plan rect { fill: var(--wall); }
+.plan rect, .plan .curve { fill: var(--wall); }
 
 /* Log in, first user and houses */
 .narrowest { max-width: 440px; margin: 0 auto; padding: max(28px, 12vh) 16px 48px; display: grid; gap: 20px; }
@@ -323,7 +323,7 @@ function plan(c) {
   const [x, z] = [Math.min(...xs) - 0.3, Math.min(...zs) - 0.3];
   const polygon = (kind) => (q) => svg('polygon', { points: q.join(' '), class: kind });
   return svg('svg', { class: 'plan', viewBox: `${x} ${z} ${Math.max(...xs) + 0.3 - x} ${Math.max(...zs) + 0.3 - z}`, 'aria-hidden': 'true' },
-    ...p.air.map(polygon('open-air')), ...p.zones.map(polygon('')), ...p.walls.map(([a, b, c2, d]) => svg('rect', { x: a, y: b, width: c2 - a, height: d - b })));
+    ...p.air.map(polygon('open-air')), ...p.zones.map(polygon('')), ...p.curves.map(polygon('curve')), ...p.walls.map(([a, b, c2, d]) => svg('rect', { x: a, y: b, width: c2 - a, height: d - b })));
 }
 
 async function request(method, path, x) {

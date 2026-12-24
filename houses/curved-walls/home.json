@@ -1,0 +1,683 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan. x to the right, z downwards.",
+  "source": "Invented house. It does not belong to anyone.",
+  "entrance": "hall",
+  "clearHeight": 2.5,
+  "map": [
+    -0.5,
+    -0.5,
+    11.5,
+    9.8
+  ],
+  "site": {
+    "latitude": 47.3,
+    "longitude": 0.7,
+    "planUpAzimuth": 0,
+    "timeZone": "Europe/Paris"
+  },
+  "framing": {
+    "center": [
+      5.5,
+      4.5
+    ],
+    "outline": [
+      [
+        0,
+        0
+      ],
+      [
+        11,
+        0
+      ],
+      [
+        11,
+        8
+      ],
+      [
+        5.7,
+        9.3
+      ],
+      [
+        1.3,
+        9.3
+      ],
+      [
+        0,
+        8
+      ]
+    ]
+  },
+  "slab": [
+    [
+      0,
+      0,
+      11,
+      8
+    ],
+    [
+      1.3,
+      8,
+      5.7,
+      9.3
+    ]
+  ],
+  "neighbours": [],
+  "walls": [
+    {
+      "id": "north",
+      "type": "facade",
+      "rect": [
+        0,
+        0,
+        8.5,
+        0.3
+      ],
+      "openings": [
+        {
+          "id": "v-kitchen",
+          "name": "Kitchen window",
+          "type": "window",
+          "from": 2.2,
+          "to": 3.6,
+          "sill": 1.1,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": [
+            "from",
+            "to"
+          ]
+        },
+        {
+          "id": "v-bedroom-north",
+          "name": "North window of the bedroom",
+          "type": "window",
+          "from": 7.1,
+          "to": 8.3,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": [
+            "from",
+            "to"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "corner",
+      "type": "facade",
+      "arc": {
+        "center": [
+          8.5,
+          2.5
+        ],
+        "inner": 2.2,
+        "outer": 2.5,
+        "from": 90,
+        "to": 180
+      }
+    },
+    {
+      "id": "east",
+      "type": "facade",
+      "rect": [
+        10.7,
+        2.5,
+        11,
+        7.7
+      ],
+      "openings": [
+        {
+          "id": "v-bedroom-east",
+          "name": "East window of the bedroom",
+          "type": "window",
+          "from": 2.7,
+          "to": 4.1,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": [
+            "from",
+            "to"
+          ]
+        },
+        {
+          "id": "v-bathroom",
+          "name": "Bathroom window",
+          "type": "window",
+          "from": 5.8,
+          "to": 6.6,
+          "sill": 1.4,
+          "lintel": 2.2,
+          "leaves": 1,
+          "hinges": [
+            "from"
+          ],
+          "translucent": true
+        }
+      ]
+    },
+    {
+      "id": "west",
+      "type": "facade",
+      "rect": [
+        0,
+        0.3,
+        0.3,
+        7.7
+      ],
+      "openings": [
+        {
+          "id": "v-living",
+          "name": "Living room window",
+          "type": "window",
+          "from": 4.4,
+          "to": 6.2,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": [
+            "from",
+            "to"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "south-west",
+      "type": "facade",
+      "rect": [
+        0,
+        7.7,
+        1.6,
+        8
+      ]
+    },
+    {
+      "id": "south-east",
+      "type": "facade",
+      "rect": [
+        5.4,
+        7.7,
+        11,
+        8
+      ],
+      "openings": [
+        {
+          "id": "p-entrance",
+          "name": "Front door",
+          "type": "entrance",
+          "from": 6.8,
+          "to": 7.75,
+          "sill": 0,
+          "lintel": 2.1,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "bow-left",
+      "type": "facade",
+      "arc": {
+        "center": [
+          2.6,
+          8
+        ],
+        "inner": 1,
+        "outer": 1.3,
+        "from": 270,
+        "to": 360
+      }
+    },
+    {
+      "id": "bow",
+      "type": "facade",
+      "rect": [
+        2.6,
+        9,
+        4.4,
+        9.3
+      ],
+      "openings": [
+        {
+          "id": "v-bow",
+          "name": "Bow window",
+          "type": "window",
+          "from": 2.7,
+          "to": 4.3,
+          "sill": 0.4,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": [
+            "from",
+            "to"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bow-right",
+      "type": "facade",
+      "arc": {
+        "center": [
+          4.4,
+          8
+        ],
+        "inner": 1,
+        "outer": 1.3,
+        "from": 0,
+        "to": 90
+      }
+    },
+    {
+      "id": "living-rest",
+      "type": "partition",
+      "rect": [
+        6.5,
+        0.3,
+        6.6,
+        7.7
+      ],
+      "openings": [
+        {
+          "id": "p-living",
+          "name": "Living room door",
+          "type": "door",
+          "from": 5.2,
+          "to": 6.05,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "bedroom-rest",
+      "type": "partition",
+      "rect": [
+        6.6,
+        4.4,
+        10.7,
+        4.5
+      ],
+      "openings": [
+        {
+          "id": "p-bedroom",
+          "name": "Bedroom door",
+          "type": "door",
+          "from": 6.8,
+          "to": 7.6,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "bathroom-corner",
+      "type": "partition",
+      "arc": {
+        "center": [
+          9.1,
+          5.5
+        ],
+        "inner": 1,
+        "outer": 1.1,
+        "from": 180,
+        "to": 270
+      }
+    },
+    {
+      "id": "bathroom-hall",
+      "type": "partition",
+      "rect": [
+        8,
+        5.5,
+        8.1,
+        7.7
+      ],
+      "openings": [
+        {
+          "id": "p-bathroom",
+          "name": "Bathroom door",
+          "type": "door",
+          "from": 5.6,
+          "to": 6.35,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "surface": 50.4,
+      "ceiling": 2.5,
+      "polygon": [
+        [
+          0.3,
+          0.3
+        ],
+        [
+          6.5,
+          0.3
+        ],
+        [
+          6.5,
+          7.7
+        ],
+        [
+          5.4,
+          7.7
+        ],
+        [
+          5.4,
+          8
+        ],
+        "bow-right",
+        [
+          4.4,
+          9
+        ],
+        [
+          2.6,
+          9
+        ],
+        "bow-left",
+        [
+          1.6,
+          8
+        ],
+        [
+          1.6,
+          7.7
+        ],
+        [
+          0.3,
+          7.7
+        ]
+      ],
+      "view": {
+        "pos": [
+          5.6,
+          3.2
+        ],
+        "lookAt": [
+          3.2,
+          8.6
+        ]
+      }
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "surface": 15.77,
+      "ceiling": 2.5,
+      "polygon": [
+        [
+          6.6,
+          0.3
+        ],
+        [
+          8.5,
+          0.3
+        ],
+        "corner",
+        [
+          10.7,
+          2.5
+        ],
+        [
+          10.7,
+          4.4
+        ],
+        [
+          6.6,
+          4.4
+        ]
+      ],
+      "view": {
+        "pos": [
+          7,
+          3.9
+        ],
+        "lookAt": [
+          9.8,
+          1.2
+        ]
+      }
+    },
+    {
+      "id": "hall",
+      "name": "Hall",
+      "surface": 4.66,
+      "ceiling": 2.5,
+      "polygon": [
+        [
+          6.6,
+          4.5
+        ],
+        [
+          8.642,
+          4.5
+        ],
+        "bathroom-corner",
+        [
+          8,
+          5.5
+        ],
+        [
+          8,
+          7.7
+        ],
+        [
+          6.6,
+          7.7
+        ]
+      ],
+      "view": {
+        "pos": [
+          7.2,
+          7.1
+        ],
+        "lookAt": [
+          8.2,
+          4.9
+        ]
+      }
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom",
+      "surface": 8.1,
+      "ceiling": 2.5,
+      "polygon": [
+        [
+          9.1,
+          4.5
+        ],
+        [
+          10.7,
+          4.5
+        ],
+        [
+          10.7,
+          7.7
+        ],
+        [
+          8.1,
+          7.7
+        ],
+        [
+          8.1,
+          5.5
+        ],
+        "bathroom-corner"
+      ],
+      "view": {
+        "pos": [
+          9.6,
+          7.2
+        ],
+        "lookAt": [
+          8.5,
+          4.9
+        ]
+      }
+    }
+  ],
+  "terraces": [],
+  "bulkheads": [],
+  "lights": [
+    {
+      "id": "spotlights-hall",
+      "name": "Hall spotlights",
+      "room": "hall",
+      "points": [
+        [
+          7.3,
+          5.4
+        ],
+        [
+          7.3,
+          6.8
+        ]
+      ],
+      "elevation": 2.5,
+      "strength": 1.3
+    },
+    {
+      "id": "spotlights-bathroom",
+      "name": "Bathroom spotlights",
+      "room": "bathroom",
+      "points": [
+        [
+          9.4,
+          5.6
+        ],
+        [
+          9.4,
+          6.8
+        ]
+      ],
+      "elevation": 2.5,
+      "strength": 1.3
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "sink-worktop",
+      "type": "base-units",
+      "room": "living-room",
+      "rect": [
+        0.3,
+        0.3,
+        3.9,
+        0.9
+      ],
+      "front": "S",
+      "modules": [
+        "drawers",
+        "plain",
+        "oven",
+        "dishwasher",
+        "plain",
+        "plain"
+      ],
+      "sink": true,
+      "plate": true
+    },
+    {
+      "id": "fridge",
+      "type": "fridge",
+      "room": "living-room",
+      "rect": [
+        3.9,
+        0.3,
+        4.54,
+        0.92
+      ],
+      "front": "S"
+    },
+    {
+      "id": "shower",
+      "type": "shower",
+      "room": "bathroom",
+      "rect": [
+        9.8,
+        4.5,
+        10.7,
+        5.7
+      ],
+      "front": "W"
+    },
+    {
+      "id": "toilet",
+      "type": "toilet",
+      "room": "bathroom",
+      "rect": [
+        10.02,
+        6.8,
+        10.7,
+        7.17
+      ],
+      "front": "W"
+    },
+    {
+      "id": "washbasin",
+      "type": "washbasin",
+      "room": "bathroom",
+      "rect": [
+        8.3,
+        7.23,
+        9.4,
+        7.7
+      ],
+      "front": "N",
+      "item": "oak",
+      "basin": "white",
+      "mirror": "round"
+    }
+  ],
+  "railings": [],
+  "dividers": [],
+  "roof": [
+    [
+      0,
+      0,
+      11,
+      8
+    ],
+    [
+      1.3, 0, 5.7,
+      9.3
+    ]
+  ],
+  "measure": {
+    "routes": [
+      {
+        "name": "Front door to the bow window",
+        "from": {
+          "entrance": "p-entrance"
+        },
+        "to": {
+          "item": "bow-table"
+        }
+      }
+    ],
+    "fronts": [
+      "fridge"
+    ],
+    "floor": [
+      "living-room"
+    ]
+  }
+}

@@ -77,7 +77,7 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 
 - Several floors, joined by stairs, share the same origin and each has its own plan. There are no split levels or double heights.
 - Flat roofs, roof terraces, sloping roofs with one, two or four slopes, attics and roof windows. There are no dormers, and roof windows have no blinds.
-- Straight walls that follow the two directions of the plan: no slanted or curved ones. Furniture does turn to any angle.
+- Walls that follow the two directions of the plan, or curved ones that are part of a circle: no slanted ones, and no doors or windows in the curved ones. Furniture does turn to any angle.
 - Besides its floors, a home can have one garage, which is seen apart.
 
 > 🤖 This project has been developed together with [Claude](https://claude.ai).

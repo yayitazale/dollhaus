@@ -2,6 +2,7 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { bareStyle } from './bare.mjs';
+import { bend, outlineOf } from './curves.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
 export class BadData extends Error {}
@@ -77,10 +78,20 @@ async function readCard(folder) {
   return card;
 }
 
+/** The plan of a floor, with its curved walls worked out */
+const bent = (home, file) => {
+  try {
+    return bend(home);
+  } catch (err) {
+    return wrong(file, err.message);
+  }
+};
+
 /** A space as the web wants it. Derived styles and layouts go with the space they start from. */
 async function readSpace(folder, card, derived, proposals) {
   const e = { ...card };
   for (const [k, keys] of Object.entries(BRINGS)) if (card[k] !== undefined) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
+  e.data = bent(e.data, join(folder, card.data));
   e.style ??= bareStyle(e.data.rooms.map((z) => z.id), e.data.terraces.map((z) => z.id));
   if (!e.layout) Object.assign(e, { bare: true, layout: { id: 'current', name: '', furniture: [] } });
   return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: proposals.filter((x) => x.base === e.layout.id) };
@@ -154,8 +165,8 @@ export async function readLocales(folders) {
 export async function planOf(folder) {
   try {
     const { spaces } = await readCard(folder);
-    const v = await readJson(join(folder, spaces.find((e) => e.id === 'home').data));
-    return { zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.map((m) => m.rect) };
+    const v = bend(await readJson(join(folder, spaces.find((e) => e.id === 'home').data)));
+    return { zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
   } catch {
     return null;
   }
