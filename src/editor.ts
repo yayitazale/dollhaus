@@ -1,5 +1,5 @@
 import { LANG, t } from './i18n';
-import { isFinishable } from './finish';
+import { finishOf } from './finish';
 import { openStore, type Store, NotAllowed } from './storage';
 import { thumbnail } from './drawings';
 import { notify as say } from './notices';
@@ -452,19 +452,27 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
 
   // --- Chosen item ---
   const finish = $<HTMLSelectElement>('card-finish');
-  finish.append(new Option(t('Its own'), ''), ...CLASSES.flatMap((c) => {
-    const itsOnes = MATERIALS.filter((m) => m.kind === c && m.appliesTo.includes('item'));
-    if (!itsOnes.length) return [];
-    const g = Object.assign(document.createElement('optgroup'), { label: c });
-    g.append(...itsOnes.map((m) => new Option(m.name, m.id)));
-    return [g];
-  }));
+  let offered: ReturnType<typeof finishOf> = null;
+  /** Woods and stones for hard furniture, fabrics and leathers for upholstery */
+  const offerFinishes = (kind: ReturnType<typeof finishOf>) => {
+    if (!kind || kind === offered) return;
+    offered = kind;
+    finish.replaceChildren(new Option(t('Its own'), ''), ...CLASSES.flatMap((c) => {
+      const itsOnes = MATERIALS.filter((m) => m.kind === c && m.appliesTo.includes(kind));
+      if (!itsOnes.length) return [];
+      const g = Object.assign(document.createElement('optgroup'), { label: c });
+      g.append(...itsOnes.map((m) => new Option(m.name, m.id)));
+      return [g];
+    }));
+  };
   finish.addEventListener('change', () => {
     const id = chosen!.id;
     change('', (v) => {
       // The material brings its colour, which can then be changed; removing it brings back the item's own
-      const { finish: _, color: _c, ...m } = v.furniture[id] ?? {};
-      v.furniture[id] = finish.value ? { ...m, finish: finish.value, color: MATERIAL.get(finish.value)!.def.color } : m;
+      const { finish: before, color, ...m } = v.furniture[id] ?? {};
+      // Fabrics come in any colour: one picked by hand stays when only the fabric changes
+      const picked = offered === 'upholstery' && color && color !== MATERIAL.get(before ?? '')?.def.color;
+      v.furniture[id] = finish.value ? { ...m, finish: finish.value, color: picked ? color : MATERIAL.get(finish.value)!.def.color } : m;
     });
   });
   const colors = COLORS.map(([k, text]) => {
@@ -752,7 +760,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
         $('card-long').textContent = `${l} cm`;
       }
-      $('card-material').hidden = !isFinishable(m);
+      const kind = finishOf(m);
+      offerFinishes(kind);
+      $('card-material').hidden = !kind;
       finish.value = m.finish ?? '';
       for (const { k, l, i } of colors) {
         l.hidden = !/^#/.test(String(m[k] ?? ''));
