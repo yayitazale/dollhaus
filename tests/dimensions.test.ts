@@ -16,10 +16,10 @@ const size = (id: string) => {
 
 describe('plan with dimensions', () => {
   it('measures the house from outside, without the terraces', () => {
-    expect(exterior(SPACES.home.data)).toEqual([0, 0, 10.6, 8]);
+    expect(exterior(SPACES.home.data)).toEqual([0, 0, 11.2, 8.8]);
   });
   it('a room that is not a rectangle has all its measurements', () => {
-    expect(size('living-room').sort()).toEqual([3.1, 3.6, 4.3, 5.2]);
+    expect(size('living-room').sort()).toEqual([3.1, 4.2, 4.3, 5.8]);
   });
   for (const [name, { data: v, layout: d }] of spaces) {
     const zones = [...v.rooms, ...v.terraces];

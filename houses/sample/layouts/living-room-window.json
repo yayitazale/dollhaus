@@ -1,12 +1,18 @@
 {
   "id": "living-room-window",
-  "name": "Sofa by the window",
+  "name": "Chaise longue by the window",
   "base": "current",
-  "reason": "The sofa goes against the window wall and the middle of the living room is left clear. In exchange, the television is farther away.",
+  "reason": "A sofa with a chaise longue goes at the back, under the window, and leaves the middle of the living room clear. The dining table goes next to the kitchen. In exchange, the television is farther away.",
   "furniture": {
-    "sofa": { "center": [0.9, 6.2] },
-    "rug-living-room": { "center": [2.3, 6.2] },
-    "coffee-table": { "center": [2.05, 6.2] },
-    "floor-lamp": { "center": [2.1, 7.44] }
+    "sofa": { "center": [1.22, 7.15], "size": [2.35, 1.6, 0.71], "footprint": [[0, 0, 2.35, 0.95], [0, 0, 0.95, 1.6]] },
+    "rug-living-room": { "center": [2.75, 6.85] },
+    "coffee-table": { "center": [2.25, 6.5] },
+    "floor-lamp": { "center": [2.5, 8.22] },
+    "dining-table": { "center": [2, 5], "turn": 0 },
+    "chair-1": { "center": [1.65, 4.52], "turn": 0 },
+    "chair-2": { "center": [2.35, 4.52], "turn": 0 },
+    "chair-3": { "center": [1.65, 5.48], "turn": 180 },
+    "chair-4": { "center": [2.35, 5.48], "turn": 180 },
+    "ceiling-light-dining": { "center": [2, 5], "turn": 0 }
   }
 }

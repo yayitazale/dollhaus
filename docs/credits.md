@@ -56,7 +56,7 @@ It has been drawn again from its published measurements and plans. None of the o
 - **Estimated**: the heights of the windows, measured on his perspectives.
 - **Changed**: some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
-- **Ours**: the finishes and colours inside, the lamps, the look of the furniture and the proposal that turns a bedroom into an office.
+- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture and the proposal that turns a bedroom into an office.
 
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 

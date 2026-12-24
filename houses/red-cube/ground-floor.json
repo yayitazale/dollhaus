@@ -241,7 +241,7 @@
       "surface": 20.88,
       "ceiling": 3.8,
       "polygon": [[4.96, 0.4], [9.6, 0.4], [9.6, 4.9], [4.96, 4.9]],
-      "view": {"pos": [5.5, 4.4], "lookAt": [8.4, 1.2]},
+      "view": {"pos": [5.3, 3.7], "lookAt": [8.4, 1.6]},
       "lightsWith": "living-room"
     },
     {

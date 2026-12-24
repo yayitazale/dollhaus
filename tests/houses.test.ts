@@ -65,7 +65,7 @@ describe('the checker tells what is wrong', () => {
     expect(broken((h) => { h.date = 'today'; })).toMatch(/2026-12-24/);
   });
   it('a piece of furniture that is on top of another', () => {
-    expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'armchair')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/armchair/i);
+    expect(broken((h) => { h.layout.furniture.find((m) => m.id === 'study-table')!.center = [...h.layout.furniture.find((m) => m.id === 'desk')!.center]; })).toMatch(/study-table/i);
   });
   it('a room that is not closed', () => {
     expect(broken((h) => { h.data.walls = h.data.walls.filter((w) => w.id !== 'hall-study'); })).toMatch(/study/i);

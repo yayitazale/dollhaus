@@ -333,10 +333,10 @@ A proposal says only what changes:
 ```json
 {
   "id": "study-guests", "name": "Study with a guest bed", "base": "current",
-  "reason": "The armchair makes room for a sofa bed, so guests can stay. In exchange, there is less free floor in the study.",
-  "furniture": { "armchair": { "center": [6.97, 2.92], "turn": 180 }, "desk": { "removed": true } },
+  "reason": "A sofa bed goes in the recess and guests can stay. In exchange, the study has no other sofa.",
+  "furniture": { "desk": { "center": [6.45, 1.7], "turn": 90 }, "study-sofa": { "removed": true } },
   "added": [],
-  "fixtures": { "changes": { "wardrobe": { "rect": [5.6, 4.6, 6.2, 6.5] } }, "added": [] }
+  "fixtures": { "changes": { "wardrobe": { "rect": [6.2, 5.4, 6.8, 7.3] } }, "added": [] }
 }
 ```
 
