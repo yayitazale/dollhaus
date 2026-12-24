@@ -25,6 +25,10 @@ Dollhaus began by looking at [Petal Row Studio](https://petal-row-studio.openai.
 
 The rest of the furniture, the pictures, the materials and the palettes are generic and do not follow a specific product on purpose.
 
+## Old designs
+
+Two chairs of the catalogue follow designs that are free because of their age: the bentwood café chair, after the No. 14 by Michael Thonet (1859), and the batten chair, in the manner of those by Erich Dieckmann (around 1930, author died in 1944). The ladder-back and Windsor chairs are traditional types without a known author. Other steel tube and shell furniture is of our own design.
+
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 
 ## A car model of your own

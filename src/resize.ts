@@ -19,9 +19,17 @@ export const BED_FRAME: Record<string, { side: number; head: number; foot: numbe
 };
 const frameOf = (m: Furniture) => (m.type === 'bed' ? BED_FRAME[m.design as string] : undefined);
 
+/** Width and depth of the tables with a design */
+const TABLE_LIMITS: Record<string, [Limits, Limits]> = {
+  tapered: [[0.7, 2.6], [0.6, 1.1]],
+  oval: [[1.2, 2.8], [0.8, 1.3]],
+  trestle: [[1.2, 2.4], [0.6, 1]],
+  tube: [[0.9, 2.2], [0.6, 1.1]],
+};
+
 export interface Measures {
   /** Width, depth and height, or null for what does not change */
-  limits: [Limits, Limits | null, Limits | null];
+  limits: [Limits | null, Limits | null, Limits | null];
   step: number;
   /** What the piece takes up besides what is being measured: a bed is measured by its mattress */
   extra: [number, number];
@@ -42,10 +50,18 @@ export function measuresOf(m: Furniture): Measures | null {
       usual: [0.9, 1.05, 1.35, 1.5, 1.6, 1.8, 2].filter((n) => n >= width[0] && n <= width[1]),
     };
   }
-  const plain = { step: 0.01, extra: [0, 0] as [number, number], mattress: false, usual: [], round: m.design === 'round' };
+  const plain = { step: 0.01, extra: [0, 0] as [number, number], mattress: false, usual: [], round: m.design === 'round' || m.type === 'round-table' };
   // A shop model is only sold in its size
   if (m.type === 'nightstand' && !m.model) return { ...plain, limits: [[0.3, 0.7], plain.round ? null : [0.25, 0.6], [0.35, 0.75]] };
   if (m.type === 'wall-nightstand') return { ...plain, limits: [[0.3, 0.9], [0.2, 0.45], [0.1, 0.35]] };
+  // Up to the height of a bar, for high stools
+  const tall: Limits = [0.68, 1.1];
+  if (m.type === 'round-table' && m.design === 'pedestal') return { ...plain, limits: [[0.6, 1.5], null, tall], usual: [0.8, 0.9, 1, 1.1, 1.2, 1.4] };
+  // The length of an extending table is changed by opening it
+  if (m.type === 'table' && m.design === 'extending') return { ...plain, limits: [null, [0.7, 1.1], [0.7, 0.8]] };
+  const table = m.type === 'table' ? TABLE_LIMITS[m.design as string] : undefined;
+  if (table) return { ...plain, limits: [table[0], table[1], tall], usual: [1.2, 1.4, 1.6, 1.8, 2, 2.4].filter((n) => n <= table[0][1]) };
+  if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
   return null;
 }
 
