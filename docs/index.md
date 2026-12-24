@@ -6,8 +6,9 @@ hero:
   text: Your home, as a dollhouse.
   tagline: Give your AI assistant your floor plan and some photos, and walk around your home in the browser. Move the furniture, try other colours and compare. On your own server.
   image:
-    src: /dollhouse.jpg
-    alt: The sample house seen from above, with furniture in every room
+    light: /logo.svg
+    dark: /logo-dark.svg
+    alt: The logo, a D that is the plan of a home
   actions:
     - theme: brand
       text: Get started

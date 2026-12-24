@@ -1,4 +1,9 @@
-# Dollhaus
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/public/wordmark-dark.svg">
+    <img src="docs/public/wordmark.svg" alt="Dollhaus" height="64">
+  </picture>
+</h1>
 
 [![Tests](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml/badge.svg?branch=main)](https://github.com/yayitazale/dollhaus/actions/workflows/publish.yml)
 [![Release](https://img.shields.io/github/v/release/yayitazale/dollhaus?sort=semver)](https://github.com/yayitazale/dollhaus/releases/latest)

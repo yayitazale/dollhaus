@@ -5,6 +5,7 @@ import { DATA } from './data';
 import { miniPlan } from './drawings';
 import { SPACES, type SpaceId } from './spaces';
 import { setUpGallery } from './gallery';
+import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
@@ -48,6 +49,7 @@ function start(whichOne: SpaceId) {
   const { signal } = end;
   leave = () => end.abort();
   putIcons();
+document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (whichOne === 'home' && DATA.session && t(DATA.session.house)) || space.title;
   $('menu-account').hidden = !DATA.session;

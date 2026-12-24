@@ -1,0 +1,15 @@
+/* The colours of the logo */
+:root {
+  --vp-c-brand-1: #1f55a5;
+  --vp-c-brand-2: #2a66bf;
+  --vp-c-brand-3: #1f55a5;
+  --vp-c-brand-soft: rgb(31 85 165 / 0.12);
+  --vp-home-hero-name-color: #de3c2b;
+}
+.dark {
+  --vp-c-brand-1: #8db4ec;
+  --vp-c-brand-2: #6d9ce0;
+  --vp-c-brand-3: #2a66bf;
+  --vp-c-brand-soft: rgb(109 156 224 / 0.18);
+  --vp-home-hero-name-color: #f0604f;
+}

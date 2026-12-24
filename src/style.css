@@ -64,8 +64,8 @@ canvas:active { cursor: grabbing; }
 #spaces button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 #spaces button[aria-pressed='true'] { background: var(--tint); color: var(--pine); }
 #open-rooms { display: flex; align-items: center; gap: 12px; padding: 9px 16px 9px 12px; text-align: start; }
-.logo { display: grid; place-items: center; width: 40px; height: 40px; color: var(--pine); border-right: 1px solid var(--line); padding-right: 10px; }
-.logo .icon { width: 28px; height: 28px; }
+.logo { display: grid; place-items: center; width: 40px; height: 40px; color: var(--ink); border-right: 1px solid var(--line); padding-right: 10px; }
+.logo svg { width: 28px; height: 28px; }
 .who { display: grid; line-height: 1.3; }
 .who strong { font-weight: 650; white-space: nowrap; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 .who > span { display: flex; align-items: center; gap: 3px; color: var(--muted); font-size: 13px; white-space: nowrap; }

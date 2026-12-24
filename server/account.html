@@ -70,6 +70,8 @@ form { display: grid; gap: 16px; }
 /* Administration panel: menu on one side and, on the other, a table or a card */
 .panel { height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
 .menu { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px 12px; overflow-y: auto; }
+.mark { display: flex; align-items: center; gap: 0.4em; }
+.mark svg { width: auto; height: 1.35em; }
 .menu .mark { padding: 4px 12px 16px; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
 .menu h2 { padding: 18px 12px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .menu button { flex: none; width: 100%; min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; text-align: start; font-weight: 550; border-radius: 10px; }
@@ -252,7 +254,7 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
 <main id="body"></main>
 <script type="application/json" id="data"></script>
 <script type="module">
-import { NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
+import { LOGO, NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
 const D = JSON.parse(document.getElementById('data').textContent);
 const LANGUAGE = 'dollhaus:language';
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -603,7 +605,7 @@ const open = (type, id) => navigate(type === 'invitations' ? 'users' : type, typ
 
 function menu() {
   const parts = Object.groupBy(Object.entries(SECTIONS), ([, s]) => s.group ?? '');
-  return el('nav', { className: 'menu', 'aria-label': t('Sections') }, el('div', { className: 'mark', textContent: NAME }),
+  return el('nav', { className: 'menu', 'aria-label': t('Sections') }, el('div', { className: 'mark', innerHTML: LOGO + NAME }),
     Object.entries(parts).map(([title, l]) => [title && el('h2', { textContent: title }), ...l.map(([k, s]) => {
       const b = el('button', { onclick: () => navigate(k) }, icon(s.icon), s.name, el('small', { textContent: s.howMany?.() ?? s.list().length }));
       if (k === E.type) b.setAttribute('aria-current', 'page');
@@ -833,7 +835,7 @@ const VIEWS = {
   enter() {
     document.title = `${t('Log in')} · ${NAME}`;
     body.className = 'narrowest';
-    return [el('h1', { textContent: NAME }), el('div', { className: 'tile' }, form([username({ autofocus: true }), password(t('Password'), 'password')], t('Log in'), async (x) => {
+    return [el('h1', { className: 'mark', innerHTML: LOGO + NAME }), el('div', { className: 'tile' }, form([username({ autofocus: true }), password(t('Password'), 'password')], t('Log in'), async (x) => {
       await request('POST', '/api/enter', { ...x, id: x.id.trim().toLowerCase() });
       location.reload();
     }))];

@@ -9,6 +9,7 @@ export default defineConfig({
   description: 'Your home as a dollhouse in your browser: walk around it, refurnish it and compare, from files your AI assistant writes.',
   lang: 'en-GB',
   base,
+  head: [['link', { rel: 'icon', type: 'image/svg+xml', href: `${base}favicon.svg` }]],
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: 'localhostLinks',
@@ -22,6 +23,7 @@ export default defineConfig({
     },
   },
   themeConfig: {
+    logo: { light: '/logo.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Guide', link: '/getting-started', activeMatch: '^/(getting-started|install|tailscale|your-home|look-around|redesign|designs|users)' },
       { text: 'Reference', link: '/house-format', activeMatch: '^/(house-format|languages|ai-guide)' },

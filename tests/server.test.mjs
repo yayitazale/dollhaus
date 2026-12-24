@@ -350,3 +350,19 @@ describe('the house is read from its files', () => {
     expect((await open('one')).data.detail).toContain('inside the folder');
   });
 });
+
+describe('the logo and the app', () => {
+  it('its files are given without a session, and each page points to them', async () => {
+    const manifest = await (await fetch(`${url}/manifest.webmanifest`)).json();
+    expect(manifest.icons.length).toBeGreaterThan(1);
+    const page = await (await fetch(url)).text();
+    for (const path of [...manifest.icons.map((i) => i.src), ...[...page.matchAll(/<link rel="(?:icon|apple-touch-icon|manifest)" href="([^"]+)"/g)].map((m) => m[1])]) {
+      const r = await fetch(url + path);
+      expect(r.status, path).toBe(200);
+      expect(r.headers.get('content-type'), path).toMatch(/^image\/|manifest/);
+    }
+  });
+  it('nothing else can be reached through the icons', async () => {
+    expect((await fetch(`${url}/icons/..%2Fserver.mjs`)).status).toBe(404);
+  });
+});

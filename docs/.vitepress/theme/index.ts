@@ -3,6 +3,7 @@ import { h } from 'vue';
 import ImageZoom from './ImageZoom.vue';
 import OldVersionBanner from './OldVersionBanner.vue';
 import VersionSwitcher from './VersionSwitcher.vue';
+import './colors.css';
 
 export default {
   extends: DefaultTheme,

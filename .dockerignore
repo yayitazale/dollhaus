@@ -16,3 +16,5 @@
 **/*.jpeg
 **/*.png
 **/*.pdf
+!server/icons/*.png
+!THIRD-PARTY-NOTICES.md
