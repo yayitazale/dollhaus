@@ -175,6 +175,13 @@ function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Hom
   }
 }
 
+/** A sofa end swapped to the other side is called as the catalogue calls that one */
+function otherName(m: Furniture, c?: Partial<Furniture>): Partial<Furniture> {
+  const side = c?.mirror ? { 'left-arm': 'right-arm', 'right-arm': 'left-arm' }[m.module as string] : undefined;
+  const piece = side && FURNITURE_CATALOG.find((p) => p.type === m.type && p.design === m.design && p.module === side);
+  return piece ? { name: piece.name } : {};
+}
+
 export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: Variant, proposals: DerivedLayout[] = []): { style: Style; layout: Layout } {
   const style = structuredClone(base);
   /** Changes a surface over what it already has. A tiled wall whose colour alone changes is still tiled. */
@@ -218,7 +225,7 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
     const room = goes.furniture[m.id]?.room ?? m.room;
     const from = styleOf(itsOwn(room) ?? goes.style);
     const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => !k.startsWith('legs') || /^#/.test(String(m[k]))).map(([k, i]) => [k, palette.colors[i]])) : {};
-    return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id] } as Furniture;
+    return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id], ...otherName(m, goes.furniture[m.id]) } as Furniture;
   }).filter((m) => !m.removed);
   return { style, layout: { ...dist, furniture } };
 }

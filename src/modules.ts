@@ -25,9 +25,9 @@ function jointsOf(m: Furniture): Joint[] {
   const [w, d] = [m.size[0] / 2, m.size[1] / 2];
   const [left, right]: Joint[] = [{ at: [-w, -d], side: 'L', turn: 0 }, { at: [w, -d], side: 'R', turn: 0 }];
   switch (m.module) {
-    case 'left-arm': return [right];
-    case 'right-arm': return [left];
+    case 'left-arm':
     case 'chaise': return [m.mirror ? left : right];
+    case 'right-arm': return [m.mirror ? right : left];
     // The next one goes in front of it, with its back in line with the side of the corner
     case 'corner': return [right, { at: [-w, d], side: 'L', turn: 90 }];
     case 'pouf': return [];

@@ -6,6 +6,7 @@ import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
 import { deliver, forFile } from './downloads';
 import { withLoad, driving } from './fitting';
+import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf } from './modules';
 import { withFixed } from './fixture-changes';
 import { icon } from './icons';
@@ -20,7 +21,6 @@ import { type Setting, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { measuresOf, resize } from './resize';
-import { HANDED } from './bedroom';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -551,8 +551,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.release();
   });
   $('card-swap').addEventListener('click', () => {
-    const { id, mirror } = chosen!;
-    change('', (v) => (v.furniture[id] = { ...v.furniture[id], mirror: !mirror }));
+    const r = swapped(chosen!, shown().layout.furniture, home, viewer.name);
+    if (r.problems.length) return notify(reasonText(r.problems));
+    notify('');
+    change('', (v) => {
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
+    });
   });
   $('card-remove').addEventListener('click', () => {
     const ids = together();
@@ -798,7 +802,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       paintMeasures(m);
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
-      $('card-swap').hidden = !HANDED.has((m.module ?? m.design) as string);
+      $('card-swap').hidden = !canSwap(m, d.furniture);
       $('card-raise').hidden = !m.liftable;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');

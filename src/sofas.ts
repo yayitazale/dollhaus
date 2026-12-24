@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { handed } from './bedroom';
 import { bar } from './fitted-furniture';
 import { M, type Piece } from './fixtures';
 import { mat } from './paint';
@@ -144,11 +143,10 @@ export const SOFAS: Record<string, Constructor> = {
 const CHAISE_ARM: Record<string, number> = { plush: 0.98, raised: 0.9 };
 
 /** One module of a sofa, `plush` or `raised` on legs. `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise` or `pouf`; left and right are those of whoever looks at it. */
-export const sofaModule: Constructor = (all, m, h) => {
+export const sofaModule: Constructor = (p, m, h) => {
   const c = mat(m.color!, 0.95);
   const what = (m.module as string | undefined) ?? 'seat';
   const plush = m.design !== 'raised';
-  const p = handed(all, { ...m, mirror: what === 'right-arm' || (what === 'chaise' && !!m.mirror) });
   const [w, d] = [p.w, p.d];
   const withArm = what === 'left-arm' || what === 'right-arm' || what === 'chaise';
   const armEnd = what === 'chaise' ? CHAISE_ARM[plush ? 'plush' : 'raised'] : d;
@@ -157,18 +155,22 @@ export const sofaModule: Constructor = (all, m, h) => {
     o.rotation.x = -0.1;
     o.position.z += 0.015;
   };
+  const right = what === 'right-arm';
+  /** The arm goes from the edge inwards, on its side */
+  const armBox = (width: number, y0: number, y1: number, r: number) => p.box(c, right ? w - width : 0, right ? w : width, y0, y1, 0, armEnd, r);
   if (plush) {
     const arm = withArm ? 0.24 : 0;
     const side = what === 'corner' ? 0.24 : arm;
-    for (const x of [0.12, w - 0.12]) for (const z of [0.12, d - 0.12]) all.cyl(M.black, 0.03, 0.05, x, 0.025, z);
+    for (const x of [0.12, w - 0.12]) for (const z of [0.12, d - 0.12]) p.cyl(M.black, 0.03, 0.05, x, 0.025, z);
     p.box(c, 0.004, w - 0.004, 0.04, 0.27, 0.004, d - 0.01, 0.035);
     if (pouf) return void p.box(c, 0, w, 0.24, h, 0, d, 0.08);
     // Past the arm, the seat of the chaise longue takes the whole width
     if (what === 'chaise') p.box(c, 0.004, side + 0.12, 0.25, 0.44, armEnd + 0.004, d, 0.07);
-    p.box(c, side + 0.004, w - 0.004, 0.25, 0.44, 0.2, d, 0.07);
+    const [x0, x1] = right ? [0, w - side] : [side, w];
+    p.box(c, x0 + 0.004, x1 - 0.004, 0.25, 0.44, 0.2, d, 0.07);
     p.box(c, 0, w, 0.2, h - 0.1, 0, 0.24, 0.08);
-    lean(p.box(c, side + 0.012, w - 0.012, 0.4, h - 0.012, 0.13, 0.36, 0.1));
-    if (arm) p.box(c, 0, arm, 0.04, 0.57, 0, armEnd, 0.08);
+    lean(p.box(c, x0 + 0.012, x1 - 0.012, 0.4, h - 0.012, 0.13, 0.36, 0.1));
+    if (arm) armBox(arm, 0.04, 0.57, 0.08);
     if (what === 'corner') {
       p.box(c, 0, 0.24, 0.2, h - 0.1, 0, d, 0.08);
       p.box(c, 0.13, 0.35, 0.4, h - 0.02, 0.36, d - 0.012, 0.1);
@@ -178,14 +180,15 @@ export const sofaModule: Constructor = (all, m, h) => {
   const legs = mat(legsOf(m, '#2b2b2b'), 0.5);
   const arm = withArm ? 0.1 : 0;
   const side = what === 'corner' ? 0.1 : arm;
-  for (const x of [0.07, w - 0.07]) for (const z of [0.07, d - 0.07]) bar(all, legs, [x, 0, z], [x, 0.17, z], 0.012);
+  for (const x of [0.07, w - 0.07]) for (const z of [0.07, d - 0.07]) bar(p, legs, [x, 0, z], [x, 0.17, z], 0.012);
   p.box(c, 0, w, 0.16, 0.27, 0, d - 0.01, 0.02);
   if (pouf) return void p.box(c, 0.004, w - 0.004, 0.26, h, 0.004, d, 0.045);
   if (what === 'chaise') p.box(c, 0.004, side + 0.06, 0.265, 0.43, armEnd + 0.004, d, 0.045);
-  p.box(c, side + 0.004, w - 0.004, 0.265, 0.43, 0.1, d, 0.045);
+  const [x0, x1] = right ? [0, w - side] : [side, w];
+  p.box(c, x0 + 0.004, x1 - 0.004, 0.265, 0.43, 0.1, d, 0.045);
   p.box(c, 0, w, 0.2, h - 0.08, 0, 0.1, 0.03);
-  lean(p.box(c, side + 0.008, w - 0.008, 0.41, h - 0.01, 0.09, 0.25, 0.05));
-  if (arm) p.box(c, 0, arm, 0.16, 0.6, 0, armEnd, 0.03);
+  lean(p.box(c, x0 + 0.008, x1 - 0.008, 0.41, h - 0.01, 0.09, 0.25, 0.05));
+  if (arm) armBox(arm, 0.16, 0.6, 0.03);
   if (what === 'corner') {
     p.box(c, 0, 0.1, 0.2, h - 0.08, 0, d, 0.03);
     p.box(c, 0.09, 0.24, 0.41, h - 0.02, 0.25, d - 0.008, 0.05);

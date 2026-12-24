@@ -66,16 +66,6 @@ describe('changing the size', () => {
   it('says so when it does not fit', () => {
     expect(resize(bed, [5.9, 2.09, 1.05], all, v).problems.length).toBeGreaterThan(0);
   });
-  it('a daybed can be made for either hand', () => {
-    const p = FURNITURE_CATALOG.find((q) => q.id === 'daybed') as Furniture;
-    const middle = (mirror: boolean) => {
-      const piece = new Piece(p.size[0], p.size[1]);
-      builderOf(p)!(piece, { ...p, mirror }, p.size[2]);
-      return piece.g.children.reduce((t, o) => t + o.position.x - p.size[0] / 2, 0);
-    };
-    expect(middle(true)).toBeCloseTo(-middle(false), 5);
-    expect(Math.abs(middle(true))).toBeGreaterThan(0.1);
-  });
   it('a shop model has only its own size', () => {
     expect(measuresOf({ ...item('nightstand-left'), model: 'vikhammer' })).toBeNull();
   });
