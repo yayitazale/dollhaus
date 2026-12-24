@@ -1,0 +1,54 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards.",
+  "source": "Invented house. It does not belong to anyone.",
+  "entrance": "stairs-room",
+  "clearHeight": 2.4,
+  "map": [-0.5, -0.5, 10.1, 7.9],
+  "site": {"latitude": 47.3, "longitude": 0.7, "planUpAzimuth": 0, "timeZone": "Europe/Paris"},
+  "framing": {"center": [4.8, 3.7], "outline": [[0, 0], [9.6, 0], [9.6, 7.4], [0, 7.4]]},
+  "slab": [[0, 0, 9.6, 7.4]],
+  "neighbours": [],
+  "walls": [
+    {"id": "hut-north", "type": "facade", "rect": [3.6, 1.95, 6.8, 2.2]},
+    {"id": "hut-west", "type": "facade", "rect": [3.6, 2.2, 3.85, 4.6]},
+    {
+      "id": "hut-east",
+      "type": "facade",
+      "rect": [6.55, 2.2, 6.8, 4.6],
+      "openings": [{"id": "b-terrace", "name": "Roof terrace door", "type": "balcony-door", "from": 2.35, "to": 3.3, "sill": 0, "lintel": 2.1, "leaves": 1, "hinges": ["to"]}]
+    },
+    {
+      "id": "hut-south",
+      "type": "facade",
+      "rect": [3.6, 4.6, 6.8, 4.85],
+      "openings": [{"id": "v-stairs-room", "name": "Stairs window", "type": "window", "from": 4.6, "to": 5.6, "sill": 0.9, "lintel": 2.1, "leaves": 1, "hinges": ["from"]}]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "stairs-room",
+      "name": "Landing",
+      "surface": 6.48,
+      "ceiling": 2.4,
+      "polygon": [[3.85, 2.2], [6.55, 2.2], [6.55, 4.6], [3.85, 4.6]],
+      "view": {"pos": [6.2, 4.2], "lookAt": [4.4, 2.6]}
+    }
+  ],
+  "terraces": [
+    {
+      "id": "roof-terrace",
+      "name": "Roof terrace",
+      "surface": 61.76,
+      "polygon": [[0, 0], [9.6, 0], [9.6, 7.4], [0, 7.4], [0, 1.95], [3.6, 1.95], [3.6, 4.85], [6.8, 4.85], [6.8, 1.95], [0, 1.95]],
+      "view": {"pos": [1.2, 6.4], "lookAt": [7.6, 5.6]}
+    }
+  ],
+  "bulkheads": [],
+  "lights": [{"id": "spotlights-landing", "name": "Landing spotlights", "room": "stairs-room", "points": [[6.2, 3.8]], "elevation": 2.4, "strength": 1.2}],
+  "fixtures": [],
+  "railings": [[[0.06, 0.06], [9.54, 0.06], [9.54, 7.34], [0.06, 7.34], [0.06, 0.06]]],
+  "dividers": [],
+  "roof": [[3.6, 1.95, 6.8, 4.85]],
+  "pitchedRoofs": [{"id": "hut-roof", "rect": [3.6, 1.95, 6.8, 4.85], "shape": "flat", "eaves": 2.45, "parapet": 0.15}]
+}

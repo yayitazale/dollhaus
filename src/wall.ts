@@ -1,6 +1,7 @@
 import { freeWindow, onGlass } from './curtains';
 import { heights, isOutlet, driving, flatShape, problems, lids, underCeiling } from './fitting';
 import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
+import { ceilingOver } from './roofs';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
 
@@ -53,7 +54,7 @@ export function onPane(m: Furniture, c: Face, u: number, y = m.y): Furniture | n
 
 /** Between which heights something fixed to a room's wall can go */
 export function heightMargin(m: Furniture, v: Home): [number, number] {
-  const ceiling = v.rooms.find((e) => e.id === m.room)?.ceiling ?? v.clearHeight;
+  const ceiling = Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingOver(v, m.room, outlines(m)));
   return [0.1, Math.max(0.1, mm(ceiling - m.size[2] - 0.02))];
 }
 
@@ -111,7 +112,9 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
     for (const c of spotsOf(m, v).filter((q) => q.finish === room))
       for (let u = c.u0; u <= c.u1; u += 0.1) {
         const q = onPane(m, c, u, picture ? pictureHeight(m, v, room) : undefined);
-        if (q) spots.push(q);
+        // Under a slope it goes lower, if there is wall enough
+        const [low, high] = q && picture ? heightMargin(q, v) : [0, 0];
+        if (q) spots.push(picture && q.y! > high ? { ...q, y: Math.max(low, high) } : q);
       }
     // A picture is not put behind something that hides it
     const covered = (q: Furniture) => picture && all.some((o) => o.type !== 'picture' && !flatShape(o) && heights(o)[1] > q.y! + 0.1 && heights(o)[0] < heights(q)[1] && Math.hypot(o.center[0] - q.center[0], o.center[1] - q.center[1]) < 0.5);

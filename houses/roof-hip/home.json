@@ -1,0 +1,151 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan. x to the right, z downwards.",
+  "source": "Invented house. It does not belong to anyone.",
+  "entrance": "living-room",
+  "clearHeight": 2.5,
+  "map": [-0.5, -0.5, 10.1, 7.9],
+  "site": {"latitude": 47.3, "longitude": 0.7, "planUpAzimuth": 0, "timeZone": "Europe/Paris"},
+  "framing": {"center": [4.8, 3.7], "outline": [[0, 0], [9.6, 0], [9.6, 7.4], [0, 7.4]]},
+  "slab": [[0, 0, 9.6, 7.4]],
+  "neighbours": [],
+  "walls": [
+    {
+      "id": "north",
+      "type": "facade",
+      "rect": [0, 0, 9.6, 0.3],
+      "openings": [
+        {
+          "id": "v-living-north",
+          "name": "North window of the living room",
+          "type": "window",
+          "from": 1.4,
+          "to": 2.8,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {"id": "v-kitchen", "name": "Kitchen window", "type": "window", "from": 7, "to": 8.4, "sill": 1.1, "lintel": 2.2, "leaves": 2, "hinges": ["from", "to"]}
+      ]
+    },
+    {
+      "id": "west",
+      "type": "facade",
+      "rect": [0, 0.3, 0.3, 7.1],
+      "openings": [
+        {
+          "id": "v-living-west",
+          "name": "West window of the living room",
+          "type": "window",
+          "from": 4.6,
+          "to": 6.2,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "east",
+      "type": "facade",
+      "rect": [9.3, 0.3, 9.6, 7.1],
+      "openings": [
+        {
+          "id": "v-bathroom",
+          "name": "Bathroom window",
+          "type": "window",
+          "from": 5.5,
+          "to": 6.3,
+          "sill": 1.4,
+          "lintel": 2.2,
+          "leaves": 1,
+          "hinges": ["from"],
+          "translucent": true
+        }
+      ]
+    },
+    {
+      "id": "south",
+      "type": "facade",
+      "rect": [0, 7.1, 9.6, 7.4],
+      "openings": [
+        {"id": "p-entrance", "name": "Front door", "type": "entrance", "from": 4.6, "to": 5.55, "sill": 0, "lintel": 2.1, "hinge": "from", "opens": -1},
+        {
+          "id": "v-living-south",
+          "name": "South window of the living room",
+          "type": "window",
+          "from": 1.6,
+          "to": 3.2,
+          "sill": 0.9,
+          "lintel": 2.2,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "living-rest",
+      "type": "partition",
+      "rect": [6, 0.3, 6.1, 7.1],
+      "openings": [
+        {"id": "p-kitchen", "name": "Kitchen door", "type": "door", "from": 1.6, "to": 2.45, "sill": 0, "lintel": 2.05, "hinge": "from", "opens": 1},
+        {"id": "p-bathroom", "name": "Bathroom door", "type": "door", "from": 6.2, "to": 7, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": 1}
+      ]
+    },
+    {"id": "kitchen-bathroom", "type": "partition", "rect": [6.1, 4.5, 9.3, 4.6]}
+  ],
+  "rooms": [
+    {
+      "id": "living-room",
+      "name": "Living room",
+      "surface": 38.76,
+      "ceiling": 2.5,
+      "polygon": [[0.3, 0.3], [6, 0.3], [6, 7.1], [0.3, 7.1]],
+      "view": {"pos": [5.2, 6.4], "lookAt": [1.2, 3]}
+    },
+    {
+      "id": "kitchen",
+      "name": "Kitchen",
+      "surface": 13.44,
+      "ceiling": 2.5,
+      "polygon": [[6.1, 0.3], [9.3, 0.3], [9.3, 4.5], [6.1, 4.5]],
+      "view": {"pos": [6.7, 4], "lookAt": [8.6, 1]}
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom",
+      "surface": 8.0,
+      "ceiling": 2.5,
+      "polygon": [[6.1, 4.6], [9.3, 4.6], [9.3, 7.1], [6.1, 7.1]],
+      "view": {"pos": [6.5, 6.6], "lookAt": [8.8, 5]}
+    }
+  ],
+  "terraces": [],
+  "bulkheads": [],
+  "lights": [
+    {"id": "spotlights-kitchen", "name": "Kitchen spotlights", "room": "kitchen", "points": [[7.2, 1.4], [8.4, 1.4], [7.8, 3]], "elevation": 2.5, "strength": 1.3},
+    {"id": "spotlights-bathroom", "name": "Bathroom spotlights", "room": "bathroom", "points": [[7.2, 5.8], [8.4, 5.8]], "elevation": 2.5, "strength": 1.3}
+  ],
+  "fixtures": [
+    {
+      "id": "sink-worktop",
+      "type": "base-units",
+      "room": "kitchen",
+      "rect": [6.1, 0.3, 8.7, 0.9],
+      "front": "S",
+      "modules": ["drawers", "plain", "dishwasher", "plain"],
+      "sink": true
+    },
+    {"id": "hob-worktop", "type": "base-units", "room": "kitchen", "rect": [8.7, 0.3, 9.3, 2.7], "front": "W", "modules": ["plain", "oven", "drawers"], "plate": true},
+    {"id": "fridge", "type": "fridge", "room": "kitchen", "rect": [8.68, 2.7, 9.3, 3.34], "front": "W"},
+    {"id": "shower", "type": "shower", "room": "bathroom", "rect": [7.5, 4.6, 9.3, 5.4], "front": "S"},
+    {"id": "toilet", "type": "toilet", "room": "bathroom", "rect": [8.62, 6.5, 9.3, 6.87], "front": "W"},
+    {"id": "washbasin", "type": "washbasin", "room": "bathroom", "rect": [6.2, 4.6, 7.3, 5.07], "front": "S", "item": "oak", "basin": "white", "mirror": "round"}
+  ],
+  "railings": [],
+  "dividers": [],
+  "roof": [[0, 0, 9.6, 7.4]],
+  "pitchedRoofs": [{"id": "main-roof", "rect": [0, 0, 9.6, 7.4], "shape": "hip", "along": "x", "eaves": 2.7, "ridge": 4.9}]
+}

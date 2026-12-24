@@ -25,7 +25,7 @@ export interface Opening {
   id: string;
   /** All those that open and close have one */
   name?: string;
-  type: 'window' | 'balcony-door' | 'door' | 'entrance' | 'gate';
+  type: 'window' | 'balcony-door' | 'door' | 'entrance' | 'gate' | 'skylight';
   /** Start and end along the wall's long axis */
   from: number;
   to: number;
@@ -112,6 +112,37 @@ export interface FixedLight {
 /** One end of a trip. `side`: only that side of the item, seen from its foot. */
 export type Spot = { entrance: string } | { balconyDoor: string } | { fixture: string } | { item: string; side?: 1 | -1 };
 
+/** Roof that is seen from outside, sloping or flat. Heights are those of its lower side, which is the ceiling where there is no other. */
+export interface PitchedRoof {
+  id: string;
+  /** Outer faces of the walls it rests on, without the eaves that stick out */
+  rect: Rect;
+  shape: 'gable' | 'hip' | 'shed' | 'flat';
+  /** Height over the outer face of the lowest walls. On a flat one, everywhere. */
+  eaves: number;
+  /** Height of the highest line. A flat one has none. */
+  ridge?: number;
+  /** How far the wall goes up around a flat roof. 0.3 without it. */
+  parapet?: number;
+  /** Way the ridge of a gable or hip roof runs. `x` if it is not given. */
+  along?: 'x' | 'z';
+  /** Where the ridge is, across it, if not in the middle */
+  ridgeAt?: number;
+  /** Highest side of a shed roof */
+  high?: Side;
+  /** How far it sticks out of the walls, the same all around or by side */
+  overhang?: number | Partial<Record<Side, number>>;
+  skylights?: Skylight[];
+}
+/** Window in a sloping roof. `rect` is what it takes up in plan. */
+export interface Skylight {
+  id: string;
+  name: string;
+  rect: Rect;
+  /** It does not open */
+  fixed?: boolean;
+}
+
 export interface Home {
   /** No daylight */
   underground?: boolean;
@@ -142,7 +173,9 @@ export interface Home {
   /** How far you can walk where there is no wall */
   bounds?: Point[][];
   dividers: Point[][];
+  /** Flat roof, or what there is between this floor and the next */
   roof: Rect[];
+  pitchedRoofs?: PitchedRoof[];
 }
 
 export interface MaterialDef {
@@ -203,6 +236,8 @@ export interface Style {
   materials: Record<string, MaterialDef>;
   joinery: { doors: string; windows: string; skirting: string };
   facade: string;
+  /** Tiles of the sloping roofs. Without it, clay ones. */
+  roof?: string;
   /** `turn`: which way the floor planks run, if it is wood. It also applies to any other wood put there. */
   rooms: Record<string, { floor: string; turn?: number; wall?: string; ceiling?: string; skirting?: boolean; worktop?: string; fronts?: string }>;
 }
