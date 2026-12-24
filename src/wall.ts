@@ -1,14 +1,38 @@
-import { heights, driving, flatShape, problems, lids, underCeiling } from './fitting';
+import { heights, isOutlet, driving, flatShape, problems, lids, underCeiling } from './fitting';
 import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
 
+const inside = new WeakMap<Home, Face[]>();
+/** Every face of a wall seen from a room, also above and below its openings */
+export function wallFaces(v: Home): Face[] {
+  if (!inside.has(v)) inside.set(v, verticalFaces(v).filter((c) => v.rooms.some((e) => e.id === c.finish)));
+  return inside.get(v)!;
+}
 const cache = new WeakMap<Home, Face[]>();
 /** Whole wall stretches, from floor to ceiling, where something can be hung or placed */
 export function panePieces(v: Home): Face[] {
-  if (!cache.has(v)) cache.set(v, verticalFaces(v).filter((c) => c.y0 === 0 && c.y1 === v.clearHeight && v.rooms.some((e) => e.id === c.finish)));
+  if (!cache.has(v)) cache.set(v, wallFaces(v).filter((c) => c.y0 === 0 && c.y1 === v.clearHeight));
   return cache.get(v)!;
 }
+
+const runs = new WeakMap<Home, Map<string, Face[]>>();
+/** Stretches of wall with no gap from one height to another. Under a window there is wall for a radiator or a socket. */
+export function runsAt(v: Home, y0: number, y1: number): Face[] {
+  if (!runs.has(v)) runs.set(v, new Map());
+  const [known, key] = [runs.get(v)!, `${y0}|${y1}`];
+  if (known.has(key)) return known.get(key)!;
+  const r: Face[] = [];
+  for (const c of wallFaces(v).filter((q) => q.y0 <= y0 + 0.005 && q.y1 >= y1 - 0.005).sort((a, b) => a.u0 - b.u0)) {
+    const before = r.find((q) => q.axis === c.axis && q.normal === c.normal && q.finish === c.finish && Math.abs(q.pos - c.pos) < 0.001 && Math.abs(q.u1 - c.u0) < 0.005);
+    if (before) before.u1 = Math.max(before.u1, c.u1);
+    else r.push({ ...c, y0, y1 });
+  }
+  known.set(key, r);
+  return r;
+}
+/** Where something can go on the wall: the parts of the plan and the outlets also fit under a window */
+const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) ? runsAt(v, ...heights(m)) : panePieces(v));
 
 const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' | 'z', Record<number, number>>;
 /** What makes no sense in the middle of a room */
@@ -36,9 +60,9 @@ export function heightMargin(m: Furniture, v: Home): [number, number] {
 export const direction = (c: Face) => (c.axis === 'x' ? c.normal : -c.normal) as 1 | -1;
 
 /** From above, the wall place nearest to a point of the floor */
-export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home): Furniture | null {
+export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home, reach = 0.8): Furniture | null {
   let best: { d: number; q: Furniture } | null = null;
-  for (const c of panePieces(v)) {
+  for (const c of spotsOf(m, v)) {
     const [u, s] = c.axis === 'x' ? [x, z] : [z, x];
     // The other side of the wall is always further away than this one
     const outside = (s - c.pos) * c.normal;
@@ -47,7 +71,7 @@ export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home): Furniture | 
     const q = onPane(m, c, u);
     if (q) best = { d, q };
   }
-  return best && best.d < 0.8 ? best.q : null;
+  return best && best.d < reach ? best.q : null;
 }
 
 /** Height of a picture: its centre at eye level unless told otherwise, and always below the ceiling */
@@ -82,7 +106,7 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
   }
   if (hung || m.againstWall) {
     const spots: Furniture[] = [];
-    for (const c of panePieces(v).filter((q) => q.finish === room))
+    for (const c of spotsOf(m, v).filter((q) => q.finish === room))
       for (let u = c.u0; u <= c.u1; u += 0.1) {
         const q = onPane(m, c, u, picture ? pictureHeight(m, v, room) : undefined);
         if (q) spots.push(q);

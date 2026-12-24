@@ -14,6 +14,8 @@ export function unfold(dist: Layout, ...from: DerivedLayout[]): Layout {
   const fixtures: FixtureChanges = {
     changes: Object.assign({}, ...works.map((f) => f.changes)),
     added: [...new Map(works.flatMap((f) => f.added ?? []).map((q) => [q.id, q])).values()],
+    ...(works.some((f) => f.openings) && { openings: Object.assign({}, ...works.map((f) => f.openings)) }),
+    ...(works.some((f) => f.lights) && { lights: Object.assign({}, ...works.map((f) => f.lights)) }),
   };
   return { id: from.map((p) => p.id).join('+'), name: from.map((p) => p.name).join(' + '), furniture, ...(works.length && { fixtures }) };
 }

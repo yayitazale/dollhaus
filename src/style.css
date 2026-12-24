@@ -205,6 +205,11 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 .pieces img, .catalog img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pieces [aria-pressed='true'] { color: var(--action); }
 .pieces .outside { color: var(--muted); font-weight: 400; text-decoration: line-through; }
+#of-plan { margin-top: 18px; }
+#of-plan summary { min-height: 36px; font-weight: 600; cursor: pointer; }
+#of-plan .choose { min-height: 48px; }
+#of-plan .choose > .icon { color: var(--muted); }
+#of-plan [hidden] { display: none; }
 .pieces .ico { color: var(--muted); }
 #layouts, #layouts > div { display: grid; gap: 8px; }
 #layouts { margin-top: 10px; }
@@ -253,6 +258,9 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 dialog { width: min(1180px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 32px); max-height: none; padding: 0 20px 20px; border: var(--border); border-radius: 12px; background: var(--panel); color: var(--ink); overflow-y: auto; }
 dialog::backdrop { background: rgb(29 20 32 / 0.55); }
 dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 14px 0; background: var(--panel); }
+dialog.small { width: min(420px, calc(100vw - 32px)); height: fit-content; padding: 20px; margin: auto; border-radius: 12px; }
+dialog.small h2 { margin: 0 0 10px; }
+dialog.small .buttons { justify-content: flex-end; margin-top: 18px; }
 dialog h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; text-transform: lowercase; }
 dialog select { flex: 0 1 auto; width: auto; }
 .frame { aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
@@ -313,6 +321,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 .buttons button[aria-pressed='true'] { background: var(--action); color: var(--on-action); }
 #card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 250px; padding: 10px 16px 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
+#card h2 { flex: 1; }
+#card-lock[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 #card input[type='color'] { width: 44px; height: 30px; border-radius: 9px; border: var(--border); }
 
 #row-language { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
