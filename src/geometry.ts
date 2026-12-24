@@ -120,7 +120,7 @@ export function outlines(m: Furniture): Outline[] {
   const a = (m.turn * Math.PI) / 180;
   const [sine, cos] = isStraight(m.turn) ? [[0, 1, 0, -1][quarters], [1, 0, -1, 0][quarters]] : [Math.sin(a), Math.cos(a)];
   const toHouse = ([x, z]: Point): Point => [m.center[0] + (x - w / 2) * cos + (z - d / 2) * sine, m.center[1] - (x - w / 2) * sine + (z - d / 2) * cos];
-  return (m.footprint ?? [[0, 0, w, d] as Rect]).map((r) => fromRect(r).map(toHouse));
+  return (m.footprint ?? [[0, 0, w, d] as Rect]).map(([x0, z0, x1, z1]) => fromRect(m.mirror ? [w - x1, z0, w - x0, z1] : [x0, z0, x1, z1]).map(toHouse));
 }
 
 /** Rectangle that contains some points */

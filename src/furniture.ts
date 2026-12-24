@@ -7,7 +7,7 @@ import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { MODELS } from './models';
 import { gloss, cache, drawing, mat } from './paint';
-import { SOFAS } from './sofas';
+import { SOFAS, sofaModule } from './sofas';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
@@ -237,6 +237,7 @@ export const FURNITURE: Record<string, Constructor> = {
   sofa(p, m, h) {
     (SOFAS[m.design as string] ?? SOFAS.straight)(p, m, h);
   },
+  'sofa-module': sofaModule,
   'block-rug'(p, _m, h) {
     const t = drawing(920, 640, (g) => {
       g.fillStyle = '#35191c';
@@ -784,7 +785,10 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     const p = new Piece(w, f);
     create(p, m, h);
     reface(p.g, m);
-    p.g.position.set(-w / 2, 0, -f / 2);
+    // A piece for the other side is the same one seen in a mirror
+    const side = m.mirror ? -1 : 1;
+    p.g.scale.x = side;
+    p.g.position.set((-side * w) / 2, 0, -f / 2);
     const g = new THREE.Group();
     g.name = m.id;
     g.position.set(m.center[0], base(m.room) + (m.y ?? 0), m.center[1]);

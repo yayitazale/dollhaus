@@ -12,7 +12,7 @@ export const FINISHABLE = new Set([
 ]);
 
 /** Items whose main colour is of fabric or leather */
-export const UPHOLSTERED = new Set(['sofa', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair']);
+export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'straight-sofa', 'easychair', 'armchair', 'reclined-armchair', 'pouf', 'chair']);
 
 /** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
 export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {

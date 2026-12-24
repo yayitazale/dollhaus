@@ -1,5 +1,6 @@
-import { withLoad, driving, problems } from './fitting';
+import { driving, problems } from './fitting';
 import { verticalFaces, type Face } from './geometry';
+import { goesWith } from './modules';
 import type { Furniture, Point, Home } from './types';
 
 export interface Trial {
@@ -21,14 +22,14 @@ export const withSnap = (g: number, snap = 3) => {
   return turning(Math.abs(g - straightOne) <= snap ? straightOne : Math.round(g));
 };
 
-/** Takes an item to its new place with what it carries and, if it is a table, its chairs */
-export function carry(m: Furniture, a: Furniture, all: Furniture[]): Furniture[] {
+/** Takes an item to its new place with what it carries and, if it is a table, its chairs. `whole`: with the rest of its modular sofa. */
+export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = false): Furniture[] {
   const turn = a.turn - m.turn;
   const r = (turn * Math.PI) / 180;
   const straightOne = Math.abs(turn % 90) < 1e-6;
   const [sine, cos] = straightOne ? [Math.round(Math.sin(r)), Math.round(Math.cos(r))] : [Math.sin(r), Math.cos(r)];
   const up = (a.y ?? 0) - (m.y ?? 0);
-  return withLoad(m, all).map((q) => {
+  return goesWith(m, all, whole).map((q) => {
     if (q.id === m.id) return a;
     const [x, z] = [q.center[0] - m.center[0], q.center[1] - m.center[1]];
     return { ...q, center: [mm(a.center[0] + x * cos + z * sine), mm(a.center[1] - x * sine + z * cos)] as Point, turn: turning(q.turn + turn), room: a.room, ...(up && { y: mm((q.y ?? 0) + up) }) };
@@ -36,8 +37,8 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[]): Furniture[]
 }
 
 /** Tries an item in another place, turn or height */
-export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string): Trial {
-  const movedOnes = carry(m, a, all);
+export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
+  const movedOnes = carry(m, a, all, whole);
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set(movedOnes.flatMap((q) => problems(q, added, v, name)))] };
 }
@@ -69,15 +70,15 @@ function stillAgainst(m: Furniture, turn: number, v: Home): { center: Point; fre
 /** How far an item moves away from what is in its way when turned */
 const APART = 0.6;
 /** Turns an item. With quarter turns it stays against its wall. If it is on the floor and bumps into the wall or another one, it moves away just enough to fit. */
-export function turned(m: Furniture, turn: number, all: Furniture[], v: Home, name?: (id: string) => string): Trial {
+export function turned(m: Furniture, turn: number, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
   const a = { ...m, turn: turning(turn) };
-  const r = tryOut(m, a, all, v, name);
+  const r = tryOut(m, a, all, v, name, whole);
   if (driving(m) !== 'floor') return r;
   const wall = stillAgainst(m, a.turn, v);
   if (wall)
     for (let d = 0; d <= APART; d += 0.05)
       for (const [x, z] of d ? wall.free.flatMap(([x, z]) => [[x * d, z * d], [-x * d, -z * d]]) : [[0, 0]]) {
-        const q = tryOut(m, { ...a, center: [mm(wall.center[0] + x), mm(wall.center[1] + z)] }, all, v, name);
+        const q = tryOut(m, { ...a, center: [mm(wall.center[0] + x), mm(wall.center[1] + z)] }, all, v, name, whole);
         if (!q.problems.length) return q;
       }
   if (!r.problems.length) return r;
@@ -86,8 +87,8 @@ export function turned(m: Furniture, turn: number, all: Furniture[], v: Home, na
       const w = (i * Math.PI) / 8;
       const b = { ...a, center: [mm(m.center[0] + Math.cos(w) * d), mm(m.center[1] + Math.sin(w) * d)] as Point };
       // First the item alone, which is what almost always fails
-      if (problems(b, all, v).length && withLoad(m, all).length === 1) continue;
-      const q = tryOut(m, b, all, v, name);
+      if (goesWith(m, all, whole).length === 1 && problems(b, all, v).length) continue;
+      const q = tryOut(m, b, all, v, name, whole);
       if (!q.problems.length) return q;
     }
   return r;
