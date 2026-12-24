@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
+import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { MODELS } from './models';
 import { gloss, cache, drawing, mat } from './paint';
@@ -754,6 +755,7 @@ export const FURNITURE: Record<string, Constructor> = {
   ...FITTED,
   ...WORKSHOP,
   ...VEHICLES,
+  ...MOTORBIKES,
   ...MICROCARS,
 };
 

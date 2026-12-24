@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import { PINNED, driving } from './fitting';
 import type { Space, Spaces } from './spaces';
+import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
@@ -16,7 +17,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^plant$|mirror$/, t('Plants and mirrors')],
 ];
 function categoryOf(m: Furniture, space: Space) {
-  if (m.type === 'car' || m.type === 'motorbike') return t('Vehicles');
+  if (VEHICLE.has(m.type)) return t('Vehicles');
   if (space.id === 'garage') return t('Garage');
   // The same type makes nightstands and desks
   if (m.type === 'drawer-table' && m.size[0] >= 0.6) return t('Tables');
@@ -44,7 +45,7 @@ export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiec
       const { room, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
       const held = driving(m) !== 'floor' && m.type !== 'picture';
       r.push({
-        p: { ...rest, id: `${e.id}-${m.id}`, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && { againstWall: true }) },
+        p: { ...rest, id: `${e.id}-${m.id}`, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) },
         zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === room)!.name.toLowerCase(),
       });
     }

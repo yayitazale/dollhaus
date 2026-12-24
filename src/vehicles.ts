@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { car as drawnCar } from './car';
+import { CARS } from './cars';
 import { DATA } from './data';
 import { M, type Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { mat } from './paint';
 
 /** Value at t of a smooth curve through those points */
-const curve = (pts: [number, number][]) => {
+export const curve = (pts: [number, number][]) => {
   const xs = pts.map((p) => p[0]);
   const ys = pts.map((p) => p[1]);
   const n = pts.length;
@@ -25,7 +25,7 @@ const curve = (pts: [number, number][]) => {
 };
 
 /** Skin that joins sections along the z axis. `f(u, v)`: u from back to front, v around. */
-function skin(f: (u: number, v: number) => [number, number, number], nu: number, nv: number) {
+export function skin(f: (u: number, v: number) => [number, number, number], nu: number, nv: number) {
   const pos: number[] = [];
   const idx: number[] = [];
   for (let i = 0; i <= nu; i++) for (let j = 0; j <= nv; j++) pos.push(...f(i / nu, j / nv));
@@ -57,7 +57,7 @@ export function profile(p: Piece, m: THREE.Material, points: [number, number][],
   return p.add(g, m, x);
 }
 /** Tube through those points */
-const tube = (p: Piece, m: THREE.Material, r: number, ...pts: number[][]) =>
+export const tube = (p: Piece, m: THREE.Material, r: number, ...pts: number[][]) =>
   p.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)), false, 'centripetal'), pts.length * 8, r, 8), m);
 
 /** Meshes of a car of one's own, from `models/car.json` of the library, stored as integers. Decoded the first time they are needed. */
@@ -82,9 +82,10 @@ function carMesh() {
 }
 
 export const VEHICLES: Record<string, Constructor> = {
-  /** The one drawn in car.ts or, if the library brings the mesh of another, that one. Blank number plates. */
+  ...CARS,
+  /** The one drawn in cars.ts or, if the library brings the mesh of another, that one. Blank number plates. */
   car(p, m, h) {
-    if (!DATA.models.car) return drawnCar(p, m, h);
+    if (!DATA.models.car) return CARS.car(p, m, h);
     const c = p.w / 2;
     const lid = mat('#aeb6ba', 0.05).clone();
     lid.transparent = true;
