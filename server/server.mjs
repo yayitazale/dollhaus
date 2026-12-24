@@ -4,12 +4,11 @@ import { lchown, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs
 import { randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openAccess, Failure } from './access.mjs';
+import { openAccess, Failure, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
-import { withData, BadData, readData, readLocales, listHouses, planOf } from './house.mjs';
+import { withData, BadData, designNames, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
-const VARIANT_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 async function readVariants(data) {
   const names = (await readdir(data).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => n.endsWith('.json')).sort();
@@ -53,7 +52,14 @@ const MANIFEST = JSON.stringify({
   ],
 });
 const COOKIE = 'dollhaus_session';
-const cardOf = (req) => /(?:^|;\s*)dollhaus_session=([0-9a-f]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1];
+/** That of whoever opens a link to a house. It only goes to the path of that link, so it neither replaces a session nor mixes with other links. */
+const LINK_COOKIE = 'dollhaus_link';
+const LINK_COOKIE_DAYS = 90;
+const secretIn = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1];
+const cardOf = (req) => secretIn(req, COOKIE);
+/** What a page of a link needs is also under /view: that way it is enough to give access to that path */
+const FOR_LINKS = [["'/i18n.mjs'", "'/view/i18n.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
+const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), page);
 
 /**
  * `web`: folder with index.html. `houses` and `library` and `locales`: what the image brings.
@@ -65,6 +71,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
   const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
   const html = withHead(await readFile(join(web, 'index.html'), 'utf8'));
   const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
+  const [linkHtml, linkPage] = [html, account].map(forLinks);
   const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
   const i18n = await readFile(new URL('i18n.mjs', import.meta.url), 'utf8');
   await mkdir(data, { recursive: true });
@@ -84,10 +91,10 @@ export async function createApp({ web, data, houses, library, locales, ...option
   // A badly written file shows in the logs at start-up, without waiting for someone to enter
   for (const c of await all()) await openHouse(c).catch((err) => console.error(`Cannot open “${c.id}”. ${err.message}`));
 
-  const sendAccountPage = async (res, code, x) => {
+  const sendAccountPage = async (res, code, x, page = account) => {
     const nonce = randomBytes(16).toString('base64');
     res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
-    res.end(withData(account, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
+    res.end(withData(page, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
   };
   const goTo = (res, a) => res.writeHead(302, { location: a, 'cache-control': 'no-store' }).end();
   const json = (res, code, d) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(d));
@@ -107,7 +114,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
     const id = rest.slice(1);
     if (!VARIANT_ID.test(id)) throw new Failure(400, 'The identifier is not valid');
     if (req.method !== 'PUT' && req.method !== 'DELETE') throw new Failure(405, 'Method not allowed');
-    if (permission !== 'save') throw new Failure(403, 'In this house you can see the designs, but not change them');
+    if (permission === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     const file = join(folder, `${id}.json`);
     if (req.method === 'PUT') {
       const v = await body(req);
@@ -121,18 +128,79 @@ export async function createApp({ web, data, houses, library, locales, ...option
     return res.writeHead(204).end();
   }
 
-  /** What administrators do. What it returns goes to the web along with the updated list. */
+  /** The designs of a house that a link can show: those that are always there, and the saved ones */
+  async function designsOf(id) {
+    const c = (await all()).find((x) => x.id === id);
+    if (!c) throw new Failure(404, 'It does not exist');
+    const saved = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string');
+    return [...(await designNames(c.folder)), ...saved.map((v) => ({ space: v.space === 'garage' ? 'garage' : 'home', id: v.id, name: v.name.slice(0, 40) }))];
+  }
+
+  /** What administrators of a house do in it. `scope` says which are theirs; whoever administers everything has none. */
+  const HOUSE_ADMIN = {
+    'POST invitations': (_, x, me, scope) => access.invite(me.id, x, scope),
+    'POST invitations :id': (id, _, __, scope) => access.renewInvitation(id, scope),
+    'DELETE invitations :id': async (id, _, __, scope) => void (await access.removeInvitation(id, scope)),
+    'POST links': (_, x, me, scope) => access.createLink(me.id, x, scope),
+    'POST links :id': (id, _, __, scope) => access.renewLink(id, scope),
+    'DELETE links :id': async (id, _, __, scope) => void (await access.removeLink(id, scope)),
+    'POST changes': async (_, x, me, scope) => void (await access.changeMany(x.changes, me.id, scope)),
+  };
+  /** What only administrators do. What it returns goes to the web along with the updated list. */
   const ADMIN = {
     'PUT users :id': async (id, x) => void (await access.saveUser(id, x)),
     'DELETE users :id': async (id) => void (await access.removeUser(id)),
     'POST users :id link': (id) => access.passwordLink(id),
     'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x)),
     'DELETE groups :id': async (id) => void (await access.removeGroup(id)),
-    'POST invitations': (_, x, me) => access.invite(me.id, x),
-    'POST invitations :id': (id) => access.renewInvitation(id),
-    'DELETE invitations :id': async (id) => void (await access.removeInvitation(id)),
-    'POST changes': async (_, x) => void (await access.changeMany(x.changes)),
   };
+
+  /** The houses someone administers without administering everything, or undefined if they do administer everything */
+  const scopeOf = async (me) => (me.admin ? undefined : (await all()).filter((c) => me.permission(c.id) === 'admin').map((c) => c.id));
+
+  /**
+   * A house for whoever has its link: only the designs it says, and nothing is saved. The secret part goes after the hash sign, as in
+   * invitations, and from there to a cookie of its own path: it is not left in the address or in the logs.
+   */
+  async function attendLink(req, res, path) {
+    res.setHeader('x-robots-tag', 'noindex, nofollow');
+    if (path === '/view/open' && req.method === 'POST') {
+      const token = (await body(req))?.token;
+      const l = await access.openLink(token);
+      const seconds = Math.min(LINK_COOKIE_DAYS * 86_400, l.end ? Math.ceil((l.end - Date.now()) / 1000) : Infinity);
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      res.setHeader('set-cookie', `${LINK_COOKIE}=${token}; Path=/view/${l.id}/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure}`);
+      return json(res, 200, { path: `/view/${l.id}/` });
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
+    if (path === '/view') return sendAccountPage(res, 200, { view: 'openLink' }, linkPage);
+    const [, id] = /^\/view\/([0-9a-f]{12})\/$/.exec(path) ?? [];
+    if (!id) throw new Failure(404, 'It does not exist');
+    const refuse = (code, notice) => sendAccountPage(res, code, { view: 'openLink', notice }, linkPage);
+    const secret = secretIn(req, LINK_COOKIE);
+    if (!secret) return refuse(401, 'Open again the link you were sent.');
+    const l = await access.openLink(secret, id).catch((err) => (err.code === 410 ? err : Promise.reject(err)));
+    if (l instanceof Failure) return refuse(410, l.message);
+    const c = (await all()).find((x) => x.id === l.house);
+    if (!c) return refuse(410, 'This link no longer works. Ask for another one from the person who sent it.');
+    try {
+      // The designs go inside the page: there is nothing else to ask for with a link
+      const saved = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
+      const always = await designNames(c.folder);
+      const shared = l.designs.flatMap((d) => (always.some((x) => x.space === d.space && x.id === d.id) ? [d] : saved.has(d.id) ? [{ ...d, variant: saved.get(d.id) }] : []));
+      const houseData = await openHouse(c);
+      // Without any of its designs, what was not chosen would be seen instead
+      if (!shared.some((d) => d.space === 'home')) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
+      // The garage is only sent if the link shows some design of it
+      if (!shared.some((d) => d.space === 'garage')) delete houseData.spaces.garage;
+      const text = withData(linkHtml, { ...houseData, locales: await languages(), session: { house: c.name, permission: 'view', shared } });
+      return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
+    } catch (err) {
+      if (!(err instanceof BadData)) throw err;
+      console.error(`Cannot open “${c.id}”. ${err.message}`);
+      return refuse(500, 'The house cannot be opened right now. Tell the person who sent you the link.');
+    }
+  }
 
   /** What is asked for without being in any house: log in, log out, the password and administration */
   async function attendApi(req, res, path) {
@@ -153,18 +221,27 @@ export async function createApp({ web, data, houses, library, locales, ...option
     }
     if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
     if (!path.startsWith('/api/admin/')) throw new Failure(404, 'It does not exist');
-    if (!me.admin) throw new Failure(403, 'Only for administrators');
+    const scope = await scopeOf(me);
+    if (scope && !scope.length) throw new Failure(403, 'Only for administrators');
     const [what, id = '', more = ''] = path.slice('/api/admin/'.length).split('/');
-    const perform = ADMIN[[req.method, what, id && ':id', more].filter(Boolean).join(' ')];
+    if (req.method === 'GET' && what === 'designs' && !more) {
+      if (scope && !scope.includes(id)) throw new Failure(404, 'It does not exist');
+      return json(res, 200, await designsOf(id));
+    }
+    const key = [req.method, what, id && ':id', more].filter(Boolean).join(' ');
+    const perform = HOUSE_ADMIN[key] ?? ADMIN[key];
+    if (perform && scope && !HOUSE_ADMIN[key]) throw new Failure(403, 'Only for administrators');
     if (!perform) throw new Failure(404, 'It does not exist');
     const x = req.method === 'DELETE' ? null : ((await body(req)) ?? {});
-    return json(res, 200, { ...(await perform(id, x, me)), ...(await access.listAll()) });
+    return json(res, 200, { ...(await perform(id, x, me, scope)), ...(await access.listAll(scope)) });
   }
 
   async function attend(req, res) {
-    const { pathname: path, search } = new URL(req.url, 'http://localhost');
+    let { pathname: path, search } = new URL(req.url, 'http://localhost');
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (path === '/health') return res.writeHead(200).end('ok');
+    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/(i18n\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
+    path = path.replace(/^\/view(?=\/)/, '');
     if (path.startsWith('/api/')) return attendApi(req, res, path);
 
     if (path === '/i18n.mjs' && read) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(i18n);
@@ -204,8 +281,10 @@ export async function createApp({ web, data, houses, library, locales, ...option
     }
     if (path === '/' && myHouses.length === 1) return goTo(res, `/houses/${myHouses[0].id}/${search}`);
     if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
-    if (!me.admin) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));
-    return sendAccountPage(res, 200, await withAccount({ view: 'admin', ...(await access.listAll()) }));
+    const scope = await scopeOf(me);
+    if (scope && !scope.length) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));
+    const { houses, ...x } = await withAccount({ view: 'admin', ...(await access.listAll(scope)) });
+    return sendAccountPage(res, 200, { ...x, houses: scope ? houses.filter((c) => scope.includes(c.id)) : houses });
   }
 
   return createServer((req, res) => {

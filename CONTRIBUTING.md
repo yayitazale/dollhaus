@@ -37,7 +37,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | File | |
 |---|---|
 | `server.mjs` | Serves the web and each home to whoever may see it, and keeps their designs |
-| `access.mjs` | Users, groups, invitations, permissions and sessions |
+| `access.mjs` | Users, groups, invitations, permissions, sessions and view-only links |
 | `account.html` | Log in, choose a home and administration |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |

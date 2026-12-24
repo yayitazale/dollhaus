@@ -59,9 +59,19 @@ function show(whichOne: SpaceId) {
 function setUpHouses() {
   const { session } = DATA;
   $('open-houses').toggleAttribute('disabled', !session);
-  if (!session) return;
+  if (session?.shared) {
+    // With a link there are no other houses, and what is shown is not taken away as a file
+    $('open-houses').setAttribute('disabled', '');
+    $('subtitle').textContent = t('View only');
+    for (const id of ['model', 'export', 'open-design']) $(id).hidden = true;
+    const back = t('Back to the design as it was');
+    $('menu-reset').querySelector('span')!.textContent = back;
+    $('reset').title = back;
+    $('reset').setAttribute('aria-label', back);
+  }
+  if (!session?.me || !session.houses) return;
   $('subtitle').textContent = session.me.name;
-  $('to-admin').hidden = !session.me.admin;
+  $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');
   $('houses').append(...session.houses.map(({ id, name, permission }) => {
     const a = Object.assign(document.createElement('a'), { href: `/houses/${id}/` });
     a.append(icon('house'), Object.assign(document.createElement('span'), { textContent: t(name) }));

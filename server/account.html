@@ -182,6 +182,7 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .permission .icon:last-child { margin-left: auto; width: 15px; height: 15px; }
 .permission.view { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .permission.save { background: var(--tint); color: var(--action); }
+.permission.admin { background: var(--pick); color: var(--on-pick); }
 button.permission:hover { filter: brightness(0.95); }
 .names { padding: 0 0 14px 50px; display: flex; flex-wrap: wrap; gap: 6px; }
 .names button { min-height: 32px; padding: 0 12px; font-size: 14px; border-radius: 16px; border: var(--border); }
@@ -215,6 +216,9 @@ dialog footer { display: grid; gap: 12px; padding: 14px 20px 18px; border-top: v
 .switch-row[aria-checked='true'] i { background: var(--action); }
 .switch-row[aria-checked='true'] i::after { translate: 18px 0; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.fields { display: grid; gap: 16px; }
+div.field { display: grid; gap: 6px; font-size: 15px; }
+div.field strong { font-weight: 600; }
 .link-ready { display: flex; gap: 8px; margin: 14px 0; }
 .link-ready input { flex: 1; min-width: 0; min-height: 44px; padding: 0 13px; font-size: 15px; background: var(--tint); border: 0; border-radius: 12px; text-overflow: ellipsis; }
 .with-button { position: relative; display: block; }
@@ -257,6 +261,9 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .head .text { min-width: 120px; }
   .head .primary { width: 100%; }
   .permission { min-width: 112px; }
+  .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
+  .row:has(> .buttons) > .text { min-width: 60%; }
+  .row > .buttons { padding-left: 50px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -303,6 +310,7 @@ const STROKES = {
   magnifier: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', below: 'M6 9l6 6 6-6',
   group: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-3.4 2.5-5.5 6-5.5s6 2.1 6 5.5M16 5.3a3 3 0 0 1 0 5.5M17.5 13.8c2.2.6 3.5 2.4 3.5 5.2',
   house: 'M4 11l8-6.5L20 11v8.500a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5zM10 20v-6h4v6', person: 'M12 4.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c0-3.6 3-6 7-6s7 2.4 7 6', menu: 'M4 7h16M4 12h16M4 17h16',
+  chain: 'M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700',
   no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
 };
 const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
@@ -366,10 +374,11 @@ function newPassword(label, name) {
 }
 
 // ---------- Who can enter each house ----------
-const LEVELS = ['', 'view', 'save'];
+const LEVELS = ['', 'view', 'save', 'admin'];
 const PERMISSION = {
-  view: { short: t('View'), long: t('View only'), what: t('Walks around and tries out changes, without saving them'), icon: 'eye' },
-  save: { short: t('Save'), long: t('View and save'), what: t('Also saves, changes and deletes designs'), icon: 'pencil' },
+  view: { name: t('Viewer'), what: t('Walks around and tries out changes, without saving them'), icon: 'eye' },
+  save: { name: t('Editor'), what: t('Also saves, changes and deletes designs'), icon: 'pencil' },
+  admin: { name: t('House admin'), what: t('Also decides who enters this house and creates links to show it'), icon: 'keyIcon' },
 };
 const level = (p) => LEVELS.indexOf(p ?? '');
 const COLORS = ['#a35f44', '#4c6f88', '#8d6a1f', '#617a52', '#84516f', '#34506b', '#9a4b52'];
@@ -380,7 +389,7 @@ const face = (u) => {
   e.style.setProperty('--c', COLORS[[...u.id].reduce((t, c) => t + c.charCodeAt(0), 0) % COLORS.length]);
   return e;
 };
-const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' ? el('span', { className: 'face group' }, icon('group')) : el('span', { className: 'slot' }, plan(x)));
+const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house' }[type])) : el('span', { className: 'slot' }, plan(x)));
 const plainText = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = (t) => plainText(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '');
 /** Every word searched for has to be somewhere */
@@ -403,7 +412,7 @@ function byGroup(u, house) {
 function effective(type, x, house) {
   const itsOwn = x.houses?.[house] ?? '';
   if (type === 'groups') return { permission: itsOwn };
-  if (x.admin) return { permission: 'save', admin: true };
+  if (x.admin) return { permission: 'admin', admin: true };
   const from = byGroup(x, house);
   return level(from.permission) >= level(itsOwn) && from.permission ? from : { permission: itsOwn };
 }
@@ -449,7 +458,9 @@ const changeOf = (type, x, c, p) => ({ type, id: x.id, house: c.id, permission: 
 function pill(type, x, c) {
   const { permission, admin } = effective(type, x, c.id);
   if (admin) return el('span', { className: 'note', textContent: t('Administrator') });
-  const b = el('button', { className: `permission ${permission}`, 'aria-label': t('{0} in {1}: {2}. Change', x.name, c.name, PERMISSION[permission].long), onclick: () => choose(b, type, x, c) }, icon(PERMISSION[permission].icon), PERMISSION[permission].short, icon('below'));
+  // Whoever administers only some houses changes neither what a group gives nor their own access
+  if (!D.me.admin && (type === 'groups' || x.id === D.me.id)) return el('span', { className: `permission ${permission}` }, icon(PERMISSION[permission].icon), PERMISSION[permission].name);
+  const b = el('button', { className: `permission ${permission}`, 'aria-label': t('{0} in {1}: {2}. Change', x.name, c.name, PERMISSION[permission].name), onclick: () => choose(b, type, x, c) }, icon(PERMISSION[permission].icon), PERMISSION[permission].name, icon('below'));
   return b;
 }
 function choose(button, type, x, c) {
@@ -457,10 +468,10 @@ function choose(button, type, x, c) {
   const from = type === 'groups' ? { permission: '' } : byGroup(x, c.id);
   const { permission } = effective(type, x, c.id);
   const option = (name, what, stroke, yes, off, f, kind = '') => el('button', { className: kind, 'aria-pressed': String(yes), disabled: off, onclick: () => { closeMenu(); if (!yes) f(); } }, icon(stroke), el('span', {}, el('strong', { textContent: name }), what && el('span', { className: 'note', textContent: what })), yes && el('span', { className: 'yes' }, icon('ok')));
-  const m = el('div', { id: 'menu', className: 'tile', role: 'dialog', 'aria-label': `${x.name} at ${c.name}` },
-    el('p', { className: 'note', textContent: `${x.name} at ${c.name}` }),
-    Object.entries(PERMISSION).map(([p, { long, what, icon: drawing }]) => option(long, what, drawing, p === permission, level(p) < level(from.permission), () => change([changeOf(type, x, c, p)], t('{0}: {1} in {2}.', x.name, long.toLowerCase(), c.name)))),
-    from.permission ? el('p', { className: 'note', textContent: t('The group {0} gives them “{1}”. To take it away, remove them from the group.', from.group.name, PERMISSION[from.permission].long.toLowerCase()) }) : option(t('Remove access'), null, 'no', false, false, () => change([changeOf(type, x, c, '')], t('{0} can no longer enter {1}.', x.name, c.name)), 'outside'));
+  const m = el('div', { id: 'menu', className: 'tile', role: 'dialog', 'aria-label': t('{0} in {1}', x.name, c.name) },
+    el('p', { className: 'note', textContent: t('{0} in {1}', x.name, c.name) }),
+    Object.entries(PERMISSION).map(([p, { name, what, icon: drawing }]) => option(name, what, drawing, p === permission, level(p) < level(from.permission), () => change([changeOf(type, x, c, p)], t('{0}: {1} in {2}.', x.name, name.toLowerCase(), c.name)))),
+    from.permission ? el('p', { className: 'note', textContent: t('The group {0} gives them “{1}”. To take it away, remove them from the group.', from.group.name, PERMISSION[from.permission].name.toLowerCase()) }) : option(t('Remove access'), null, 'no', false, false, () => change([changeOf(type, x, c, '')], t('{0} can no longer enter {1}.', x.name, c.name)), 'outside'));
   document.body.append(m);
   const r = button.getBoundingClientRect();
   m.style.left = `${Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, r.right - m.offsetWidth))}px`;
@@ -510,7 +521,7 @@ const strip = (options, placed, f, name) => {
  * Choose several from a list with a search box. `options`: { type, x, sub }. With `withPermission`, what they can do is chosen too.
  * `f` receives the chosen ones and the permission. `before` goes on top; with `optional` it can go on with nothing chosen.
  */
-function pickMany(title, options, withPermission, button, f, { before, placedSet = [], optional, footerContent, what = t('Search'), hint } = {}) {
+function pickMany(title, options, withPermission, button, f, { before, placedSet = [], optional, footerContent, what = t('Search'), hint, valid = (l) => l.length > 0 } = {}) {
   const yes = new Set(options.filter((o) => placedSet.includes(o.x)));
   let q = '';
   let permission = 'view';
@@ -524,8 +535,8 @@ function pickMany(title, options, withPermission, button, f, { before, placedSet
     several.textContent = present ? t('Clear the selection') : q ? t('Select what was found ({0})', s.length) : t('Select all ({0})', s.length);
     several.hidden = !s.length;
     several.onclick = () => { for (const o of s) if (present) yes.delete(o); else yes.add(o); set(); };
-    ok.disabled = !yes.size && !optional;
-    ok.textContent = button(yes.size);
+    ok.disabled = !optional && !valid([...yes]);
+    ok.textContent = button(yes.size, !ok.disabled);
   };
   const set = () => {
     list.replaceChildren(...matching().map((o) => el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: yes.has(o), onchange: (e) => { if (e.target.checked) yes.add(o); else yes.delete(o); tally(); } }), badge(o.type, o.x), el('span', { className: 'text' }, el('strong', { textContent: o.x.name }), o.sub && el('span', { className: 'note', textContent: o.sub })))));
@@ -533,7 +544,7 @@ function pickMany(title, options, withPermission, button, f, { before, placedSet
     tally();
   };
   const d = openDialog(title, el('div', { className: 'body eligible' }, before && el('div', { className: 'prior' }, before), el('div', { className: 'before' }, searchBox(what, '', (v) => { q = v; set(); }), el('div', { className: 'cards' }, several)), list),
-    el('footer', {}, hint && el('p', { className: 'note', textContent: hint }), withPermission && strip(Object.entries(PERMISSION).map(([k, p]) => [k, p.long]), permission, (p) => (permission = p), t('What they can do')), ok, footerContent?.(() => d.close())));
+    el('footer', {}, hint && el('p', { className: 'note', textContent: hint }), withPermission && strip(Object.entries(PERMISSION).map(([k, p]) => [k, p.name]), permission, (p) => (permission = p), t('What they can do')), ok, footerContent?.(() => d.close())));
   ok.onclick = async () => {
     ok.disabled = true;
     if (await f([...yes], permission)) d.close();
@@ -594,6 +605,14 @@ const SECTIONS = {
     card: { groups: [[t('Access'), groupCard]] },
   },
 };
+// Whoever administers only some houses sees the people in them, and does not touch the groups, which may give other houses
+if (D.view === 'admin' && !D.me.admin) {
+  delete SECTIONS.groups;
+  const { users } = SECTIONS;
+  users.batch.length = 1;
+  users.filters.length = 1;
+  delete users.group;
+}
 /** An invitation shares its list with the people: the + keeps it from being taken for a user */
 const keyOf = (x) => (x.end ? `+${x.id}` : x.id);
 const section = () => SECTIONS[E.type];
@@ -694,7 +713,7 @@ function part(title, button, rows, empty) {
   return el('section', { className: 'part' }, el('header', {}, el('h3', { textContent: title + (rows.length ? ` (${rows.length})` : '') }), button && el('button', { className: 'button', onclick: button[1] }, icon('plus'), button[0])),
     rows.length > 8 && searchBox(t('Search in: {0}', title.toLowerCase()), E.inside[title] ?? '', (v) => { E.inside[title] = v; set(); }), cont);
 }
-const rowOf = (type, x, sub, ...end) => ({ text: x.name, e: el('div', { className: 'row' }, badge(type, x), el('span', { className: 'text' }, el('button', { className: 'link', textContent: x.name, onclick: () => open(type, x.id) }), sub && el('span', { className: 'note', textContent: sub })), ...end) });
+const rowOf = (type, x, sub, ...end) => ({ text: x.name, e: el('div', { className: 'row' }, badge(type, x), el('span', { className: 'text' }, (Object.hasOwn(SECTIONS, type === 'invitations' ? 'users' : type) ? el('button', { className: 'link', textContent: x.name, onclick: () => open(type, x.id) }) : el('strong', { textContent: x.name })), sub && el('span', { className: 'note', textContent: sub })), ...end) });
 
 // Give access, to one or to many. Only what someone lacks is offered, and nobody loses what they already had.
 const someOf = (l, one, several) => (l.length === 1 ? l[0].name : countOf(l.length, one, several));
@@ -704,7 +723,7 @@ const give = (changes, text) => (changes.length ? change(changes, text) : (say(t
 function giveAccess(cs) {
   const lacks = (type, x) => cs.some((c) => !effective(type, x, c.id).permission);
   const where = someOf(cs, 'house', 'houses');
-  return pickMany(t('Give access to {0}', where), [...D.groups.filter((g) => lacks('groups', g)).sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group of {0}', countOf(members(x).length, 'person', 'people')) })), ...all().filter((u) => lacks(typeOf(u), u)).map((x) => ({ type: typeOf(x), x, sub: x.end && t('Invitation sent') }))],
+  return pickMany(t('Give access to {0}', where), [...D.groups.filter((g) => D.me.admin && lacks('groups', g)).sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group of {0}', countOf(members(x).length, 'person', 'people')) })), ...all().filter((u) => lacks(typeOf(u), u)).map((x) => ({ type: typeOf(x), x, sub: x.end && t('Invitation sent') }))],
     true, (n) => (n ? t('Give access to {0}', n) : t('Choose someone')), (l, p) => give(missing(l.flatMap((o) => cs.map((c) => [o.type, o.x, c])), p), l.length === 1 ? t('{0} can now enter {1}.', l[0].x.name, where) : t('{0} more can now enter {1}.', l.length, where)),
     { footerContent: (close) => el('button', { className: 'button', onclick: () => { close(); invite(cs); } }, t('Invite someone new')) });
 }
@@ -728,7 +747,7 @@ const switchRow = (title, sub, yes, f, off) => el('button', { type: 'button', cl
 /** Deleting asks for confirmation in the same button */
 const erase = (type, x, what) => el('button', { className: 'button remove', textContent: what, onclick: (e) => {
   const b = e.currentTarget;
-  if (b.dataset.sure) return perform('DELETE', pathOf(type, x.id), null, type === 'invitations' ? t('Invitation for {0} cancelled. Its link no longer works.', x.name) : t('{0}: deleted.', x.name));
+  if (b.dataset.sure) return perform('DELETE', pathOf(type, x.id), null, type === 'links' ? t('Link for {0} cancelled. It no longer works.', x.name) : type === 'invitations' ? t('Invitation for {0} cancelled. Its link no longer works.', x.name) : t('{0}: deleted.', x.name));
   b.dataset.sure = 'yes';
   b.textContent = t('Sure? {0}', what);
 } });
@@ -738,8 +757,8 @@ const renameItem = (type, x) => el('button', { className: 'button', textContent:
   })));
 } });
 /** The link to send, which is only shown now */
-function showLink(title, token, explanation) {
-  const url = `${location.origin}/invitation#${token}`;
+function showLink(title, token, explanation, { path = '/invitation', note = t('It works only once. After you close this window it is not shown again, but you can always create another one.') } = {}) {
+  const url = `${location.origin}${path}#${token}`;
   const box = el('input', { value: url, readOnly: true, 'aria-label': t('Link'), onfocus: (e) => e.target.select() });
   const duplicate = el('button', { className: 'button primary', textContent: t('Copy'), onclick: async () => {
     // Without HTTPS, on the home network, the browser does not allow copying like this: the selection is used
@@ -747,7 +766,7 @@ function showLink(title, token, explanation) {
     const ok = await (navigator.clipboard?.writeText(url).then(() => true, () => false) ?? document.execCommand('copy'));
     duplicate.textContent = ok ? t('Copied') : t('Copy it by hand');
   } });
-  const d = openDialog(title, el('div', { className: 'body' }, el('p', { textContent: explanation }), el('div', { className: 'link-ready' }, box, duplicate), el('p', { className: 'note', textContent: t('It works only once. After you close this window it is not shown again, but you can always create another one.') })));
+  const d = openDialog(title, el('div', { className: 'body' }, el('p', { textContent: explanation }), el('div', { className: 'link-ready' }, box, duplicate), el('p', { className: 'note', textContent: note })));
   duplicate.focus();
   return d;
 }
@@ -767,7 +786,7 @@ const SEVEN_DAYS = t('Send it however you like. When they open it, they choose t
 function invite(placedSet = []) {
   const name = field(t('Name'), 'name', { maxLength: 60, autocomplete: 'off', autofocus: true });
   const i = name.querySelector('input');
-  pickMany(t('Invite someone'), [...[...D.groups].sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group with {0}', countOf(housesOf('groups', x).length, 'house', 'houses')) })), ...[...D.houses].sort(byName).map((x) => ({ type: 'houses', x }))], true, () => t('Create link'), async (l, p) => {
+  pickMany(t('Invite someone'), [...(D.me.admin ? [...D.groups] : []).sort(byName).map((x) => ({ type: 'groups', x, sub: t('Group with {0}', countOf(housesOf('groups', x).length, 'house', 'houses')) })), ...[...D.houses].sort(byName).map((x) => ({ type: 'houses', x }))], true, () => t('Create link'), async (l, p) => {
     if (!i.value.trim()) {
       i.reportValidity();
       return false;
@@ -777,8 +796,41 @@ function invite(placedSet = []) {
     open('invitations', r.id);
     showLink(t('Link for {0}', i.value.trim()), r.token, SEVEN_DAYS);
     return true;
-  }, { before: name, placedSet, optional: true, what: t('Search groups and houses'), hint: t('In the houses you choose they can do this (in those of a group, what the group says):') });
+  }, { before: name, placedSet, optional: D.me.admin, ...(D.me.admin ? { what: t('Search groups and houses'), hint: t('In the houses you choose they can do this (in those of a group, what the group says):') } : { hint: t('In the houses you choose they can do this:') }) });
 }
+// Links that show a house without a user
+const expiry = (l) => (!l.end ? t('Does not expire') : l.end < Date.now() ? t('Expired') : t('Expires in {0}', countOf(Math.ceil((l.end - Date.now()) / 86_400_000), t('day'), t('days'))));
+const showViewLink = (name, token) => showLink(t('Link for {0}', name), token, t('Whoever has it sees the designs you have chosen, without a user and without saving anything. You can cancel it at any time.'), { path: '/view', note: t('It carries the address you have open: whoever receives it has to be able to reach it. After you close this window it is not shown again, but you can always create another one.') });
+async function newLink(c) {
+  let designs;
+  try {
+    designs = await request('GET', `/api/admin/designs/${c.id}`);
+  } catch (err) {
+    return say(err.message, null, true);
+  }
+  const name = field(t('Who it is for'), 'name', { maxLength: 60, autocomplete: 'off', autofocus: true });
+  const i = name.querySelector('input');
+  let days = 30;
+  const until = el('div', { className: 'field' }, el('strong', { textContent: t('Expires') }), strip([[7, t('{0} days', 7)], [30, t('{0} days', 30)], [90, t('{0} days', 90)], [null, t('Never')]], days, (d) => (days = d), t('Expires')));
+  const options = designs.map((x) => ({ type: 'designs', x: { ...x, name: t(x.name) }, sub: designs.some((d) => d.space === 'garage') && (x.space === 'garage' ? t('Garage') : t('Home')) }));
+  return pickMany(t('Link to show {0}', c.name), options, false, (_, ok) => (ok ? t('Create link') : t('Choose a design of the home')), async (l) => {
+    if (!i.value.trim()) {
+      i.reportValidity();
+      return false;
+    }
+    const r = await requestLink('/api/admin/links', { house: c.id, name: i.value, days, designs: l.map((o) => ({ space: o.x.space, id: o.x.id })) });
+    if (!r) return false;
+    paint();
+    showViewLink(i.value.trim(), r.token);
+    return true;
+  }, { before: el('div', { className: 'fields' }, name, until), placedSet: options.length === 1 ? [options[0].x] : [], valid: (l) => l.some((o) => o.x.space === 'home'), what: t('Search designs'), hint: t('They see only the designs you choose, as they are saved at each moment. It opens on the first one you choose.') });
+}
+const viewLinks = (c) => part(t('View-only links'), [t('Create link'), () => newLink(c)], D.links.filter((l) => l.house === c.id).sort(byName).map((l) => ({ text: l.name, e: el('div', { className: 'row' }, badge('links', l), el('span', { className: 'text' }, el('strong', { textContent: l.name }), el('span', { className: 'note', textContent: `${countOf(l.designs.length, 'design', 'designs')} · ${expiry(l)}` })),
+  el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Create another link'), title: t('The previous one stops working'), onclick: async () => {
+    const r = await requestLink(pathOf('links', l.id));
+    paint();
+    if (r) showViewLink(l.name, r.token);
+  } }), erase('links', l, t('Cancel')))) })), t('Nobody can see this house without a user.'));
 const insert = (g, u, here) => change([{ type: typeOf(u), id: u.id, group: g.id, here }], here ? t('{0}: now in {1}.', u.name, g.name) : t('{0}: no longer in {1}.', u.name, g.name));
 const extract = (what, f) => el('button', { className: 'round', 'aria-label': what, title: what, onclick: f }, icon('close'));
 
@@ -802,14 +854,16 @@ function houseCard(c) {
       return { text: [text, ...from.map((u) => u.name)].join(' '), e: el('div', {}, e, el('div', { className: 'names', hidden: true }, from.map((u) => el('button', { textContent: u.name, onclick: () => open(typeOf(u), u.id) })))) };
     })),
     part(t('People'), null, looseOnes.map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : byGroup(u, c.id).permission && t('More than through {0}', byGroup(u, c.id).group.name), pill(typeOf(u), u, c))), groups.length ? t('Nobody else, apart from the groups.') : t('Nobody can enter yet.')),
+    viewLinks(c),
   ], [
-    part(t('Administrators'), null, D.users.filter((u) => u.admin).sort(byName).map((u) => rowOf('users', u, t('Can enter all the houses')))),
+    D.me.admin && part(t('Administrators'), null, D.users.filter((u) => u.admin).sort(byName).map((u) => rowOf('users', u, t('Can enter all the houses')))),
     el('button', { className: 'button', onclick: () => goTo(`/houses/${c.id}/`) }, t('Open the house')),
   ]);
 }
 function personCard(u, type) {
   const me = u.id === D.me.id;
-  return columns([theirHouses(type, u)], [theirGroups(u), ...(type === 'invitations' ? [
+  if (!D.me.admin && !u.whole) return columns([theirHouses(type, u)], [part(t('Groups'), null, groupsOf(u).sort(byName).map((g) => rowOf('groups', g)), t('Not in any.'))]);
+  return columns([theirHouses(type, u)], [D.me.admin && theirGroups(u), ...(type === 'invitations' ? [
     el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Create another link'), onclick: async () => {
       const r = await requestLink(pathOf(type, u.id));
       paint();
@@ -885,6 +939,17 @@ const VIEWS = {
     }).catch((err) => [el('h1', { textContent: t('It cannot be opened') }), el('p', { textContent: err.message }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('I already have a user'), onclick: () => goTo('/') }))]).then((h) => spot.replaceChildren(...h));
     return [spot];
   },
+  /** For whoever opens a link to a house. Its secret part is changed for a cookie, so that it is not left in the address. */
+  openLink() {
+    document.title = NAME;
+    body.className = 'narrowest';
+    const token = location.pathname === '/view' ? location.hash.slice(1) : '';
+    const spot = el('div', { style: 'display: contents' }, el('p', { className: 'note', textContent: t('Opening the house…') }));
+    const fail = (message) => spot.replaceChildren(el('h1', { textContent: t('It cannot be opened') }), el('p', { textContent: message }));
+    if (D.notice || !token) fail(D.notice ?? t('Open again the link you were sent.'));
+    else request('POST', '/view/open', { token }).then(({ path }) => location.replace(path), (err) => fail(err.message));
+    return [spot];
+  },
   houses() {
     document.title = `${t('Houses and account')} · ${NAME}`;
     body.className = 'middle';
@@ -894,10 +959,10 @@ const VIEWS = {
       sayHere(t('Password changed. You will have to log in again on your other devices.'), false);
     }));
     return [
-      el('div', { className: 'above' }, el('h1', { textContent: t('Hello, {0}', D.me.name) }), D.me.admin && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration'))),
+      el('div', { className: 'above' }, el('h1', { textContent: t('Hello, {0}', D.me.name) }), (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration'))),
       D.notice && el('div', { className: 'tile', style: 'padding: 20px' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
       D.houses.length > 8 && searchBox(t('Search for a house'), '', (q) => { for (const a of body.querySelectorAll('.doors a')) a.hidden = !matchesQuery(q, a.querySelector('strong').textContent); }),
-      D.houses.length ? el('div', { className: 'doors' }, D.houses.map((c) => el('a', { className: 'tile', href: `/houses/${c.id}/` }, el('div', { className: 'slot' }, plan(c)), el('span', {}, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: PERMISSION[c.permission].long }))))) : el('p', { textContent: t('You do not have any houses yet. Ask the administrator for one.') }),
+      D.houses.length ? el('div', { className: 'doors' }, D.houses.map((c) => el('a', { className: 'tile', href: `/houses/${c.id}/` }, el('div', { className: 'slot' }, plan(c)), el('span', {}, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: PERMISSION[c.permission].name }))))) : el('p', { textContent: t('You do not have any houses yet. Ask the administrator for one.') }),
       el('div', { className: 'buttons' },
         el('button', { className: 'button', textContent: t('Change the password'), onclick: () => (change.hidden = !change.hidden) }),
         el('button', { className: 'button', textContent: t('Log out'), onclick: async () => {
@@ -938,7 +1003,7 @@ if (D.view === 'admin') {
   addEventListener('popstate', () => { readRoute(); paint(); });
 }
 // Another link pasted in the same tab does not reload the page by itself
-if (D.view === 'link') addEventListener('hashchange', () => location.reload());
+if (D.view === 'link' || D.view === 'openLink') addEventListener('hashchange', () => location.reload());
 paint();
 </script>
 </body>

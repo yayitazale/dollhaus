@@ -141,6 +141,12 @@ export async function planOf(folder) {
   }
 }
 
+/** The designs that every house has without anyone saving them, by space. An empty list if the house cannot be read. */
+export async function designNames(folder) {
+  const { spaces } = await readCard(folder).catch(() => ({ spaces: [] }));
+  return spaces.map((e) => ({ space: e.id, id: 'current', name: e.current }));
+}
+
 const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;
 /** The web with that data inside. Without "<", nothing in it can close the tag. */
 export function withData(html, data) {

@@ -74,7 +74,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const mainOne = home.rooms[0].id;
   // What was being changed here before moving to the other space
   const prior = pendingOnes.get(space.id);
-  let goes: Variant = prior?.goes ?? inWhite();
+  /** With a link, only the designs it shows, starting with the first one */
+  const shared = DATA.session?.shared?.filter((d) => d.space === space.id);
+  const sharedOnes = (shared ?? []).map((d) => sanitize(d.variant, home, LAYOUT, PROPOSALS)).filter((v) => v !== null);
+  const startsWith = sharedOnes.find((v) => v.id === shared?.[0]?.id);
+  const showsCurrent = !shared || shared.some((d) => d.id === 'current');
+  let goes: Variant = structuredClone(prior?.goes ?? startsWith ?? inWhite());
   let savedOnes: Variant[] = [];
   let past: Variant[] = prior?.past ?? [];
   let future: Variant[] = prior?.future ?? [];
@@ -676,7 +681,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     state('');
     dressUp();
   };
-  $('reset').addEventListener('click', () => putVariant());
+  $('reset').addEventListener('click', () => putVariant(startsWith));
+  $('compare').hidden = !showsCurrent;
   $('compare').addEventListener('click', () => {
     comparing = !comparing;
     dressUp();
@@ -740,7 +746,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $('save').hidden = true;
     state(t('You can open the designs and try out changes, but not save them.'));
   }
-  openStore()
+  if (shared) savedOnes = sharedOnes;
+  else openStore()
     .then(async (a) => {
       savedOnes = (await a.read()).filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
       store = a;
@@ -823,7 +830,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       return b;
     };
     $('variants').replaceChildren(
-      variant(space.current, !changed && !isSaved, () => putVariant()),
+      ...(showsCurrent ? [variant(space.current, !changed && !isSaved, () => putVariant())] : []),
       ...(changed && !isSaved ? [variant(t('Unsaved changes'), true, () => {})] : []),
       ...savedOnes.map((g) => variant(g.name, g.id === goes.id, () => putVariant(g))),
     );
@@ -843,8 +850,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   // Direct link to a style or a proposal: ?style=…&layout=one,another
   const q = new URLSearchParams(location.search);
   const asks = (k: string, thereIs: { id: string }[]) => thereIs.find((x) => x.id === q.get(k))?.id ?? 'current';
-  if (!prior) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
-  if (prior || goes.style !== 'current' || goes.proposals.length) dressUp();
+  if (!prior && !startsWith) Object.assign(goes, { style: asks('style', DERIVED), proposals: combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS) });
+  if (prior || startsWith || goes.style !== 'current' || goes.proposals.length) dressUp();
   else paint();
 
   return {
@@ -858,7 +865,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     offer,
     undo: () => jump(past, future),
     redo: () => jump(future, past),
-    reset: () => putVariant(),
+    reset: () => putVariant(startsWith),
     /** What is on show, with its name */
     current: () => ({ name: goes.name || space.title, layout: shown().layout }),
     /** Designs that can be compared: the present one, the current house, the proposals and the saved ones */
@@ -866,8 +873,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const now = structuredClone(goes);
       const from = (n: string, v: Variant, use: () => void) => ({ name: n, view: () => apply(BASE, DERIVED, LAYOUT, v, PROPOSALS), use });
       const others = [
-        from(space.current, inWhite(), () => putVariant()),
-        ...PROPOSALS.map((p) => from(p.name, { ...inWhite(), proposals: [p.id] }, () => putVariant({ ...inWhite(), proposals: [p.id] }))),
+        ...(showsCurrent ? [from(space.current, inWhite(), () => putVariant())] : []),
+        ...(shared ? [] : PROPOSALS).map((p) => from(p.name, { ...inWhite(), proposals: [p.id] }, () => putVariant({ ...inWhite(), proposals: [p.id] }))),
         ...savedOnes.map((g) => from(g.name, g, () => putVariant(g))),
       ];
       return hasChanges() ? [from(t('What you see now'), now, () => {}), ...others] : others;
