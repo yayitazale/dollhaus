@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import catalog from '../library/catalog.json';
+import { hungOn, paneOf, panesOf } from '../src/curtains';
+import { driving, problems } from '../src/fitting';
+import { GEOMETRIC, RUG_DESIGNS } from '../src/motifs';
+import { tryOut } from '../src/move';
+import { partsOf, tryPart } from '../src/parts';
+import { resize } from '../src/resize';
+import { SPACES } from '../src/spaces';
+import type { Furniture, Point } from '../src/types';
+import { sanitize } from '../src/variant';
+import { obstacles } from '../src/walk';
+import { findSpot } from '../src/wall';
+
+const { data: v, layout } = SPACES.home;
+const curtain = (id = 'curtain-pair', x: Partial<Furniture> = {}) => ({ ...catalog.furniture.find((p) => p.id === id)!, id, room: 'living-room', center: [0, 0] as Point, turn: 0, ...x }) as unknown as Furniture;
+const pane = (id: string) => panesOf(v).find((w) => w.id === id)!;
+const top = (m: Furniture) => m.y! + m.size[2];
+
+describe('prints and rugs', () => {
+  it('every design is in the catalogue', () => {
+    const motifs = catalog.pictures.map((p) => 'motif' in p && p.motif);
+    for (const id of Object.keys(GEOMETRIC)) expect(motifs).toContain(id);
+    expect(catalog.furniture.filter((p) => p.type === 'rug' && p.design).map((p) => p.design).sort()).toEqual(Object.keys(RUG_DESIGNS).sort());
+  });
+});
+
+describe('curtains', () => {
+  it('they are made to measure for a window: long, or short over a radiator', () => {
+    const door = hungOn(curtain(), pane('b-living-room'), [], v);
+    expect(door).toMatchObject({ y: 0.02, turn: 180, room: 'living-room' });
+    expect(door.size[0]).toBeCloseTo(2.2);
+    expect(top(door)).toBeCloseTo(2.42);
+    const radiator = hungOn(curtain(), pane('v-living-room'), [], v);
+    expect(radiator.y).toBeCloseTo(0.8);
+    for (const m of [door, radiator]) expect(problems(m, [m], v)).toEqual([]);
+  });
+  it('each one goes to a window that has none, until there are no more', () => {
+    const all: Furniture[] = [];
+    for (const id of ['a', 'b']) all.push(findSpot(curtain('sheer-curtain', { id }), 'living-room', [2, 6], all, v)!);
+    expect(all.map((m) => paneOf(m, v)!.id).sort()).toEqual(['b-living-room', 'v-living-room']);
+    expect(findSpot(curtain(), 'living-room', [2, 6], all, v)).toBeNull();
+    expect(findSpot(curtain(), 'hall', [2, 6], [], v)).toBeNull();
+  });
+  it('dragged, it goes to another window and takes its measurements', () => {
+    const m = { ...hungOn(curtain(), pane('b-living-room'), [], v), size: [2, 0.12, 2.4] as Furniture['size'] };
+    expect(driving(m)).toBe('along');
+    const same = tryOut(m, { ...m, center: [4.2, 7] }, [m], v).movedOnes[0];
+    expect(same).toEqual(m);
+    const other = tryOut(m, { ...m, center: [0.6, 6.2] }, [m], v);
+    expect(other.problems).toEqual([]);
+    expect(paneOf(other.movedOnes[0], v)!.id).toBe('v-living-room');
+    expect(other.movedOnes[0].size[0]).toBeCloseTo(2.2);
+  });
+  it('made shorter it keeps its rod where it was', () => {
+    const m = hungOn(curtain(), pane('b-living-room'), [], v);
+    const short = resize(m, [m.size[0], m.size[1], 1.5], [m], v);
+    expect(short.problems).toEqual([]);
+    expect(top(short.movedOnes[0])).toBeCloseTo(top(m));
+    expect(short.movedOnes[0].center).toEqual(m.center);
+  });
+  it('it follows its window when it is moved', () => {
+    const m = hungOn(curtain('curtain-pair', { room: 'bedroom' }), pane('v-bedroom'), [], v);
+    const w = partsOf(v).find((q) => q.id === 'v-bedroom')!;
+    const { movedOnes } = tryPart(w, { ...w, center: [w.center[0] - 0.2, w.center[1]], y: w.y! + 0.1 }, [m], v);
+    const now = movedOnes.find((q) => q.id === m.id)!;
+    expect(now.center[0]).toBeCloseTo(m.center[0] - 0.2);
+    expect(top(now)).toBeCloseTo(top(m) + 0.1);
+  });
+  it('you walk through it, and a saved design keeps its place and its size', () => {
+    const m = hungOn(curtain(), pane('b-living-room'), [], v);
+    expect(obstacles(v, { ...layout, furniture: [m] }, true)).toEqual(obstacles(v, { ...layout, furniture: [] }, true));
+    const saved = { id: 'x', name: 'x', style: 'current', proposals: [], rooms: {}, furniture: { 'n-1': { center: m.center, y: 0.8, size: [1.9, 0.12, 1.62] } }, added: [{ id: 'n-1', from: 'curtain-pair', room: m.room, center: m.center, turn: m.turn, y: m.y, size: m.size }] };
+    const r = sanitize(saved, v, layout)!;
+    expect(r.furniture['n-1']).toMatchObject({ y: 0.8, size: [1.9, 0.12, 1.62] });
+    expect(r.added![0].size).toEqual(m.size);
+  });
+});

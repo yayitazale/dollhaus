@@ -102,6 +102,14 @@ export async function readData({ house, libraries }) {
     return [k, requireId(await readJson(file), keys, file)];
   })));
 
+  // The photos of the pictures go inside the page, like everything else
+  library.catalog.pictures = await Promise.all(library.catalog.pictures.map(async (p) => {
+    if (!p.image) return p;
+    const file = /^[\w-]+\.jpg$/.test(p.image) && (await first(`pictures/${p.image}`));
+    if (!file) wrong('catalog.json', `the image of “${p.id}” is not a .jpg of library/pictures: ${p.image}`);
+    return { ...p, image: `data:image/jpeg;base64,${(await readFile(file)).toString('base64')}` };
+  }));
+
   // Meshes are heavy: only those of the furniture in the house are sent
   const furniture = Object.values(spaces).flatMap((e) => [e.layout, ...e.proposals].flatMap((d) => [...(d.base ? [] : d.furniture), ...(d.added ?? []), ...(d.retired ?? [])]));
   const models = {};

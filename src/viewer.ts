@@ -5,6 +5,7 @@ import { Controls, type Handle, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
 import { driving, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
+import { isCurtain } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
@@ -606,7 +607,7 @@ export class Viewer {
   nudge(right: number, up: number, again: boolean): boolean {
     const m = this.chosen && this.item(this.chosen);
     const like = m && driving(m);
-    if (!m || !like || (!this.withFurniture && !isPart(m))) return false;
+    if (!m || !like || isCurtain(m) || (!this.withFurniture && !isPart(m))) return false;
     if (this.moving === 'drag') return true;
     const now = this.previousOne?.movedOnes.find((q) => q.id === m.id) ?? m;
     // The right of the screen, along whichever direction of the plan is nearest

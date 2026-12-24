@@ -27,6 +27,8 @@ describe('pieces of any size', () => {
         if (round) size[1] = size[0];
         limits.forEach((l, i) => l && expect(p.size[i] - (extra[i] ?? 0), p.id).toBeGreaterThanOrEqual(l[0] - 0.001));
         limits.forEach((l, i) => l && expect(p.size[i] - (extra[i] ?? 0), p.id).toBeLessThanOrEqual(l[1] + 0.001));
+        // A woven rug is a flat box with a drawing, and there is no canvas here
+        if (p.type === 'rug') continue;
         const piece = new Piece(size[0], size[1]);
         builderOf(p as Furniture)!(piece, { ...p, size } as Furniture, size[2]);
         const box = new THREE.Box3().setFromObject(piece.g);

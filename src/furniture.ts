@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
 import { ELECTRICS } from './electrics';
+import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
+import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
@@ -41,7 +43,8 @@ function corduroy(color: string) {
 export const prints = { onLoad: () => {} };
 
 /** Original drawings for the pictures, in proportion to the size of the canvas */
-const MOTIFS: Record<string, (g: CanvasRenderingContext2D, W: number, H: number, c: string[]) => void> = {
+const MOTIFS: Record<string, Motif> = {
+  ...GEOMETRIC,
   fields(g, W, H, c) {
     g.filter = 'blur(7px)';
     g.fillStyle = c[1];
@@ -262,7 +265,24 @@ export const FURNITURE: Record<string, Constructor> = {
     const meshData: THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> = p.add(new THREE.BoxGeometry(p.w, h, p.d), edge, p.w / 2, h / 2, p.d / 2);
     meshData.material = [edge, edge, fabric, edge, edge, edge];
   },
+  curtain,
   rug(p, m, h) {
+    const design = RUG_DESIGNS[m.design as string];
+    if (design) {
+      const colors = [m.color!, ...(m.colors as string[])];
+      const k = `rug|${m.design}|${colors}|${p.w}x${p.d}`;
+      const scale = 1024 / Math.max(p.w, p.d);
+      if (!cache.has(k))
+        cache.set(k, new THREE.MeshStandardMaterial({ roughness: 1, map: drawing(Math.round(p.w * scale), Math.round(p.d * scale), (g) => {
+          g.fillStyle = colors[0];
+          g.fillRect(0, 0, g.canvas.width, g.canvas.height);
+          design(g, g.canvas.width, g.canvas.height, colors);
+        }) }));
+      const edge = mat(m.color!, 1);
+      const meshData: THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]> = p.add(new THREE.BoxGeometry(p.w, h, p.d), edge, p.w / 2, h / 2, p.d / 2);
+      meshData.material = [edge, edge, cache.get(k)!, edge, edge, edge];
+      return;
+    }
     p.box(mat(m.color!, 1), 0, p.w, 0, h, 0, p.d, h / 2.2);
   },
   'coffee-table'(p, m, h) {

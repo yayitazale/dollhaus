@@ -73,6 +73,7 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
+  if (m.type === 'curtain') return 'along';
   if (PINNED.has(m.type)) return null;
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
@@ -146,6 +147,8 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   const outlet = isOutlet(m);
   for (const q of all) {
     if (outlet !== isOutlet(q)) continue;
+    // The blind stays between the curtain and the window
+    if ((m.type === 'curtain' && q.type === 'blind') || (m.type === 'blind' && q.type === 'curtain')) continue;
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
   }
