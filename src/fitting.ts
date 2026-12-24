@@ -88,9 +88,9 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   });
 }
 
-const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
+export const isChair = (m: Furniture) => m.type === 'chair' || m.type === 'office-chair' || m.type === 'bar-stool';
 /** Low drawers, which are kept under a desk */
-const isLow = (m: Furniture) => m.type === 'drawer-unit' && m.size[2] < 0.75;
+export const isLow = (m: Furniture) => m.type === 'drawer-unit' && m.size[2] < 0.75;
 /** How tall a table has to be for this to go under it */
 const roomFor = (chair: Furniture) => (isLow(chair) ? chair.size[2] + 0.03 : chair.type === 'bar-stool' ? chair.size[2] * STOOL_SEAT + 0.12 : 0.65);
 /** What each table touches the floor with, in its own coordinates. A chair fits in between. */

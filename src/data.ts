@@ -16,8 +16,8 @@ export interface Data {
   models: Record<string, MeshData>;
   /** By language code, those in `locales/` */
   locales?: Record<string, { name: string; texts: Record<string, string> }>;
-  /** Only when served by `server/server.mjs`: the name of the house and what the visitor may do in it */
-  session?: { house: string; permission: 'view' | 'save' };
+  /** Only when served by `server/server.mjs`: the name of the house, what the visitor may do in it, who it is and which houses they may enter */
+  session?: { house: string; permission: 'view' | 'save'; id: string; me: { name: string; admin: boolean }; houses: { id: string; name: string; permission: 'view' | 'save' }[] };
 }
 
 export { DATA } from './i18n';

@@ -3,7 +3,7 @@ import catalog from '../library/catalog.json';
 import { problems } from '../src/fitting';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from '../src/lamps';
 import { isLamp, lightsOf } from '../src/lights';
-import { tryOut } from '../src/move';
+import { nudged, tryOut } from '../src/move';
 import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from '../src/office';
 import { resize } from '../src/resize';
 import { isSided } from '../src/sides';
@@ -50,6 +50,16 @@ describe('desks and lamps', () => {
     const { data, layout } = SPACES.home;
     const saved = { id: 'x', name: 'x', style: 'current', proposals: [], rooms: {}, furniture: { 'n-1': { size: [0.42, 0.42, 1.2], y: 1.3 } }, added: [{ id: 'n-1', from: 'bell-pendant', room: first.id, center: [3, 6], turn: 0, y: 1.55 }] };
     expect(sanitize(saved, data, layout)!.furniture['n-1']).toMatchObject({ y: 1.3, size: [0.42, 0.42, 1.2] });
+  });
+  it('with the arrow keys, low drawers go under a desk and a pendant moves along the ceiling', () => {
+    const desk = piece('plain-desk');
+    const beside = piece('mobile-drawers', [2.5, 3.2]);
+    const under = nudged(beside, beside, [0, -0.6], 0, [desk, beside], v).trial!.movedOnes[0];
+    expect(under.center).toEqual([2.5, 2.6]);
+    const lamp = findSpot(piece('bell-pendant'), room.id, [4, 1], [], v)!;
+    const moved = nudged(lamp, lamp, [0.1, 0], 0, [lamp], v).trial!.movedOnes[0];
+    expect(moved.center[0]).toBeCloseTo(lamp.center[0] + 0.1);
+    expect(moved.y).toBe(lamp.y);
   });
   it('low drawers and a chair go under a desk, but not into its own drawers', () => {
     const desk = piece('drawer-desk');
