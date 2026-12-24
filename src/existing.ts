@@ -11,7 +11,7 @@ const LOOSE = /^(blind|island-hood|table|round-table|coffee-table|coat-stand|pou
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
-  [/^(refrigerator|dishwasher|cooker)$|-hood$/, t('Appliances')],
+  [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],

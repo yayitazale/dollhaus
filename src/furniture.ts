@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COOKERS, REFRIGERATORS, dishwasher, islandHood, wallHood } from './appliances';
+import { COOKERS, HOBS, REFRIGERATORS, canIntegrate, dishwasher, integrated, islandHood, ovenUnit, wallHood } from './appliances';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { BARS } from './kitchen-bar';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
@@ -435,6 +435,10 @@ export const FURNITURE: Record<string, Constructor> = {
     (REFRIGERATORS[m.design as string] ?? REFRIGERATORS.combi)(p, m, h);
   },
   dishwasher,
+  oven: ovenUnit,
+  hob(p, m, h) {
+    (HOBS[m.design as string] ?? HOBS.glass)(p, m, h);
+  },
   cooker(p, m, h) {
     (COOKERS[m.design as string] ?? COOKERS.single)(p, m, h);
   },
@@ -887,7 +891,7 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     if (!create) throw new Error(`Unknown type of furniture: ${m.type}`);
     const [w, f, h] = m.size;
     const p = new Piece(w, f);
-    create(p, m, h);
+    (m.integrated && canIntegrate(m) ? integrated : create)(p, m, h);
     reface(p.g, m);
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;

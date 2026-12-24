@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
-import { COOKERS, REFRIGERATORS } from '../src/appliances';
+import { COOKERS, HOBS, REFRIGERATORS, canIntegrate } from '../src/appliances';
 import { finishOf } from '../src/finish';
 import { driving, problems, withLoad } from '../src/fitting';
 import { Piece } from '../src/fixtures';
-import { FURNITURE } from '../src/furniture';
+import { FURNITURE, furnish } from '../src/furniture';
 import { measuresOf, resize } from '../src/resize';
 import { isSided, swapped } from '../src/sides';
 import { SPACES } from '../src/spaces';
-import type { Furniture, Home, Point } from '../src/types';
+import type { Furniture, Home, Layout, Point } from '../src/types';
+import { sanitize } from '../src/variant';
 import { findSpot } from '../src/wall';
 
 const { data: home } = SPACES.home;
@@ -20,8 +21,8 @@ const placed = (id: string) => findSpot(pieces.find((p) => p.id === id)!, room.i
 
 describe('appliances', () => {
   it('every design is in the catalogue, and only changes colour', () => {
-    for (const [type, all] of [['refrigerator', REFRIGERATORS], ['cooker', COOKERS]] as const) expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
-    for (const p of pieces) expect(finishOf(p), p.id).toBeNull();
+    for (const [type, all] of [['refrigerator', REFRIGERATORS], ['cooker', COOKERS], ['hob', HOBS]] as const) expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
+    for (const p of pieces) expect(finishOf(p), p.id).toBe(p.type === 'oven' ? 'item' : null);
   });
   it('they fill their size, from the smallest to the largest', () => {
     for (const p of pieces)
@@ -38,10 +39,12 @@ describe('appliances', () => {
   });
   it('each one goes to its place: the floor, the wall or the ceiling', () => {
     for (const p of pieces) {
-      const q = placed(p.id);
+      const oven = placed('built-in-oven');
+      const under = p.type === 'hob' ? [oven] : [];
+      const q = findSpot(p, room.id, p.type === 'hob' ? oven.center : [3, 3], under, v)!;
       expect(q, p.id).toBeTruthy();
-      expect(problems(q, [q], v), p.id).toEqual([]);
-      expect(driving(q), p.id).toBe(p.type === 'wall-hood' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
+      expect(problems(q, [...under, q], v), p.id).toEqual([]);
+      expect(driving(q), p.id).toBe(p.type === 'hob' ? 'on' : p.type === 'wall-hood' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
     }
   });
   it('a hood goes over a cooker, and the one for an island keeps its top on the ceiling', () => {
@@ -60,6 +63,29 @@ describe('appliances', () => {
     const { movedOnes, problems: wrong } = swapped(q, [q], v);
     expect(wrong).toEqual([]);
     expect(movedOnes[0]).toMatchObject({ mirror: true, center: q.center });
+  });
+  it('a hob rests on the unit of the oven and goes with it', () => {
+    const oven = placed('built-in-oven');
+    const hob = findSpot(pieces.find((p) => p.id === 'glass-hob')!, room.id, oven.center, [oven], v)!;
+    expect(hob.y).toBeCloseTo(oven.size[2]);
+    expect(withLoad(oven, [oven, hob])).toHaveLength(2);
+  });
+  it('some can go behind the fronts of a kitchen, with the same size and other materials', () => {
+    const able = pieces.filter(canIntegrate);
+    expect(able.map((p) => p.id).sort()).toEqual(['combi-fridge', 'dishwasher', 'low-fridge']);
+    for (const p of able) {
+      const m = { ...p, integrated: true };
+      expect(finishOf(m)).toBe('item');
+      const { furniture } = furnish({ furniture: [m] } as unknown as Layout, () => 0);
+      const size = new THREE.Box3().setFromObject(furniture).getSize(new THREE.Vector3());
+      for (const [drawn, asked] of [[size.x, p.size[0]], [size.y, p.size[2]], [size.z, p.size[1]]]) expect(Math.abs(drawn - asked), p.id).toBeLessThan(0.02);
+    }
+  });
+  it('what is built in is kept when a design is saved', () => {
+    const at = (id: string, from: string) => ({ id, from, room: room.id, center: [3, 3], turn: 0 });
+    const saved = sanitize({ id: 'x', name: 'x', style: 'current', rooms: {}, added: [at('n-1', 'dishwasher'), at('n-2', 'wine-fridge')], furniture: { 'n-1': { integrated: true, color: '#aabbcc', top: '#112233', finish: 'oak-veneer' }, 'n-2': { integrated: true, finish: 'oak-veneer' } } }, home, SPACES.home.layout)!;
+    expect(saved.furniture['n-1']).toMatchObject({ integrated: true, color: '#aabbcc', top: '#112233', finish: 'oak-veneer' });
+    expect(saved.furniture['n-2']).toEqual({});
   });
   it('what stands on a low one goes with it', () => {
     const low = placed('low-fridge');
