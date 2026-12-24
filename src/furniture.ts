@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
+import { CHAIRS, TABLES, barStool, pedestal } from './dining';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { MICROCARS } from './microcars';
@@ -292,6 +293,8 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   /** `closed` is the length without opening it: if the table is longer, the rest is the extension that comes out from below */
   table(p, m, h) {
+    const design = TABLES[m.design as string];
+    if (design) return design(p, m, h);
     const t = m.stone && !m.finish ? stone(m.color!) : mat(m.color!, 0.55);
     const leg = mat(text(m, 'legs', '#1d1e20'), 0.5);
     p.box(t, 0, p.w, h - 0.03, h, 0, p.d);
@@ -302,6 +305,8 @@ export const FURNITURE: Record<string, Constructor> = {
     if (joint < p.w) p.box(leg, joint - 0.0015, joint + 0.0015, h - 0.0295, h + 0.0005, 0, p.d);
   },
   chair(p, m, h) {
+    const design = CHAIRS[m.design as string];
+    if (design) return design(p, m, h);
     if (m.shell) return shellChair(p, m, h);
     const t = mat(m.color!, 0.9);
     const c = p.w / 2;
@@ -379,7 +384,9 @@ export const FURNITURE: Record<string, Constructor> = {
     p.box(t, 0, p.w, 0.02, h, 0, p.d, 0.09);
     p.box(M.black, 0.06, p.w - 0.06, 0, 0.03, 0.06, p.d - 0.06);
   },
+  'bar-stool': barStool,
   'round-table'(p, m, h) {
+    if (m.design === 'pedestal') return pedestal(p, m, h);
     const r = p.w / 2;
     const leg = mat(text(m, 'legs', '#2a2a2b'), 0.5);
     p.cyl(mat(m.color!, 0.5), r, 0.03, r, h - 0.015, r);
