@@ -28,6 +28,7 @@ Going to the bedroom on foot, from the list of rooms:
 | Open a door or window, turn on a lamp | Click on it | Tap it |
 | First or third person | `V` | Buttons at the top |
 | Dollhouse, floor plan | `T`, `P` | Buttons at the top |
+| Move the chosen item 1 cm, or 10 cm with `Shift` | Arrow keys | |
 | Redesign | `R` | Button at the top |
 | Save an image | `C` | Menu |
 | Hide the controls | `H` | Menu |

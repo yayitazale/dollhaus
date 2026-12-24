@@ -1,7 +1,10 @@
-import { driving, problems } from './fitting';
-import { verticalFaces, type Face } from './geometry';
-import { goesWith } from './modules';
+import { driving, heights, lids, problems } from './fitting';
+import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
+import { t } from './i18n';
+import { goesWith, sofaOf } from './modules';
 import type { Furniture, Point, Home } from './types';
+import { heightMargin, panePieces, VEHICLE } from './wall';
+import { zoneAt } from './walk';
 
 export interface Trial {
   /** The item and what goes with it, already in its new place */
@@ -44,12 +47,16 @@ export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, na
 }
 
 const faces = new WeakMap<Home, Face[]>();
+/** Stretches of wall that reach the floor */
+function floorFaces(v: Home): Face[] {
+  if (!faces.has(v)) faces.set(v, verticalFaces(v).filter((c) => c.y0 === 0));
+  return faces.get(v)!;
+}
 /** The item is touching a wall below this distance */
 const TOUCHES = 0.03;
 /** Where the centre goes after one or more quarter turns so that each side that was against a wall still is. Null if none was. */
 function stillAgainst(m: Furniture, turn: number, v: Home): { center: Point; free: Point[] } | null {
   if (m.turn % 90 || turn % 90) return null;
-  if (!faces.has(v)) faces.set(v, verticalFaces(v).filter((c) => c.y0 === 0));
   const half = (g: number): Point => (g % 180 ? [m.size[1] / 2, m.size[0] / 2] : [m.size[0] / 2, m.size[1] / 2]);
   const [before, after] = [half(m.turn), half(turn)];
   const center: Point = [...m.center];
@@ -57,7 +64,7 @@ function stillAgainst(m: Furniture, turn: number, v: Home): { center: Point; fre
   for (const i of [0, 1] as const) {
     const j = 1 - i;
     // A wall along x is touched moving in z, and the other way round
-    const wall = faces.get(v)!.find((c) => {
+    const wall = floorFaces(v).find((c) => {
       const gap = (m.center[i] - c.pos) * c.normal - before[i];
       return c.axis === (i ? 'x' : 'z') && c.finish === m.room && Math.abs(gap) < TOUCHES && c.u0 < m.center[j] + before[j] - TOUCHES && c.u1 > m.center[j] - before[j] + TOUCHES;
     });
@@ -92,4 +99,101 @@ export function turned(m: Furniture, turn: number, all: Furniture[], v: Home, na
       if (!q.problems.length) return q;
     }
   return r;
+}
+
+/** Gaps between the sides of an item and the walls of its room, moving in x (0) or in z (1). Negative if it goes into the wall. */
+function gapsToWalls(m: Furniture, i: 0 | 1, v: Home): { gap: number; normal: 1 | -1 }[] {
+  if (!isStraight(m.turn)) return [];
+  const isRoom = (id: string) => v.rooms.some((e) => e.id === id);
+  const j = 1 - i;
+  return outlines(m).flatMap((o) => {
+    const r = envelope(o);
+    const middle = (r[i] + r[i + 2]) / 2;
+    return floorFaces(v)
+      .filter((c) => c.axis === (i ? 'x' : 'z') && (isRoom(m.room) ? c.finish === m.room : !isRoom(c.finish)) && c.y1 > heights(m)[0] && c.u0 < r[j + 2] - TOUCHES && c.u1 > r[j] + TOUCHES && (middle - c.pos) * c.normal > 0)
+      .map((c) => ({ gap: c.normal > 0 ? r[i] - c.pos : c.pos - r[i + 2], normal: c.normal }));
+  });
+}
+
+/** Whether what stands on something still has it under its centre */
+const isHeld = (m: Furniture, all: Furniture[], v: Home) =>
+  !m.y || driving(m) === 'wall' || lids(all.filter((q) => q.id !== m.id), v).some((l) => Math.abs(l.height - m.y!) < 0.03 && l.outlines.some((c) => inside(m.center, c)));
+
+/** How near a wall an item has to be left for it to go against it. On a table everything is near the wall, so it has to be nearer. */
+const PULL = { floor: 0.12, on: 0.04 };
+/** The gap left behind an item, as with what is hung */
+const BEHIND = 0.002;
+/** An item on its way to `a`, against the walls it is near. `a` itself if there is none or it does not fit there. */
+export function againstWalls(m: Furniture, a: Furniture, all: Furniture[], v: Home, whole = false): Furniture {
+  if (driving(m) === 'wall' || VEHICLE.has(m.type)) return a;
+  const pull = a.y ? PULL.on : PULL.floor;
+  const sofa = whole ? new Set(sofaOf(m, all).map((q) => q.id)) : null;
+  const pieces = sofa ? carry(m, a, all, true).filter((q) => sofa.has(q.id)) : [a];
+  const [x, z] = ([0, 1] as const).map((i) => {
+    const near = pieces.flatMap((q) => gapsToWalls(q, i, v)).filter((c) => c.gap < pull).sort((p, q) => Math.abs(p.gap) - Math.abs(q.gap))[0];
+    return near ? near.normal * (BEHIND - near.gap) : 0;
+  });
+  for (const [dx, dz] of [[x, z], [x, 0], [0, z]]) {
+    if (!dx && !dz) continue;
+    const q = { ...a, center: [mm(a.center[0] + dx), mm(a.center[1] + dz)] as Point };
+    if (isHeld(q, all, v) && !tryOut(m, q, all, v, undefined, whole).problems.length) return q;
+  }
+  return a;
+}
+
+/** Which way of the plan is the right of something hung, seen from its front */
+export const alongWall = (m: Furniture): Point => {
+  const r = (m.turn * Math.PI) / 180;
+  return [Math.round(Math.cos(r)), -Math.round(Math.sin(r))];
+};
+
+/**
+ * Moves an item a little: `[x, z]` in the plan, or `up`. If something is in the way it stops just before it.
+ * `now` is where it is, if it has already been moved from `m` without settling it. Without `trial`, it cannot move at all.
+ */
+export function nudged(m: Furniture, now: Furniture, [x, z]: Point, up: number, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): { trial: Trial | null; why: string[] } {
+  const hung = driving(m) === 'wall';
+  const already = tryOut(m, now, all, v, name, whole).problems;
+  const held = isHeld(now, all, v);
+  const length = Math.round((Math.abs(x) + Math.abs(z) + Math.abs(up)) * 1000);
+  const [min, max] = heightMargin(now, v);
+  // What hangs does not leave its stretch of wall
+  const pane = hung && !up ? panePieces(v).find((c) => {
+    const [u, s] = c.axis === 'x' ? now.center : [now.center[1], now.center[0]];
+    return c.finish === now.room && Math.abs((s - c.pos) * c.normal - now.size[1] / 2) < TOUCHES && u >= c.u0 && u <= c.u1;
+  }) : undefined;
+  const leavesWall = (a: Furniture) => {
+    if (up) return up > 0 ? a.y! > max : a.y! < min;
+    if (!pane) return false;
+    const u = a.center[pane.axis === 'x' ? 0 : 1];
+    return u - a.size[0] / 2 < pane.u0 - 0.001 || u + a.size[0] / 2 > pane.u1 + 0.001;
+  };
+  /** The item `n` millimetres further, with what stops it there */
+  const at = (n: number): Trial => {
+    const k = n / length;
+    const center: Point = [mm(now.center[0] + x * k), mm(now.center[1] + z * k)];
+    const a = { ...now, center, room: hung ? now.room : (zoneAt(center, v)?.id ?? now.room), ...(up && { y: mm((now.y ?? 0) + up * k) }) };
+    const r = tryOut(m, a, all, v, name, whole);
+    // One that was already in the way does not keep it from getting out
+    const wrong = r.problems.filter((p) => !already.includes(p));
+    if (leavesWall(a)) wrong.push(t('the wall ends there'));
+    if (held && !isHeld(a, all, v)) wrong.push(t('there is nothing under it there'));
+    return { ...r, problems: wrong };
+  };
+  // The rules forgive a centimetre inside the wall, which would show when going little by little
+  let free = length;
+  if (!hung)
+    for (const q of carry(m, now, all, whole))
+      for (const i of [0, 1] as const)
+        for (const { gap, normal } of gapsToWalls(q, i, v)) if ([x, z][i] * normal < 0) free = Math.min(free, Math.max(0, Math.floor(gap * 1000 + 1e-6)));
+  if (!free) return { trial: null, why: [t('it is against the wall')] };
+  const full = at(free);
+  if (!full.problems.length) return { trial: full, why: [] };
+  let [fits, not] = [0, free];
+  while (not - fits > 1) {
+    const n = (fits + not) >> 1;
+    if (at(n).problems.length) not = n;
+    else fits = n;
+  }
+  return fits ? { trial: at(fits), why: [] } : { trial: null, why: full.problems };
 }

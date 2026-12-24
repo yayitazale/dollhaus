@@ -437,6 +437,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Go into a room'), '', t('the list at the top or its name')],
       [t('Open a door or a window, turn on a lamp'), '', 'touch'],
       [t('Change or move an item'), '', t('tap it and drag')],
+      [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
       [t('Turn an item'), '', t('tap it and drag the ring')],
       [t('Move a picture up or down'), '', t('tap it and use the arrows')],
       [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
@@ -470,6 +471,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       KeyW: ['forward', 1], KeyS: ['forward', -1], ArrowUp: ['forward', 1], ArrowDown: ['forward', -1],
       KeyD: ['right', 1], KeyA: ['right', -1], ArrowRight: ['turn', 1], ArrowLeft: ['turn', -1], KeyE: ['turn', 1], KeyQ: ['turn', -1],
     };
+    /** Right and up, as seen on the screen */
+    const NUDGE: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     function applyKeys() {
       const m = { forward: 0, right: 0, turn: 0 };
       for (const t of keys) if (MOVE[t]) m[MOVE[t][0] as keyof typeof m] += MOVE[t][1];
@@ -498,6 +501,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (!e.repeat && /^[1-9]$/.test(e.key)) return changes.style(Number(e.key) - 1);
       const shortcut = SHORTCUTS[e.key.toLowerCase()];
       if (shortcut) return e.repeat ? undefined : shortcut();
+      // With an item chosen, the arrows move it. The letters still walk.
+      const nudge = NUDGE[e.code];
+      if (nudge && !$('card').hidden && !(e.target instanceof HTMLInputElement) && !(e.target instanceof Element && e.target.closest('[role="tab"]'))) {
+        const step = e.shiftKey ? 0.1 : 0.01;
+        if (viewer.nudge(nudge[0] * step, nudge[1] * step, e.repeat)) return e.preventDefault();
+      }
       const rotating = e.code === 'KeyQ' || e.code === 'KeyE';
       if (viewer.viewMode === 'plan' || (viewer.viewMode === 'dollhouse' && !rotating)) return;
       const inOrder = e.target instanceof HTMLInputElement && e.target.type === 'range' && e.code.startsWith('Arrow');
@@ -507,9 +516,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (e.code in MOVE) e.preventDefault();
     }, { signal });
     addEventListener('keyup', (e) => {
+      if (e.code in NUDGE) viewer.endNudge();
       if (keys.delete(e.code)) applyKeys();
     }, { signal });
-    addEventListener('blur', stop, { signal });
+    addEventListener('blur', () => {
+      viewer.endNudge();
+      stop();
+    }, { signal });
 
     // Touch joystick
     const joystick = $('joystick');
