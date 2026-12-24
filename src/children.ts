@@ -113,6 +113,44 @@ export const toyCupboard: Constructor = (p, m, h) => {
   box(bx0 + 0.03, bx1 - 0.09, h * 0.3, h * 0.51, p.d - 0.05, GREEN, RED);
 };
 
+/** Drawers and an open shelf with baskets, with a padded mat on top inside a raised edge */
+export const changingUnit: Constructor = (p, m, h) => {
+  const c = mat(m.color!, 0.5);
+  const basket = mat('#c9a677', 0.95);
+  const g = 0.02;
+  const foot = 0.09;
+  // The mat lies on `top`, and the edge goes up to the height of the piece
+  const top = h - 0.1;
+  const front = p.d - 0.02;
+  for (const x of [0, p.w - g]) p.box(c, x, x + g, foot, h, 0, front, 0.004);
+  p.box(c, g, p.w - g, foot, h, 0, 0.018, 0.004);
+  p.box(c, g, p.w - g, top - g, top, 0.018, front);
+  p.box(c, g, p.w - g, foot, foot + g, 0.018, front);
+  p.box(c, g, p.w - g, top - g, top + 0.035, front, p.d, 0.004);
+  for (const x of [0.035, p.w - 0.035]) for (const z of [0.035, p.d - 0.045]) p.cyl(mat(legsOf(m), 0.55), 0.017, foot, x, foot / 2, z);
+  // The shelf takes the lower part and two drawers the rest
+  const shelf = foot + (top - foot) * 0.42;
+  p.box(c, g, p.w - g, shelf - g, shelf, 0.018, front);
+  const each = (top - g - shelf) / 2;
+  for (const i of [0, 1]) {
+    const [y0, y1] = [shelf + i * each + 0.002, shelf + (i + 1) * each - 0.002];
+    p.box(c, 0.003, p.w - 0.003, y0, y1, front, p.d - 0.002, 0.004);
+    for (const x of [p.w * 0.25, p.w * 0.75]) p.cyl(mat(legsOf(m), 0.55), 0.014, 0.022, x, (y0 + y1) / 2, p.d + 0.008, true);
+  }
+  const half = (p.w - 2 * g) / 2;
+  for (const i of [0, 1]) {
+    const [x0, x1] = [g + i * half + 0.015, g + (i + 1) * half - 0.015];
+    const high = foot + g + (shelf - foot - 2 * g) * 0.78;
+    p.box(basket, x0, x1, foot + g, high, 0.05, front - 0.015, 0.018);
+    p.box(M.black, (x0 + x1) / 2 - 0.045, (x0 + x1) / 2 + 0.045, high - 0.06, high - 0.038, front - 0.016, front - 0.013);
+  }
+  // The mat is higher at the sides
+  const pad = mat((m.cover as string | undefined) ?? '#f1ece1', 0.9);
+  const [x0, x1] = [g + 0.012, p.w - g - 0.012];
+  p.box(pad, x0, x1, top, top + 0.045, 0.03, front - 0.006, 0.02);
+  for (const [z0, z1] of [[0.03, 0.12], [front - 0.096, front - 0.006]]) p.box(pad, x0, x1, top, top + 0.075, z0, z1, 0.03);
+};
+
 /** Low table with a chair on each side */
 export const playSet: Constructor = (p, m, h) => {
   const top = mat(m.color!, 0.5);

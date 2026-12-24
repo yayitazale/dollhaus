@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
-import { COTS, playSet, toyChest, toyCupboard } from './children';
+import { COTS, changingUnit, playSet, toyChest, toyCupboard } from './children';
 import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
@@ -428,6 +428,7 @@ export const FURNITURE: Record<string, Constructor> = {
     (COTS[m.design as string] ?? COTS.bars)(p, m, h);
   },
   'toy-cupboard': toyCupboard,
+  'changing-unit': changingUnit,
   'toy-chest': toyChest,
   'play-set': playSet,
   'round-table'(p, m, h) {
