@@ -1,6 +1,6 @@
 # Dollhaus
 
-![The sample house seen from above, with furniture in every room](docs/images/dollhouse.jpg)
+![The sample house seen from above, with furniture in every room](docs/public/dollhouse.jpg)
 
 Your home as a dollhouse in your browser. Walk around it, move the furniture, try other colours, floors and layouts, and compare them with what you have today.
 
@@ -44,8 +44,12 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 
 | | |
 | --- | --- |
-| [Install](docs/install.md) | Docker, Unraid, users, your homes on the server, updates and copies |
+| [Getting started](docs/getting-started.md) | Trying it, with and without Docker |
+| [Install](docs/install.md) | Docker, Unraid, your homes on the server, updates and copies |
 | [Tailscale](docs/tailscale.md) | Reaching it from outside, encrypted and without opening ports |
+| [Look around](docs/look-around.md), [Redesign](docs/redesign.md), [Save and compare](docs/designs.md) | Using it |
+| [Users and homes](docs/users.md) | Invitations, groups and permissions |
+| [Your home](docs/your-home.md) | What to give your AI, what to ask for and how to correct it |
 | [Guide for your AI](docs/ai-guide.md) | From a plan and photos to a home, step by step |
 | [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
 | [Languages](docs/languages.md) | English and Spanish today, and how to add yours |

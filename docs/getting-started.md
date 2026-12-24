@@ -1,0 +1,39 @@
+# Getting started
+
+Dollhaus shows a home in 3D in your browser. It comes with an invented house, so you can look at everything before making yours.
+
+## Try it without installing
+
+The [demo](https://yayitazale.github.io/dollhaus/demo/) is the sample house, complete. What you save there stays in your browser.
+
+## With Docker
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose.
+
+```sh
+git clone https://github.com/yayitazale/dollhaus.git
+cd dollhaus
+docker compose up -d --build
+docker compose logs dollhaus     # shows the code to create the first user
+```
+
+Open <http://localhost:8080>, write the code and create your user, who is the administrator. [Install](install.md) has the rest: Unraid, updates and copies.
+
+## Without Docker
+
+With Node 24:
+
+```sh
+git clone https://github.com/yayitazale/dollhaus.git
+cd dollhaus
+npm install
+npm run dev
+```
+
+The sample house is at <http://localhost:5173>, without users. This is also the way to see your home while your AI makes it.
+
+## What next
+
+- Learn to [look around](look-around.md) and to [redesign](redesign.md) with the sample house.
+- [Make your own home](your-home.md) from your plan and photos.
+- [Invite](users.md) whoever lives with you.

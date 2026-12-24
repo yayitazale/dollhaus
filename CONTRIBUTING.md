@@ -8,6 +8,8 @@ npm run check     # every home in houses/ and my-houses/
 npm run build     # types, and dist/index.html: a single file with everything inside
 ```
 
+The documentation is in `docs/`, and is also [a website](docs/releases.md#this-website).
+
 `npm run views` takes pictures (it needs Playwright) and `npm run evaluate` measures layouts. Both explain their options at the top of their file in `scripts/`.
 
 To try the server: `npm start`, and the code to create the first user is shown in the terminal.

@@ -1,0 +1,54 @@
+# Look around
+
+## Four views
+
+| View | For |
+| --- | --- |
+| **1st person** | Walking around the home at eye height |
+| **3rd person** | The same, seeing yourself from behind |
+| **Dollhouse** | The whole home from above, without its roof |
+| **Floor plan** | Straight down, like a plan |
+
+The button at the top left, with the name of the home, lists the rooms. Tap one to go into it, or its footprints to walk there. If the home has a garage, the car next to it takes you there.
+
+![The floor plan view of the sample house](images/plan.jpg)
+
+## Controls
+
+| | Keyboard and mouse | Touch |
+| --- | --- | --- |
+| Walk | `W` `A` `S` `D`, or click on the floor | Stick, or tap the floor |
+| Look around or turn | Drag, or `Q` `E` | Drag |
+| Go faster | `Shift` | |
+| Zoom | Wheel | Pinch |
+| Open a door or window, turn on a lamp | Click on it | Tap it |
+| First or third person | `V` | Buttons at the top |
+| Dollhouse, floor plan | `T`, `P` | Buttons at the top |
+| Redesign | `R` | Button at the top |
+| Save an image | `C` | Menu |
+| Hide the controls | `H` | Menu |
+| Go back | `Esc` | |
+
+The **?** at the bottom right shows them at any time.
+
+## Light, doors and blinds
+
+The buttons on the right change what is around you:
+
+- **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
+- **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off.
+- **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you.
+
+## If it runs slowly
+
+In **Menu → What is shown and quality**, choose **Low**. In **Auto**, the image is simplified while you move and sharpens when you stop. If a notice says that the browser is not using the graphics card, turn on hardware acceleration in its settings.
+
+There you can also hide the furniture, cut the walls and show the names of the rooms.
+
+## Pictures, plan and 3D model
+
+In the menu:
+
+- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together.
+- **Save an image** keeps what you are seeing.
+- **Download the 3D model** creates a `.glb` file, which programs such as Blender open.
