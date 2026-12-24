@@ -15,7 +15,7 @@ import { icon } from './icons';
 import { isLamp } from './lights';
 import { DATA, VIEW_ONLY } from './data';
 import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
-import { swatchOf } from './materials';
+import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface } from './types';
@@ -73,7 +73,7 @@ export const unsavedElsewhere = (here: SpaceId) => [...pendingOnes].some(([id, p
 
 /** What a space looks like now, with its unfinished changes */
 export function designOf(e: Space) {
-  const goes = pendingOnes.get(e.id)?.goes ?? savedToday.get(e.id) ?? sharedFirst(e) ?? builtIn(e)[0];
+  const goes = pendingOnes.get(e.id)?.goes ?? savedOn(e).find((x) => x.id === currentId(e.id)) ?? sharedFirst(e) ?? builtIn(e)[0];
   return apply(e.style, e.derived, e.layout, goes, e.proposals);
 }
 /** With a link, the design each floor opens with */
@@ -81,8 +81,19 @@ function sharedFirst(e: Space) {
   const d = DATA.session?.shared?.find((x) => x.space === e.id);
   return d && (d.variant ? sanitize(d.variant, e.data, e.layout, e.proposals) : builtIn(e).find((g) => g.id === d.id));
 }
-/** What was saved over today's design in the floors nobody has gone to yet */
-const savedToday = new Map<SpaceId, Variant>();
+/** What was read of the designs of each space, to have them at once when going to it */
+const readOnes = new Map<SpaceId, Variant[]>();
+const sharedOn = (e: Space) => DATA.session?.shared?.filter((d) => d.space === e.id);
+/** The saved designs of a space or, with a link, those it shows */
+const savedOn = (e: Space): Variant[] => pendingOnes.get(e.id)?.savedOnes ?? readOnes.get(e.id)
+  ?? (sharedOn(e) ?? []).map((d) => sanitize(d.variant, e.data, e.layout, e.proposals)).filter((v) => v !== null);
+/** What a space always has. With a link, only what it shows. */
+const originalOn = (e: Space) => builtIn(e).filter((g) => sharedOn(e)?.some((d) => d.id === g.id) ?? true);
+/** Today's can be changed: what is saved on it takes the place of what the files say, which is still there to go back to */
+const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => original.map((g) => {
+  const own = g.id === currentId(e.id) && savedOnes.find((x) => x.id === g.id);
+  return own ? { ...own, name: g.name } : g;
+});
 
 /** Connects the finishes, chosen item and variants panels to the viewer. */
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) => void) {
@@ -92,15 +103,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const prior = pendingOnes.get(space.id);
   /** What every home has, and the one it opens with: today's or, if it is only a plan, the empty one */
   // With a link, only the designs it shows, starting with the first one
-  const shared = DATA.session?.shared?.filter((d) => d.space === space.id);
-  const ORIGINAL = builtIn(space).filter((g) => !shared || shared.some((d) => d.id === g.id));
+  const shared = sharedOn(space);
+  const ORIGINAL = originalOn(space);
   const NOW = currentId(space.id);
-  let savedOnes: Variant[] = prior?.savedOnes ?? (shared ?? []).map((d) => sanitize(d.variant, home, LAYOUT, PROPOSALS)).filter((v) => v !== null);
-  /** Today's can be changed: what is saved on it takes the place of what the files say, which is still there to go back to */
-  const built = () => ORIGINAL.map((g) => {
-    const own = g.id === NOW && savedOnes.find((x) => x.id === NOW);
-    return own ? { ...own, name: g.name } : g;
-  });
+  let savedOnes = savedOn(space);
+  const built = () => builtOn(space, ORIGINAL, savedOnes);
   /** Those someone has given a name to */
   const named = () => savedOnes.filter((x) => x.id !== NOW);
   const start = () => (shared && [...built(), ...named()].find((g) => g.id === shared[0]?.id)) ?? built()[0] ?? named()[0] ?? builtIn(space)[0];
@@ -112,7 +119,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   let chosen: Furniture | null = null;
   /** When moving to the other space the panels no longer belong to this one, even if something is still to arrive */
   let vivid = true;
-  const zoneName = new Map([...home.rooms, ...home.terraces].filter((e) => !e.shared).map((e) => [e.id, e.name]));
+  const zonesOn = (e: Space) => new Map([...e.data.rooms, ...e.data.terraces].filter((z) => !z.shared).map((z) => [z.id, z.name]));
+  const zoneName = zonesOn(space);
+  /** What is listed: this space or, in a house with several floors, all of them. Those of the other floors are seen but cannot be chosen, so the lists stay the same from one floor to another. */
+  const listed = FLOORS.length > 1 && FLOORS.some((e) => e.id === space.id) ? FLOORS : [space];
+  const isHere = (e: Space) => e.id === space.id;
   const shown = () => apply(BASE, DERIVED, LAYOUT, comparing ? start() : goes, PROPOSALS);
   /** The finishes it starts from: today's or, in the empty home, cement */
   const starting = () => startOf(BASE, comparing ? start() : goes);
@@ -160,8 +171,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   });
   // Styles and palettes belong to the home: they dress the living room and its upholstery
   const withStyles = DERIVED.length > 0;
-  $('t-styles').hidden = $('s-styles').hidden = !withStyles;
-  $('t-layout').hidden = $('s-layout').hidden = !PROPOSALS.length;
+  $('t-styles').hidden = $('s-styles').hidden = !listed.some((e) => e.derived.length);
+  $('t-layout').hidden = $('s-layout').hidden = !listed.some((e) => e.proposals.length);
+  $('no-styles').hidden = withStyles;
+  $('of-styles').hidden = !withStyles;
   const styles = (withStyles ? [{ id: 'current', name: t('Current') }, ...DERIVED, { id: CEMENT, name: t('Cement') }] : []).map(({ id, name: n }) => {
     const r = apply(BASE, DERIVED, LAYOUT, inWhite(id));
     const photo = document.createElement('span');
@@ -178,6 +191,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $('style-list').append(b);
     return { id, b };
   });
+  /** Over what belongs to each floor, saying why that of the others is off */
+  const floorTitle = (e: Space, type = 'p') => {
+    const h = text(type, e.name);
+    h.className = 'floor';
+    if (!isHere(e)) h.append(text('small', t('To use them, go to that floor')));
+    return h;
+  };
   // --- Layout proposals, by room ---
   const plural = (n: number, one: string, several: string) => (n === 1 ? one : several.replace('#', String(n)));
   const choose = (f: (v: Variant) => Setting) => {
@@ -199,26 +219,40 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
   };
   const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS)), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
+  asNow.disabled = !PROPOSALS.length;
   $('layouts').append(asNow);
-  const withZones = PROPOSALS.map((p) => ({ p, zones: zonesOf(p, LAYOUT, home) }));
   const SEVERAL = 'several';
-  const layouts = [...zoneName, [SEVERAL, t('Several rooms')]].flatMap(([zone, title]) => {
+  const layoutsOn = (e: Space, box: HTMLElement) => [...zonesOn(e), [SEVERAL, t('Several rooms')]].flatMap(([zone, title]) => {
+    const withZones = e.proposals.map((p) => ({ p, zones: zonesOf(p, e.layout, e.data) }));
     const theirHouses = withZones.filter(({ zones }) => (zones.length === 1 ? zones[0] : SEVERAL) === zone);
     if (!theirHouses.length) return [];
     const group = document.createElement('div');
     group.setAttribute('role', 'group');
     const label = text('p', title);
     label.className = 'label';
-    label.id = `r-proposals-${zone}`;
+    label.id = `r-proposals-${e.id}-${zone}`;
     group.setAttribute('aria-labelledby', label.id);
     group.append(label);
-    $('layouts').append(group);
+    box.append(group);
     return theirHouses.map(({ p, zones }) => {
       const collision = text('em', '');
-      const b = option(() => choose((v) => toggleProposal(v, p.id, home, LAYOUT, PROPOSALS)), text('strong', p.name), ...(zone === SEVERAL ? [text('span', `${zones.map((z) => zoneName.get(z)).join(', ')}.`)] : []), text('span', p.reason), collision);
+      const b = option(() => choose((v) => toggleProposal(v, p.id, home, LAYOUT, PROPOSALS)), text('strong', p.name), ...(zone === SEVERAL ? [text('span', `${zones.map((z) => zonesOn(e).get(z)).join(', ')}.`)] : []), text('span', p.reason), collision);
       group.append(b);
+      if (!isHere(e)) {
+        b.disabled = true;
+        collision.hidden = true;
+        b.setAttribute('aria-pressed', String(!!pendingOnes.get(e.id)?.goes.proposals.includes(p.id)));
+      }
       return { p, b, collision };
     });
+  });
+  const layouts = listed.flatMap((e) => {
+    if (!e.proposals.length) return [];
+    const box = document.createElement('div');
+    if (listed.length > 1) box.append(floorTitle(e));
+    $('layouts').append(box);
+    const all = layoutsOn(e, box);
+    return isHere(e) ? all : [];
   });
   /** Why two proposals do not go together; worked out once per pair */
   const pairs = new Map<string, string | null>();
@@ -274,7 +308,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     photo.style.background = def.color;
     const img = Object.assign(document.createElement('img'), { alt: '' });
     photo.append(img);
-    queue.push({ img, def });
+    const drawn = drawnSwatch(def);
+    if (drawn) img.src = drawn;
+    else queue.push({ img, def });
     const b = option(f, photo, text('span', materialName));
     if (detail) b.append(text('small', detail));
     return b;
@@ -1133,13 +1169,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     .then(async (a) => {
       const read = await a.read();
       const before = start();
-      savedOnes = read.filter((x) => spaceOf(x) === space.id).map((x) => sanitize(x, home, LAYOUT, PROPOSALS)).filter((x) => x !== null);
-      for (const e of FLOORS) {
-        const own = (read as Variant[]).find((x) => x && spaceOf(x) === e.id && x.id === currentId(e.id));
-        const clean = own && sanitize(own, e.data, e.layout, e.proposals);
-        if (clean) savedToday.set(e.id, clean);
-        else savedToday.delete(e.id);
+      for (const e of Object.values(SPACES)) {
+        const own = read.filter((x) => spaceOf(x) === e.id).map((x) => sanitize(x, e.data, e.layout, e.proposals)).filter((x) => x !== null);
+        readOnes.set(e.id, own);
+        const left = pendingOnes.get(e.id);
+        if (left) left.savedOnes = own;
       }
+      savedOnes = readOnes.get(space.id)!;
       store = a;
       arrive(before);
     })
@@ -1258,6 +1294,20 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     /** What is done on it can only be saved with another name */
     const fixed = !!mine && !canKeep();
     if (document.activeElement !== name) name.value = fixed ? '' : goes.name;
+    const away = (e: Space) => {
+      const saved = savedOn(e);
+      const all = [...builtOn(e, originalOn(e), saved), ...saved.filter((x) => x.id !== currentId(e.id))];
+      const now = pendingOnes.get(e.id)?.goes.id ?? all[0]?.id;
+      return all.map((g) => {
+        const li = document.createElement('li');
+        const b = option(() => {}, text('span', g.name));
+        b.className = 'choose';
+        b.disabled = true;
+        b.setAttribute('aria-pressed', String(g.id === now));
+        li.append(b);
+        return li;
+      });
+    };
     const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
       const on = g.id === goes.id;
       const li = document.createElement('li');
@@ -1279,12 +1329,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       }
       return li;
     };
-    $('variants').replaceChildren(
+    const ofHere = () => [
       ...built().map((g) => row(g, g.id === NOW ? 'saved' : 'built')),
       ...named().map((g) => row(g, 'saved')),
       // Opened from a file, still without a place of its own
       ...(!mine && !fixed ? [row(goes, 'new')] : []),
-    );
+    ];
+    $('variants').replaceChildren(...listed.flatMap((e) => [...(listed.length > 1 ? [floorTitle(e, 'li')] : []), ...(isHere(e) ? ofHere() : away(e))]));
     document.body.classList.toggle('unsaved', pending && !VIEW_ONLY);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = goes.name;
     for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
