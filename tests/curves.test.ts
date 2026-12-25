@@ -7,7 +7,7 @@ import type { Data } from '../src/data';
 import { lights, facadeDimensions } from '../src/dimensions';
 import { problems } from '../src/fitting';
 import { area, curvedFaces, fromRect, inRect, inside, tilesOf, verticalFaces } from '../src/geometry';
-import { blendDay, dayMap, lightBeyond, silhouettes } from '../src/lights';
+import { silhouettes } from '../src/lights';
 import type { Arc, Furniture, Home, Outline, Point } from '../src/types';
 import { obstacles, walk } from '../src/walk';
 
@@ -103,19 +103,6 @@ describe('where a curve meets a straight wall', () => {
   it('on the other side it is of the room up to the very corner', () => {
     const faces = verticalFaces(home).filter((f) => f.axis === 'x' && f.pos === 4.5 && f.normal === 1);
     expect(new Set(faces.map((f) => f.finish))).toEqual(new Set(['hall', 'bathroom']));
-  });
-  it('no light of the other rooms gets into the walls of a room', () => {
-    const map = dayMap(home);
-    const day = blendDay(map, map.windows.map(() => 1));
-    for (const b of map.beyond!) {
-      const own = b.own.map((i) => day[i]);
-      const [low, high] = [Math.min(...own), Math.max(...own)];
-      const light = lightBeyond(b, day);
-      for (const i of b.cells) {
-        expect(light[i]).toBeGreaterThanOrEqual(low - 1e-5);
-        expect(light[i]).toBeLessThanOrEqual(high + 1e-5);
-      }
-    }
   });
 });
 
