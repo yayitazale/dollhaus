@@ -5,7 +5,7 @@ import { doOverlap, fitsIn, fromRect, inside, outlines, outlinesOverlap, planRec
 import { tryOut, turned, turning, withSnap } from '../src/move';
 import { SPACES } from '../src/spaces';
 import type { Furniture, Point, Rect } from '../src/types';
-import { obstacles, setAside, walk } from '../src/walk';
+import { closestFree, obstacles, setAside, walk } from '../src/walk';
 import { heightMargin, onNearbyWall } from '../src/wall';
 
 const { data: v, layout: d } = SPACES.home;
@@ -152,5 +152,20 @@ describe('a table that opens', () => {
     const end = set(opened, extend(again, opened, v, [], table));
     expect(end.map((q) => q.id)).toEqual(start.map((q) => q.id));
     for (const q of end) expect(Math.hypot(q.center[0] - item(q.id).center[0], q.center[1] - item(q.id).center[1]), q.id).toBeLessThan(0.003);
+  });
+});
+
+describe('the closest free place', () => {
+  const box: Rect[] = [[0, 0, 1, 1]];
+  it('is the same one if nothing is in the way', () => {
+    expect(closestFree([3, 3], box, () => true)).toEqual([3, 3]);
+  });
+  it('is outside what is in the way, and only where it is valid', () => {
+    const q = closestFree([0.9, 0.5], box, ([x]) => x < 0)!;
+    expect(q[0]).toBeCloseTo(-0.2);
+    expect(setAside(q, box)).toEqual(q);
+  });
+  it('is none if everything is taken', () => {
+    expect(closestFree([5, 5], [[0, 0, 10, 10]], () => true)).toBeNull();
   });
 });

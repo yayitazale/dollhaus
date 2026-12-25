@@ -1,3 +1,4 @@
+import { sweepsOf } from './doors';
 import { LANG, t } from './i18n';
 import { inside, axisOf, envelope } from './geometry';
 import { ceilingSpan } from './roofs';
@@ -209,11 +210,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
   const depth = (c: Rect) => plus(furniture, c) * 0.6 + plus(sweepAreas, c) * 2;
   for (const m of v.walls)
     for (const h of m.openings ?? []) {
-      if ((h.type !== 'door' && h.type !== 'entrance') || h.sliding) continue;
-      const l = h.to - h.from;
-      const alongX = axisOf(m) === 'x';
-      const t = (h.opens ?? 1) === 1 ? m.rect[alongX ? 3 : 2] : m.rect[alongX ? 1 : 0] - l;
-      sweepAreas.push(alongX ? [h.from, t, h.to, t + l] : [t, h.from, t + l, h.to]);
+      sweepAreas.push(...sweepsOf(m, h).map((l) => l.sweeps));
     }
 
   // Inner openings: width by height, against the wall

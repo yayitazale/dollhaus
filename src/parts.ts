@@ -1,12 +1,17 @@
-import { driving, fixedHeights, fixtureName, heights, heldOnes, problems, withLoad } from './fitting';
-import { asWork, withFixed } from './fixture-changes';
+import { driving, fixtureName, heights, heldOnes, problems, stepsOnLeaf, withLoad } from './fitting';
+import { fixedHeights } from './fixture-heights';
+import { asWork, joinPlans, withFixed } from './fixture-changes';
 import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope, fromRect } from './geometry';
 import { t } from './i18n';
 import { covers } from './lights';
 import { carry, turning, type Trial } from './move';
+import { cleanRadiator, isRadiator, RADIATOR_WHITE, radiatorDesign, radiatorLimits, type RadiatorLook } from './radiators';
+import { cleanRailing, withRailing } from './railings';
 import { roofAt } from './roofs';
-import type { Fixture, FixedLight, Furniture, Home, Opening, PlanChanges, Point, Rect, Side, Wall } from './types';
+import type { Fixture, FixedLight, Furniture, Home, Opening, OpeningChange, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { onNearbyWall } from './wall';
+import { cleanDoor, openLeaves, slideOf, sweepsOf } from './doors';
+import { cleanType, typeChange, type WindowType } from './window-types';
 import { zoneAt } from './walk';
 
 /**
@@ -54,6 +59,7 @@ function fixturePart(v: Home, q: Fixture): Part {
     id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: ON_WALL.has(q.type) ? 'along' : 'floor',
     rooms: [q.room], room: q.room, center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)],
     size: across ? [mm(z1 - z0), mm(x1 - x0), mm(y1 - y0)] : [mm(x1 - x0), mm(z1 - z0), mm(y1 - y0)], turn: SIDES.indexOf(q.front) * 90, y: y0,
+    ...(isRadiator(q) && { design: radiatorDesign(q), color: (q.color as string | undefined) ?? RADIATOR_WHITE }),
   };
 }
 
@@ -78,7 +84,10 @@ export const partsOf = (v: Home): Part[] => [
 export function changeOf(m: Part): PlanChanges {
   if (m.part === 'light') return pointChange(m.id, m.center);
   const [x0, z0, x1, z1] = envelope(outlines(m)[0]).map(mm);
-  if (m.part === 'fixture') return { fixtures: { [m.id]: { rect: [x0, z0, x1, z1], front: SIDES[turning(m.turn) / 90], room: m.room } } };
+  if (m.part === 'fixture') {
+    const look: RadiatorLook = isRadiator(m) ? { design: m.design as RadiatorLook['design'], color: m.color, height: mm(m.y! + m.size[2]) } : {};
+    return { fixtures: { [m.id]: { rect: [x0, z0, x1, z1], front: SIDES[turning(m.turn) / 90], room: m.room, ...look } } };
+  }
   const [from, to] = m.turn ? [z0, z1] : [x0, x1];
   return { openings: { [m.id]: { from, to, sill: m.y!, lintel: mm(m.y! + m.size[2]) } } };
 }
@@ -111,13 +120,14 @@ function slidOnWall(v: Home, m: Part, to: Point): Part | null {
 
 /** The nearest place to `a` a part can take: an opening stays in its wall, and what hangs, on one */
 function settled(v: Home, m: Part, a: Part): Part {
+  if (isRadiator(m)) m = { ...m, size: [mm(a.size[0]), m.size[1], mm(a.size[2])] };
   if (m.part === 'opening') {
     const { wall } = wallOf(v, m.id);
     const [start, end] = ends(wall);
     const width = mm(Math.min(Math.max(a.size[0], MIN_OPENING), end - start));
     const height = mm(Math.min(Math.max(a.size[2], MIN_OPENING), v.clearHeight));
     const u = mm(Math.min(Math.max(a.center[m.turn ? 1 : 0], start + width / 2), end - width / 2));
-    const y = m.moves === 'wall' ? mm(Math.min(Math.max(a.y!, 0.1), v.clearHeight - height)) : m.y!;
+    const y = m.moves === 'wall' ? mm(Math.min(Math.max(a.y!, 0), v.clearHeight - height)) : m.y!;
     return { ...m, size: [width, m.size[1], height], center: m.turn ? [m.center[0], u] : [u, m.center[1]], y };
   }
   if (m.moves === 'along') {
@@ -166,6 +176,22 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
   const faces: Rect[] = axisOf(wall) === 'x' ? [[x0, z0 - 0.02, x1, z0], [x0, z1, x1, z1 + 0.02]] : [[x0 - 0.02, z0, x0, z1], [x1, z0, x1 + 0.02, z1]];
   if (v.walls.some((q) => q !== wall && faces.some((f) => doOverlap(f, q.rect)))) r.push(t('there is another wall there'));
   if (h.lintel > Math.min(...fromRect([x0, z0, x1, z1]).map((p) => roofAt(v, p))) + 0.001) r.push(t('it is too tall'));
+  // Where its leaves go: into the wall, along it or over the floor
+  const slide = slideOf(wall, h);
+  if (slide) {
+    const alongX = axisOf(wall) === 'x';
+    const [a, b] = alongX ? [slide[0], slide[2]] : [slide[1], slide[3]];
+    const [t0, t1] = alongX ? [wall.rect[1], wall.rect[3]] : [wall.rect[0], wall.rect[2]];
+    const middle = (t0 + t1) / 2;
+    // The wall can go on in another one, in line with it
+    const inLine = (u: number) => v.walls.some(({ rect: q }) => inside(alongX ? [u, middle] : [middle, u], fromRect(q)));
+    if (Array.from({ length: 21 }, (_, i) => a + 0.005 + ((b - a - 0.01) * i) / 20).some((u) => !inLine(u))) r.push(t('there is not enough wall for it to slide'));
+    const band: Rect = alongX ? [a, t0, b, t1] : [t0, a, t1, b];
+    r.push(...v.walls.flatMap((q) => (q.openings ?? []).filter((o) => o !== h && doOverlap(band, openingRect(q, o)))).map((o) => bumps(o.id)));
+    r.push(...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type) && fixedHeights(q)[0] < h.lintel && doOverlap(slide, q.rect)).map((q) => bumps(q.id)));
+  }
+  for (const { axis, radius, sweeps } of sweepsOf(wall, h)) r.push(...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type) && fixedHeights(q)[0] < h.lintel && stepsOnLeaf({ axis, radius: radius - 0.03, sweeps }, q.rect)).map((q) => bumps(q.id)));
+  if (h.type === 'door' && openLeaves(wall, h).some((leaf) => v.walls.some((q) => q !== wall && doOverlap(leaf, q.rect)))) r.push(t('there is another wall there'));
   return [...r, ...coveredBy(v, all, wall, h).map(bumps)];
 }
 
@@ -189,10 +215,10 @@ function withBlinds(v: Home, m: Part, a: Part, all: Furniture[]): Furniture[] {
   });
 }
 
-/** Tries a part of the plan in another place. What it carries, or its blinds, go with it. */
-export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): Trial {
+/** Tries a part of the plan in another place or, an opening, with another `type`. What it carries, or its blinds, go with it. */
+export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id, type?: OpeningChange): Trial {
   const a = settled(v, m, wanted as Part);
-  const next = withFixed(v, { fixtures: asWork(changeOf(a)) });
+  const next = withFixed(v, { fixtures: asWork(type ? joinPlans(changeOf(a), { openings: { [m.id]: type } }) : changeOf(a)) });
   const load = m.part === 'fixture' ? withLoad(m, all).filter((q) => q.id !== m.id) : [];
   const movedOnes = [...(load.length ? carry(m, a, [...load, m]) : [a]), ...withBlinds(v, m, a, all)];
   const after = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
@@ -211,10 +237,28 @@ export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, n
   return { movedOnes, problems: [...new Set(wrong)] };
 }
 
+/** The opening a part stands for, as it is now */
+export const openingOf = (v: Home, id: string): Opening => wallOf(v, id).h;
+
+/** A window with another type in the same place, or going down to the floor. `plan` is what has to be written, apart from what moves. */
+export function tryType(m: Part, k: WindowType, all: Furniture[], v: Home, name?: (id: string) => string): Trial & { plan: PlanChanges } {
+  const { sill, ...type } = typeChange(k, openingOf(v, m.id));
+  const y = sill ?? m.y!;
+  const r = tryPart(m, { ...m, y, size: [m.size[0], m.size[1], mm(m.y! + m.size[2] - y)] }, all, v, name, type);
+  return { ...r, plan: { openings: { [m.id]: type } } };
+}
+
+/** A door that opens in another way or looks different, in the same place */
+export const tryDoor = (m: Part, change: OpeningChange, all: Furniture[], v: Home, name?: (id: string) => string): Trial => tryPart(m, m, all, v, name, change);
+
 /** Between which heights the bottom of a window can be */
-export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0.1, Math.max(0.1, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
-/** Between which measurements an opening can change: width and height */
-export function openingLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
+export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0, Math.max(0, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
+/** Between which measurements an opening or a radiator can change: width and height */
+export function partLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
+  if (isRadiator(m)) {
+    const [width, height] = radiatorLimits(m);
+    return [width, [height[0], Math.min(height[1], mm(v.clearHeight - m.y! - 0.05))]];
+  }
   if (m.part !== 'opening') return null;
   const [start, end] = ends(wallOf(v, m.id).wall);
   return [[MIN_OPENING, Math.min(5, end - start)], [m.type === 'window' ? MIN_OPENING : 1.8, mm(v.clearHeight - m.y!)]];
@@ -229,17 +273,17 @@ export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =
 
 /** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
 export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
-  const { openings, fixtures, lights } = (x ?? {}) as PlanChanges;
+  const { openings, fixtures, lights, railings } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {} };
+  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {} };
   for (const m of partsOf(v)) {
     if (m.part === 'opening') {
       const c = openings?.[m.id];
       if (!c || ![c.from, c.to, c.sill, c.lintel].every(isNumber)) continue;
       const { from, to, sill, lintel } = c as Record<'from' | 'to' | 'sill' | 'lintel', number>;
       const [start, end] = ends(wallOf(v, m.id).wall);
-      if (from < start - 0.001 || to > end + 0.001 || to - from < MIN_OPENING - 0.001 || lintel > v.clearHeight + 0.001 || lintel - sill < MIN_OPENING - 0.001 || (m.moves === 'wall' ? sill < 0.05 : sill !== m.y)) continue;
-      r.openings[m.id] = { from, to, sill, lintel };
+      if (from < start - 0.001 || to > end + 0.001 || to - from < MIN_OPENING - 0.001 || lintel > v.clearHeight + 0.001 || lintel - sill < MIN_OPENING - 0.001 || (m.moves === 'wall' ? sill < 0 : sill !== m.y)) continue;
+      r.openings[m.id] = { from, to, sill, lintel, ...((m.type === 'window' || m.type === 'balcony-door') && cleanType(c)), ...((m.type === 'door' || m.type === 'entrance') && cleanDoor(c, m as Pick<Opening, 'type'>)) };
     } else if (m.part === 'light') {
       const [light, key] = [m.id.slice(0, m.id.lastIndexOf('#')), m.id.slice(m.id.lastIndexOf('#') + 1)];
       const p = lights?.[light]?.[key];
@@ -253,15 +297,26 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       const [x0, z0, x1, z1] = c.rect;
       const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
       const zone = [...v.rooms, ...v.terraces].find((e) => e.id === c.room && !e.shared);
-      if (!zone || Math.abs(w - m.size[0]) > 0.01 || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
-      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room };
+      const look = isRadiator(m) ? cleanRadiator(m, c) : {};
+      if (look.height !== undefined) {
+        const [[w0, w1], [h0, h1]] = partLimits(m, v)!;
+        const [now, tall] = [m.size[0], look.height - m.y!];
+        // Beyond the limits only as the home has it
+        if (w < Math.min(w0, now) - 0.001 || w > Math.max(w1, now) + 0.001 || tall < Math.min(h0, m.size[2]) - 0.001 || tall > Math.max(h1, m.size[2]) + 0.001) continue;
+      }
+      if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
+      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room, ...look };
     }
+  }
+  for (const { id } of withRailing(v)) {
+    const look = cleanRailing(railings?.[id]);
+    if (look) r.railings[id] = look;
   }
   // Two openings that overlap would leave a wall with no sense
   for (const m of v.walls) {
     const list = (m.openings ?? []).map((h) => ({ ...h, ...r.openings[h.id] })).sort((a, b) => a.from - b.from);
     if (list.some((h, i) => i && h.from < list[i - 1].to - 0.001)) for (const h of list) delete r.openings[h.id];
   }
-  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }) };
+  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }), ...(Object.keys(r.railings).length && { railings: r.railings }) };
   return Object.keys(plan).length ? plan : undefined;
 }

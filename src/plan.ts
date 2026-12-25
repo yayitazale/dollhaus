@@ -5,9 +5,10 @@ import { isStairs } from './stairs';
 import { withFixed } from './fixture-changes';
 import { outlines, axisOf, envelope } from './geometry';
 import { flatShape } from './fitting';
-import { EDGE } from './walk';
 import { lowRooms, skylightsOf, USEFUL_HEIGHT } from './roofs';
 import type { Layout, Point, Home, Zone } from './types';
+import { actionOf, EDGE } from './doors';
+import { innerSide, isGlazed, panels } from './windows';
 
 /** Colour of the dimensions, different from walls, furniture and windows */
 const DIMENSIONS = '#9a3412';
@@ -34,21 +35,41 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     const [t0, t1] = alongX ? [z0, z1] : [x0, x1];
     const P = (u: number, t: number) => (alongX ? `${u} ${t}` : `${t} ${u}`);
     const depth = svg('path', { d: `M${P(h.from, t0)}L${P(h.to, t0)}L${P(h.to, t1)}L${P(h.from, t1)}Z`, fill: '#ffffff' });
-    if (h.type === 'window' || h.type === 'balcony-door') return [depth, svg('path', { d: [t0, (t0 + t1) / 2, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
-    if (h.type === 'gate') return [depth, svg('path', { d: `M${P(h.from, (t0 + t1) / 2)}L${P(h.to, (t0 + t1) / 2)}`, stroke: '#6d756f', 'stroke-width': 0.03, 'stroke-dasharray': '0.18 0.1', fill: 'none' })];
-    if (h.sliding) {
-      // The leaf hidden in the wall and, dashed, its travel
-      const [t, l] = [(t0 + t1) / 2, h.to - h.from - EDGE];
-      const [a, b, end] = h.hinge === 'to' ? [h.to + l, h.to - EDGE, h.from] : [h.from - l, h.from + EDGE, h.to];
-      return [depth, svg('path', { d: `M${P(a, t)}L${P(b, t)}`, stroke: '#ffffff', 'stroke-width': 0.035, fill: 'none' }), svg('path', { d: `M${P(b, t)}L${P(end, t)}`, stroke: '#6d756f', 'stroke-width': 0.022, 'stroke-dasharray': '0.08 0.06', fill: 'none' })];
+    if (isGlazed(h) && panels(h).some((p) => p.slides)) {
+      // Each leaf on its track
+      const s = innerSide(v, m, h);
+      const [middle, gap] = [(t0 + t1) / 2, (t1 - t0) * 0.14];
+      return [depth, svg('path', { d: [t0, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join('') + panels(h).map((p) => { const t = middle + (p.slides ? s : -s) * gap; return `M${P(p.u0, t)}L${P(p.u1, t)}`; }).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
     }
-    // Open door with the arc it sweeps
+    if (isGlazed(h)) return [depth, svg('path', { d: [t0, (t0 + t1) / 2, t1].map((t) => `M${P(h.from, t)}L${P(h.to, t)}`).join(''), stroke: '#5c86a0', 'stroke-width': 0.025, fill: 'none' })];
+    if (h.type === 'gate') return [depth, svg('path', { d: `M${P(h.from, (t0 + t1) / 2)}L${P(h.to, (t0 + t1) / 2)}`, stroke: '#6d756f', 'stroke-width': 0.03, 'stroke-dasharray': '0.18 0.1', fill: 'none' })];
+    const stroke = { stroke: '#6d756f', 'stroke-width': 0.022, fill: 'none' };
+    const action = h.type === 'entrance' ? 'swing' : actionOf(h);
     const opens = h.opens ?? 1;
     const t = opens === 1 ? t1 : t0;
-    const [bis, other] = h.hinge === 'to' ? [h.to, h.from] : [h.from, h.to];
-    const l = h.to - h.from;
-    const turn = Number((h.hinge === 'to') !== (opens === 1) !== alongX);
-    return [depth, svg('path', { d: `M${P(bis, t)}L${P(bis, t + opens * l)}A${l} ${l} 0 0 ${turn} ${P(other, t)}`, stroke: '#6d756f', 'stroke-width': 0.022, fill: 'none' })];
+    const long = h.to - h.from;
+    if (action === 'none') return [depth, svg('path', { d: [t0, t1].map((q) => `M${P(h.from, q)}L${P(h.to, q)}`).join(''), ...stroke, 'stroke-dasharray': '0.08 0.06' })];
+    if (action === 'pocket' || action === 'barn') {
+      // The leaf hidden in the wall, or along its face, and, dashed, its travel
+      const pocket = action === 'pocket';
+      const [at, l] = [pocket ? (t0 + t1) / 2 : t + opens * 0.04, long - (pocket ? EDGE : 0)];
+      const edge = pocket ? EDGE : 0;
+      const [a, b, end] = h.hinge === 'to' ? [h.to + l, h.to - edge, h.from] : [h.from - l, h.from + edge, h.to];
+      return [depth, svg('path', { d: `M${P(a, at)}L${P(b, at)}`, stroke: pocket ? '#ffffff' : '#6d756f', 'stroke-width': 0.035, fill: 'none' }), svg('path', { d: `M${P(b, at)}L${P(end, at)}`, ...stroke, 'stroke-dasharray': '0.08 0.06' })];
+    }
+    if (action === 'folding') {
+      // Half open, to show how it folds
+      const [u, s] = h.hinge === 'to' ? [h.to, -1] : [h.from, 1];
+      return [depth, svg('path', { d: `M${P(u, t)}L${P(u + s * long * 0.15, t + opens * long * 0.47)}L${P(u + s * long * 0.3, t)}`, ...stroke }), svg('path', { d: `M${P(u + s * long * 0.3, t)}L${P(u + s * long, t)}`, ...stroke, 'stroke-dasharray': '0.08 0.06' })];
+    }
+    // Each open leaf with the arc it sweeps
+    const leaves = action === 'double' ? (['from', 'to'] as const) : [h.hinge ?? ('from' as const)];
+    const l = long / leaves.length;
+    return [depth, ...leaves.map((end) => {
+      const other = end === 'to' ? h.to - l : h.from + l;
+      const turn = Number((end === 'to') !== (opens === 1) !== alongX);
+      return svg('path', { d: `M${P(h[end], t)}L${P(h[end], t + opens * l)}A${l} ${l} 0 0 ${turn} ${P(other, t)}`, ...stroke });
+    })];
   }));
   const busy = [...furniture.map(({ c }) => envelope(c)), ...fixtures.map((e) => e.rect)];
   const { strokePaths, labels, box } = addDimensions(v, zones, center, busy);
