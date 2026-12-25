@@ -1,15 +1,17 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { withFixed } from './fixture-changes';
 import { BELOW } from './fixtures';
-import { cellsOf } from './geometry';
-import { buildHouse, CEILING_GLOW, outsideLevel, type House } from './house';
+import { arcBlocks, minus, trimmed } from './curves';
+import { cellsOf, fromRect, inside, tilesOf } from './geometry';
+import { buildHouse, CEILING_GLOW, outsideLevel, prism, type House } from './house';
 import { frontsOf, setLeaf } from './leaves';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
 import { skylightsOf } from './roofs';
 import { lightUp, newFloorLight, putSilhouettes, putSpotlights, setDay } from './shading';
 import type { Space } from './spaces';
-import type { Home, Layout, Point, Style } from './types';
+import type { Home, Layout, Outline, Point, Rect, Style } from './types';
 import { obstacles, setAside, zoneAt } from './walk';
 
 /** How a floor was left: which lamps are on, and how open its doors and blinds are */
@@ -204,12 +206,30 @@ const boxes = (list: [THREE.Material, number, number, number, number, number, nu
 export function band({ data, style }: Pick<Space, 'data' | 'style'>, gap: number) {
   const mat = createMaterial(style.materials[style.facade]);
   const out = 0.004;
-  return boxes(data.walls.filter((m) => m.type === 'facade' || m.type === 'party-wall').map(({ rect: [x0, z0, x1, z1] }) => [mat, x0 - out, -gap, z0 - out, x1 + out, outsideLevel(data) + 0.001, z1 + out]));
+  const outer = data.walls.filter((m) => m.type === 'facade' || m.type === 'party-wall');
+  const g = boxes(outer.filter((m) => !m.arc).map(({ rect: [x0, z0, x1, z1] }) => [mat, x0 - out, -gap, z0 - out, x1 + out, outsideLevel(data) + 0.001, z1 + out]));
+  const curves = outer.flatMap((m) => (m.arc ? arcBlocks({ ...m.arc, inner: m.arc.inner - out, outer: m.arc.outer + out }) : []));
+  if (curves.length) g.add(prisms(mat, curves, -gap, outsideLevel(data) + 0.001));
+  return g;
 }
+const prisms = (mat: THREE.Material, all: Outline[], y0: number, y1: number) => {
+  const m = new THREE.Mesh(mergeGeometries(all.map((p) => prism(p, y0, y1))), mat);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+};
 
 /** Roof of what a floor has outside the one above, for the view of the whole house. Drawn from the lower one. */
 export function exposedRoof(lower: Home, upper: Home) {
   const mat = new THREE.MeshStandardMaterial({ color: '#b9b6af', roughness: 1 });
+  if ([...lower.walls, ...upper.walls].some((m) => m.arc)) {
+    // The upper floor covers what it has inside its own curves
+    const slabOf = (v: Home, list: Rect[]) => list.flatMap((r) => trimmed(r, v.walls, (p) => v.rooms.some((e) => inside(p, e.polygon))));
+    const above = [...(lower.pitchedRoofs ?? []).map((r) => fromRect(r.rect)), ...slabOf(upper, upper.slab), ...upper.terraces.flatMap((t) => tilesOf(t.polygon, []))];
+    const parts = minus(slabOf(lower, lower.roof), above);
+    const g = new THREE.Group();
+    if (parts.length) g.add(prisms(mat, parts, lower.clearHeight + 0.005, lower.clearHeight + 0.26));
+    return g;
+  }
   const above = [...(lower.pitchedRoofs ?? []).map((r) => r.rect), ...upper.slab, ...upper.terraces.flatMap((t) => cellsOf(t.polygon, []))];
   return boxes(lower.roof.flatMap(([x0, z0, x1, z1]) => cellsOf([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], above)).map(([x0, z0, x1, z1]) => [mat, x0, lower.clearHeight + 0.005, z0, x1, lower.clearHeight + 0.26, z1]));
 }

@@ -1,3 +1,4 @@
+import { inWall, wallRects } from './curves';
 import { driving, fixtureName, heights, heldOnes, problems, stepsOnLeaf, withLoad } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
@@ -114,7 +115,7 @@ function slidOnWall(v: Home, m: Part, to: Point): Part | null {
   const zone = v.rooms.find((e) => e.id === m.room);
   const [x0, z0, x1, z1] = envelope(outlines(slid)[0]);
   const back = [[(x0 + x1) / 2, z0 - 0.05], [x0 - 0.05, (z0 + z1) / 2], [(x0 + x1) / 2, z1 + 0.05], [x1 + 0.05, (z0 + z1) / 2]][turning(m.turn) / 90];
-  const backed = v.walls.some(({ rect: r }) => back[0] > r[0] && back[0] < r[2] && back[1] > r[1] && back[1] < r[3]);
+  const backed = v.walls.some((q) => !q.arc && inWall(back as Point, q));
   return zone && backed && outlines(slid).every((c) => fitsIn(c, zone.polygon)) ? slid : null;
 }
 
@@ -174,7 +175,7 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
   // Another wall that ends against this one
   const [x0, z0, x1, z1] = openingRect(wall, h);
   const faces: Rect[] = axisOf(wall) === 'x' ? [[x0, z0 - 0.02, x1, z0], [x0, z1, x1, z1 + 0.02]] : [[x0 - 0.02, z0, x0, z1], [x1, z0, x1 + 0.02, z1]];
-  if (v.walls.some((q) => q !== wall && faces.some((f) => doOverlap(f, q.rect)))) r.push(t('there is another wall there'));
+  if (v.walls.some((q) => q !== wall && faces.some((f) => wallRects(q).some((r) => doOverlap(f, r))))) r.push(t('there is another wall there'));
   if (h.lintel > Math.min(...fromRect([x0, z0, x1, z1]).map((p) => roofAt(v, p))) + 0.001) r.push(t('it is too tall'));
   // Where its leaves go: into the wall, along it or over the floor
   const slide = slideOf(wall, h);
@@ -184,14 +185,14 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
     const [t0, t1] = alongX ? [wall.rect[1], wall.rect[3]] : [wall.rect[0], wall.rect[2]];
     const middle = (t0 + t1) / 2;
     // The wall can go on in another one, in line with it
-    const inLine = (u: number) => v.walls.some(({ rect: q }) => inside(alongX ? [u, middle] : [middle, u], fromRect(q)));
+    const inLine = (u: number) => v.walls.some((q) => inWall(alongX ? [u, middle] : [middle, u], q));
     if (Array.from({ length: 21 }, (_, i) => a + 0.005 + ((b - a - 0.01) * i) / 20).some((u) => !inLine(u))) r.push(t('there is not enough wall for it to slide'));
     const band: Rect = alongX ? [a, t0, b, t1] : [t0, a, t1, b];
     r.push(...v.walls.flatMap((q) => (q.openings ?? []).filter((o) => o !== h && doOverlap(band, openingRect(q, o)))).map((o) => bumps(o.id)));
     r.push(...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type) && fixedHeights(q)[0] < h.lintel && doOverlap(slide, q.rect)).map((q) => bumps(q.id)));
   }
   for (const { axis, radius, sweeps } of sweepsOf(wall, h)) r.push(...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type) && fixedHeights(q)[0] < h.lintel && stepsOnLeaf({ axis, radius: radius - 0.03, sweeps }, q.rect)).map((q) => bumps(q.id)));
-  if (h.type === 'door' && openLeaves(wall, h).some((leaf) => v.walls.some((q) => q !== wall && doOverlap(leaf, q.rect)))) r.push(t('there is another wall there'));
+  if (h.type === 'door' && openLeaves(wall, h).some((leaf) => v.walls.some((q) => q !== wall && wallRects(q).some((r) => doOverlap(leaf, r))))) r.push(t('there is another wall there'));
   return [...r, ...coveredBy(v, all, wall, h).map(bumps)];
 }
 
