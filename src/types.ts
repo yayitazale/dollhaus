@@ -208,7 +208,7 @@ export interface Home {
   walls: Wall[];
   rooms: Room[];
   terraces: Zone[];
-  bulkheads: { id: string; room: string; rect: Rect; elevation: number }[];
+  bulkheads: { id: string; room: string; rect: Rect; elevation: number; color?: string }[];
   fixtures: Fixture[];
   lights: FixedLight[];
   railings: Point[][];
