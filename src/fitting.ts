@@ -40,12 +40,14 @@ export const flatShape = (m: Furniture) => /(^|-)rug$/.test(m.type);
 export const heights = (m: Furniture): [number, number] => [m.y ?? 0, (m.y ?? 0) + m.size[2]];
 const matchAll = (a: number[], b: number[]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.005;
 
+/** Small things against the ceiling, seen only when the ceiling is */
+export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|workbench|base-units|bar)$/;
 
@@ -66,7 +68,7 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
   if (isLocked(m)) return null;
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
-  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || isFixedLamp(m)) return 'ceiling';
+  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
