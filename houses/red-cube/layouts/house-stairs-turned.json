@@ -1,0 +1,8 @@
+{
+  "id": "house-stairs-turned",
+  "name": "The same stairs, turned round",
+  "reason": "Not by Molnár. They start on the side of the entrance and come out by his room. In exchange, from the living room one has to go round them, and from the bathroom too.",
+  "floors": {
+    "home": {"fixtures": {"changes": {"stairs": {"toward": "right"}}}}
+  }
+}

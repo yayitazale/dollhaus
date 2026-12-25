@@ -1,3 +1,5 @@
+import { actionOf, slideOf, sweepsOf } from './doors';
+import { fixedHeights } from './fixture-heights';
 import { BAR_FEET } from './kitchen-bar';
 import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { DESK_FEET } from './office';
@@ -6,17 +8,6 @@ import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, e
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
-
-/** From which height to which each type of fixture reaches */
-const HEIGHTS: Record<string, [number, number]> = {
-  'base-units': [0, 0.88], 'wall-units': [1.4, 2.3], fridge: [0, 2.3], 'built-in-fridge': [0, 2.3], 'pantry-cupboard': [1.3, 2.4], pantry: [0, 2.3], wardrobe: [0, 2.5], 'modular-wardrobe': [0, 2.5],
-  washbasin: [0.3, 0.88], toilet: [0, 0.8], bathtub: [0, 0.55], fireplace: [0, 1.3], shower: [0, 2], 'towel-rail': [0.8, 1.7], radiator: [0.15, 0.75], lattice: [0, 2.3],
-  duct: [2.5, 2.85], 'light-tube': [2.75, 2.85], 'gate-motor': [2.45, 2.85], sensor: [2.79, 2.85], downpipe: [2.6, 2.85], stripes: [0, 0.004], 'charging-cable': [0.85, 1.4], 'car-charger': [1.2, 1.75], alarm: [1.85, 1.97],
-  stairs: [0, 2.4], stairwell: [0, 1],
-  'door-wardrobe': [0, 2.4], 'oven-tower': [0, 2.35], 'folding-table': [0.72, 0.76], 'shelf-panel': [1.26, 1.41], washer: [0, 0.85], boiler: [1.35, 2.1], 'wall-hung-basin': [0.35, 0.86], 'wall-basin': [0.65, 0.86], 'vertical-radiator': [0.2, 2.1],
-};
-/** A pantry cupboard can come down to the worktop */
-export const fixedHeights = (q: Fixture): [number, number] => [(q.start as number | undefined) ?? HEIGHTS[q.type][0], HEIGHTS[q.type][1]];
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
 export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweeps: Rect }[] {
@@ -49,12 +40,14 @@ export const flatShape = (m: Furniture) => /(^|-)rug$/.test(m.type);
 export const heights = (m: Furniture): [number, number] => [m.y ?? 0, (m.y ?? 0) + m.size[2]];
 const matchAll = (a: number[], b: number[]) => Math.min(a[1], b[1]) - Math.max(a[0], b[0]) > 0.005;
 
+/** Small things against the ceiling, seen only when the ceiling is */
+export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'outdoor-unit', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar)$/;
 
@@ -75,7 +68,7 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
   if (isLocked(m)) return null;
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
-  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || isFixedLamp(m)) return 'ceiling';
+  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
@@ -179,19 +172,14 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
   for (const wall of v.walls)
     for (const h of wall.openings ?? []) {
-      if ((h.type !== 'door' && h.type !== 'entrance') || h.sliding || (m.y ?? 0) > h.lintel) continue;
-      const [x0, z0, x1, z1] = wall.rect;
-      const l = h.to - h.from;
-      const s = h.opens ?? 1;
-      const alongX = axisOf(wall) === 'x';
-      const b: Rect = alongX ? (s === 1 ? [h.from, z1, h.to, z1 + l] : [h.from, z0 - l, h.to, z0]) : s === 1 ? [x1, h.from, x1 + l, h.to] : [x0 - l, h.from, x0, h.to];
-      const axis: Point = alongX ? [h[h.hinge ?? 'from'], s === 1 ? z1 : z0] : [s === 1 ? x1 : x0, h[h.hinge ?? 'from']];
-      const blocks = mine.some((q) => {
-        const c = trimTo(q, b);
+      if ((m.y ?? 0) > h.lintel) continue;
+      const slide = actionOf(h) === 'barn' && slideOf(wall, h);
+      const blocks = (slide && overlaps(slide)) || sweepsOf(wall, h).some(({ axis, radius, sweeps }) => mine.some((q) => {
+        const c = trimTo(q, sweeps);
         if (!c.length) return false;
         const [cx0, cz0, cx1, cz1] = envelope(c);
-        return cx1 - cx0 >= 0.01 && cz1 - cz0 >= 0.01 && distanceOf(axis, c) < l - 0.03;
-      });
+        return cx1 - cx0 >= 0.01 && cz1 - cz0 >= 0.01 && distanceOf(axis, c) < radius - 0.03;
+      }));
       if (blocks) r.push(t('it does not let the door open'));
     }
   return r;

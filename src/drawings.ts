@@ -55,15 +55,21 @@ export function miniPlan(v: Home, zones: Zone[]) {
   const pts = (p: Point[]) => p.map((q) => q.join()).join(' ');
   const pieces = new Map(zones.map((z) => [z.id, svg('polygon', { points: pts(z.polygon), class: v.terraces.includes(z) ? 'open-air' : 'piece' })]));
   const here = svg('g', { class: 'here' }, svg('path', { d: 'M0 0L-1.5 -2.7A3.1 3.1 0 0 1 1.5 -2.7Z' }), svg('circle', { r: 0.36 }));
+  const stairs = svg('g', {}, ...stairDrawings(v));
+  let drawn = v;
   const [xs, zs] = [0, 1].map((k) => zones.flatMap((z) => z.polygon.map((p) => p[k])));
   const [x, z] = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4];
   const s = svg('svg', { viewBox: `${x} ${z} ${Math.max(...xs) + 0.4 - x} ${Math.max(...zs) + 0.4 - z}`, 'aria-hidden': 'true' },
     ...pieces.values(),
     ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, class: 'wall' })),
-    ...stairDrawings(v),
+    stairs,
     here);
   return {
     s,
+    /** The home on show, which may have other stairs */
+    show(now: Home) {
+      if (now !== drawn) stairs.replaceChildren(...stairDrawings((drawn = now)));
+    },
     /** Marks the room that is being pointed at in the list */
     point(zone: string | null) {
       for (const [id, e] of pieces) e.classList.toggle('pointed', id === zone);

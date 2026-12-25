@@ -372,7 +372,20 @@ describe('links that show a house without a user', () => {
     const d = await seen([...HOME, { space: 'first-floor', id: 'up' }]);
     expect(Object.keys(d.spaces)).toEqual(['home', 'first-floor']);
     expect(d.session.shared.map((x) => x.id)).toEqual(['a', 'up']);
-    expect(await state(ana, 'POST', '/api/admin/links', { house: 'one', name: 'x', days: 7, designs: [...HOME, { space: 'whole', id: 'up' }] })).toBe(400);
+    expect(await state(ana, 'POST', '/api/admin/links', { house: 'one', name: 'x', days: 7, designs: [...HOME, { space: '../home', id: 'up' }] })).toBe(400);
+    // That one is only of a floor
+    expect(Object.keys((await seen([...HOME, { space: 'whole', id: 'up' }])).spaces)).toEqual(['home']);
+  });
+  it('a variant of the whole house brings all its floors', async () => {
+    await rm(join(dir, 'houses', 'one'), { recursive: true });
+    await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
+    await save(ana, 'one', 'both', { id: 'both', name: 'Other stairs', space: 'whole', floors: { home: {}, 'first-floor': {} } });
+    expect((await (await request(ana, 'GET', '/api/admin/designs/one')).json()).find((x) => x.id === 'both')).toEqual({ space: 'whole', place: 'Whole house', id: 'both', name: 'Other stairs' });
+    const { token } = await create(ana, { designs: [{ space: 'whole', id: 'both' }] });
+    const r = await open(token);
+    const d = await dataOf(await request(cookieOf(r), 'GET', (await r.json()).path));
+    expect(Object.keys(d.spaces)).toEqual(['home', 'first-floor']);
+    expect(d.session.shared[0].variant.name).toBe('Other stairs');
   });
   it("shows today's design as it is saved, or as the files of the house say", async () => {
     const { token, id } = await create(ana, { designs: [{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }] });

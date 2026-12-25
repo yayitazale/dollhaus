@@ -28,5 +28,15 @@
     { "name": "Anthracite", "color": "#55555a" },
     { "name": "Black", "color": "#2b2b2d" },
     { "name": "Clay", "color": "#a86f52" }
+  ],
+  "carpets": [
+    { "name": "Ivory", "color": "#e2dacb" },
+    { "name": "Beige", "color": "#c9bda8" },
+    { "name": "Taupe", "color": "#94877a" },
+    { "name": "Light grey", "color": "#b4b2ad" },
+    { "name": "Anthracite", "color": "#4c4d51" },
+    { "name": "Moss green", "color": "#6c7355" },
+    { "name": "Night blue", "color": "#34455a" },
+    { "name": "Burgundy", "color": "#6e3a3d" }
   ]
 }
