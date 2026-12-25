@@ -9,6 +9,7 @@ import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
 import { isBuiltIn } from './built-in';
 import { isExtendable } from './extendable';
+import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
 import { floorOf } from './materials';
@@ -361,7 +362,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
     // The blind of a window that has been moved goes with it
-    if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind' || m.type === 'curtain') && elevation(c.y)) q.y = c.y;
+    if ((['wall', 'on', 'ceiling'].includes(driving(m)!) || m.type === 'blind' || m.type === 'curtain' || isEnclosure(m)) && elevation(c.y)) q.y = c.y;
     if (m.type === 'blind' && elevation(c.end)) q.end = c.end;
     if (typeof c.locked === 'boolean') q.locked = c.locked;
     if (typeof c.group === 'string' && /^(g-[a-z0-9-]{1,40})?$/.test(c.group)) q.group = c.group;

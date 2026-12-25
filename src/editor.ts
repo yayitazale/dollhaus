@@ -34,6 +34,7 @@ import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './do
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
 import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
+import { isEnclosure } from './wet-room';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -55,6 +56,12 @@ function option(f: () => void, ...inside: (Node | string)[]) {
 const text = (type: string, t: string) => Object.assign(document.createElement(type), { textContent: t });
 /** Sample tone for what has no colour to change */
 const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
+/** Button that opens what a piece has to open */
+function frontsLabel(m: Furniture, open: boolean) {
+  if (m.type === 'toilet') return open ? t('Close the lid') : t('Lift the lid');
+  if (m.type === 'shower-curtain') return open ? t('Draw the curtain') : t('Open the curtain');
+  return open ? t('Close doors') : t('Open the doors');
+}
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
 
@@ -728,7 +735,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s) || isEnclosure(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      if (isEnclosure(s) && s.mirror) v.furniture[base.id] = { mirror: true };
       if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
@@ -931,7 +939,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const put = (v: Variant, movedOnes: Furniture[]) => {
     for (const q of movedOnes) {
       if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
-      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }) };
+      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }), ...(isEnclosure(q) && { size: q.size, mirror: !!q.mirror }) };
     }
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
@@ -1182,7 +1190,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (r.problems.length) return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
-      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...((q.id === m.id || isEnclosure(q)) && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
     });
   };
   SIDES.forEach((k, i) => {
@@ -1599,7 +1607,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
       const fronts = viewer.frontsIn(m.id);
       $('card-fronts').hidden = !fronts.length;
-      $('card-fronts').textContent = fronts.some(viewer.isFrontOpen) ? t('Close doors') : t('Open the doors');
+      $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
