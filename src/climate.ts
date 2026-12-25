@@ -7,6 +7,7 @@ import type { Constructor } from './furniture';
 
 const DARK = mat('#23272a', 0.45);
 const STEEL = mat('#c6c9ca', 0.25, 0.8);
+const BLADE = mat('#4a5054', 0.5);
 const LED = mat('#8fd0c4', 0.4);
 const castor = (p: Piece, x: number, z: number, r = 0.02) => {
   const o = p.cyl(DARK, r, 0.018, x, r, z);
@@ -171,4 +172,108 @@ export const electricRadiator: Constructor = (p, m, h) => {
     p.box(DARK, x - 0.012, x + 0.012, 0.045, low + 0.012, 0.012, p.d - 0.012, 0.005);
     for (const w of [0.026, p.d - 0.026]) castor(p, x, w, 0.026);
   }
+};
+
+/** A profile seen from the side, as [depth, height], carried from `x0` to `x1` */
+function carried(p: Piece, m: THREE.Material, line: THREE.Shape | [number, number][], x0: number, x1: number) {
+  const shape = line instanceof THREE.Shape ? line : new THREE.Shape(line.map(([z, y]) => new THREE.Vector2(z, y)));
+  p.add(new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false, curveSegments: 14 }).rotateY(-Math.PI / 2), m, x1, 0, 0);
+}
+const digits = (p: Piece, x: number, y: number, z: number) => {
+  for (const k of [-1, 1]) p.box(LED, x + k * 0.008 - 0.005, x + k * 0.008 + 0.005, y, y + 0.016, z, z + 0.0008);
+};
+/** Indoor units by design: `split` hangs from the wall and `split:flat` has a straight front */
+export const split: Constructor = (p, m, h) => {
+  const c = mat(m.color ?? '#f4f3ef', 0.35);
+  const d = p.d - 0.002;
+  if (m.design === 'flat') {
+    p.box(c, 0, p.w, 0.03, h, 0, d - 0.016, 0.012);
+    // The front stands clear of the body, so that a dark line goes round it
+    p.box(DARK, 0.012, p.w - 0.012, 0.012, h - 0.012, 0.01, d - 0.008);
+    p.box(c, 0, p.w, 0.034, h, d - 0.011, d, 0.004);
+    p.box(c, 0.02, p.w - 0.02, 0, 0.006, d * 0.35, d - 0.012, 0.002);
+    digits(p, p.w - 0.08, 0.055, d);
+    return;
+  }
+  const body = new THREE.Shape();
+  body.moveTo(0, 0.004).lineTo(0, h).lineTo(d * 0.62, h).quadraticCurveTo(d * 0.97, h * 0.99, d, h * 0.66).lineTo(d, h * 0.34).quadraticCurveTo(d * 0.98, h * 0.24, d * 0.9, h * 0.2).lineTo(d * 0.42, 0.004).closePath();
+  const end = 0.012;
+  carried(p, c, body, end, p.w - end);
+  // The ends stand out a little less, as separate covers
+  const cover = new THREE.Shape();
+  cover.moveTo(0, 0.008).lineTo(0, h - 0.004).lineTo(d * 0.61, h - 0.004).quadraticCurveTo(d * 0.95, h * 0.97, d - 0.004, h * 0.66).lineTo(d - 0.004, h * 0.34).quadraticCurveTo(d * 0.96, h * 0.25, d * 0.88, h * 0.21).lineTo(d * 0.41, 0.008).closePath();
+  for (const x of [0, p.w - end]) carried(p, c, cover, x, x + end);
+  // The mouth, on the slope below, with its flap half open
+  const at = (k: number, out: number): [number, number] => [d * (0.42 + 0.48 * k) + out * 0.35, 0.004 + (h * 0.2 - 0.004) * k - out * 0.94];
+  carried(p, DARK, [at(0.12, 0.0008), at(0.12, -0.004), at(0.95, -0.004), at(0.95, 0.0008)], 0.05, p.w - 0.05);
+  carried(p, c, [[d * 0.66, 0.002], [d * 0.665, 0.0], [d * 0.97, h * 0.155], [d * 0.965, h * 0.17]], 0.052, p.w - 0.052);
+  // Join between the lid and the lower part, and the grille where the air goes in
+  carried(p, DARK, [[d - 0.002, h * 0.36], [d + 0.0008, h * 0.36], [d + 0.0008, h * 0.368], [d - 0.002, h * 0.368]], end, p.w - end);
+  for (let z = 0.03; z < d * 0.58; z += 0.016) p.box(DARK, 0.04, p.w - 0.04, h - 0.002, h + 0.0006, z, z + 0.007);
+  digits(p, p.w - 0.09, h * 0.42, d);
+};
+
+/** Indoor unit that stands on the floor, against the wall */
+export const consoleAc: Constructor = (p, m, h) => {
+  const c = mat(m.color!, 0.35);
+  const d = p.d - 0.002;
+  p.box(DARK, 0.03, p.w - 0.03, 0, 0.03, 0.02, d - 0.03);
+  p.box(c, 0, p.w, 0.022, h, 0, d - 0.012, 0.02);
+  p.box(c, 0.015, p.w - 0.015, 0.075, h - 0.13, d - 0.02, d, 0.008);
+  // Air goes out above and below
+  p.box(DARK, 0.05, p.w - 0.05, h - 0.105, h - 0.035, d - 0.02, d - 0.0112);
+  for (const k of [0.052, 0.07, 0.088]) p.box(c, 0.052, p.w - 0.052, h - k - 0.003, h - k + 0.003, d - 0.016, d - 0.006);
+  p.box(DARK, 0.05, p.w - 0.05, 0.038, 0.062, d - 0.02, d - 0.0112);
+  digits(p, p.w - 0.09, h - 0.16, d);
+};
+
+/** Outdoor unit, with one fan or with two, on its feet or, if it has a height, on brackets from the wall */
+export const outdoorUnit: Constructor = (p, m, h) => {
+  const c = mat(m.color ?? '#efeeea', 0.45);
+  const front = p.d - 0.012;
+  const low = 0.045;
+  const legs = [p.w * 0.17, p.w * 0.83];
+  if (m.y) {
+    for (const x of legs) {
+      p.box(STEEL, x - 0.018, x + 0.018, 0, h * 0.55, 0, 0.006);
+      p.box(STEEL, x - 0.018, x + 0.018, 0.0, 0.03, 0, p.d - 0.02, 0.002);
+      p.box(DARK, x - 0.02, x + 0.02, 0.028, low, 0.07, 0.11);
+      p.box(DARK, x - 0.02, x + 0.02, 0.028, low, front - 0.07, front - 0.03);
+    }
+  } else for (const x of legs) p.box(DARK, x - 0.03, x + 0.03, 0, low, 0.02, front, 0.004);
+  const back = m.y ? 0.04 : 0.006;
+  p.box(c, 0, p.w, low, h, back, front, 0.012);
+  // Slits of the coil behind and on one side
+  const slits = Math.floor((h - low - 0.1) / 0.03);
+  for (let i = 0; i < slits; i++) {
+    const y = low + 0.05 + i * 0.03;
+    p.box(DARK, -0.0006, 0.002, y, y + 0.012, back + 0.05, front - 0.04);
+    p.box(DARK, 0.05, p.w * 0.72, y, y + 0.012, back - 0.0006, back + 0.002);
+  }
+  const fans = m.design === 'twin' ? 2 : 1;
+  const tall = (h - low) / fans;
+  const r = Math.min(tall * 0.44, p.w * 0.36);
+  const x = Math.max(p.w * 0.4, r + 0.03);
+  for (let n = 0; n < fans; n++) {
+    const y = low + tall * (n + 0.5);
+    p.cyl(DARK, r, 0.004, x, y, front - 0.0012, true);
+    const blade = new THREE.Shape();
+    blade.moveTo(r * 0.12, -r * 0.1).bezierCurveTo(r * 0.4, -r * 0.4, r * 0.8, -r * 0.5, r * 0.92, -r * 0.2).bezierCurveTo(r * 0.94, r * 0.2, r * 0.5, r * 0.2, r * 0.12, r * 0.12).closePath();
+    for (let i = 0; i < 3; i++) {
+      const o = p.add(new THREE.ExtrudeGeometry(blade, { depth: 0.002, bevelEnabled: false, curveSegments: 12 }), BLADE, x, y, front + 0.001);
+      o.rotation.z = (i * Math.PI * 2) / 3 + 0.4;
+    }
+    // Guard
+    p.add(new THREE.TorusGeometry(r, 0.006, 8, 56), c, x, y, front + 0.002);
+    for (const k of [0.8, 0.6, 0.4]) p.add(new THREE.TorusGeometry(r * k, 0.002, 6, 48), c, x, y, front + 0.007);
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      rod(p, c, [[x + Math.cos(a) * r * 0.16, y + Math.sin(a) * r * 0.16, front + 0.007], [x + Math.cos(a) * r, y + Math.sin(a) * r, front + 0.004]], 0.002);
+    }
+    p.cyl(c, r * 0.17, 0.006, x, y, front + 0.007, true);
+  }
+  // Cover of the pipes and its join
+  const join = Math.min(x + r + 0.03, p.w - 0.08);
+  p.box(DARK, join, join + 0.002, low + 0.012, h - 0.012, front - 0.002, front + 0.0005);
+  p.box(DARK, p.w - 0.002, p.w + 0.0006, low + 0.06, low + 0.2, back + 0.05, back + 0.13);
 };

@@ -13,18 +13,18 @@ const { data: home } = SPACES.home;
 const v = { ...home, fixtures: [] } as Home;
 const room = v.rooms.find((r) => r.id === 'living-room')!;
 const pieces = catalog.furniture.filter((p) => p.category === 'Climate').map((p) => ({ ...p, room: room.id, center: [0, 0] as Point, turn: 0 }) as unknown as Furniture);
-const drawn = (m: Furniture) => furnish({ furniture: [{ ...m, y: 0 }] } as unknown as Layout, () => 0).furniture.children[0];
+const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout, () => 0).furniture.children[0];
 
 describe('climate', () => {
   it('they fill their size, from the smallest to the largest', () => {
-    expect(pieces).toHaveLength(7);
+    expect(pieces).toHaveLength(13);
     for (const p of pieces) for (const which of [0, 1]) {
       const limits = measuresOf(p)?.limits ?? [null, null, null];
       const size = p.size.map((n, i) => limits[i]?.[which] ?? n) as Furniture['size'];
       if (measuresOf(p)?.round) size[1] = size[0];
       const box = new THREE.Box3().setFromObject(drawn({ ...p, size }), true);
       const real = box.getSize(new THREE.Vector3());
-      expect(box.min.y, p.id).toBeGreaterThan(-0.003);
+      expect(box.min.y - (p.y ?? 0), p.id).toBeGreaterThan(-0.003);
       for (const [a, b] of [[real.x, size[0]], [real.y, size[2]], [real.z, size[1]]]) expect(Math.abs(a - b), `${p.id} ${size}`).toBeLessThan(0.015);
     }
   });
@@ -33,7 +33,7 @@ describe('climate', () => {
       const q = findSpot(p, room.id, [3, 6], [], v)!;
       expect(q, p.id).toBeTruthy();
       expect(problems(q, [q], v), p.id).toEqual([]);
-      expect(driving(p), p.id).toBe(({ 'ceiling-fan': 'ceiling', 'table-fan': 'on' } as Record<string, string>)[p.id] ?? 'floor');
+      expect(driving(p), p.id).toBe(({ 'ceiling-fan': 'ceiling', 'table-fan': 'on', 'split-ac': 'wall', 'flat-split-ac': 'wall', 'wall-outdoor-unit': 'wall' } as Record<string, string>)[p.id] ?? 'floor');
     }
   });
   it('the ceiling fan touches the ceiling, also when it comes further down', () => {
@@ -44,6 +44,6 @@ describe('climate', () => {
     expect(movedOnes[0].y! + 0.5).toBeCloseTo(room.ceiling);
   });
   it('the radiator can have its controls on the other side', () => {
-    expect(pieces.filter(isSided).map((p) => p.id)).toEqual(['electric-radiator']);
+    expect(pieces.filter(isSided).map((p) => p.id)).toEqual(['outdoor-unit', 'wall-outdoor-unit', 'twin-outdoor-unit', 'electric-radiator']);
   });
 });

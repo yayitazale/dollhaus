@@ -12,7 +12,7 @@ import { M, Piece } from './fixtures';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { clothesHorse, dryer, ironingBoard, laundryBasket, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
 import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, microwave, microwaveUnit, miniOven, portableHob, slotToaster, standMixer } from './small-appliances';
-import { airPurifier, ceilingFan, dehumidifier, electricRadiator, portableAc, standingFan, tableFan } from './climate';
+import { airPurifier, ceilingFan, consoleAc, dehumidifier, electricRadiator, outdoorUnit, portableAc, split, standingFan, tableFan } from './climate';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { ON_CEILING } from './fitting';
@@ -324,10 +324,8 @@ export const FURNITURE: Record<string, Constructor> = {
   'ellipse-lamp'(p, m, h) {
     p.add(new THREE.SphereGeometry(0.5, 32, 20).scale(p.w, h, p.d), gloss(m.color!, 0.7), p.w / 2, h / 2, p.d / 2);
   },
-  split(p, _m, h) {
-    p.box(M.white, 0, p.w, 0, h, 0, p.d, 0.03);
-    p.box(M.plinthOf, 0.04, p.w - 0.04, 0.02, 0.05, p.d - 0.03, p.d + 0.002);
-  },
+  split,
+  'console-ac': consoleAc,
   /** `closed` is the length without opening it: if the table is longer, the rest is the extension that comes out from below */
   table(p, m, h) {
     const design = m.design === 'outdoor' ? outdoorTable : TABLES[m.design as string];
@@ -916,11 +914,7 @@ export const FURNITURE: Record<string, Constructor> = {
         p.box(M.black, x, x + 0.02, h * 0.5, h * 0.72, p.d, p.d + 0.015);
       });
   },
-  'outdoor-unit'(p, _m, h) {
-    p.box(M.white, 0, p.w, 0, h, 0.02, p.d - 0.01, 0.012);
-    const c = p.w * 0.4;
-    p.cyl(M.black, Math.min(h * 0.4, c - 0.02), 0.01, c, h / 2, p.d - 0.008, true);
-  },
+  'outdoor-unit': outdoorUnit,
   ...FITTED,
   ...WORKSHOP,
   ...VEHICLES,

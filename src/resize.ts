@@ -102,6 +102,7 @@ export function measuresOf(m: Furniture): Measures | null {
   if (m.type === 'blind') return { ...plain, limits: [[0.4, 4.9], null, null] };
   // It grows down, as far as the floor
   if (m.type === 'curtain') return { ...plain, limits: [[0.4, 4.9], null, [0.4, mm((m.y ?? 0) + m.size[2])]] };
+  if (m.type === 'split') return { ...plain, limits: [[0.7, 1.2], null, null], usual: [0.8, 0.9, 1, 1.1] };
   if (m.type === 'standing-fan') return { ...plain, limits: [null, null, [1, 1.4]] };
   if (m.type === 'ceiling-fan') return { ...plain, limits: [[0.9, 1.5], null, [0.25, 0.8]], round: true };
   if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
