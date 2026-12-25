@@ -22,6 +22,8 @@ import { LOUNGERS, OUTDOOR_CHAIRS, bistroTable, outdoorArmchair, outdoorLowTable
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { fittedWardrobe } from './fitted-wardrobes';
+import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley } from './kitchen-units';
+import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
@@ -428,6 +430,19 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   'bar-stool': barStool,
   bar: (p, m, h) => (BARS[m.design as string] ?? BARS.island)(p, m, h),
+  'kitchen-base': (p, m, h) => (KITCHEN_BASES[m.design as string] ?? KITCHEN_BASES.doors)(p, m, h),
+  'kitchen-wall': (p, m, h) => (KITCHEN_WALLS[m.design as string] ?? KITCHEN_WALLS.doors)(p, m, h),
+  'kitchen-tall': (p, m, h) => (KITCHEN_TALLS[m.design as string] ?? KITCHEN_TALLS.larder)(p, m, h),
+  'kitchen-trolley': kitchenTrolley,
+  vanity: (p, m, h) => (VANITIES[m.design as string] ?? VANITIES.doors)(p, m, h),
+  'wall-vanity': (p, m, h) => (WALL_VANITIES[m.design as string] ?? WALL_VANITIES.drawers)(p, m, h),
+  'bathroom-mirror': (p, m, h) => (BATHROOM_MIRRORS[m.design as string] ?? BATHROOM_MIRRORS.round)(p, m, h),
+  'mirror-cabinet': mirrorCabinet,
+  'bathroom-cabinet': (p, m, h) => (BATHROOM_CABINETS[m.design as string] ?? BATHROOM_CABINETS.tall)(p, m, h),
+  'wall-bathroom-cabinet': wallBathroomCabinet,
+  'over-toilet-shelves': overToilet,
+  'towel-ladder': towelLadder,
+  'laundry-basket': laundryBasket,
   lounger(p, m, h) {
     (LOUNGERS[m.design as string] ?? LOUNGERS.wheels)(p, m, h);
   },
