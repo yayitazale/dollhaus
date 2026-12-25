@@ -57,7 +57,6 @@ const text = (type: string, t: string) => Object.assign(document.createElement(t
 const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
-const NO_CARD = new Set(['split', 'outdoor-unit']);
 
 /** Image chosen by the person, shrunk to fit in the variant, with the size it would have on the wall */
 async function shrink(f: File): Promise<{ image: string; size: Furniture['size'] }> {
@@ -546,7 +545,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   }
   function listAll(all: Furniture[]) {
     const removedOnes = layoutOf(LAYOUT, goes, PROPOSALS).furniture.filter((m) => !comparing && goes.furniture[m.id]?.removed);
-    const here = (m: Furniture) => (!where.value || m.room === where.value) && !NO_CARD.has(m.type);
+    const here = (m: Furniture) => (!where.value || m.room === where.value);
     const row = (m: Furniture, outside: boolean) => {
       const li = document.createElement('li');
       const tone = document.createElement('span');
@@ -660,7 +659,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   }
 
   const removeAll = (whichOnes: (m: Furniture) => boolean) => change('', (v) => {
-    for (const m of shown().layout.furniture) if ((!where.value || m.room === where.value) && !NO_CARD.has(m.type) && !isLocked(m) && whichOnes(m)) extract(v, m.id, true);
+    for (const m of shown().layout.furniture) if ((!where.value || m.room === where.value) && !isLocked(m) && whichOnes(m)) extract(v, m.id, true);
   });
   $('clear').addEventListener('click', () => {
     removeAll(() => true);
