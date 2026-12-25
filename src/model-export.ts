@@ -1,6 +1,7 @@
 import { t } from './i18n';
 import * as THREE from 'three';
 import type { House } from './house';
+import { KEPT } from './leaves';
 
 /** The house without ceilings as a .glb, which Blender, SketchUp or a phone viewer can open. One group per item. */
 export async function toGlb(house: House, name: (id: string) => string): Promise<Blob> {
@@ -19,7 +20,7 @@ export async function toGlb(house: House, name: (id: string) => string): Promise
   house.root.updateMatrixWorld(true);
   const duplicate = (from: THREE.Object3D, a: THREE.Object3D, exceptFor: THREE.Object3D[] = []) => {
     for (const o of from.children) {
-      if (exceptFor.includes(o)) continue;
+      if (exceptFor.includes(o) || (o.name === KEPT && !o.visible)) continue;
       if (o instanceof THREE.Mesh) {
         const ms = [o.material].flat() as THREE.Material[];
         // Painted shadows, invisible walls and tap zones are left out
