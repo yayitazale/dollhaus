@@ -18,12 +18,18 @@ import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
-import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface } from './types';
+import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { changeOf, isPart, openingLimits, partsOf, pointChange, tryPart, type Part } from './parts';
 import { diagonal, screenSize } from './media';
+import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
+import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
+import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
+import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
+import { isGlazed } from './windows';
+import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
 import { measuresOf, resize } from './resize';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -319,11 +325,48 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const ofSurface = SURFACES.map(([s, n]) => {
     const b = option(() => {
       surface = s;
+      ofRailings = false;
       paint();
     }, n);
     $('surfaces').append(b);
     return { s, b };
   });
+  // Railings are chosen beside the surfaces, but they are types and not materials
+  let ofRailings = false;
+  const railingTab = option(() => {
+    ofRailings = true;
+    paint();
+  }, t('Railing'));
+  $('surfaces').append(railingTab);
+  const [railing, railingTone] = [$<HTMLSelectElement>('railing-design'), $<HTMLInputElement>('railing-color')];
+  /** The railings of the chosen room or, without one, all of them */
+  const railingsHere = () => withRailing(withFixed(home, shown().layout)).filter((r) => !where.value || r.room === where.value);
+  const changeRailings = (look: RailingLook | null, key = '') => {
+    const ids = railingsHere().map((r) => r.id);
+    change(key, (v) => {
+      if (look) v.plan = joinPlans(v.plan, { railings: Object.fromEntries(ids.map((id) => [id, look])) });
+      else for (const id of ids) delete v.plan?.railings?.[id];
+    });
+  };
+  railing.addEventListener('change', () => changeRailings({ design: railing.value as RailingDesign }));
+  railingTone.addEventListener('input', () => changeRailings({ color: railingTone.value }, `railing|${where.value}`));
+  $('railing-back').addEventListener('click', () => changeRailings(null));
+  function paintRailings() {
+    const list = railingsHere();
+    railingTab.hidden = !list.length;
+    if (!list.length) ofRailings = false;
+    railingTab.setAttribute('aria-pressed', String(ofRailings));
+    $('of-railings').hidden = !ofRailings;
+    $('of-materials').hidden = ofRailings;
+    if (!ofRailings) return;
+    const designs = new Set(list.map((r) => railingDesign(r.look, r.stairs)));
+    // Several that are not alike have none in common to show
+    railing.replaceChildren(...(designs.size > 1 ? [new Option(t('Several'), '')] : []), ...RAILING_DESIGNS.map((d) => new Option(d.name(), d.id)));
+    railing.value = designs.size > 1 ? '' : [...designs][0];
+    if (document.activeElement !== railingTone) railingTone.value = railingColor(list[0].look, list[0].stairs);
+    $('railing-back').hidden = comparing || !list.some((r) => goes.plan?.railings?.[r.id]);
+    $('railings-note').textContent = !where.value && list.length > 1 ? t('Changes every railing on this floor.') : list[0].stairs ? t('The steps, and the hole they come out of, are each changed on their own floor.') : '';
+  }
   const kind = $<HTMLSelectElement>('kind');
   kind.addEventListener('change', () => paint());
   /** What the grid holds, so as not to rebuild it on every change */
@@ -333,7 +376,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const base = starting();
     for (const { s, b } of ofSurface) b.hidden = !destinations(s).length;
     if (!destinations(surface).length) surface = 'floor';
-    for (const { s, b } of ofSurface) b.setAttribute('aria-pressed', String(s === surface));
+    paintRailings();
+    for (const { s, b } of ofSurface) b.setAttribute('aria-pressed', String(s === surface && !ofRailings));
     const s = surface;
     const ids = destinations(s);
     const ref = ids[0];
@@ -781,6 +825,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     t.textContent = text;
     i.type = 'color';
     i.addEventListener('input', () => {
+      if (chosen && isPart(chosen)) return changeRadiator({ color: i.value }, `${chosen.id}|color`);
       const ids = together();
       change(`${ids}|${k}`, (v) => {
         for (const id of ids) v.furniture[id] = { ...v.furniture[id], [k]: i.value };
@@ -865,6 +910,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.moveBlind(chosen!.id);
     paint();
   });
+  $('card-fronts').addEventListener('click', () => {
+    const all = viewer.frontsIn(chosen!.id);
+    viewer.moveFronts(all, !all.some(viewer.isFrontOpen));
+    paint();
+  });
   $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
   $('card-restore').addEventListener('click', () => putBack(chosen as Part));
   /** What turns on with a lamp: all the points of a fixed light go together */
@@ -897,6 +947,90 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
     viewer.choose(id);
   });
+  // Another type of window in the same place
+  const windowType = $<HTMLSelectElement>('card-window-type');
+  const bars = $<HTMLSelectElement>('card-bars');
+  const isWindow = (m: Furniture): m is Part => isPart(m) && m.part === 'opening' && isGlazed(openingOf(viewer.home, m.id));
+  /** Writes something of a window besides its place, which goes along */
+  const changeWindow = (m: Part, c: OpeningChange, movedOnes: Furniture[] = [m]) => {
+    notify('');
+    change('', (v) => {
+      put(v, movedOnes);
+      v.plan = joinPlans(v.plan, { openings: { [m.id]: c } });
+    });
+  };
+  windowType.addEventListener('change', () => {
+    const m = chosen as Part;
+    const r = tryType(m, WINDOW_TYPES.find((k) => k.id === windowType.value)!, shown().layout.furniture, viewer.home, viewer.name);
+    if (r.problems.length) {
+      paint();
+      return notify(reasonText(r.problems));
+    }
+    changeWindow(m, r.plan.openings![m.id], r.movedOnes);
+  });
+  bars.addEventListener('change', () => changeWindow(chosen as Part, { bars: bars.value.split(',').map(Number) as [number, number] }));
+  $('card-other-side').addEventListener('click', () => {
+    const m = chosen as Part;
+    if (m.type !== 'door' && m.type !== 'entrance') changeWindow(m, otherSide(openingOf(viewer.home, m.id))!);
+    else changeDoor({ hinge: openingOf(viewer.home, m.id).hinge === 'to' ? 'from' : 'to' });
+  });
+  // How a door opens and what its leaf looks like
+  const isDoor = (m: Furniture): m is Part => isPart(m) && (m.type === 'door' || m.type === 'entrance');
+  const [doorType, doorDesign] = [$<HTMLSelectElement>('card-door-type'), $<HTMLSelectElement>('card-door-design')];
+  function changeDoor(c: OpeningChange) {
+    const m = chosen as Part;
+    const r = tryDoor(m, c, shown().layout.furniture, viewer.home, viewer.name);
+    if (r.problems.length) {
+      paint();
+      return notify(reasonText(r.problems));
+    }
+    changeWindow(m, c, r.movedOnes);
+  }
+  doorType.addEventListener('change', () => changeDoor({ action: doorType.value as DoorAction }));
+  doorDesign.addEventListener('change', () => changeDoor({ design: doorDesign.value as DoorDesign }));
+  $('card-other-way').addEventListener('click', () => changeDoor({ opens: openingOf(viewer.home, chosen!.id).opens === -1 ? 1 : -1 }));
+  function paintDoor(m: Furniture) {
+    const h = isDoor(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
+    const action = h && (h.type === 'entrance' ? 'swing' : actionOf(h));
+    $('card-door').hidden = h?.type !== 'door';
+    $('card-door-look').hidden = !h || action === 'none';
+    $('card-other-way').hidden = h?.type !== 'door' || action === 'pocket' || action === 'none';
+    if (!h) return;
+    $('card-other-side').hidden = action === 'double' || action === 'none';
+    doorType.replaceChildren(...actionsFor(h).map((a) => new Option(a.name(), a.id)));
+    doorType.value = action!;
+    doorDesign.replaceChildren(...DOOR_DESIGNS.map((a) => new Option(a.name(), a.id)));
+    doorDesign.value = leafDesign(h);
+  }
+  // What a radiator looks like. Its size is changed as that of a window.
+  const radiator = $<HTMLSelectElement>('card-radiator-design');
+  function changeRadiator(c: RadiatorLook, key = '') {
+    const m = chosen as Part;
+    notify('');
+    change(key, (v) => (v.plan = joinPlans(v.plan, changeOf({ ...m, ...c } as Part))));
+  }
+  radiator.addEventListener('change', () => changeRadiator({ design: radiator.value as RadiatorDesign }));
+  function paintRadiator(m: Furniture) {
+    const on = isPart(m) && isRadiator(m) && !isLocked(m);
+    $('card-radiator').hidden = !on;
+    if (!on) return;
+    radiator.replaceChildren(...radiatorDesigns(m).map((d) => new Option(d.name(), d.id)));
+    radiator.value = radiatorDesign(m);
+  }
+  function paintWindow(m: Furniture) {
+    const h = isWindow(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
+    $('card-window').hidden = $('card-glazing').hidden = !h;
+    $('card-other-side').hidden = !h || !otherSide(h);
+    if (!h) return;
+    const now = typeOf(h);
+    // One the home came with that is not in the list is shown as it is
+    windowType.replaceChildren(...(now ? [] : [new Option(t('Its own'), '')]), ...typesFor(h).map((k) => new Option(k.name(), k.id)));
+    windowType.value = now?.id ?? '';
+    const own = h.bars ?? [1, 1];
+    const offered = BARS.some((b) => b.join() === own.join()) ? BARS : [...BARS, own];
+    bars.replaceChildren(...offered.map((b) => new Option(b[0] * b[1] === 1 ? t('None') : `${b[0]} × ${b[1]}`, b.join())));
+    bars.value = own.join();
+  }
   $('card-close').addEventListener('click', () => viewer.choose(null));
   $('card-height').addEventListener('input', (e) => {
     const { id, size } = chosen!;
@@ -939,7 +1073,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
   });
   function paintMeasures(m: Furniture) {
-    const opening = isPart(m) && openingLimits(m, viewer.home);
+    const opening = isPart(m) && partLimits(m, viewer.home);
     const a = opening ? { extra: [0, 0, 0], limits: [opening[0], null, opening[1]], step: 0.01, usual: [], mattress: false } : isPart(m) ? null : measuresOf(m);
     $('card-measures').hidden = !a || isLocked(m);
     if (!a) return;
@@ -1270,7 +1404,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const { k, l, i, name, text } of colors) {
         // What covers a changing table is not bedding
         name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
-        l.hidden = !/^#/.test(String(m[k] ?? ''));
+        l.hidden = !/^#/.test(String(m[k] ?? '')) || (isPart(m) && isLocked(m));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
       const lamp = isCeilingLamp(m);
@@ -1285,9 +1419,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-light').textContent = viewer.lit(lampId(m)) ? t('Turn off') : t('Turn on');
       $('card-blind').hidden = m.type !== 'blind';
       $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
+      const fronts = viewer.frontsIn(m.id);
+      $('card-fronts').hidden = !fronts.length;
+      $('card-fronts').textContent = fronts.some(viewer.isFrontOpen) ? t('Close doors') : t('Open the doors');
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
+      paintWindow(m);
+      paintDoor(m);
+      paintRadiator(m);
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);

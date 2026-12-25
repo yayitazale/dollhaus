@@ -3,6 +3,7 @@ import { withFixed } from './fixture-changes';
 import { BELOW } from './fixtures';
 import { cellsOf } from './geometry';
 import { buildHouse, CEILING_GLOW, outsideLevel, type House } from './house';
+import { frontsOf, setLeaf } from './leaves';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
 import { skylightsOf } from './roofs';
@@ -17,7 +18,11 @@ export interface Kept {
   night: boolean;
   lit: string[];
   doors: Map<string, number>;
+  /** Tilt-and-turn windows that are only tilted */
+  tilted: Set<string>;
   blinds: Map<string, number>;
+  /** Cupboards, drawers and appliances left open, and how far */
+  fronts: Map<string, number>;
 }
 /** One of the floors of the house, for those who are on another one */
 export interface Floor {
@@ -55,7 +60,7 @@ export class Storey {
     for (const m of home.walls) for (const h of m.openings ?? []) {
       const open = kept?.doors.get(h.id) ?? Number(h.type === 'door' || h.type === 'gate');
       const leaf = doors.get(h.id);
-      leaf?.set(open);
+      leaf?.set(open, undefined, kept?.tilted.has(h.id));
       if (leaf?.blocks) leaf.group.visible = open < 0.5;
       if (!open) closed.add(h.id);
     }
@@ -67,6 +72,8 @@ export class Storey {
       g.getObjectByName('fabric')!.scale.y = long;
       g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
     }
+
+    for (const [k, o] of frontsOf(this.house)) if (kept?.fronts.has(k)) setLeaf(o, kept.fronts.get(k)!);
 
     const own = new Map<THREE.Material, THREE.Material>();
     const copyOf = (m: THREE.Material) => {

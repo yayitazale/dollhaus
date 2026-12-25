@@ -125,6 +125,11 @@
     </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
     <label id="card-kind"><span>Type of light</span><select id="card-fitting"></select></label>
+    <label id="card-door"><span>Type of door</span><select id="card-door-type"></select></label>
+    <label id="card-door-look"><span>Leaf</span><select id="card-door-design"></select></label>
+    <label id="card-radiator"><span>Type of radiator</span><select id="card-radiator-design"></select></label>
+    <label id="card-window"><span>Type of window</span><select id="card-window-type"></select></label>
+    <label id="card-glazing"><span>Glazing bars</span><select id="card-bars"></select></label>
     <div id="card-colors"></div>
     <label id="card-raise"><span>Height <output id="card-cm" for="card-height"></output></span><input type="range" id="card-height"></label>
     <div id="card-measures" hidden>
@@ -139,6 +144,7 @@
     <label id="card-size" class="rule"><span>Size <output id="card-long" for="card-scale"></output></span><input type="range" id="card-scale" min="30" max="140" step="5"></label>
     <div class="buttons">
       <button type="button" id="card-extend">Open</button>
+      <button type="button" id="card-fronts">Open the doors</button>
       <button type="button" id="card-light">Turn on</button>
       <button type="button" id="card-blind">Lower</button>
       <button type="button" id="card-rotate">Turn 90°</button>
@@ -146,6 +152,8 @@
       <button type="button" id="card-group" title="Pieces that move and turn together">Group pieces</button>
       <button type="button" id="card-ungroup">Ungroup</button>
       <button type="button" id="card-swap">Swap sides</button>
+      <button type="button" id="card-other-side" title="The leaves open on the other side">Change side</button>
+      <button type="button" id="card-other-way" title="It opens towards the other room">Open the other way</button>
       <button type="button" id="card-restore">Put back</button>
       <button type="button" id="card-remove">Remove</button>
     </div>
@@ -230,6 +238,11 @@
       <div id="windows"></div>
       <p class="note">Opening a window raises its blind. Balcony doors open by themselves when you walk up to them.</p>
     </div>
+    <div id="with-fronts">
+      <h2>Cupboards and appliances</h2>
+      <div class="buttons"><button type="button" id="fronts-yes">Open all</button><button type="button" id="fronts-no">Close all</button></div>
+      <p class="note">Doors and drawers of the kitchen, bathroom, wardrobes, chests of drawers and large appliances.</p>
+    </div>
     <p class="note">You can also tap them to open and close them.</p>
   </section>
   <section class="tile popover" id="p-help" aria-label="Controls" hidden>
@@ -284,6 +297,13 @@
     <section role="tabpanel" id="s-layout" aria-labelledby="t-layout"><p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p><div id="layouts"></div><p class="note">You can also tap an item and drag it.</p></section>
     <section role="tabpanel" id="s-materials" aria-labelledby="t-materials">
       <div class="segments" id="surfaces" role="group" aria-label="Surface"></div>
+      <div id="of-railings" hidden>
+        <p class="note" id="railings-note"></p>
+        <label><span>Type of railing</span><select id="railing-design"></select></label>
+        <label class="tinted"><span>Colour</span><input type="color" id="railing-color"></label>
+        <button type="button" class="link" id="railing-back">As it is in the house</button>
+      </div>
+      <div id="of-materials">
       <p class="note" id="materials-note"></p>
       <div id="turn-block">
         <p class="label" id="r-turn">Direction</p>
@@ -294,6 +314,7 @@
       <p class="label" id="r-materials">Material</p>
       <select id="kind" class="muted" aria-label="Type of material"></select>
       <div class="catalog" id="materials" role="group" aria-labelledby="r-materials"></div>
+      </div>
     </section>
     <section role="tabpanel" id="s-styles" aria-labelledby="t-styles">
       <p class="note" id="no-styles" hidden>This floor has no other styles.</p>
@@ -329,10 +350,11 @@
   <div id="gallery-photos"></div>
 </dialog>
 <dialog id="comparison" aria-labelledby="comparison-title">
-  <header><h2 id="comparison-title">Compare two designs</h2><select id="compare-view" aria-label="What is compared"></select><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
+  <header><h2 id="comparison-title">Compare two designs</h2><div class="segments" id="compare-how" role="group" aria-label="How they are compared"><button type="button" data-how="slider">With a slider</button><button type="button" data-how="sides">Side by side</button></div><select id="compare-view" aria-label="What is compared"></select><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
   <div class="pair">
     <section><select id="compare-a" aria-label="Design on the left"></select><div class="frame" id="photo-a"></div><button type="button" id="use-a">Use this one</button></section>
     <section><select id="compare-b" aria-label="Design on the right"></select><div class="frame" id="photo-b"></div><button type="button" id="use-b">Use this one</button></section>
+    <div class="slider" id="slider"><input type="range" id="compare-at" min="0" max="100" step="any" value="50" aria-label="Where one design ends and the other begins"><div><i data-i="slider"></i></div></div>
   </div>
   <table><tbody id="compare-data"></tbody></table>
 </dialog>
