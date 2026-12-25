@@ -33,6 +33,7 @@ import { isGlazed } from './windows';
 import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
 import { measuresOf, resize } from './resize';
+import { findSpot } from './wall';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -985,6 +986,17 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   $('card-integrate').addEventListener('click', () => {
     const m = chosen!;
     const { style, layout } = shown();
+    const { integrated: _i, color: _c, top: _t, finish: _f, ...rest } = goes.furniture[m.id] ?? {};
+    if (m.type === 'microwave' && m.integrated) {
+      // Back to the size it had, on the nearest worktop or table
+      const { size: _s, y: _y, ...free } = rest;
+      const own = apply(BASE, DERIVED, LAYOUT, { ...goes, furniture: { ...goes.furniture, [m.id]: free } }, PROPOSALS).layout.furniture.find((q) => q.id === m.id)!;
+      const s = findSpot({ ...own, y: own.y || 0.89 }, m.room, m.center, layout.furniture.filter((q) => q.id !== m.id), viewer.home);
+      if (!s) return notify(t('There is nowhere to leave it in this room.'));
+      return change('', (v) => {
+        v.furniture[m.id] = { ...free, center: s.center, turn: s.turn, y: s.y };
+      });
+    }
     const like = (s: 'fronts' | 'worktop') => (style.rooms[m.room]?.[s] ? defOf(style, m.room, s) : currentPiece(s, withFixed(home, layout).fixtures, m.room));
     const fronts = like('fronts');
     const same = MATERIALS.filter((x) => x.appliesTo.includes('item') && x.def.type === fronts.type && fronts.type !== 'plain');
@@ -992,9 +1004,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     // With its worktop level with that of the fixed units
     const level = m.integrated || m.design === 'combi' ? null : resize(m, [m.size[0], m.size[1], 0.89], layout.furniture, viewer.home, viewer.name);
     const fits = level && !level.problems.length;
+    if (m.type === 'microwave') {
+      const size: Furniture['size'] = [0.6, 0.4, 0.72];
+      const s = findSpot({ ...m, integrated: true, size, y: 1.4 }, m.room, m.center, layout.furniture.filter((q) => q.id !== m.id), viewer.home);
+      if (!s) return notify(t('There is no room for its cupboard on the walls of this room.'));
+      return change('', (v) => {
+        v.furniture[m.id] = { ...rest, size, center: s.center, turn: s.turn, y: s.y, integrated: true, color: fronts.color, ...(material && { finish: material }) };
+      });
+    }
     change('', (v) => {
       if (fits) put(v, level.movedOnes);
-      const { integrated: _i, color: _c, top: _t, finish: _f, ...rest } = v.furniture[m.id] ?? {};
       v.furniture[m.id] = m.integrated ? rest : { ...rest, ...(fits && { size: [m.size[0], m.size[1], 0.89] as Furniture['size'] }), integrated: true, color: fronts.color, top: like('worktop').color, ...(material && { finish: material }) };
     });
   });

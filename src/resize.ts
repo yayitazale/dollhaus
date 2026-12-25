@@ -48,6 +48,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'wardrobe:one': [[0.4, 0.65], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:two': [[0.75, 1.3], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:three': [[1.2, 2], [0.4, 0.7], [1.6, 2.4]],
   'refrigerator:combi': [[0.54, 0.75], [0.55, 0.75], [1.6, 2.1]], 'refrigerator:american': [[0.8, 1], [0.65, 0.8], [1.7, 1.95]], 'refrigerator:retro': [[0.54, 0.75], [0.6, 0.75], [1.2, 1.9]],
   'refrigerator:low': [[0.45, 0.6], [0.5, 0.65], [0.8, 0.9]], 'refrigerator:wine': [[0.3, 0.7], [0.5, 0.7], [0.8, 1.95]], dishwasher: [[0.45, 0.6], [0.55, 0.65], [0.8, 0.9]],
+  microwave: [[0.44, 0.6], [0.32, 0.5], [0.25, 0.4]], 'microwave:unit': [[0.5, 0.7], [0.35, 0.45], [0.6, 1]], 'mini-oven': [[0.38, 0.6], [0.3, 0.45], [0.22, 0.38]],
   'washing-machine': [[0.55, 0.62], [0.45, 0.66], [0.82, 0.9]], dryer: [[0.55, 0.62], [0.45, 0.68], [0.82, 0.9]], 'laundry-tower': [[0.55, 0.62], [0.5, 0.68], [1.65, 1.8]],
   'clothes-horse': [[1.4, 2], [0.45, 0.65], null], 'canvas-laundry-basket': [[0.35, 0.6], [0.28, 0.45], [0.45, 0.7]],
   'cooker:single': [[0.5, 0.6], [0.55, 0.65], [0.85, 0.92]], 'cooker:wide': [[0.8, 1.1], [0.6, 0.7], [0.88, 0.94]], 'oven': [[0.6, 0.9], [0.56, 0.65], [0.85, 0.92]],
@@ -109,7 +110,7 @@ export function measuresOf(m: Furniture): Measures | null {
     return { ...plain, limits: [m.design === 'cluster' ? null : [least, most], null, [drop, 2]], round: m.design !== 'linear' };
   }
   if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
-  const storage = m.model ? undefined : STORAGE_LIMITS[m.design ? `${m.type}:${m.design}` : m.type];
+  const storage = m.model ? undefined : STORAGE_LIMITS[m.type === 'microwave' && m.integrated ? 'microwave:unit' : m.design ? `${m.type}:${m.design}` : m.type];
   // Usual widths of a kitchen, to complete a row at a tap
   const units = storage && m.type.startsWith('kitchen-') && storage[0][1] > 0.6 ? [0.3, 0.4, 0.45, 0.6, 0.8, 0.9, 1.2].filter((n) => n >= storage[0][0] && n <= storage[0][1]) : [];
   if (storage && units.length > 1) return { ...plain, limits: storage, usual: units };

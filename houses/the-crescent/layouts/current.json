@@ -517,7 +517,7 @@
       "name": "Plant",
       "type": "plant",
       "room": "kitchen",
-      "center": [8.95, 3.24],
+      "center": [9.12, 3.24],
       "size": [0.17, 0.17, 0.28],
       "turn": 0,
       "y": 0.89,
