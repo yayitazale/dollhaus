@@ -1,3 +1,4 @@
+import { wallPath } from './curves';
 import { isStairs, stairsOf } from './stairs';
 import type { Home, Layout, Point, Style, Zone } from './types';
 
@@ -61,7 +62,7 @@ export function miniPlan(v: Home, zones: Zone[]) {
   const [x, z] = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4];
   const s = svg('svg', { viewBox: `${x} ${z} ${Math.max(...xs) + 0.4 - x} ${Math.max(...zs) + 0.4 - z}`, 'aria-hidden': 'true' },
     ...pieces.values(),
-    ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, class: 'wall' })),
+    ...v.walls.map((m) => svg('path', { d: wallPath(m), class: 'wall' })),
     stairs,
     here);
   return {

@@ -1,0 +1,191 @@
+{
+  "id": "home",
+  "name": "As it is now",
+  "furniture": [
+    {
+      "id": "bow-table",
+      "name": "Round table",
+      "type": "round-table",
+      "room": "living-room",
+      "center": [
+        3.5,
+        8.1
+      ],
+      "size": [
+        1.0,
+        1.0,
+        0.75
+      ],
+      "turn": 0,
+      "color": "#b08d62",
+      "legs": "#2a2a2b",
+      "cluster": "bow"
+    },
+    {
+      "id": "bow-chair-1",
+      "name": "Chair",
+      "type": "chair",
+      "room": "living-room",
+      "center": [
+        2.75,
+        8.1
+      ],
+      "size": [
+        0.46,
+        0.5,
+        0.8
+      ],
+      "turn": 90,
+      "color": "#45464d",
+      "cluster": "bow"
+    },
+    {
+      "id": "bow-chair-2",
+      "name": "Chair",
+      "type": "chair",
+      "room": "living-room",
+      "center": [
+        4.25,
+        8.1
+      ],
+      "size": [
+        0.46,
+        0.5,
+        0.8
+      ],
+      "turn": 270,
+      "color": "#45464d",
+      "cluster": "bow"
+    },
+    {
+      "id": "sofa",
+      "name": "Sofa",
+      "type": "modular-sofa",
+      "room": "living-room",
+      "center": [
+        0.775,
+        5.2
+      ],
+      "size": [
+        2.35,
+        0.95,
+        0.71
+      ],
+      "turn": 90,
+      "color": "#5c7480",
+      "modules": [
+        0.7,
+        0.7,
+        0.7
+      ],
+      "arm": 0.25,
+      "depth": 0.95
+    },
+    {
+      "id": "rug-living",
+      "name": "Rug",
+      "type": "rug",
+      "room": "living-room",
+      "center": [
+        2.4,
+        5.2
+      ],
+      "size": [
+        2.4,
+        1.6,
+        0.015
+      ],
+      "turn": 90,
+      "color": "#d8cbb4"
+    },
+    {
+      "id": "coffee-table",
+      "name": "Coffee table",
+      "type": "round-table",
+      "room": "living-room",
+      "center": [
+        2.1,
+        5.2
+      ],
+      "size": [
+        0.8,
+        0.8,
+        0.38
+      ],
+      "turn": 0,
+      "color": "#a98660",
+      "legs": "#2a2a2b"
+    },
+    {
+      "id": "ceiling-lamp-living",
+      "name": "Living room lamp",
+      "type": "ceiling-lamp",
+      "room": "living-room",
+      "center": [
+        3.4,
+        4.2
+      ],
+      "size": [
+        0.5,
+        0.5,
+        0.12
+      ],
+      "turn": 0,
+      "y": 2.38,
+      "color": "#f3f1ec"
+    },
+    {
+      "id": "bed",
+      "name": "Bed",
+      "type": "bed",
+      "room": "bedroom",
+      "center": [
+        9.65,
+        3.5
+      ],
+      "size": [
+        1.5,
+        2.05,
+        1.0
+      ],
+      "turn": 270,
+      "color": "#c9b79c",
+      "design": "slats"
+    },
+    {
+      "id": "bedroom-armchair",
+      "name": "Armchair",
+      "type": "easychair",
+      "room": "bedroom",
+      "center": [
+        9.45,
+        1.45
+      ],
+      "size": [
+        0.7,
+        0.7,
+        0.8
+      ],
+      "turn": 315,
+      "color": "#8a5a44"
+    },
+    {
+      "id": "ceiling-lamp-bedroom",
+      "name": "Bedroom lamp",
+      "type": "ceiling-lamp",
+      "room": "bedroom",
+      "center": [
+        8.4,
+        2.4
+      ],
+      "size": [
+        0.5,
+        0.5,
+        0.12
+      ],
+      "turn": 0,
+      "y": 2.38,
+      "color": "#f3f1ec"
+    }
+  ]
+}
