@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
 import { fixedHeights } from '../src/fitting';
-import { equip } from '../src/fixtures';
+import { equip, M, Piece } from '../src/fixtures';
 import { furnish } from '../src/furniture';
-import { LEAF, leafOf, leavesIn, setLeaf } from '../src/leaves';
+import { crossed, LEAF, leafOf, leavesIn, setLeaf, slides } from '../src/leaves';
 import { mergeMeshes } from '../src/merge';
 import { freeOpening, obstaclesFor, sweptBy } from '../src/room-to-open';
 import { SPACES } from '../src/spaces';
@@ -24,6 +24,14 @@ const KITCHEN: [Fixture, number][] = [
   [fixed('oven-tower', 0.95, 0.6), 7],
   [fixed('washer', 0.6, 0.6), 1],
 ];
+const WARDROBES: [Fixture, number][] = [
+  [fixed('wardrobe', 2.4, 0.6), 2],
+  // The open column has two drawers, and the closed ones a door each
+  [fixed('modular-wardrobe', 1.8, 0.6, { modules: ['left-door', 'right-door', 'bar'], widths: [0.6, 0.6, 0.6], height: 2.36, color: '#ffffff' }), 4],
+  [fixed('door-wardrobe', 1.8, 0.6, { leaves: 4, end: 2.4, topCupboard: 1.95 }), 8],
+  [fixed('door-wardrobe', 1.2, 0.6, { leaves: 3, end: 2.3, plain: true }), 3],
+];
+const CUPBOARDS: Record<string, number> = { 'one-door-wardrobe': 1, 'two-door-wardrobe': 4, 'three-door-wardrobe': 3, 'low-cabinet': 2, 'shelving-doors': 2, 'play-cupboard': 1 };
 const APPLIANCES: Record<string, number> = { combi: 2, american: 2, retro: 1, low: 1, wine: 1, dishwasher: 1, single: 2, wide: 1, island: 3 };
 const piece = (p: (typeof catalog.furniture)[number], more = {}) => ({ ...p, id: p.id, room: 'kitchen', center: [2, 2] as Point, turn: 0, ...more }) as unknown as Furniture;
 const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout, () => 0).furniture.children[0];
@@ -37,8 +45,42 @@ describe('fronts that open', () => {
       if (/^(refrigerator|dishwasher|cooker|bar)$/.test(p.type) && n) expect(leavesIn(drawn(piece(p))), p.id).toHaveLength(n);
     }
   });
+  it('every wardrobe and cupboard has its doors', () => {
+    for (const [e, n] of WARDROBES) expect(leavesIn(equip([e])), e.type).toHaveLength(n);
+    for (const [id, n] of Object.entries(CUPBOARDS)) expect(leavesIn(drawn(piece(catalog.furniture.find((p) => p.id === id)!))), id).toHaveLength(n);
+  });
+  it('a sliding door stays in its wardrobe, whatever is in front, and leaves a gap', () => {
+    for (const w of [1.2, 2.4, 3]) {
+      const e = fixed('wardrobe', w, 0.6);
+      const g = equip([e]);
+      const [a, b] = leavesIn(g);
+      const walled = { ...empty, fixtures: [e], walls: [{ id: 'w', type: 'partition', rect: [-1, 0.61, 4, 0.7] }] } as unknown as Home;
+      const closed = boxOf(g);
+      for (const o of [a, b]) {
+        const free = freeOpening(o, obstaclesFor(e.id, walled, null));
+        expect(slides(leafOf(o)!.move)).toBe(true);
+        expect(free).toBe(leafOf(o)!.full);
+        setLeaf(o, free);
+        const [p, q] = [boxOf(a), boxOf(b)];
+        expect(Math.min(p.min.x, q.min.x)).toBeGreaterThan(0.01);
+        expect(Math.max(p.max.x, q.max.x)).toBeLessThan(w - 0.01);
+        expect(Math.max(p.max.x, q.max.x) - Math.min(p.min.x, q.min.x)).toBeLessThan(w * 0.56);
+        setLeaf(o, 0);
+      }
+      expect(boxOf(g).equals(closed)).toBe(true);
+    }
+  });
+  it('sliding doors that cross are not open at once', () => {
+    const p = new Piece(4, 0.6);
+    const moves = ['slide-right', 'slide-left', 'slide-right', 'slide-left'] as const;
+    moves.forEach((move, i) => p.leaf(move, [i - 0.03, i + 1.03, 0, 2], i % 2 ? 0.55 : 0.6, () => p.box(M.white, i - 0.03, i + 1.03, 0, 2, 0.5, 0.52), 1));
+    const [a, b, c, d] = leavesIn(p.g);
+    expect(crossed(a, b)).toBe(true);
+    expect(crossed(c, d)).toBe(true);
+    for (const [q, r] of [[a, a], [a, d], [b, c], [b, d], [a, c]]) expect(crossed(q, r)).toBe(false);
+  });
   it('closed they fit in their place, open they come out to the front and shut again as they were', () => {
-    for (const [e] of KITCHEN) {
+    for (const [e] of [...KITCHEN, ...WARDROBES.filter(([q]) => q.type !== 'wardrobe')]) {
       const g = equip([e]);
       const closed = boxOf(g);
       const [, , w, d] = e.rect;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { heights, fixedHeights, isOutlet } from './fitting';
 import { fromRect, outlines, outlinesOverlap, stretches, type Outline } from './geometry';
-import { leafOf, QUARTER } from './leaves';
+import { leafOf, QUARTER, slides } from './leaves';
 import type { Home, Layout, Point } from './types';
 
 /** What takes up room in plan, between two heights */
@@ -37,6 +37,11 @@ export function sweptBy(o: THREE.Object3D, by: number): Obstacle {
     const p = new THREE.Vector3(x, 0, z).applyMatrix4(parent.matrixWorld);
     return [p.x, p.z];
   };
+  // A sliding door stays within its own item
+  if (slides(move)) {
+    const [x, z] = [o.position.x, o.position.z];
+    return { outline: [at(x, z - THICK), at(x + w, z - THICK), at(x + w, z), at(x, z)], y0: base + y0, y1: base + y0 + h };
+  }
   const hinged = move === 'left' || move === 'right';
   if (hinged) {
     const s = move === 'left' ? 1 : -1;
@@ -53,6 +58,7 @@ export function sweptBy(o: THREE.Object3D, by: number): Obstacle {
 /** How far a front opens before it bumps into something; 0 if it is not worth it */
 export function freeOpening(o: THREE.Object3D, things: Obstacle[]): number {
   const { full, move } = leafOf(o)!;
+  if (slides(move)) return full;
   const steps = 18;
   let free = 0;
   for (let i = 1; i <= steps; i++) {

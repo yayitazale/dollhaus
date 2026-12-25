@@ -172,7 +172,7 @@ What is built in: kitchen, bathrooms, wardrobes, radiators.
 | `base-units` | `modules`: list of `plain`, `drawers`, `oven`, `washer`, `dishwasher`, `robot`; `widths` of each; `worktop`; `splashback`; `plate` (hob), `sink` |
 | `wall-units` | `modules` (how many), `end`, `microwave` |
 | `fridge`, `built-in-fridge`, `oven-tower`, `pantry`, `pantry-cupboard` | `fridge`: `white`. `fridge` and `built-in-fridge`: `hinge: "right"` if their doors open from the left; otherwise the hinges are on the left, seen from the front |
-| `wardrobe`, `modular-wardrobe`, `door-wardrobe` | `modular-wardrobe`: `modules`, `widths`, `height`, `color`. `door-wardrobe`: `leaves`, `plain`, `topCupboard` |
+| `wardrobe`, `modular-wardrobe`, `door-wardrobe` | `modular-wardrobe`: `modules` (from left to right: `left-door`, `right-door`, by the side of their hinges, or, without a door, `bar` or `shelves`), `widths`, `height`, `color`. `door-wardrobe`: `leaves`, `plain`, `topCupboard` |
 | `washbasin`, `wall-basin`, `wall-hung-basin` | `washbasin`: `item` (`oak`, `terracotta`), `basin`, `mirror`, `sideShelf` |
 | `toilet`, `bathtub`, `shower`, `towel-rail` | `shower`: `glass` |
 | `radiator`, `vertical-radiator`, `boiler`, `washer` | `radiator`: `height` |

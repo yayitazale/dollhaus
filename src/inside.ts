@@ -59,15 +59,25 @@ export function crockery(p: Piece, x0: number, x1: number, y: number, z0: number
   });
 }
 
-/** Cupboard with its shelves: only the body, open at the front */
-export function shelved(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z1: number, seed: number, shelves = Math.max(0, Math.round((y1 - y0) / 0.36) - 1)) {
+const CARD = mat('#b39a78', 0.9);
+/** Cardboard boxes in a row, for cupboards that are not in a kitchen. Same arguments as `crockery`. */
+export const boxes: typeof crockery = (p, x0, x1, y, z0, z1, room, seed) => {
+  const n = Math.max(1, Math.floor((x1 - x0) / 0.3));
+  const a = (x1 - x0) / n;
+  p.kept(() => {
+    for (let i = 0; i < n; i++) p.box(CARD, x0 + i * a + 0.012, x0 + (i + 1) * a - 0.012, y, y + room * (0.55 + ((i + seed) % 3) * 0.12), z0, z1 - 0.02, 0.008);
+  });
+};
+
+/** Cupboard with its shelves: only the body, open at the front. `fill`: what goes on each one. */
+export function shelved(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z1: number, seed: number, shelves = Math.max(0, Math.round((y1 - y0) / 0.36) - 1), fill = crockery) {
   hollow(p, m, x0, x1, y0, y1, 0, z1);
   const step = (y1 - y0 - BOARD) / (shelves + 1);
   for (let i = 0; i <= shelves; i++) {
     const y = y0 + i * step;
     // Set back, so that the door does not touch them
     if (i) p.box(m, x0 + BOARD, x1 - BOARD, y, y + BOARD, BOARD, z1 - 0.03);
-    crockery(p, x0 + 0.04, x1 - 0.04, y + BOARD, 0.03, z1 - 0.04, step - BOARD, seed + i);
+    fill(p, x0 + 0.04, x1 - 0.04, y + BOARD, 0.03, z1 - 0.04, step - BOARD, seed + i);
   }
 }
 
@@ -79,7 +89,7 @@ export function doors(p: Piece, m: THREE.Material, x0: number, x1: number, y0: n
 }
 
 /** Drawer behind a front: `draw` paints the front, and its box and what it keeps come out with it */
-export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05) {
+export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05, what: 'crockery' | 'clothes' = 'crockery') {
   p.leaf('out', [x0, x1, y0, y1], z1, () => {
     draw();
     const [a, b] = [x0 + 0.028, x1 - 0.028];
@@ -90,7 +100,10 @@ export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: 
     p.box(m, a + 0.012, b - 0.012, low + 0.01, high, back, back + 0.012);
     const [y, room] = [low + 0.01, high - low - 0.01];
     p.kept(() => {
-      if (room < 0.15) {
+      if (what === 'clothes') {
+        const n = Math.max(1, Math.floor((b - a) / 0.27));
+        for (let i = 0; i < n; i++) for (const k of [0, 1]) folded(p, a + ((i + 0.5) * (b - a)) / n, y, back + deep * (0.27 + k * 0.46), Math.min(0.24, (b - a) / n - 0.02), deep * 0.4, room * 0.8, i * 2 + k);
+      } else if (room < 0.15) {
         // Cutlery in its tray
         const n = Math.max(3, Math.floor((b - a - 0.06) / 0.085));
         const each = (b - a - 0.06) / n;
@@ -103,6 +116,87 @@ export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: 
       }
     });
   }, deep * 0.8);
+}
+
+const CLOTH = ['#e9e6df', '#8f939b', '#45464d', '#b59a88', '#565b41', '#d8cfbe', '#2d4c6b', '#a4553f'].map((c) => mat(c, 0.95));
+/** Pile of folded clothes, up to `room` tall */
+function folded(p: Piece, x: number, y: number, z: number, w: number, d: number, room: number, seed: number) {
+  const each = 0.034;
+  const n = Math.max(1, Math.min(3 + (seed % 3), Math.floor(room / each)));
+  for (let i = 0; i < n; i++) p.box(CLOTH[(seed * 3 + i * 5) % CLOTH.length], x - w / 2, x + w / 2 - (i % 2) * 0.012, y + i * each, y + (i + 1) * each - 0.002, z - d / 2, z + d / 2 - (i % 3) * 0.01, 0.014);
+}
+/** Something on a hanger: its shoulders go from front to back of the wardrobe */
+function hung(p: Piece, m: THREE.Material, x: number, rail: number, z: number, half: number, long: number) {
+  const s = new THREE.Shape(([[-0.03, 0], [-half, -0.075], [-half * 0.9, -long], [half * 0.9, -long], [half, -0.075], [0.03, 0]] as const).map(([a, b]) => new THREE.Vector2(a, b)));
+  p.add(new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }), m, x - 0.015, rail - 0.055, z).rotation.y = Math.PI / 2;
+  p.box(WIRE, x - 0.002, x + 0.002, rail - 0.055, rail + 0.014, z - 0.002, z + 0.002);
+}
+/** Boxes in a row on the high shelf of a wardrobe, which goes from y0 to y1 */
+export function storage(p: Piece, x0: number, x1: number, y0: number, y1: number, z1: number, seed: number) {
+  const n = Math.max(1, Math.floor((x1 - x0) / 0.36));
+  const a = (x1 - x0) / n;
+  const h = Math.min(0.24, (y1 - y0) * 0.75);
+  p.kept(() => {
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i + 0.5) * a;
+      if ((i + seed) % 3 === 2) folded(p, x, y0, z1 * 0.55, Math.min(0.28, a - 0.04), z1 * 0.6, h, i + seed);
+      else p.box(CARD, x - a * 0.44, x + a * 0.44, y0, y0 + h, 0.1, z1 - 0.03, 0.012);
+    }
+  });
+}
+/**
+ * One compartment of a wardrobe, between its boards: `x0` to `x1`, `y0` to `y1` and from the back to `z1`, just behind the door.
+ * With a rail it has a shelf above and, depending on `seed`, drawers or long clothes below; without it, shelves. It adapts to any size.
+ */
+export function wardrobeInside(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z1: number, seed: number, rail = true) {
+  const w = x1 - x0;
+  const back = BOARD;
+  if (!rail || y1 - y0 < 0.9 || z1 < 0.3) {
+    const n = Math.max(1, Math.round((y1 - y0) / 0.36));
+    const step = (y1 - y0) / n;
+    for (let i = 0; i < n; i++) {
+      const y = y0 + i * step;
+      if (i) p.box(m, x0, x1, y - BOARD, y, back, z1);
+      if ((i + seed) % 3 === 2 || i === n - 1) storage(p, x0, x1, y, y + step - BOARD, z1, seed);
+      else p.kept(() => {
+        const k = Math.max(1, Math.floor(w / 0.29));
+        for (let j = 0; j < k; j++) folded(p, x0 + ((j + 0.5) * w) / k, y, back + (z1 - back) * 0.52, Math.min(0.25, w / k - 0.03), Math.min(0.34, (z1 - back) * 0.8), step * 0.7, seed + i * 2 + j);
+      });
+    }
+    return;
+  }
+  let [low, high] = [y0, y1];
+  if (y1 - y0 > 1.7) {
+    high = y1 - 0.34;
+    p.box(m, x0, x1, high - BOARD, high, back, z1);
+    storage(p, x0, x1, high, y1, z1, seed);
+    high -= BOARD;
+  }
+  const drawers = seed % 2 === 0 && high - low > 1.35;
+  if (drawers) {
+    // Two drawers behind the door, with a gap to pull them by
+    for (const y of [low, low + 0.2]) p.box(m, x0 + 0.004, x1 - 0.004, y + 0.004, y + 0.178, z1 - 0.06, z1 - 0.042);
+    low += 0.4;
+    p.box(m, x0, x1, low, low + BOARD, back, z1 - 0.02);
+    low += BOARD;
+  }
+  const y = high - 0.06;
+  const z = back + (z1 - back) / 2;
+  const half = Math.min(0.23, (z1 - back) / 2 - 0.02);
+  p.cyl(WIRE, 0.011, w, (x0 + x1) / 2, y, z).rotation.z = Math.PI / 2;
+  p.kept(() => {
+    const n = Math.max(2, Math.floor((w - 0.08) / 0.062));
+    const room = y - low - 0.1;
+    // Some of the rail is left free
+    for (let i = 0; i < n; i++) if ((i * 5 + seed * 3) % 9 !== 4)
+      hung(p, CLOTH[(i * 3 + seed) % CLOTH.length], x0 + 0.05 + (i * (w - 0.1)) / (n - 1), y, z, half * (0.88 + ((i + seed) % 3) * 0.06), Math.min(room, (drawers ? 0.62 : 0.8) + ((i * 7 + seed) % 5) * 0.08));
+    if (!drawers) for (let i = 0; i < Math.floor((w - 0.04) / 0.27); i++) for (const s of [-1, 1]) {
+      // Shoes, in pairs
+      const x = x0 + 0.15 + i * 0.27 + s * 0.052;
+      p.box(CLOTH[(i * 2 + 2) % 4 + 1], x - 0.042, x + 0.042, low, low + 0.055, z1 - 0.31, z1 - 0.04, 0.02);
+      p.box(CLOTH[(i * 2 + 2) % 4 + 1], x - 0.036, x + 0.036, low + 0.03, low + 0.1, z1 - 0.31, z1 - 0.2, 0.02);
+    }
+  });
 }
 
 /** Bars of a rack that slides in, lying at height y */

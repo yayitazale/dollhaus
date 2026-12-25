@@ -40,7 +40,7 @@ The box at the bottom left has the plan and, under it, the rooms with their surf
 | Look around or turn | Drag, or `Q` `E` | Drag |
 | Go faster | `Shift` | |
 | Zoom | Wheel | Pinch |
-| Open a door, a window, a kitchen unit or an appliance, turn on a lamp | Click on it | Tap it |
+| Open a door, a window, a kitchen unit, a wardrobe or an appliance, turn on a lamp | Click on it | Tap it |
 | First or third person | `V` | Buttons at the top |
 | Dollhouse, floor plan | `T`, `P` | Buttons at the top |
 | Move the chosen item 1 cm, or 10 cm with `Shift` | Arrow keys | |
@@ -60,7 +60,7 @@ The buttons on the right change what is around you:
 - **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
 - **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off.
 - **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you.
-- **Kitchen and appliances.** Tap a kitchen unit, a drawer, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. They stop before hitting what is in front. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
+- **Cupboards and appliances.** Tap a kitchen unit, a drawer, a wardrobe, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. They stop before hitting what is in front. Sliding doors go over their neighbour, so opening one closes the one it crosses. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
 
 ## If it runs slowly
 

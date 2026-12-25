@@ -14,7 +14,7 @@ import { attracted, sofaOf } from './modules';
 import { snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
-import { frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
+import { crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
 import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
 import { route } from './route';
 import { BELOW } from './fixtures';
@@ -1227,9 +1227,10 @@ export class Viewer {
   frontsIn = (id?: string) => [...this.fronts.keys()].filter((k) => id === undefined || ownerOf(k) === id);
   isFrontOpen = (key: string) => !!this.openFronts.get(key)?.meta;
 
-  /** Opens or closes doors and drawers of cupboards and appliances */
+  /** Opens or closes doors and drawers of cupboards and appliances. A sliding door shuts the ones it crosses, unless they are asked for at once. */
   moveFronts(keys: string[], yes: boolean) {
     let stuck = 0;
+    const asked = new Set(keys);
     for (const k of keys) {
       const p = this.openFronts.get(k);
       if (!yes) {
@@ -1237,6 +1238,9 @@ export class Viewer {
         continue;
       }
       if (p?.meta) continue;
+      const crosses = [...this.openFronts].filter(([q, { meta }]) => meta && ownerOf(q) === ownerOf(k) && crossed(this.fronts.get(k)!, this.fronts.get(q)!));
+      if (crosses.some(([q]) => asked.has(q))) continue;
+      for (const [, q] of crosses) q.meta = 0;
       const free = this.roomToOpen(k);
       if (free) this.openFronts.set(k, { value: p?.value ?? 0, meta: 1, free });
       else stuck++;

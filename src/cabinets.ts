@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bar } from './fitted-furniture';
 import { M, type Piece } from './fixtures';
+import { drawer, hollow, wardrobeInside } from './inside';
 import { fronts } from './office';
 import { mat } from './paint';
 import { rod, turnedShape, tube } from './shapes';
@@ -342,7 +343,7 @@ export const WARDROBES: Record<string, Constructor> = {
   two(p, m, h) {
     wardrobe(p, m, h, [1, -1], 0.42);
     const c = mat(m.color!, 0.5);
-    for (const x of [0, p.w / 2]) fronts(p, c, x, x + p.w / 2, 0.06, 0.42, p.d, [1]);
+    for (const x of [0, p.w / 2]) drawer(p, c, x + 0.002, x + p.w / 2 - 0.002, 0.062, 0.418, p.d - 0.018, p.d, () => fronts(p, c, x, x + p.w / 2, 0.06, 0.42, p.d, [1]), p.d - 0.08, 'clothes');
   },
   /** A pair and one on its own */
   three: (p, m, h) => wardrobe(p, m, h, [1, -1, -1]),
@@ -351,13 +352,25 @@ export const WARDROBES: Record<string, Constructor> = {
 function wardrobe(p: Piece, m: Furniture, h: number, knobs: (1 | -1)[], y0 = 0.06) {
   const c = mat(m.color!, 0.5);
   plinth(p, 0.06);
-  body(p, c, 0.06, h - 0.02);
+  const back = p.d - 0.019;
+  hollow(p, c, 0, p.w, 0.06, h - 0.02, 0, back, G);
   p.box(c, 0, p.w, h - 0.02, h, 0, p.d, 0.003);
   const a = p.w / knobs.length;
-  knobs.forEach((s, i) => {
+  // With drawers below, the clothes start above them
+  const floor = y0 > 0.06 ? y0 : 0.06 + G;
+  if (y0 > 0.06) p.box(c, G, p.w - G, y0 - G, y0, G, back);
+  // A pair of doors that open from the middle share a compartment
+  for (let i = 0, k = 0; i < knobs.length; k++) {
+    const n = knobs[i] > 0 && knobs[i + 1] < 0 ? 2 : 1;
+    const [x0, x1] = [i ? i * a + G / 2 : G, i + n < knobs.length ? (i + n) * a - G / 2 : p.w - G];
+    if (i) p.box(c, x0 - G, x0, floor, h - 0.02 - G, G, back);
+    wardrobeInside(p, c, x0, x1, floor, h - 0.02 - G, back - 0.012, y0 > 0.06 ? 1 : k);
+    i += n;
+  }
+  knobs.forEach((s, i) => p.leaf(s > 0 ? 'left' : 'right', [i * a + 0.002, (i + 1) * a - 0.002, y0 + 0.002, h - 0.024], p.d, () => {
     p.box(c, i * a + 0.002, (i + 1) * a - 0.002, y0 + 0.002, h - 0.024, p.d - 0.018, p.d, 0.002);
     const x = s > 0 ? (i + 1) * a - 0.045 : i * a + 0.045;
     p.box(M.steel, x - 0.006, x + 0.006, 0.95, 1.2, p.d + 0.012, p.d + 0.022, 0.003);
     for (const y of [0.97, 1.18]) p.box(M.steel, x - 0.005, x + 0.005, y - 0.005, y + 0.005, p.d, p.d + 0.014);
-  });
+  }));
 }

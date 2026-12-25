@@ -27,7 +27,7 @@ export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweep
     const a = (q.widths as number[])[i];
     const startPos = end;
     end += a;
-    if (!mod.startsWith('door')) return [];
+    if (!mod.endsWith('-door')) return [];
     const u = mod === 'left-door' ? startPos : end;
     // As in `equip`: local x from left to right seen from the front
     const { axis, sweeps } = {
