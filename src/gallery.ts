@@ -5,6 +5,8 @@ import { assess, type Report } from './evaluate';
 import { toPng, planWithDimensions } from './plan';
 import type { Layout, Style, Point, Home, Zone } from './types';
 import type { View, Viewer } from './viewer';
+import { withFixed } from './fixture-changes';
+import { closestFree, obstacles, zoneAt } from './walk';
 import { zip } from './zip';
 
 /** A design that can be put next to another */
@@ -145,10 +147,27 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     if (await deliver(`house-${forFile(title)}-images.zip`, await zip(filePaths))) notify(t('Images saved.'));
   });
 
-  // --- Two designs side by side ---
+  // --- Two designs, one over the other with a slider or side by side ---
   const comparison = $<HTMLDialogElement>('comparison');
   const comparisonUrl = headings(comparison);
   const sides = (['a', 'b'] as const).map((l) => ({ list: $<HTMLSelectElement>(`compare-${l}`), photo: $(`photo-${l}`), use: $<HTMLButtonElement>(`use-${l}`) }));
+  const pair = comparison.querySelector<HTMLElement>('.pair')!;
+  const ways = [...comparison.querySelectorAll<HTMLButtonElement>('[data-how]')];
+  const how = (which: string) => {
+    pair.classList.toggle('over', which === 'slider');
+    for (const b of ways) b.setAttribute('aria-pressed', String(b.dataset.how === which));
+  };
+  for (const b of ways) b.addEventListener('click', () => how(b.dataset.how!));
+  how('slider');
+  const at = $<HTMLInputElement>('compare-at');
+  const divide = () => pair.style.setProperty('--at', `${at.value}%`);
+  at.addEventListener('input', divide);
+  divide();
+  /** Both pictures of a room are taken from the same place, one that is free in the two designs: if not, they would not match under the slider */
+  function sameSpot(z: Zone, layouts: Layout[]): View {
+    const taken = layouts.flatMap((l) => obstacles(withFixed(home, l), l));
+    return { ...z.view, pos: closestFree(z.view.pos, taken, (p) => zoneAt(p, home)?.id === z.id) ?? z.view.pos };
+  }
   let thereIs: Design[] = [];
   let turnNo = 0;
   async function compare() {
@@ -156,21 +175,24 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     const view = $<HTMLSelectElement>('compare-view').value;
     const z = zones.find((q) => q.id === view);
     const selected = sides.map((l) => thereIs[Number(l.list.value)]);
+    const shown = selected.map((d) => d.view());
+    const from = z ? sameSpot(z, shown.map((s) => s.layout)) : 'plan';
     const table = $('compare-data');
     table.replaceChildren();
+    // The old ones go together, so that a new one is never next to an old one
+    for (const l of sides) l.photo.replaceChildren();
     for (const [i, l] of sides.entries()) {
-      l.photo.replaceChildren();
       await opening();
       if (myOwn !== turnNo || !comparison.open) return;
-      const b = await viewer.portray(z ? z.view : 'plan', 1200, 900, selected[i].view());
+      const b = await viewer.portray(from, 1600, 1200, shown[i]);
       if (b && myOwn === turnNo) l.photo.replaceChildren(Object.assign(new Image(), { src: comparisonUrl(b), alt: selected[i].name }));
     }
     if (!home.measure) return;
     const reports: Report[] = [];
-    for (const e of selected) {
+    for (const { layout } of shown) {
       await opening();
       if (myOwn !== turnNo || !comparison.open) return;
-      reports.push(assess(home, e.view().layout));
+      reports.push(assess(home, layout));
     }
     const row = (what: string, [a, b]: (number | null)[], unit: string, missing: (boolean | undefined)[] = []) => {
       const tr = create('tr');

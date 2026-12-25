@@ -19,7 +19,7 @@ import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
 import { route } from './route';
 import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
-import { RADIUS, walk, setAside, openLeaf, obstacles, zoneAt } from './walk';
+import { RADIUS, walk, setAside, obstacles, zoneAt } from './walk';
 import { Person } from './person';
 import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
 import { along, isStairs, landing, pathLength, stairsOf, type Stairs } from './stairs';
@@ -27,7 +27,8 @@ import { band, exposedRoof, Storey, type Floor, type Kept } from './storey';
 import { Realism, type Quality } from './realism';
 import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
 import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
-import { isGlazed, MIN_TURN, freeTurns, panels } from './windows';
+import { openLeaves } from './doors';
+import { canOpen, canTilt, isGlazed, MIN_TURN, freeTurns, panels } from './windows';
 import { ceilingAt, on, parapetOf, shellOf, skylightsOf, THICKNESS, topOf } from './roofs';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
 
@@ -131,6 +132,10 @@ interface Door {
   rect: Rect;
   value: number;
   meta: number;
+  /** A tilt-and-turn window that is open only at the top */
+  tilted?: boolean;
+  /** It goes on to turn once it has closed from being tilted */
+  thenTurns?: boolean;
 }
 /** What goes with someone from one floor to another, halfway up or down the stairs */
 export interface Passage {
@@ -207,8 +212,8 @@ export class Viewer {
   readonly doors: ReadonlyMap<string, Door>;
   private listParts = () => (this.parts = new Map(partsOf(this.home).map((m) => [m.id, m])));
   onDoorsMove: () => void = () => {};
-  /** Someone tried to open a window that has no room */
-  onOpenFail: (name: string) => void = () => {};
+  /** Someone tried to open a window that has no room, or one that does not open (`fixed`) */
+  onOpenFail: (name: string, fixed: boolean) => void = () => {};
   /** Fronts of cupboards and appliances, by their key, and those that are not closed: `free` is how far each one can open */
   private fronts = new Map<string, THREE.Object3D>();
   private openFronts = new Map<string, { value: number; meta: number; free: number }>();
@@ -522,8 +527,17 @@ export class Viewer {
       const p = this.doors.get(h.id)!;
       const rect = openingRect(m, h);
       if ([h.sill, h.lintel, ...rect].some((n, i) => n !== [p.h.sill, p.h.lintel, ...p.rect][i])) moved = true;
+      const same = JSON.stringify([p.h.hinges, p.h.leaves]) === JSON.stringify([h.hinges, h.leaves]);
       Object.assign(p, { m, h, rect });
+      // A doorway with no door is always open
+      if (!isGlazed(h) && !canOpen(h)) p.value = p.meta = 1;
+      // Another type of window starts closed
+      if (!same && isGlazed(h)) {
+        Object.assign(p, { value: 0, meta: 0, tilted: false, thenTurns: false });
+        this.aloneOnes.delete(p.id);
+      }
     }
+    this.onDoorsMove();
     if (moved) this.map = dayMap(withDoorsClosed(this.home, this.closedOnes()));
   }
 
@@ -660,6 +674,9 @@ export class Viewer {
       const [w, d] = [m.size[0] / 2, m.size[1] / 2];
       g.position.set(m.center[0] - w * Math.cos(a) - d * Math.sin(a), g.position.y, m.center[1] + w * Math.sin(a) - d * Math.cos(a));
       g.rotation.y = a;
+      // One that grows is made again when it is released
+      const now = this.parts.get(m.id)!;
+      g.scale.set(m.size[0] / now.size[0], (m.y! + m.size[2]) / (now.y! + now.size[2]), 1);
       return;
     }
     const start = (g.userData.start ??= g.position.clone()) as THREE.Vector3;
@@ -723,7 +740,7 @@ export class Viewer {
   }
   private tryOut = (m: Furniture, a: Furniture) => (isPart(m) ? tryPart(m, a, this.layout.furniture, this.home, this.name) : tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa));
 
-  /** Tries an opening with another width and height. It grows from its middle and its sill. */
+  /** Tries an opening or a radiator with another width and height. It grows from its middle and its sill. */
   probeSize(width: number, height: number) {
     const m = this.item(this.chosen!)!;
     this.probe(this.tryOut(m, { ...m, size: [width, m.size[1], height] }));
@@ -1166,24 +1183,33 @@ export class Viewer {
   private blindsOf = (rect: Rect, panePiece?: [number, number]) => (this.withFurniture ? [...this.blinds.values()].filter((e) => covers(rect, e.m, panePiece) > 0.02) : []);
 
   /** The leaves that could open right now: they have room and, if asked, no lowered blind in front */
-  private openable = (id: string, withBlinds: boolean) => {
+  private openable = (id: string, withBlinds: boolean, tilting = false) => {
     const { h, rect } = this.doors.get(id)!;
     const { limits } = this.house.doors.get(id)!;
     if (!limits) return true;
-    return panels(h).some((p, i) => limits[i] >= MIN_TURN && !(withBlinds && this.blindsOf(rect, [p.u0, p.u1]).some((e) => e.meta > BLIND_COVERS)));
+    return panels(h).some((p, i) => (tilting ? p.tilts : limits[i] >= MIN_TURN) && !(withBlinds && this.blindsOf(rect, [p.u0, p.u1]).some((e) => e.meta > BLIND_COVERS)));
   };
 
   /** Opens or closes doors and windows. Opening a window raises its blind, unless it opens by itself on passing. */
-  openDoors(ids: string[], yes: boolean, single = false) {
+  openDoors(ids: string[], yes: boolean, single = false, tilting = false) {
     const requested = ids.map((id) => this.doors.get(id)!);
-    for (const p of requested) if (!single) this.aloneOnes.delete(p.id);
-    const moving = requested.filter((p) => p.meta !== Number(yes) && (!yes || this.openable(p.id, false)));
+    /** A window with no room to turn can still tilt */
+    const tilts = (p: Door) => canTilt(p.h) && !single && (tilting || !this.openable(p.id, false));
+    for (const p of requested) {
+      p.thenTurns = false;
+      if (!single) this.aloneOnes.delete(p.id);
+    }
+    const moving = requested.filter((p) => p.meta !== Number(yes) && canOpen(p.h) && (!yes || tilts(p) || this.openable(p.id, false)));
     const withoutSpot = yes ? requested.filter((p) => p.meta === 0 && !moving.includes(p)) : [];
     // The panel has already ticked its box: it has to go back to how it was
     if (withoutSpot.length) this.onDoorsMove();
-    if (withoutSpot.length === 1) this.onOpenFail(withoutSpot[0].name);
+    if (withoutSpot.length === 1) this.onOpenFail(withoutSpot[0].name, !canOpen(withoutSpot[0].h));
     if (!moving.length) return;
-    for (const p of moving) p.meta = Number(yes);
+    for (const p of moving) {
+      p.meta = Number(yes);
+      // One halfway closed goes on as it was
+      if (yes && !p.value) p.tilted = tilts(p);
+    }
     const blinds = yes && !single ? moving.filter((p) => isGlazed(p.h)).flatMap((p) => this.blindsOf(p.rect)).filter((e) => e.meta > 0) : [];
     for (const e of blinds) e.meta = 0;
     // A door that opens lets light through from the start; one that closes stops it at the end
@@ -1193,9 +1219,18 @@ export class Viewer {
     if (blinds.length) this.onBlindsMove();
   }
 
+  /** What a tap does: opens or closes. A tilt-and-turn window first tilts, then turns if it has room, and then closes. */
+  private touchDoor(id: string) {
+    const p = this.doors.get(id)!;
+    if (p.meta && p.tilted && this.openable(id, false)) {
+      this.openDoors([id], false);
+      p.thenTurns = true;
+    } else this.openDoors([id], p.meta === 0, false, canTilt(p.h));
+  }
+
   /** A blind coming down closes the window behind it */
   private closeCovered() {
-    const coveredOnes = [...this.doors.values()].filter((p) => p.meta === 1 && isGlazed(p.h) && !this.openable(p.id, true));
+    const coveredOnes = [...this.doors.values()].filter((p) => p.meta === 1 && isGlazed(p.h) && !this.openable(p.id, true, p.tilted));
     if (coveredOnes.length) this.openDoors(coveredOnes.map((p) => p.id), false);
   }
 
@@ -1247,7 +1282,7 @@ export class Viewer {
     }
     if (stuck && stuck === keys.length) {
       const name = this.name(ownerOf(keys[0]));
-      this.onOpenFail(name[0].toUpperCase() + name.slice(1));
+      this.onOpenFail(name[0].toUpperCase() + name.slice(1), false);
     }
     this.onFrontsMove();
   }
@@ -1274,25 +1309,28 @@ export class Viewer {
 
   private animateDoors() {
     let [changes, closes] = [false, false];
+    const turning: string[] = [];
     for (const p of this.doors.values()) {
       if (p.value === p.meta) continue;
       p.value = Math.abs(p.meta - p.value) < 0.05 ? p.meta : p.value + Math.sign(p.meta - p.value) * 0.05;
       changes = true;
       closes ||= p.value === 0 && blocksLight(p.h);
+      if (!p.value && p.thenTurns) turning.push(p.id);
     }
     if (!changes) return;
     this.placeDoors();
     if (closes) this.spreadLight();
+    if (turning.length) this.openDoors(turning, true);
   }
 
   private placeDoors() {
-    for (const { id, h, rect, value } of this.doors.values()) {
+    for (const { id, h, rect, value, tilted } of this.doors.values()) {
       const p = this.house.doors.get(id)!;
       // If it opens by itself to let someone through, it opens fully even if it brushes something: otherwise they would go through the glass
       const more = (i: number) => (this.aloneOnes.has(id) && p.limits![i] ? 90 / p.limits![i] : 1);
       // The leaf waits for its blind to go up
       const step = p.limits && value ? panels(h).map(({ u0, u1 }, i) => more(i) * (1 - stretch(Math.max(0, ...this.blindsOf(rect, [u0, u1]).map((e) => e.value)), 0, BLIND_COVERS))) : undefined;
-      p.set(THREE.MathUtils.smoothstep(value, 0, 1), step);
+      p.set(THREE.MathUtils.smoothstep(value, 0, 1), step, tilted);
     }
     this.showDoors();
     this.newShadows();
@@ -1407,7 +1445,7 @@ export class Viewer {
   private recomputePassage() {
     this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
     // The leaf of the entrance door only takes up room when open; you do not go out to the landing
-    for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(openLeaf(p.m, p.h));
+    for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(...openLeaves(p.m, p.h));
     this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && q.rise !== undefined && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
       const stairs = stairsOf(q);
       const up = q.type === 'stairs';
@@ -1495,7 +1533,10 @@ export class Viewer {
       // Only on arriving or leaving: if it is closed by hand meanwhile, it stays closed
       if (nearby) {
         this.beside.add(id);
-        if (this.doors.get(id)!.meta) continue;
+        const p = this.doors.get(id)!;
+        if (p.meta && !p.tilted) continue;
+        // Tilted, nobody goes through it
+        if (p.meta) Object.assign(p, { value: 0, meta: 0 });
         this.aloneOnes.add(id);
         this.openDoors([id], true, true);
       } else {
@@ -1865,7 +1906,7 @@ export class Viewer {
     }
     const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
     const p = door(o);
-    if (p) return this.openDoors([p], this.doors.get(p)!.meta === 0);
+    if (p) return this.touchDoor(p);
     // While redesigning, a tap chooses the whole item, and its card opens it
     let front = this.changing ? null : o;
     while (front && !leafOf(front)) front = front.parent;
@@ -2203,13 +2244,16 @@ export class Viewer {
   /** How this floor is left, to find it the same later or to see it from another one */
   keep = (): Kept => ({
     automatic: this.automatic, night: this.atNight, lit: [...this.litOnes],
-    doors: new Map([...this.doors.values()].map((p) => [p.id, p.meta])), blinds: new Map([...this.blinds.values()].map((e) => [e.m.id, e.meta])),
+    doors: new Map([...this.doors.values()].map((p) => [p.id, p.meta])), tilted: new Set([...this.doors.values()].filter((p) => p.tilted).map((p) => p.id)), blinds: new Map([...this.blinds.values()].map((e) => [e.m.id, e.meta])),
     fronts: new Map([...this.openFronts].filter(([, p]) => p.meta).map(([k, p]) => [k, p.free])),
   });
   restore(k: Kept) {
     this.automatic = k.automatic;
     if (k.night === this.atNight || !k.automatic || this.home.underground) this.litOnes = new Set(k.lit);
-    for (const p of this.doors.values()) p.value = p.meta = k.doors.get(p.id) ?? p.meta;
+    for (const p of this.doors.values()) {
+      p.value = p.meta = k.doors.get(p.id) ?? p.meta;
+      p.tilted = k.tilted.has(p.id);
+    }
     for (const e of this.blinds.values()) e.value = e.meta = k.blinds.get(e.m.id) ?? e.meta;
     this.openFronts = new Map([...k.fronts].map(([key, free]) => [key, { value: 1, meta: 1, free }]));
     this.listFronts();

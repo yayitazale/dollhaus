@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import finishes from '../library/finishes.json';
+import { DATA } from '../src/data';
 import { assess } from '../src/evaluate';
 import { FINISHABLE, reface } from '../src/finish';
 import { CATALOG, equip } from '../src/fixtures';
 import { FURNITURE } from '../src/furniture';
 import { blendDay, dayAt, dayMap } from '../src/lights';
-import { MATERIAL, MATERIALS, turnList, withHerringbone, withPiece } from '../src/material-catalog';
+import { colorsOf, MATERIAL, MATERIALS, turnList, withHerringbone, withPiece } from '../src/material-catalog';
 import { mat } from '../src/paint';
 import { projectOnto } from '../src/project-uv';
 import { combinable, unfold } from '../src/proposals';
@@ -50,6 +51,17 @@ describe('library', () => {
     expect(can('wood-look-stoneware', 'wall')).toBe(false);
     const turns = (id: string) => turnList(MATERIAL.get(id)!.def, 'floor');
     expect([turns('light-oak'), turns('light-stoneware'), turns('microcement')]).toEqual([[0, 90, 45], [0, 45], []]);
+  });
+  it('a carpet has its own colours, and only ribs and tiles have a direction', () => {
+    const carpets = MATERIALS.filter((m) => m.def.type === 'carpet');
+    expect(carpets.length).toBeGreaterThan(0);
+    for (const { id, def, appliesTo } of carpets) {
+      expect(appliesTo, id).toEqual(['floor']);
+      expect(colorsOf(def, 'floor'), id).toBe(DATA.finishes.carpets);
+      expect(withHerringbone(def, 'floor'), id).toBe(false);
+    }
+    const turns = (id: string) => turnList(MATERIAL.get(id)!.def, 'floor');
+    expect([turns('cut-carpet'), turns('ribbed-carpet'), turns('carpet-tiles')]).toEqual([[], [0, 90, 45], [0, 45]]);
   });
 });
 
