@@ -6,13 +6,15 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(blind|island-hood|projection-screen|ceiling-(antenna|camera)|ceiling-fan|standing-fan|air-purifier|ironing-board|clothes-horse|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|island-hood|projection-screen|ceiling-(antenna|camera)|ceiling-fan|standing-fan|air-purifier|ironing-board|clothes-horse|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike|laundry-basket)$|(^|-)(chair|rug)$/;
 /** Designs of tables and seats that are for outside */
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
+  [/^kitchen-(base|wall|tall|trolley)$/, t('Kitchen units')],
+  [/vanity$|^(mirror-cabinet|(wall-)?bathroom-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|laundry-basket)$/, t('Bathroom')],
   [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
-  [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|laundry-basket)$/, t('Laundry and cleaning')],
+  [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|canvas-laundry-basket)$/, t('Laundry and cleaning')],
   [/^(microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer)$/, t('Small appliances')],
   [/^(standing-fan|table-fan|ceiling-fan|portable-ac|air-purifier|dehumidifier|electric-radiator|split|console-ac|outdoor-unit)$/, t('Climate')],
   [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],

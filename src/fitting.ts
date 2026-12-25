@@ -1,3 +1,4 @@
+import { basinsOf } from './basins';
 import { actionOf, slideOf, sweepsOf } from './doors';
 import { fixedHeights } from './fixture-heights';
 import { BAR_FEET } from './kitchen-bar';
@@ -45,11 +46,11 @@ export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet']);
 /** Small enough to go on a table, even if it is on the floor now */
 const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
 /** Furniture and fixtures with a flat top, on which something can be left */
-const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar)$/;
+const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar|kitchen-base|kitchen-trolley|(wall-)?vanity)$/;
 
 /** Sockets and switches: so thin that furniture goes in front of them */
 export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch';
@@ -151,6 +152,13 @@ export function sinkRect(q: Fixture): Rect | null {
     W: [x1 - far, z0 + a, x1 - near, z0 + b] as Rect,
   }[q.front];
 }
+/** Whether something is on the basin of a unit, or in the way of its tap. What hangs on the window behind does not count. */
+function onBasin(m: Furniture, unit: Furniture): boolean {
+  if (m.type === 'blind' || m.type === 'curtain') return false;
+  const { rects, tall } = basinsOf(unit);
+  const top = heights(unit)[1];
+  return rects.length > 0 && matchAll(heights(m), [top - 0.005, top + tall]) && overlap(outlines(m), outlines({ ...unit, footprint: rects }));
+}
 
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
@@ -171,6 +179,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     if ((m.type === 'curtain' && q.type === 'blind') || (m.type === 'blind' && q.type === 'curtain')) continue;
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
+    else if (onBasin(m, q) || onBasin(q, m)) r.push([m, q].some((u) => u.type === 'kitchen-base' && u.design === 'sink') ? t('it would be on top of the sink') : t('it would be on top of the washbasin'));
   }
   if (outlet) {
     // In the wall, there is only something in the way if the wall is missing
