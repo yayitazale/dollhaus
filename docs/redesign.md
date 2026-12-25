@@ -46,6 +46,8 @@ These are part of the plan, so they come **locked**. Tap one, or find it in **Fu
 
 Choose the whole house or one room, and then the surface: floor, walls, worktop or fronts. Floors also have a direction, and planks can go in herringbone.
 
+Among the floors there are fitted carpets, with cut, loop, ribbed or long pile, and carpet tiles. They have colours of their own.
+
 A change to the whole house only affects the wooden floors. For kitchens, bathrooms and terraces, choose the room.
 
 ## Layout

@@ -6,11 +6,12 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(blind|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|island-hood|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
 /** Designs of tables and seats that are for outside */
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
+  [/^(refrigerator|dishwasher|cooker)$|-hood$/, t('Appliances')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],
