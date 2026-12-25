@@ -279,6 +279,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       document.querySelector('.body')!.scrollTop = 0;
       $('row-where').hidden = whichOne === 'layout' || whichOne === 'styles';
       if (whichOne === 'add') changes.chooseRoom();
+      // The wall being changed is framed only while its materials are on show
+      changes.paint();
     }
     function redesign(yes: boolean, whichOne?: string) {
       if (VIEW_ONLY) return;

@@ -7,7 +7,7 @@ import { finishOf } from './finish';
 import { openStore, type Store, Locked, NotAllowed, withLock } from './storage';
 import { thumbnail } from './drawings';
 import { notify as say } from './notices';
-import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, SURFACES } from './material-catalog';
+import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
 import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
@@ -20,15 +20,18 @@ import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
-import type { MaterialDef, DerivedLayout, Material, Furniture, CatalogPiece, Placed, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
+import { zoneAt } from './walk';
+import type { MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
-import { type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
+import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
+import { joineryDef, joineryOf, SKIRTING, SKIRTING_LIMITS, skirtingOf, suits, wallSides, type WallSide } from './surfaces';
+import { skylightsOf } from './roofs';
 import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
 import { isGlazed } from './windows';
 import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
@@ -216,7 +219,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       if (v.palette === p.id) return void delete v.palette;
       // A palette replaces hand-picked paints but respects the other materials
       v.palette = p.id;
-      for (const e of Object.values(v.rooms)) if (!e.wall?.material || MATERIAL.get(e.wall.material)?.def.type === 'plain') delete e.wall;
+      const isPaint = (p?: Placed) => !p?.material || MATERIAL.get(p.material)?.def.type === 'plain';
+      for (const e of Object.values(v.rooms)) {
+        if (isPaint(e.wall)) delete e.wall;
+        for (const [k, p] of Object.entries(e.walls ?? {})) if (isPaint(p)) delete e.walls![k];
+      }
       withoutColors(v);
     }), strip, text('span', p.name));
     $('palettes').append(b);
@@ -237,6 +244,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       // A style replaces materials and colours but respects moved furniture
       v.style = id;
       v.rooms = {};
+      delete v.openings;
       delete v.palette;
       withoutColors(v);
     }), photo, text('span', n));
@@ -358,28 +366,88 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
 
   // --- Materials, by surface ---
-  let surface: Surface = 'floor';
+  let surface: Covering = 'floor';
+  /** The only wall of the room that is being changed, or all of them */
+  let onlyWall = '';
   const CLASSES = [FROM_HOUSE, ...new Set(MATERIALS.map((m) => m.kind).filter((c) => c !== FROM_HOUSE))];
   const isTerrace = (id: string) => home.terraces.some((t) => t.id === id);
-  /** Where a surface is changed: in the chosen room or in those that have it */
-  function destinations(s: Surface): string[] {
+  const hasSkirting = (id: string) => shown().style.rooms[id]?.skirting;
+  /** Doors or windows of the chosen room, or all of them */
+  const openingsHere = (s: 'doors' | 'windows') => [
+    ...viewer.planParts().filter((m) => m.part === 'opening' && joineryOf(m as Pick<Opening, 'type'>) === s && (!where.value || m.rooms.includes(where.value))).map((m) => m.id),
+    ...(s === 'windows' ? skylightsOf(home).filter((q) => !where.value || zoneAt(q.middle, home)?.id === where.value).map((q) => q.id) : []),
+  ];
+  /** Where a surface is changed: in the chosen room or in those that have it. Doors and windows, one by one. */
+  function destinations(s: Covering): string[] {
+    if (s === 'doors' || s === 'windows') return openingsHere(s);
+    if (s === 'skirting') {
+      const inner = home.rooms.filter((e) => !e.shared).map((e) => e.id);
+      if (where.value) return inner.filter((id) => id === where.value);
+      const withIt = inner.filter((id) => starting().rooms[id]?.skirting || hasSkirting(id));
+      return withIt.length ? withIt : inner;
+    }
     const work = withFixed(home, shown().layout);
     if (!where.value) return range(s, starting(), work);
     const owns = s === 'floor' || (!isTerrace(where.value) && (s === 'wall' || withPiece(s, work.fixtures).includes(where.value)));
     return owns ? [where.value] : [];
   }
+  /** The walls of the chosen room that can be changed one by one */
+  const wallsHere = () => (where.value ? wallSides(viewer.home).filter((w) => w.room === where.value && (w.length > 0.3 || w.key === onlyWall)) : []);
+  /** What was chosen for a surface in one of its places */
+  const chosenAt = (v: Variant, s: Covering, id: string): Placed | undefined =>
+    s === 'doors' || s === 'windows' ? v.openings?.[id] : s === 'wall' && onlyWall ? v.rooms[id]?.walls?.[onlyWall] : v.rooms[id]?.[s];
+  function write(v: Variant, s: Covering, id: string, p: Placed) {
+    const some = Object.keys(p).length > 0;
+    if (s === 'doors' || s === 'windows') {
+      const { [id]: _, ...rest } = v.openings ?? {};
+      v.openings = some ? { ...rest, [id]: p } : rest;
+    } else if (s === 'wall' && onlyWall) {
+      const { [onlyWall]: _, ...rest } = v.rooms[id]?.walls ?? {};
+      v.rooms[id] = { ...v.rooms[id], walls: some ? { ...rest, [onlyWall]: p } : rest };
+    } else {
+      const { [s]: _, ...e }: RoomLook = v.rooms[id] ?? {};
+      v.rooms[id] = some ? { ...e, [s]: p } : e;
+    }
+  }
   /** Changes what is on a surface; with nothing, it goes back to today's or to what the style says */
   const putAt = (key: string, f: (p: Placed) => Placed) => {
     const ids = destinations(surface);
     const s = surface;
+    const has = new Set(ids.filter(hasSkirting));
     change(key, (v) => {
       for (const id of ids) {
-        const { [s]: before, ...e } = v.rooms[id] ?? {};
-        const p = f(before ?? {});
-        v.rooms[id] = Object.keys(p).length ? { ...e, [s]: p } : e;
+        const { on, height, ...before }: SkirtingLook = chosenAt(v, s, id) ?? {};
+        const p = f(before);
+        // Choosing a material for a skirting board that is not there puts it
+        const yes = s === 'skirting' && Object.keys(p).length && !has.has(id) ? true : on;
+        write(v, s, id, { ...p, ...(yes !== undefined && { on: yes }), ...(height !== undefined && { height }) } as Placed);
       }
     });
   };
+  const putSkirting = (key: string, look: Pick<SkirtingLook, 'on' | 'height'>) => {
+    const ids = destinations('skirting');
+    change(key, (v) => {
+      for (const id of ids) write(v, 'skirting', id, { ...v.rooms[id]?.skirting, ...look } as Placed);
+    });
+  };
+  const [skirtingOn, skirtingTall, wallSide] = [$<HTMLInputElement>('skirting-on'), $<HTMLInputElement>('skirting-height'), $<HTMLSelectElement>('wall-side')];
+  [skirtingTall.min, skirtingTall.max] = SKIRTING_LIMITS.map((n) => String(Math.round(n * 100)));
+  skirtingOn.addEventListener('change', () => putSkirting('', { on: skirtingOn.checked }));
+  skirtingTall.addEventListener('input', () => putSkirting(`skirting|${where.value}`, { height: Number(skirtingTall.value) / 100 }));
+  wallSide.addEventListener('change', () => {
+    onlyWall = wallSide.value;
+    paint();
+  });
+  viewer.onTapWall = ({ room, key, skirting }) => {
+    if (home.rooms.find((e) => e.id === room)?.shared) return;
+    where.value = room;
+    surface = skirting ? 'skirting' : 'wall';
+    onlyWall = skirting ? '' : key;
+    ofRailings = false;
+    $('t-materials').click();
+  };
+  const LOOKS: Record<Side, () => string> = { S: () => t('At the top of the plan'), N: () => t('At the bottom of the plan'), E: () => t('On the left of the plan'), W: () => t('On the right of the plan') };
+  const wallName = (w: WallSide) => `${w.look ? LOOKS[w.look]() : w.key.endsWith(':in') ? t('Curved, inner side') : t('Curved, outer side')}, ${w.length.toLocaleString(LANG, { maximumFractionDigits: 2 })} m`;
   const sin = (p: Placed, k: keyof Placed) => {
     const { [k]: _, ...q } = p;
     return q;
@@ -410,9 +478,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (detail) b.append(text('small', detail));
     return b;
   }
-  const ofSurface = SURFACES.map(([s, n]) => {
+  const ofSurface = COVERINGS.map(([s, n]) => {
     const b = option(() => {
       surface = s;
+      onlyWall = '';
       ofRailings = false;
       paint();
     }, n);
@@ -469,25 +538,42 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const s = surface;
     const ids = destinations(s);
     const ref = ids[0];
-    const key = e.rooms[ref]?.[s];
-    const today = (s === 'worktop' || s === 'fronts') && !base.rooms[ref]?.[s] ? currentPiece(s, withFixed(home, shown().layout).fixtures, ref) : defOf(base, ref, s);
-    const def = key ? defOf(e, ref, s) : today;
-    const placement = comparing ? undefined : goes.rooms[ref]?.[s];
+    const sides = s === 'wall' && !ofRailings ? wallsHere() : [];
+    $('of-wall').hidden = sides.length < 2;
+    wallSide.replaceChildren(new Option(t('All of them'), ''), ...sides.map((w) => new Option(wallName(w), w.key)));
+    wallSide.value = onlyWall;
+    viewer.markWall(onlyWall && !ofRailings && !$('s-materials').hidden ? { room: where.value, key: onlyWall } : null);
+    $('of-skirting').hidden = s !== 'skirting';
+    if (s === 'skirting') {
+      skirtingOn.checked = !!e.rooms[ref]?.skirting;
+      $('skirting-tall').hidden = !skirtingOn.checked;
+      const cm = Math.round((e.rooms[ref]?.skirtingHeight ?? SKIRTING) * 100);
+      if (document.activeElement !== skirtingTall) skirtingTall.value = String(cm);
+      $('skirting-cm').textContent = `${cm} cm`;
+    }
+    /** These have what they are made of apart from the finishes of the room */
+    const apart = isJoinery(s) || !!onlyWall;
+    const opening = (style: Style, from: Home) => joineryDef(style, from.walls.flatMap((m) => m.openings ?? []).find((h) => h.id === ref) ?? { id: ref, type: 'window' });
+    const key = apart ? undefined : e.rooms[ref]?.[s as Surface];
+    const today = s === 'doors' || s === 'windows' ? opening(base, home) : s === 'skirting' ? skirtingOf(base, ref) : onlyWall ? defOf(e, ref, 'wall') : (s === 'worktop' || s === 'fronts') && !base.rooms[ref]?.[s] ? currentPiece(s, withFixed(home, shown().layout).fixtures, ref) : defOf(base, ref, s);
+    const def = s === 'doors' || s === 'windows' ? opening(e, viewer.home) : s === 'skirting' ? skirtingOf(e, ref) : onlyWall ? (e.materials[e.rooms[ref]?.walls?.[onlyWall] ?? ''] ?? today) : key ? defOf(e, ref, s) : today;
+    const placement = comparing ? undefined : chosenAt(goes, s, ref);
     // Which catalogue material is on show, whether chosen by the person or by the style
     const current = placement?.material ?? key?.split('|')[0];
-    const ofToday = !placement?.material && [base.rooms[ref]?.[s], s].includes(key?.split('|')[0]);
+    const own = apart ? undefined : base.rooms[ref]?.[s as Surface];
+    const ofToday = !placement?.material && (apart || [own, s].includes(key?.split('|')[0]));
     // What it already has comes up once, as today's
-    const possible = MATERIALS.filter((m) => m.appliesTo.includes(s) && m.id !== base.rooms[ref]?.[s]);
+    const possible = materialsFor(s).filter((m) => m.id !== own);
     const kinds = CLASSES.filter((c) => possible.some((m) => m.kind === c));
     if (kind.dataset.suits !== s) {
       kind.dataset.suits = s;
       kind.replaceChildren(new Option(t('All materials'), ''), ...kinds.map((c) => new Option(c, c)));
     }
-    const newItem = JSON.stringify([s, kind.value, base.rooms[ref]?.[s], today]);
+    const newItem = JSON.stringify([s, kind.value, own, today, !!onlyWall]);
     if (newItem !== lattice) {
       lattice = newItem;
       const oneOf = (m: Material) => ({ id: m.id, b: materialTile(m.name, [m.mark, sizeLabel(m.def)].filter(Boolean).join(', '), m.def, () => putAt('', () => ({ material: m.id }))) });
-      const now = { id: '', b: materialTile(base.rooms[ref] === BASE.rooms[ref] ? t('As it is today') : t('Cement'), sizeLabel(today), today, () => putAt('', () => ({}))) };
+      const now = { id: '', b: materialTile(onlyWall ? t('Like the rest of the room') : base.rooms[ref] === BASE.rooms[ref] ? t('As it is today') : t('Cement'), sizeLabel(today), today, () => putAt('', () => ({}))) };
       tileCards = [...(kind.value ? [] : [now]), ...possible.filter((m) => !kind.value || m.kind === kind.value).map(oneOf)];
       $('materials').replaceChildren(...tileCards.map((t) => t.b));
       if (!busyDrawing) {
@@ -503,7 +589,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     else {
       const other = Object.assign(document.createElement('input'), { type: 'color', id: 'other-tone', title: t('Another colour'), value: def.color });
       other.setAttribute('aria-label', t('Another colour'));
-      const tryOut = () => putAt(`tint|${s}|${where.value}`, (p) => ({ ...p, color: other.value }));
+      const tryOut = () => putAt(`tint|${s}|${where.value}|${onlyWall}`, (p) => ({ ...p, color: other.value }));
       // A pattern takes a while to redraw: plain ones change while choosing, and the rest at the end
       if (def.type === 'plain') other.addEventListener('input', tryOut);
       other.addEventListener('change', tryOut);
@@ -531,14 +617,22 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     }));
     $('materials-note').textContent = [
       !where.value && withStyles && (s === 'floor' ? t('Changes every wooden floor.') : s === 'wall' ? t('Changes every painted wall.') : ''),
-      !where.value && withStyles && !loose && t('For the kitchen, bathrooms or terraces, choose the room above.'),
+      s === 'wall' && where.value && !onlyWall && sides.length > 1 && t('Tap a wall in the house to change only that one.'),
+      s === 'doors' && (where.value ? t('Changes every door of this room, on both sides.') : t('Changes every door on this floor.')),
+      s === 'windows' && (where.value ? t('Changes every window of this room.') : t('Changes every window on this floor.')),
+      (s === 'doors' || s === 'windows') && t('To change only one, tap it in the house and use its card.'),
+      s === 'skirting' && !where.value && t('Changes the skirting board of every room that has one.'),
+      !where.value && withStyles && (s === 'floor' || s === 'wall') && t('For the kitchen, bathrooms or terraces, choose the room above.'),
       s === 'fronts' && t('These are the doors and drawers of the kitchen, wardrobes and washbasins. Tap loose furniture to change it.'),
       s === 'floor' && g.length > 1 && !square && t('The direction is the one seen in the floor plan.'),
       inHerringbone && def.herringbone && def.type === 'wood' && !def.joint && t('In herringbone, long planks are cut to about 60 cm.'),
     ].filter(Boolean).join(' ');
   }
   $('original-tone').addEventListener('click', () => putAt('', (p) => sin(p, 'color')));
-  where.addEventListener('change', () => paint());
+  where.addEventListener('change', () => {
+    onlyWall = '';
+    paint();
+  });
 
   // --- Furniture of the room ---
   const isNew = (id: string) => !!goes.added?.some((n) => n.id === id);
@@ -697,6 +791,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const chooseRoom = () => {
     if (where.value) return;
     where.value = mainOne;
+    onlyWall = '';
     paint();
   };
   /** What is built in, low enough for all these rooms. Once in its place it grows up to the ceiling. */
@@ -920,13 +1015,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     say(t('Ungrouped.'));
   });
   const finish = $<HTMLSelectElement>('card-finish');
-  let offered: ReturnType<typeof finishOf> = null;
+  /** A door or a window, whose material is changed even if it is locked in its place */
+  const isOpening = (m: Furniture): m is Part => isPart(m) && m.part === 'opening';
+  let offered: ReturnType<typeof finishOf> | 'joinery' = null;
   /** Woods and stones for hard furniture, fabrics and leathers for upholstery */
-  const offerFinishes = (kind: ReturnType<typeof finishOf>) => {
+  const offerFinishes = (kind: typeof offered) => {
     if (!kind || kind === offered) return;
     offered = kind;
     finish.replaceChildren(new Option(t('Its own'), ''), ...CLASSES.flatMap((c) => {
-      const itsOnes = MATERIALS.filter((m) => m.kind === c && m.appliesTo.includes(kind));
+      const itsOnes = MATERIALS.filter((m) => m.kind === c && (kind === 'joinery' ? suits(m, 'doors') : m.appliesTo.includes(kind)));
       if (!itsOnes.length) return [];
       const g = Object.assign(document.createElement('optgroup'), { label: c });
       g.append(...itsOnes.map((m) => new Option(m.name, m.id)));
@@ -934,6 +1031,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     }));
   };
   finish.addEventListener('change', () => {
+    if (isOpening(chosen!)) {
+      const { id } = chosen;
+      return change('', (v) => write(v, 'doors', id, finish.value ? { material: finish.value } : {}));
+    }
     const ids = together();
     change('', (v) => {
       // The material brings its colour, which can then be changed; removing it brings back the item's own
@@ -952,6 +1053,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     t.textContent = text;
     i.type = 'color';
     i.addEventListener('input', () => {
+      if (chosen && isOpening(chosen)) {
+        const { id } = chosen;
+        return change(`${id}|color`, (v) => write(v, 'doors', id, { ...v.openings?.[id], color: i.value }));
+      }
       if (chosen && isPart(chosen)) return changeRadiator({ color: i.value }, `${chosen.id}|color`);
       const ids = together();
       change(`${ids}|${k}`, (v) => {
@@ -1595,7 +1700,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const like = driving(m);
       const locked = isLocked(m);
       const ofPlan = isPart(m) || isFixedLamp(m);
-      $('card-hint').textContent = locked ? (ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
+      $('card-hint').textContent = locked ? (isOpening(m) ? t('It is part of the plan. Open the padlock to move it or change its type; its material and colour can be changed as it is.') : ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
             : onGlass(m) ? t('Drag it to hang it on another window.')
@@ -1624,13 +1729,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
         $('card-long').textContent = `${l} cm`;
       }
-      const kind = finishOf(m);
+      const kind = isOpening(m) ? 'joinery' as const : finishOf(m);
       offerFinishes(kind);
       $('card-material').hidden = !kind;
-      finish.value = m.finish ?? '';
+      finish.value = (isOpening(m) ? !comparing && goes.openings?.[m.id]?.material : m.finish) || '';
+      const tone = isOpening(m) ? joineryDef(e, openingOf(viewer.home, m.id)).color : undefined;
       for (const { k, l, i, name, text } of colors) {
         // What covers a changing table is not bedding
         name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
+        if (tone) {
+          l.hidden = k !== 'color';
+          if (!l.hidden && document.activeElement !== i) i.value = tone;
+          continue;
+        }
         l.hidden = !/^#/.test(String(m[k] ?? '')) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
@@ -1828,6 +1939,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const d = id && zoneName.has(id) ? id : '';
       if (where.value === d) return;
       where.value = d;
+      onlyWall = '';
       paint();
     },
   };

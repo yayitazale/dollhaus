@@ -12,7 +12,7 @@ export interface MeshData { credit?: string; data: string; unit: number; parts: 
 /** The house and the library, as `server/house.mjs` reads them from their files */
 export interface Data {
   spaces: Spaces;
-  finishes: { walls: Color[]; woods: Color[]; stones: Color[]; /** A library from before there were carpets does not have them */ carpets?: Color[] };
+  finishes: { walls: Color[]; woods: Color[]; stones: Color[]; /** A library from before there were carpets does not have them */ carpets?: Color[]; /** Nor those of doors, windows and skirting boards */ joinery?: Color[] };
   catalog: { furniture: CatalogPiece[]; pictures: CatalogPiece[] };
   materials: Material[];
   palettes: Palette[];

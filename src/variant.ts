@@ -14,9 +14,10 @@ import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
 import { floorOf } from './materials';
+import { joineryOf, openingIds, SKIRTING_LIMITS, PAINTED, skirtingOf, suits, wallSides } from './surfaces';
 import { turning } from './move';
 import { combinable, unfold, incompatible } from './proposals';
-import type { MaterialDef, Layout, PlanChanges, DerivedLayout, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
+import type { MaterialDef, Layout, PlanChanges, DerivedLayout, SkirtingLook, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
 
 export const FLOORS = MATERIALS.filter((m) => m.appliesTo.includes('floor'));
 
@@ -62,6 +63,9 @@ export const mount = (n: New): Furniture => {
 };
 
 /** What has changed from the current house. It never touches the measurements of the home. */
+/** What was chosen for a room: its own style, each surface, its skirting board and any wall that is not like the rest */
+export type RoomLook = { style?: string; skirting?: SkirtingLook; walls?: Record<string, Placed> } & Partial<Record<Surface, Placed>>;
+
 export interface Variant {
   id: string;
   name: string;
@@ -72,7 +76,9 @@ export interface Variant {
   /** Palette that changes painted walls and upholstery throughout the house */
   palette?: string;
   /** By room: its own style and what was chosen for each surface */
-  rooms: Record<string, { style?: string } & Partial<Record<Surface, Placed>>>;
+  rooms: Record<string, RoomLook>;
+  /** By door or window: its material and its colour */
+  openings?: Record<string, Placed>;
   /** By item: only the changed properties */
   furniture: Record<string, Partial<Furniture>>;
   added?: New[];
@@ -114,7 +120,7 @@ export function startOf(base: Style, goes: Variant): Style {
   if (goes.style !== CEMENT && !Object.keys(base.rooms).some(isCement)) return base;
   const cement = cementOf(base);
   return {
-    ...(goes.style === CEMENT ? { ...base, joinery: cement.joinery, facade: cement.facade } : base),
+    ...(goes.style === CEMENT ? { ...base, joinery: cement.joinery, facade: cement.facade, openings: undefined } : base),
     materials: { ...base.materials, ...cement.materials },
     rooms: Object.fromEntries(Object.keys(base.rooms).map((id) => [id, (isCement(id) ? cement : base).rooms[id]])),
   };
@@ -166,8 +172,6 @@ const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.f
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
 /** Starting material of a surface, if the finishes of the house do not give it */
 export const defOf = (e: Style, id: string, s: Surface): MaterialDef => (s === 'floor' && e.rooms[id] ? floorOf(e, id) : e.materials[e.rooms[id]?.[s] ?? '']) ?? PLAINS[s] ?? { type: 'plain', color: '#e9e7e1' };
-
-
 /** The layout a design starts from, today's with its proposals or nothing at all, and what it moves in the plan */
 export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[]): Layout =>
   withPlan(goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id))), goes.plan);
@@ -262,19 +266,24 @@ function otherName(m: Furniture, c?: Partial<Furniture>): Partial<Furniture> {
 export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: Variant, proposals: DerivedLayout[] = []): { style: Style; layout: Layout } {
   base = startOf(base, goes);
   const style = structuredClone(base);
+  /** Adds the material that comes out of what was chosen, over what there was, and gives its id. Nothing if it changes nothing. */
+  const make = ({ material, color, turn, herringbone }: Placed, before: MaterialDef, called: string): string | undefined => {
+    const whichOne = material ? MATERIAL.get(material) : undefined;
+    const turned = turn !== undefined || herringbone !== undefined;
+    if (!whichOne && color === undefined && !turned) return undefined;
+    const { joint, ...def } = whichOne?.def ?? before;
+    const key = whichOne && color === undefined && !turned ? whichOne.id : [whichOne?.id ?? called, color ?? '', turn ?? '', herringbone ?? ''].join('|');
+    // The joint went with the previous colour
+    style.materials[key] = { ...def, ...(color === undefined ? joint && { joint } : { color }), ...(turn !== undefined && { turn }), ...(herringbone !== undefined && { herringbone }) };
+    return key;
+  };
   /** Changes a surface over what it already has. A tiled wall whose colour alone changes is still tiled. */
   const set = (id: string, s: Surface, { material, color, turn, herringbone }: Placed) => {
     const e = style.rooms[id];
     // Terraces only have a floor
     if (!e || (s !== 'floor' && !e.wall)) return;
-    const whichOne = material ? MATERIAL.get(material) : undefined;
-    const turned = turn !== undefined || herringbone !== undefined;
-    if (!whichOne && color === undefined && !turned) return;
-    const { joint, ...def } = whichOne?.def ?? defOf(style, id, s);
-    const key = whichOne && color === undefined && !turned ? whichOne.id : [whichOne?.id ?? e[s] ?? s, color ?? '', turn ?? '', herringbone ?? ''].join('|');
-    // The joint went with the previous colour
-    style.materials[key] = { ...def, ...(color === undefined ? joint && { joint } : { color }), ...(turn !== undefined && { turn }), ...(herringbone !== undefined && { herringbone }) };
-    e[s] = key;
+    const key = make({ material, color, turn, herringbone }, defOf(style, id, s), e[s] ?? s);
+    if (key) e[s] = key;
   };
   const wall = (id: string, color: string) => set(id, 'wall', { color });
   const floor = (id: string, material: string) => set(id, 'floor', { material });
@@ -297,7 +306,27 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
   dressUp(styleOf(goes.style), (id) => !itsOwn(id));
   if (palette) for (const id of painted(base)) if (!itsOwn(id)) wall(id, palette.colors[0]);
   for (const id of Object.keys(style.rooms)) if (itsOwn(id)) dressUp(styleOf(itsOwn(id)), (q) => q === id);
-  for (const [id, { style: _, ...c }] of Object.entries(goes.rooms)) for (const [s, p] of Object.entries(c)) set(id, s as Surface, p);
+  for (const [id, { style: _, walls, skirting, ...c }] of Object.entries(goes.rooms)) {
+    for (const [s, p] of Object.entries(c)) set(id, s as Surface, p);
+    const e = style.rooms[id];
+    if (!e?.wall) continue;
+    // A wall of its own starts from what the rest of the room has
+    for (const [k, p] of Object.entries(walls ?? {})) {
+      const key = make(p, defOf(style, id, 'wall'), e.wall);
+      if (key) e.walls = { ...e.walls, [k]: key };
+    }
+    if (!skirting) continue;
+    const { on, height, ...look } = skirting;
+    const key = make(look, skirtingOf(style, id), 'skirting');
+    if (key) e.skirtingMaterial = key;
+    if (height !== undefined) e.skirtingHeight = height;
+    if (on !== undefined) e.skirting = on;
+  }
+  for (const [id, p] of Object.entries(goes.openings ?? {})) {
+    // A colour on its own is a coat of paint, the same for doors and windows
+    const key = make(p, style.materials[style.openings?.[id] ?? ''] ?? PAINTED, 'joinery');
+    if (key) style.openings = { ...style.openings, [id]: key };
+  }
   dist = layoutOf(dist, goes, proposals);
   const furniture = [...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
     const room = goes.furniture[m.id]?.room ?? m.room;
@@ -326,6 +355,13 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     };
     return Object.keys(p).length ? p : undefined;
   };
+  /** What goes on doors, windows and skirting boards: a material that suits them and its colour */
+  const finish = (x: unknown, s: 'doors' | 'windows' | 'skirting'): Placed | undefined => {
+    const { material, color: tone } = (x ?? {}) as Placed;
+    const known = MATERIAL.get(String(material));
+    const p: Placed = { ...(known && suits(known, s) && { material: known.id }), ...(color(tone) && { color: tone }) };
+    return Object.keys(p).length ? p : undefined;
+  };
   for (const e of [...v.rooms, ...v.terraces]) {
     const c = o.rooms?.[e.id];
     if (!c || e.shared) continue;
@@ -335,8 +371,27 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
       const p = placement(s, c[s]);
       if (p) q[s] = p;
     }
+    if (!openAir) {
+      const { on, height } = (c.skirting ?? {}) as SkirtingLook;
+      const skirting: SkirtingLook = {
+        ...finish(c.skirting, 'skirting'), ...(typeof on === 'boolean' && { on }),
+        ...(typeof height === 'number' && height >= SKIRTING_LIMITS[0] && height <= SKIRTING_LIMITS[1] && { height }),
+      };
+      if (Object.keys(skirting).length) q.skirting = skirting;
+      const walls = wallSides(v).filter((w) => w.room === e.id).flatMap((w) => {
+        const p = placement('wall', c.walls?.[w.key]);
+        return p ? [[w.key, p] as const] : [];
+      });
+      if (walls.length) q.walls = Object.fromEntries(walls);
+    }
     if (!openAir || q.floor) r.rooms[e.id] = q;
   }
+  const kinds = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, joineryOf(h)] as const)));
+  const openings = openingIds(v).flatMap((id) => {
+    const p = finish(o.openings?.[id], kinds.get(id) ?? 'windows');
+    return p ? [[id, p] as const] : [];
+  });
+  if (openings.length) r.openings = Object.fromEntries(openings);
   const numb = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
   r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, house ? proposals : proposals.filter((p) => !p.house));
   const plan = cleanPlan(o.plan, withFixed(v, unfold(dist, ...proposals.filter((x) => r.proposals.includes(x.id)))));

@@ -4,6 +4,7 @@ import type { Constructor } from './furniture';
 import { tap } from './kitchen-units';
 import { mat } from './paint';
 import { rod, turnedShape } from './shapes';
+import { SKIRTING } from './surfaces';
 import type { Furniture } from './types';
 import { bathRadius } from './wet-shapes';
 
@@ -188,9 +189,11 @@ export const canBeLikeWall = (m: Pick<Furniture, 'type'> & { design?: unknown })
 export interface WallFinish {
   wall: THREE.Material;
   skirting?: THREE.Material;
+  /** Height of the skirting board */
+  height?: number;
 }
 /** Puts the finish of the wall, with its pattern where it would be on it, on the parts of a piece that go like it. `g` is the piece, already in its place. */
-export function dressAsWall(g: THREE.Object3D, { wall, skirting }: WallFinish) {
+export function dressAsWall(g: THREE.Object3D, { wall, skirting, height = SKIRTING }: WallFinish) {
   g.updateMatrixWorld(true);
   const parts: THREE.Mesh[] = [];
   g.traverse((o) => void (o instanceof THREE.Mesh && o.userData.wall && parts.push(o)));
@@ -208,11 +211,11 @@ export function dressAsWall(g: THREE.Object3D, { wall, skirting }: WallFinish) {
     }
     o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     if (!skirting) continue;
-    // As the one of the wall: 8 cm high, and in front of it and on its sides
+    // As the one of the wall, in front of it and on its sides
     o.geometry.computeBoundingBox();
     const { min, max } = o.geometry.boundingBox!.clone().translate(o.position);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(max.x - min.x + 0.024, 0.08, max.z - min.z + 0.012), skirting);
-    board.position.set((min.x + max.x) / 2, min.y + 0.04, (min.z + max.z + 0.012) / 2);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(max.x - min.x + 0.024, height, max.z - min.z + 0.012), skirting);
+    board.position.set((min.x + max.x) / 2, min.y + height / 2, (min.z + max.z + 0.012) / 2);
     board.castShadow = board.receiveShadow = true;
     o.parent!.add(board);
   }

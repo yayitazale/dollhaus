@@ -21,6 +21,8 @@ export interface Face {
   y1: number;
   /** room id, 'facade', 'exterior' or 'jamb' */
   finish: string;
+  /** Id of its wall or, if several go on in line, of the first */
+  wall: string;
 }
 
 export function area(p: Point[]): number {
@@ -116,7 +118,7 @@ export function verticalFaces(v: Home): Face[] {
           const finish = styleX?.id ?? (openings.some((h) => inRect(p, h)) ? 'jamb' : m.type === 'facade' ? 'facade' : 'exterior');
           const lastPos = faces[faces.length - 1];
           if (lastPos && lastPos.axis === axis && lastPos.pos === pos && lastPos.normal === normal && lastPos.finish === finish && lastPos.y0 === y0 && lastPos.y1 === y1 && Math.abs(lastPos.u1 - u0) < EPS) lastPos.u1 = u1;
-          else faces.push({ axis, pos, normal, u0, u1, y0, y1, finish });
+          else faces.push({ axis, pos, normal, u0, u1, y0, y1, finish, wall: m.id });
         }
       }
     }
@@ -135,6 +137,9 @@ export interface Facet {
   y0: number;
   y1: number;
   finish: string;
+  wall: string;
+  /** Which side of the curve it is on. Its ends have none. */
+  side?: 'in' | 'out';
 }
 /** Visible faces of the curved walls, in narrow flat pieces, each assigned to the room that sees it */
 export function curvedFaces(v: Home): Facet[] {
@@ -164,7 +169,7 @@ export function curvedFaces(v: Home): Facet[] {
         const off = (d: number) => arcPoint(arc, k + s * d, (g0 + g1) / 2);
         if (hidden(off(FLUSH), m)) continue;
         const u = (g: number) => ((g - arc.from) * Math.PI * k) / 180;
-        r.push({ a: arcPoint(arc, k, g0), b: arcPoint(arc, k, g1), na: facing(g0), nb: facing(g1), u0: u(g0), u1: u(g1), y0, y1, finish: finishAt(off) });
+        r.push({ a: arcPoint(arc, k, g0), b: arcPoint(arc, k, g1), na: facing(g0), nb: facing(g1), u0: u(g0), u1: u(g1), y0, y1, finish: finishAt(off), wall: m.id, side: s === -1 ? 'in' : 'out' });
       }
     }
     // Its two ends, if nothing is against them
@@ -173,7 +178,7 @@ export function curvedFaces(v: Home): Facet[] {
       const middle = arcPoint(arc, (arc.inner + arc.outer) / 2, g);
       const off = (d: number): Point => [middle[0] + normal[0] * d, middle[1] + normal[1] * d];
       if (hidden(off(FLUSH), m)) continue;
-      r.push({ a: arcPoint(arc, arc.inner, g), b: arcPoint(arc, arc.outer, g), na: normal, nb: normal, u0: 0, u1: arc.outer - arc.inner, y0, y1, finish: finishAt(off) });
+      r.push({ a: arcPoint(arc, arc.inner, g), b: arcPoint(arc, arc.outer, g), na: normal, nb: normal, u0: 0, u1: arc.outer - arc.inner, y0, y1, finish: finishAt(off), wall: m.id });
     }
   }
   return r;

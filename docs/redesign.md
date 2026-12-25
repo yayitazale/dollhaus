@@ -42,6 +42,7 @@ These are part of the plan, so they come **locked**. Tap one, or find it in **Fu
 
 - **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
 - **Type of window** changes one for another in the same place: fixed, fixed down to the floor, with leaves, tilt and turn, sliding, sash, hung from the top or tilting. **Change side** makes it open on the other one, and **Glazing bars** splits its glass. Balcony doors have the types one can walk through.
+- **Material** and **Colour** can be changed with the padlock closed, on windows and on doors.
 - **Type of door** makes it turn in one leaf or two, slide into the wall or along it, fold, or takes it away and leaves the doorway. **Leaf** changes what it looks like. **Change side** moves its hinges, or the side it slides to, and **Open the other way** makes it open towards the other room. If it does not fit, the web says what is in the way.
 - **Radiators** and other things on a wall go along the walls. **Type of radiator** changes a radiator or a towel rail for another: sections, panel, columns, cast iron, bars… Their colour, width and height can be changed too. Kitchen units, wardrobes and bathroom fixtures move over the floor.
 - **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger while you redesign, so that they can be seen. **Type of light** swaps one for a round light, a panel, a rail, a pendant… in the same place.
@@ -52,7 +53,13 @@ These are part of the plan, so they come **locked**. Tap one, or find it in **Fu
 
 ## Materials
 
-Choose the whole house or one room, and then the surface: floor, walls, worktop or fronts. Floors also have a direction, and planks can go in herringbone.
+Choose the whole house or one room, and then what to change: floor, walls, skirting, doors, windows, worktop or fronts. Floors also have a direction, and planks can go in herringbone.
+
+**A single wall** can be different from the rest of its room. Tap it in the home, or choose the room and then **Which wall**. **Like the rest of the room** takes it back.
+
+**Doors** and **Windows** change all those of the floor, or those of a room, in one go: a colour, or a material such as wood or steel. To change only one, tap it and use its card; its padlock can stay closed, because nothing is moved. A door is the same on both sides.
+
+**Skirting** has its material, colour and height, and can be put in a room or taken away from it. It can also be made of the same as the floor.
 
 Among the floors there are fitted carpets, with cut, loop, ribbed or long pile, and carpet tiles. They have colours of their own.
 
