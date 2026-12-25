@@ -1567,6 +1567,12 @@
     "{0}: there is no room to open it. Move the furniture in front of it.": "{0}: no hay sitio para abrirla. Aparta el mueble que tiene delante.",
     "{0}: {1} in {2}.": "{0}: {1} en {2}.",
     "“{0}” cannot be opened because a file is missing or badly written.": "No se puede abrir «{0}» porque hay un fichero que falta o está mal escrito.",
-    "“{0}” opened. Save it as a variant to keep it.": "«{0}» abierto. Guárdalo como variante para conservarlo."
+    "“{0}” opened. Save it as a variant to keep it.": "«{0}» abierto. Guárdalo como variante para conservarlo.",
+    "North window of the bedroom": "Ventana norte del dormitorio",
+    "East window of the bedroom": "Ventana este del dormitorio",
+    "Bow window": "Mirador",
+    "Front door to the bow window": "De la entrada al mirador",
+    "Curved walls": "Paredes curvas",
+    "Living room lamp": "Lámpara del salón"
   }
 }

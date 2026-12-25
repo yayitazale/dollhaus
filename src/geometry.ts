@@ -1,8 +1,13 @@
-import type { Opening, Furniture, Wall, Point, Rect, Home } from './types';
+import { arcAngle, arcBlocks, arcCrossings, arcPoint, arcRects, arcSteps, inWall, STRIP } from './curves';
+import type { Arc, Opening, Furniture, Outline, Wall, Point, Rect, Home } from './types';
 
 const EPS = 0.004;
 /** Distance at which to look for what is in front of a wall face */
 const PROBE = 0.02;
+/** The same where a curve meets a straight wall at a narrow angle, and what is seen is next to the corner */
+const NEARBY = 0.004;
+/** A face that is as good as inside another wall, or flush with it, is not seen */
+const FLUSH = 0.0005;
 
 export interface Face {
   axis: 'x' | 'z';
@@ -51,8 +56,9 @@ export interface Stretch {
   y1: number;
 }
 
-/** Splits a wall into solid blocks around its openings. */
+/** Splits a wall into solid blocks around its openings. A curved one, into narrow ones that cover it. */
 export function stretches(m: Wall, height: number): Stretch[] {
+  if (m.arc) return arcRects(m.arc).map((rect) => ({ rect, y0: 0, y1: height }));
   const axis = axisOf(m);
   const [x0, z0, x1, z1] = m.rect;
   const chunk = (a: number, b: number): Rect => (axis === 'x' ? [a, z0, b, z1] : [x0, a, x1, b]);
@@ -69,10 +75,15 @@ export function stretches(m: Wall, height: number): Stretch[] {
   return r;
 }
 
-/** Visible vertical faces of all walls, each assigned to the room that sees it. */
+/** The same with its real shape, to draw it */
+export const wallBlocks = (m: Wall, height: number): { outline: Outline; y0: number; y1: number }[] =>
+  m.arc ? arcBlocks(m.arc).map((outline) => ({ outline, y0: 0, y1: height })) : stretches(m, height).map(({ rect, y0, y1 }) => ({ outline: fromRect(rect), y0, y1 }));
+
+/** Visible vertical faces of the straight walls, each assigned to the room that sees it. */
 export function verticalFaces(v: Home): Face[] {
   const height = v.clearHeight;
-  const blocks = v.walls.map((m) => ({ m, t: stretches(m, height) }));
+  const curved = v.walls.filter((m) => m.arc);
+  const blocks = v.walls.filter((m) => !m.arc).map((m) => ({ m, t: stretches(m, height) }));
   const solids = blocks.flatMap((b) => b.t).filter((t) => t.y0 === 0 && t.y1 === height);
   const openings = v.walls.flatMap((m) => (m.openings ?? []).map((h) => openingRect(m, h)));
   const cuts = {
@@ -90,14 +101,17 @@ export function verticalFaces(v: Home): Face[] {
         ['z', x1, 1, z0, z1],
       ];
       for (const [axis, pos, normal, a, b] of sides) {
-        const pts = [a, ...cuts[axis].filter((c) => c > a + EPS && c < b - EPS), b].sort((p, q) => p - q);
+        const pts = [a, ...[...cuts[axis], ...curved.flatMap((q) => arcCrossings(q.arc!, axis, pos))].filter((c) => c > a + EPS && c < b - EPS), b].sort((p, q) => p - q);
         for (let i = 0; i < pts.length - 1; i++) {
           const [u0, u1] = [pts[i], pts[i + 1]];
           if (u1 - u0 < EPS) continue;
           const u = (u0 + u1) / 2;
           const p: Point = axis === 'x' ? [u, pos + normal * PROBE] : [pos + normal * PROBE, u];
           if (solids.some((s) => inRect(p, s.rect))) continue;
-          const styleX = v.rooms.find((e) => inside(p, e.polygon));
+          const off = (d: number): Point => (axis === 'x' ? [u, pos + normal * d] : [pos + normal * d, u]);
+          // Where a curve only gets to be flush with it, this is the face that is drawn
+          if (curved.some((q) => inWall(off(FLUSH), q))) continue;
+          const styleX = v.rooms.find((e) => inside(p, e.polygon)) ?? (curved.length ? [NEARBY, FLUSH].map((d) => v.rooms.find((e) => inside(off(d), e.polygon))).find(Boolean) : undefined);
           const finish = styleX?.id ?? (openings.some((h) => inRect(p, h)) ? 'jamb' : m.type === 'facade' ? 'facade' : 'exterior');
           const lastPos = faces[faces.length - 1];
           if (lastPos && lastPos.axis === axis && lastPos.pos === pos && lastPos.normal === normal && lastPos.finish === finish && lastPos.y0 === y0 && lastPos.y1 === y1 && Math.abs(lastPos.u1 - u0) < EPS) lastPos.u1 = u1;
@@ -106,6 +120,62 @@ export function verticalFaces(v: Home): Face[] {
       }
     }
   return faces;
+}
+
+/** Flat piece of a curved face, from floor to ceiling. `na` and `nb`: which way it faces at each end. */
+export interface Facet {
+  a: Point;
+  b: Point;
+  na: Point;
+  nb: Point;
+  /** Where it starts and ends along the curve, in metres */
+  u0: number;
+  u1: number;
+  y0: number;
+  y1: number;
+  finish: string;
+}
+/** Visible faces of the curved walls, in narrow flat pieces, each assigned to the room that sees it */
+export function curvedFaces(v: Home): Facet[] {
+  const r: Facet[] = [];
+  const straight = v.walls.filter((m) => !m.arc);
+  const hidden = (p: Point, own: Wall) => v.walls.some((m) => m !== own && inWall(p, m, -2 * FLUSH));
+  for (const m of v.walls) {
+    if (!m.arc) continue;
+    const arc: Arc = m.arc;
+    const finishAt = (off: (d: number) => Point) => [PROBE, NEARBY].map((d) => v.rooms.find((e) => inside(off(d), e.polygon))?.id).find(Boolean) ?? (m.type === 'facade' ? 'facade' : 'exterior');
+    const [y0, y1] = [0, v.clearHeight];
+    for (const [k, s] of [[arc.inner, -1], [arc.outer, 1]] as const) {
+      // Where straight walls end against it, and where one room gives way to another
+      const points: Point[] = [
+        ...straight.flatMap(({ rect: [x0, z0, x1, z1] }) => [
+          ...[z0, z1].flatMap((z) => arcCrossings(arc, 'x', z).map((x): Point => [x, z])),
+          ...[x0, x1].flatMap((x) => arcCrossings(arc, 'z', x).map((z): Point => [x, z])),
+        ]),
+        ...v.rooms.flatMap((e) => e.polygon),
+      ].filter((p) => Math.abs(Math.hypot(p[0] - arc.center[0], p[1] - arc.center[1]) - k) < 0.012);
+      const slack = (EPS / k) * 57.3;
+      const angles = [...arcSteps(arc), ...points.flatMap((p) => arcAngle(arc, p) ?? [])].sort((p, q) => p - q).filter((g, i, l) => !i || g - l[i - 1] > slack || g === arc.to);
+      const facing = (g: number): Point => arcPoint({ ...arc, center: [0, 0] }, s, g);
+      for (let i = 1; i < angles.length; i++) {
+        const [g0, g1] = [angles[i - 1], angles[i]];
+        if (g1 - g0 < slack / 4) continue;
+        const off = (d: number) => arcPoint(arc, k + s * d, (g0 + g1) / 2);
+        if (hidden(off(FLUSH), m)) continue;
+        const u = (g: number) => ((g - arc.from) * Math.PI * k) / 180;
+        r.push({ a: arcPoint(arc, k, g0), b: arcPoint(arc, k, g1), na: facing(g0), nb: facing(g1), u0: u(g0), u1: u(g1), y0, y1, finish: finishAt(off) });
+      }
+    }
+    // Its two ends, if nothing is against them
+    if (arc.to - arc.from < 360) for (const [g, s] of [[arc.from, -1], [arc.to, 1]] as const) {
+      const normal = arcPoint({ ...arc, center: [0, 0] }, s, g + 90);
+      const middle = arcPoint(arc, (arc.inner + arc.outer) / 2, g);
+      const off = (d: number): Point => [middle[0] + normal[0] * d, middle[1] + normal[1] * d];
+      if (hidden(off(FLUSH), m)) continue;
+      r.push({ a: arcPoint(arc, arc.inner, g), b: arcPoint(arc, arc.outer, g), na: normal, nb: normal, u0: 0, u1: arc.outer - arc.inner, y0, y1, finish: finishAt(off) });
+    }
+  }
+  return r;
 }
 
 /** The part of a zone with straight corners that is left after making holes in it, as rectangles */
@@ -126,8 +196,35 @@ export function cellsOf(poly: Point[], gaps: Rect[]): Rect[] {
   return r;
 }
 
-/** Convex polygon in plan */
-export type Outline = Point[];
+/** Whether some side of a zone does not follow `x` or `z` */
+const isSlanted = (poly: Point[]) => poly.some(([x, z], i) => { const [a, b] = poly[(i + 1) % poly.length]; return Math.abs(x - a) > 1e-6 && Math.abs(z - b) > 1e-6; });
+const FAR = 1e4;
+/** The same as `cellsOf` for a zone of any shape, as convex outlines */
+export function tilesOf(poly: Point[], gaps: Rect[]): Outline[] {
+  if (!isSlanted(poly)) return cellsOf(poly, gaps).map(fromRect);
+  const cuts = [...new Set([...poly.map((p) => p[1]), ...gaps.flatMap((g) => [g[1], g[3]])])].sort((a, b) => a - b);
+  const r: Outline[] = [];
+  for (let j = 1; j < cuts.length; j++) {
+    const [z0, z1] = [cuts[j - 1], cuts[j]];
+    if (z1 - z0 < 1e-6) continue;
+    const middle = (z0 + z1) / 2;
+    // No side starts or ends within the strip, so each one crosses it whole
+    const sides = poly.flatMap(([x, z], i) => {
+      const [a, b] = poly[(i + 1) % poly.length];
+      if (z > middle === b > middle) return [];
+      const at = (q: number) => x + ((a - x) * (q - z)) / (b - z);
+      return [{ top: at(z0), low: at(z1), u: at(middle) }];
+    }).sort((p, q) => p.u - q.u);
+    for (let i = 1; i < sides.length; i += 2) {
+      let parts: Outline[] = [[[sides[i - 1].top, z0], [sides[i].top, z0], [sides[i].low, z1], [sides[i - 1].low, z1]]];
+      for (const g of gaps) if (g[1] < middle && g[3] > middle) parts = parts.flatMap((p) => [trimTo(p, [-FAR, -FAR, g[0], FAR]), trimTo(p, [g[2], -FAR, FAR, FAR])]);
+      r.push(...parts.filter((p) => p.length > 2 && area(p) > 1e-7));
+    }
+  }
+  return r;
+}
+
+export type { Outline };
 export const fromRect = ([x0, z0, x1, z1]: Rect): Outline => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
 export const isStraight = (turn: number) => Math.abs(turn - Math.round(turn / 90) * 90) < 1e-6;
 
@@ -174,8 +271,6 @@ export function distanceOf(p: Point, poly: Outline): number {
   }));
 }
 
-/** Width of the strips a turned item is split into */
-const STRIP = 0.04;
 /**
  * Rectangles an item takes up in plan, for what only understands rectangles: walking, the camera and measuring trips.
  * If it is turned at an arbitrary angle, they are strips that cover it. To know whether it collides, use `outlines`.
