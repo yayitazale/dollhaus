@@ -80,6 +80,14 @@ export interface Variant {
   locked?: boolean;
   /** Which space it belongs to. Variants of the home do not have it. */
   space?: string;
+  /** It is the part of this floor in a variant of the whole house, which is opened and saved on all the floors at once */
+  house?: true;
+}
+/** What the variants of the whole house have as their space: the design of each floor goes inside, in `floors` */
+export const WHOLE = 'whole';
+export interface HouseVariant extends Pick<Variant, 'id' | 'name' | 'locked'> {
+  space: typeof WHOLE;
+  floors: Record<string, Partial<Variant>>;
 }
 /** Space of a variant just read */
 export const spaceOf = (x: unknown): string => {
@@ -130,7 +138,7 @@ const inOrder = (x: unknown): unknown => {
 };
 /** Whether two designs look the same, whatever they are called */
 export function sameDesign(a: Variant, b: Variant) {
-  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, ...v }) => JSON.stringify(inOrder(v)));
+  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, house: _h, ...v }) => JSON.stringify(inOrder(v)));
   return x === y;
 }
 
@@ -298,13 +306,13 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
 
 const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 
-/** Drops from a saved variant what no longer exists in the house. */
-export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLayout[] = []): Variant | null {
+/** Drops from a saved variant what no longer exists in the house. Only those of the whole house can have designs that change several floors: with `house`, it is the part of one of its floors. */
+export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLayout[] = [], house = false): Variant | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Partial<Variant>;
   if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
   const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }) };
+  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }), ...(house && { house }) };
   const placement = (s: Surface, x: unknown): Placed | undefined => {
     const { material, color: tone, turn, herringbone } = (x ?? {}) as Placed;
     const p: Placed = {
@@ -326,7 +334,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (!openAir || q.floor) r.rooms[e.id] = q;
   }
   const numb = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
-  r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, proposals);
+  r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, house ? proposals : proposals.filter((p) => !p.house));
   const plan = cleanPlan(o.plan, withFixed(v, unfold(dist, ...proposals.filter((x) => r.proposals.includes(x.id)))));
   if (plan) r.plan = plan;
   if (PALETTES.some((p) => p.id === o.palette)) r.palette = o.palette;
