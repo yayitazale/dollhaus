@@ -93,6 +93,17 @@ const free = (p: Point, obs: Rect[]) => {
   return Math.hypot(x - p[0], z - p[1]) < 0.002;
 };
 
+/** The free place closest to p, among those that are valid. Null if there is none within a metre and a half. */
+export function closestFree(p: Point, obs: Rect[], valid: (q: Point) => boolean): Point | null {
+  if (free(p, obs)) return p;
+  for (let r = 0.1; r <= 1.5; r += 0.1) for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const q: Point = [p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r];
+    if (valid(q) && free(q, obs)) return q;
+  }
+  return null;
+}
+
 /** Moves on from p; if it does not fit anywhere it stays where it was. */
 export function walk(p: Point, dx: number, dz: number, obs: Rect[]): Point {
   const q = setAside([p[0] + dx, p[1] + dz], obs);

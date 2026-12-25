@@ -332,10 +332,11 @@
   <div id="gallery-photos"></div>
 </dialog>
 <dialog id="comparison" aria-labelledby="comparison-title">
-  <header><h2 id="comparison-title">Compare two designs</h2><select id="compare-view" aria-label="What is compared"></select><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
+  <header><h2 id="comparison-title">Compare two designs</h2><div class="segments" id="compare-how" role="group" aria-label="How they are compared"><button type="button" data-how="slider">With a slider</button><button type="button" data-how="sides">Side by side</button></div><select id="compare-view" aria-label="What is compared"></select><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
   <div class="pair">
     <section><select id="compare-a" aria-label="Design on the left"></select><div class="frame" id="photo-a"></div><button type="button" id="use-a">Use this one</button></section>
     <section><select id="compare-b" aria-label="Design on the right"></select><div class="frame" id="photo-b"></div><button type="button" id="use-b">Use this one</button></section>
+    <div class="slider" id="slider"><input type="range" id="compare-at" min="0" max="100" step="any" value="50" aria-label="Where one design ends and the other begins"><div><i data-i="slider"></i></div></div>
   </div>
   <table><tbody id="compare-data"></tbody></table>
 </dialog>
