@@ -42,12 +42,13 @@ export function currentPiece(s: 'worktop' | 'fronts', fixtures: Fixture[], room:
 }
 
 /** Colours on offer, depending on the material */
-export const colorsOf = (d: MaterialDef, s: Surface | 'item') => (d.type === 'wood' || d.type === 'veneer' ? DATA.finishes.woods : s === 'wall' || s === 'fronts' ? DATA.finishes.walls : DATA.finishes.stones);
+export const colorsOf = (d: MaterialDef, s: Surface | 'item') => (d.type === 'wood' || d.type === 'veneer' ? DATA.finishes.woods : d.type === 'carpet' ? (DATA.finishes.carpets ?? DATA.finishes.stones) : s === 'wall' || s === 'fronts' ? DATA.finishes.walls : DATA.finishes.stones);
 
 /** Turns that can be noticed. A square tile has only straight and diagonal; a plain one, none. */
 export function turnList(d: MaterialDef, s: Surface): number[] {
   if (d.type === 'veneer') return [0, 90];
   if (d.type === 'wood') return s === 'worktop' || s === 'fronts' ? [0, 90] : [0, 90, 45];
+  if (d.type === 'carpet' && d.pile === 'ribbed' && !d.piece) return [0, 90, 45];
   if (!d.piece) return [];
   return d.piece[0] === d.piece[1] ? [0, 45] : [0, 90, 45];
 }

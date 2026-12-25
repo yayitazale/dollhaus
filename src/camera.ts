@@ -1,5 +1,5 @@
 import { planRects, openingRect, stretches } from './geometry';
-import { openLeaf } from './walk';
+import { openLeaves } from './doors';
 import type { Layout, Rect, Home } from './types';
 
 /** Volume the camera cannot go through */
@@ -22,7 +22,7 @@ export function boxesOf(v: Home, d: Layout | null, fixtureList: Box[], closedOne
     for (const h of m.openings ?? []) {
       // You cannot leave through a window; through a balcony door or an open door, you can
       if (h.type === 'window' || h.type === 'entrance' || closedOnes.has(h.id)) r.push({ rect: openingRect(m, h), y0: h.sill, y1: h.lintel });
-      else if (h.type === 'door') r.push({ rect: openLeaf(m, h), y0: 0, y1: h.lintel });
+      else if (h.type === 'door') for (const rect of openLeaves(m, h)) r.push({ rect, y0: 0, y1: h.lintel });
     }
   }
   // When stepping out to the terrace, the camera does not go over the railing
