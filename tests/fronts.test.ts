@@ -31,7 +31,15 @@ const WARDROBES: [Fixture, number][] = [
   [fixed('door-wardrobe', 1.8, 0.6, { leaves: 4, end: 2.4, topCupboard: 1.95 }), 8],
   [fixed('door-wardrobe', 1.2, 0.6, { leaves: 3, end: 2.3, plain: true }), 3],
 ];
-const CUPBOARDS: Record<string, number> = { 'one-door-wardrobe': 1, 'two-door-wardrobe': 4, 'three-door-wardrobe': 3, 'low-cabinet': 2, 'shelving-doors': 2, 'play-cupboard': 1 };
+const BATHROOM: [Fixture, number][] = [
+  [fixed('washbasin', 0.9, 0.47, { item: 'oak', basin: 'white', mirror: 'round' }), 2],
+  [fixed('washbasin', 1.2, 0.47, { item: 'terracotta', basin: 'black', sideShelf: 0.35 }), 3],
+  [fixed('wall-hung-basin', 1, 0.46), 2],
+];
+const CUPBOARDS: Record<string, number> = {
+  'one-door-wardrobe': 1, 'two-door-wardrobe': 4, 'three-door-wardrobe': 3, 'low-cabinet': 2, 'shelving-doors': 2, 'play-cupboard': 1,
+  'three-drawer-chest': 3, 'six-drawer-chest': 6, 'tall-chest': 6, 'legged-chest': 4, dresser: 6, sideboard: 6, 'door-sideboard': 4, 'sliding-sideboard': 2, 'drawer-sideboard': 5,
+};
 const APPLIANCES: Record<string, number> = { combi: 2, american: 2, retro: 1, low: 1, wine: 1, dishwasher: 1, single: 2, wide: 1, island: 3 };
 const piece = (p: (typeof catalog.furniture)[number], more = {}) => ({ ...p, id: p.id, room: 'kitchen', center: [2, 2] as Point, turn: 0, ...more }) as unknown as Furniture;
 const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout, () => 0).furniture.children[0];
@@ -45,8 +53,8 @@ describe('fronts that open', () => {
       if (/^(refrigerator|dishwasher|cooker|bar)$/.test(p.type) && n) expect(leavesIn(drawn(piece(p))), p.id).toHaveLength(n);
     }
   });
-  it('every wardrobe and cupboard has its doors', () => {
-    for (const [e, n] of WARDROBES) expect(leavesIn(equip([e])), e.type).toHaveLength(n);
+  it('every wardrobe, cupboard, chest of drawers and bathroom unit has its fronts', () => {
+    for (const [e, n] of [...WARDROBES, ...BATHROOM]) expect(leavesIn(equip([e])), e.type).toHaveLength(n);
     for (const [id, n] of Object.entries(CUPBOARDS)) expect(leavesIn(drawn(piece(catalog.furniture.find((p) => p.id === id)!))), id).toHaveLength(n);
   });
   it('a sliding door stays in its wardrobe, whatever is in front, and leaves a gap', () => {
@@ -80,7 +88,7 @@ describe('fronts that open', () => {
     for (const [q, r] of [[a, a], [a, d], [b, c], [b, d], [a, c]]) expect(crossed(q, r)).toBe(false);
   });
   it('closed they fit in their place, open they come out to the front and shut again as they were', () => {
-    for (const [e] of [...KITCHEN, ...WARDROBES.filter(([q]) => q.type !== 'wardrobe')]) {
+    for (const [e] of [...KITCHEN, ...BATHROOM, ...WARDROBES.filter(([q]) => q.type !== 'wardrobe')]) {
       const g = equip([e]);
       const closed = boxOf(g);
       const [, , w, d] = e.rect;

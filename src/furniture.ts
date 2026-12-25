@@ -8,7 +8,7 @@ import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
-import { boxes, shelved } from './inside';
+import { boxes, drawer, hollow, shelved } from './inside';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { MOTORBIKES } from './motorbikes';
@@ -486,13 +486,14 @@ export const FURNITURE: Record<string, Constructor> = {
     const mad = mat(m.color!, 0.55);
     const cols = p.w > 1.2 ? 3 : 2;
     const rows = p.w > 1.2 ? 2 : 3;
-    p.box(mad, 0, p.w, 0.14, h, 0, p.d - 0.018);
+    hollow(p, mad, 0, p.w, 0.14, h, 0, p.d - 0.018);
     const [a, b] = [p.w / cols, (h - 0.17) / rows];
+    for (let i = 1; i < cols; i++) p.box(mad, i * a - 0.009, i * a + 0.009, 0.158, h - 0.018, 0.018, p.d - 0.018);
     for (let i = 0; i < cols; i++)
-      for (let k = 0; k < rows; k++) {
+      for (let k = 0; k < rows; k++) drawer(p, mad, i * a + 0.006, (i + 1) * a - 0.006, 0.146 + k * b, 0.146 + (k + 1) * b - 0.01, p.d - 0.018, p.d, () => {
         p.box(mad, i * a + 0.006, (i + 1) * a - 0.006, 0.146 + k * b, 0.146 + (k + 1) * b - 0.01, p.d - 0.018, p.d, 0.004);
         p.cyl(M.steel, 0.011, 0.02, (i + 0.5) * a, 0.146 + (k + 0.62) * b, p.d + 0.008, true);
-      }
+      }, p.d - 0.06, 'clothes');
     for (const x of [0.06, p.w - 0.06]) for (const z of [0.05, p.d - 0.07]) p.cyl(M.black, 0.013, 0.14, x, 0.07, z);
   },
   'shade-lamp'(p, m, h) {

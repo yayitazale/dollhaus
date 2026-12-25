@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { crockery, dishCavity, doors, drawer, drum, coldDoor, coldRoom, hollow, ovenCavity, shelved, storage, wardrobeInside } from './inside';
+import { bathroom, crockery, dishCavity, doors, drawer, drum, coldDoor, coldRoom, hollow, ovenCavity, shelved, storage, wardrobeInside } from './inside';
 import { KEPT, LEAF, leafDefinition, leafOf, type Motion } from './leaves';
 import { mat } from './paint';
 import { projectOnto } from './project-uv';
@@ -397,9 +397,13 @@ export const CATALOG: Record<string, Constructor> = {
     const basin = e.basin === 'black' ? M.black : M.porcelain;
     // With a side module, the basin takes only the rest of the depth
     const x0 = (e.sideShelf as number | undefined) ?? 0;
-    if (x0) p.box(item, 0, x0 - 0.003, 0.32, 0.86, 0, p.d - 0.01);
-    p.box(item, x0, p.w, 0.32, 0.58, 0, p.d - 0.01);
-    p.box(item, x0, p.w, 0.585, 0.83, 0, p.d - 0.01);
+    const [f, z] = [p.d - 0.028, p.d - 0.01];
+    if (x0) {
+      shelved(p, item, 0, x0 - 0.003, 0.32, 0.86, f, 0, 1, bathroom);
+      p.leaf('left', [0, x0 - 0.003, 0.32, 0.86], z, () => p.box(item, 0, x0 - 0.003, 0.32, 0.86, f, z));
+    }
+    hollow(p, item, x0, p.w, 0.32, 0.83, 0, f);
+    for (const [y0, y1] of [[0.32, 0.58], [0.585, 0.83]]) drawer(p, item, x0, p.w, y0, y1, f, z, () => p.box(item, x0, p.w, y0, y1, f, z), f - 0.05, 'bathroom');
     p.box(basin, x0 - 0.002, p.w + 0.005, 0.83, 0.865, 0, p.d);
     const cx = (x0 + p.w) / 2;
     p.box(e.basin === 'black' ? M.graphite : M.plinthOf, cx - 0.22, cx + 0.22, 0.855, 0.8665, 0.13, p.d - 0.05);
@@ -604,8 +608,9 @@ export const CATALOG: Record<string, Constructor> = {
   },
   'wall-hung-basin'(p) {
     const dark = p.front(M.wood);
-    p.box(M.porcelain, 0, p.w, 0.35, 0.85, 0, p.d - 0.02);
-    for (const [y0, y1] of [[0.365, 0.6], [0.605, 0.83]]) p.box(dark, 0.015, p.w - 0.015, y0, y1, p.d - 0.02, p.d - 0.005);
+    hollow(p, M.porcelain, 0, p.w, 0.35, 0.85, 0, p.d - 0.02);
+    for (const [y0, y1] of [[0.365, 0.6], [0.605, 0.83]])
+      drawer(p, M.porcelain, 0.015, p.w - 0.015, y0, y1, p.d - 0.02, p.d - 0.005, () => p.box(dark, 0.015, p.w - 0.015, y0, y1, p.d - 0.02, p.d - 0.005), p.d - 0.07, 'bathroom');
     p.box(M.porcelain, 0, p.w, 0.835, 0.86, 0, p.d);
     const c = p.w * 0.6;
     p.box(M.plinthOf, c - 0.28, c + 0.28, 0.855, 0.8615, 0.14, p.d - 0.06);
