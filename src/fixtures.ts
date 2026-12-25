@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mat } from './paint';
 import { projectOnto } from './project-uv';
+import { fixedHeights } from './fixture-heights';
+import { radiatorDesign } from './radiators';
+import { drawRailing, joined, railingColor, railingDesign, type Run } from './railings';
 import { FLIGHT, localStairs } from './stairs';
-import type { Fixture, Point, Side } from './types';
+import type { Fixture, Point, RailingLook, Side } from './types';
 
 const std = (color: string, roughness = 0.5, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 export const M = {
@@ -66,6 +69,79 @@ export class Piece {
     const m = this.add(new THREE.CylinderGeometry(r, r, h, 28), mat, x, y, z);
     if (lying) m.rotation.x = Math.PI / 2;
     return m;
+  }
+}
+
+const painted = (color: unknown) => (typeof color === 'string' ? std(color, 0.35) : M.white);
+
+/** A radiator of any design, in the space it takes and up to its height */
+function heater(p: Piece, e: Fixture) {
+  const mat = painted(e.color);
+  const [y0, y1] = fixedHeights(e);
+  const [z0, z1] = [0.02, Math.max(p.d, 0.06)];
+  const across = (step: number, f: (x0: number, x1: number) => void) => {
+    const n = Math.max(2, Math.round(p.w / step));
+    for (let i = 0; i < n; i++) f((i * p.w) / n, ((i + 1) * p.w) / n);
+  };
+  // What holds it on the wall
+  const brackets = () => {
+    for (const x of [p.w * 0.2, p.w * 0.8]) for (const y of [y0 + (y1 - y0) * 0.2, y0 + (y1 - y0) * 0.8]) p.box(mat, x - 0.012, x + 0.012, y - 0.012, y + 0.012, 0, z1 - 0.03);
+  };
+  switch (radiatorDesign(e)) {
+    case 'panel':
+      p.box(mat, 0, p.w, y0, y1 - 0.012, z0, z1 - 0.008);
+      across(0.034, (a, b) => p.box(mat, a + 0.007, b - 0.007, y0 + 0.035, y1 - 0.045, z1 - 0.012, z1, 0.0035));
+      across(0.02, (a, b) => p.box(M.plinthOf, a + 0.004, b - 0.004, y1 - 0.012, y1 - 0.004, z0 + 0.008, z1 - 0.016));
+      for (const [a, b] of [[z0, z0 + 0.006], [z1 - 0.014, z1 - 0.008]]) p.box(mat, 0, p.w, y1 - 0.012, y1, a, b);
+      break;
+    case 'flat':
+      p.box(mat, 0, p.w, y0, y1, z1 - 0.018, z1, 0.006);
+      p.box(mat, 0.03, p.w - 0.03, y0 + 0.03, y1 - 0.03, z0, z1 - 0.018);
+      break;
+    case 'columns': {
+      const r = 0.0125;
+      const rows = [z0 + r, (z0 + z1) / 2, z1 - r];
+      across(0.046, (a, b) => {
+        const x = (a + b) / 2;
+        for (const z of rows) p.cyl(mat, r, y1 - y0 - 0.05, x, (y0 + y1) / 2, z);
+        for (const y of [y0 + 0.018, y1 - 0.018]) p.box(mat, x - 0.02, x + 0.02, y - 0.018, y + 0.018, z0, z1, 0.014);
+      });
+      for (const y of [y0 + 0.018, y1 - 0.018]) p.cyl(mat, 0.011, p.w - 0.03, p.w / 2, y, (z0 + z1) / 2).rotation.z = Math.PI / 2;
+      break;
+    }
+    case 'cast-iron': {
+      const n = Math.max(2, Math.round(p.w / 0.062));
+      const foot = 0.07;
+      const low = Math.min(y0, foot);
+      across(p.w / n, (a, b) => {
+        const x = (a + b) / 2;
+        for (const z of [z0 + 0.016, z1 - 0.016]) p.cyl(mat, 0.016, y1 - low - 0.08, x, (low + y1) / 2, z);
+        for (const y of [low + 0.045, (low + y1) / 2, y1 - 0.045]) p.box(mat, a + 0.003, b - 0.003, y - 0.045, y + 0.045, z0, z1, 0.02);
+      });
+      for (const x of [p.w / n / 2, p.w - p.w / n / 2]) for (const z of [z0 + 0.018, z1 - 0.018]) p.add(new THREE.CylinderGeometry(0.014, 0.022, low + 0.02, 12), mat, x, (low + 0.02) / 2, z);
+      break;
+    }
+    case 'slats':
+      brackets();
+      across(0.07, (a, b) => p.box(mat, a + 0.012, b - 0.012, y0, y1, z1 - 0.022, z1, 0.004));
+      for (const y of [y0 + (y1 - y0) * 0.1, y0 + (y1 - y0) * 0.9]) p.box(mat, 0.012, p.w - 0.012, y - 0.015, y + 0.015, z1 - 0.045, z1 - 0.022);
+      break;
+    case 'horizontal': {
+      brackets();
+      const n = Math.max(2, Math.round((y1 - y0) / 0.075));
+      const h = (y1 - y0) / n;
+      for (let i = 0; i < n; i++) p.box(mat, 0, p.w, y0 + i * h + 0.004, y0 + (i + 1) * h - 0.004, z1 - 0.02, z1, 0.004);
+      for (const x of [0.05, p.w - 0.05]) p.box(mat, x - 0.02, x + 0.02, y0 + 0.02, y1 - 0.02, z1 - 0.045, z1 - 0.02);
+      break;
+    }
+    case 'convector':
+      p.box(mat, 0, p.w, y0, y1 - 0.015, 0, z1, 0.004);
+      p.box(M.black, 0.02, p.w - 0.02, y1 - 0.016, y1 - 0.012, 0.012, z1 - 0.012);
+      across(0.018, (a, b) => p.box(mat, a + 0.005, b - 0.005, y1 - 0.015, y1, 0.008, z1 - 0.008));
+      for (const [a, b] of [[0, 0.008], [z1 - 0.008, z1]]) p.box(mat, 0, p.w, y1 - 0.016, y1, a, b);
+      break;
+    default:
+      across(0.08, (a, b) => p.box(mat, a + 0.006, b - 0.006, y0, y1, z0, z1, 0.012));
   }
 }
 
@@ -384,20 +460,37 @@ export const CATALOG: Record<string, Constructor> = {
     p.box(M.black, 0.03, 0.4, 2.09, 2.11, p.d * 0.4 - 0.01, p.d * 0.4 + 0.01);
     p.cyl(M.black, 0.12, 0.012, 0.4, 2.08, p.d * 0.4);
   },
-  'towel-rail'(p) {
-    p.box(M.white, 0, 0.025, 0.95, 1.75, 0.03, 0.055);
-    p.box(M.white, p.w - 0.025, p.w, 0.95, 1.75, 0.03, 0.055);
-    for (let i = 0; i < 14; i++) if (i % 5 !== 4) p.box(M.white, 0, p.w, 0.98 + i * 0.055, 1.005 + i * 0.055, 0.03, 0.05);
+  'towel-rail'(p, e) {
+    const mat = painted(e.color);
+    const [y0, y1] = fixedHeights(e);
+    const design = radiatorDesign(e);
+    if (design === 'bent') {
+      const n = 2 * Math.max(2, Math.round((y1 - y0) / 0.26));
+      const step = (y1 - y0 - 0.04) / n;
+      const line = new THREE.CurvePath<THREE.Vector3>();
+      const at = (x: number, y: number) => new THREE.Vector3(x, y, 0.05);
+      const r = step / 2;
+      for (let i = 0; i <= n; i++) {
+        const y = y0 + 0.02 + i * step;
+        const [from, to] = i % 2 ? [p.w - r - 0.02, r + 0.02] : [r + 0.02, p.w - r - 0.02];
+        line.add(new THREE.LineCurve3(at(from, y), at(to, y)));
+        const s = i % 2 ? -1 : 1;
+        if (i < n) line.add(new THREE.CubicBezierCurve3(at(to, y), at(to + s * r * 1.33, y), at(to + s * r * 1.33, y + step), at(to, y + step)));
+      }
+      p.add(new THREE.TubeGeometry(line as unknown as THREE.Curve<THREE.Vector3>, n * 30, 0.013, 8), mat);
+      for (const x of [p.w * 0.25, p.w * 0.75]) for (const k of [1, n - 1]) p.cyl(mat, 0.008, 0.05, x, y0 + 0.02 + k * step, 0.025, true);
+      return;
+    }
+    const bottom = y0 + (y1 - y0) / 6;
+    p.box(mat, 0, 0.025, bottom, y1 + 0.05, 0.03, 0.055);
+    p.box(mat, p.w - 0.025, p.w, bottom, y1 + 0.05, 0.03, 0.055);
+    const flat = design === 'flat-rungs';
+    const gap = flat ? 0.1 : 0.055;
+    const n = Math.floor((y1 + 0.05 - bottom - 0.03) / gap);
+    for (let i = 0; i < n; i++) if (flat || i % 5 !== 4) p.box(mat, 0, p.w, bottom + 0.03 + i * gap, bottom + 0.055 + i * gap + (flat ? 0.04 : 0), flat ? 0.055 : 0.03, flat ? 0.065 : 0.05);
   },
-  radiator(p, e) {
-    const height = (e.height as number | undefined) ?? 0.75;
-    const n = Math.round(p.w / 0.08);
-    for (let i = 0; i < n; i++) p.box(M.white, (i * p.w) / n + 0.006, ((i + 1) * p.w) / n - 0.006, 0.15, height, 0.02, 0.1, 0.012);
-  },
-  'vertical-radiator'(p) {
-    const n = Math.round(p.w / 0.08);
-    for (let i = 0; i < n; i++) p.box(M.white, (i * p.w) / n + 0.006, ((i + 1) * p.w) / n - 0.006, 0.2, 2.1, 0.02, 0.09, 0.012);
-  },
+  radiator: heater,
+  'vertical-radiator': heater,
   'door-wardrobe'(p, e) {
     const front = p.front(M.white);
     // Hinged doors, with moulding unless `plain`, and a top cupboard from `topCupboard`
@@ -616,20 +709,12 @@ function flights(p: Piece, e: Fixture, from = Infinity) {
   p.cyl(M.steel, 0.05, end - foot, p.w / 2, (foot + end) / 2, p.d / 2);
 }
 
-/** Handrail and uprights along the sides in the air */
+/** Railing along the sides in the air, of the design chosen for these stairs */
 function railing(p: Piece, e: Fixture) {
-  const height = 0.95;
-  const bar = (a: THREE.Vector3, b: THREE.Vector3, g: number, mat: THREE.Material) => {
-    const l = a.distanceTo(b);
-    if (l < 0.01) return;
-    p.add(new THREE.BoxGeometry(l, g, g), mat, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2).quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), b.clone().sub(a).normalize());
-  };
-  for (const { a, b, ya, yb } of (e.sides ?? []) as { a: Point; b: Point; ya: number; yb: number }[]) {
-    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.13));
-    const at = (k: number, h: number) => new THREE.Vector3(a[0] + ((b[0] - a[0]) * k) / n, ya + ((yb - ya) * k) / n + h, a[1] + ((b[1] - a[1]) * k) / n);
-    bar(at(0, height), at(n, height), 0.04, M.oak);
-    for (let k = 0; k <= n; k++) bar(at(k, 0), at(k, height), 0.014, M.graphite);
-  }
+  const look = e.railing as RailingLook | undefined;
+  const design = railingDesign(look, true);
+  const main = std(railingColor(look, true), look?.color || design === 'balusters' || design === 'parapet' ? 0.6 : 0.5, !look?.color && design !== 'balusters' && design !== 'parapet' ? 0.4 : 0);
+  drawRailing(design, joined((e.sides ?? []) as Run[]), 0.95, { main, rail: M.oak, panel: main, glass: M.glazing, steel: M.steel }, (g, mat) => p.add(g, mat), { stairs: true });
 }
 
 /** `dressed`: the materials chosen for each room */

@@ -1,3 +1,5 @@
+import type { RadiatorLook } from './radiators';
+
 export type Point = [number, number];
 /** [x0, z0, x1, z1] in metres */
 export type Rect = [number, number, number, number];
@@ -21,6 +23,25 @@ export interface Neighbour {
   color?: string;
 }
 
+/**
+ * What a leaf of a window does. `from` and `to`: it turns inwards, on that side. `tilt-from` and `tilt-to`: it also tilts.
+ * `slide-from` and `slide-to`: it slides that way, over the fixed pane beside it. `top` hangs from its top edge and opens outwards;
+ * `bottom` stands on its bottom edge and tilts inwards. `sash`: its lower half goes up. `fixed`: it does not open.
+ */
+export type LeafWay = 'from' | 'to' | 'tilt-from' | 'tilt-to' | 'slide-from' | 'slide-to' | 'top' | 'bottom' | 'sash' | 'fixed';
+
+/** How a door opens: it turns, in one leaf or two; it slides into the wall (`pocket`) or along its face (`barn`); it folds, or there is only its frame (`none`) */
+export type DoorAction = 'swing' | 'double' | 'pocket' | 'barn' | 'folding' | 'none';
+/** What the leaf of a door looks like. `glazed` is the one with `stainedGlass`. */
+export type DoorDesign = 'flush' | 'panels' | 'grooved' | 'louvred' | 'glazed' | 'half-glazed' | 'panes' | 'steel' | 'glass';
+
+/** What a railing looks like. `bars` are upright, `rails` horizontal; `cables`, thin steel ones; `glass` goes between posts and `frameless` has none; `parapet` is a low wall. */
+export type RailingDesign = 'bars' | 'rails' | 'cables' | 'crossed' | 'glass' | 'frameless' | 'panel' | 'balusters' | 'parapet';
+export interface RailingLook {
+  design?: RailingDesign;
+  color?: string;
+}
+
 export interface Opening {
   id: string;
   /** All those that open and close have one */
@@ -32,8 +53,12 @@ export interface Opening {
   sill: number;
   lintel: number;
   leaves?: number;
-  /** Side on which each leaf turns, or `fixed` for a pane that does not open */
-  hinges?: ('from' | 'to' | 'fixed')[];
+  /** How each leaf opens: the side on which it turns, or another way */
+  hinges?: LeafWay[];
+  /** Fixed panes with only a thin profile around them, as in a wall of glass, and no shutter box */
+  slim?: boolean;
+  /** Glazing bars of each leaf: how many panes across and up */
+  bars?: [number, number];
   /** Leaf with the handle in a pair, if not the last one, or `all` if each has its own */
   doorHandle?: number | 'all';
   paneRatios?: number[];
@@ -43,6 +68,9 @@ export interface Opening {
   color?: string;
   /** Colour of a window's inner trim */
   architrave?: string;
+  /** How a door opens. Without it, it turns, or what `sliding` says. */
+  action?: DoorAction;
+  design?: DoorDesign;
   /** Door that hides in the wall, towards the side of `hinge`, leaving its edge and pull in sight */
   sliding?: boolean;
   hinge?: 'from' | 'to';
@@ -70,6 +98,8 @@ export interface Zone {
   label?: Point;
   /** Shared area of the whole building: it can be walked but not furnished */
   shared?: boolean;
+  /** On a terrace, what its railing looks like */
+  railing?: RailingLook;
 }
 export interface Room extends Zone {
   ceiling: number;
@@ -315,13 +345,15 @@ export interface DerivedLayout {
   fixtures?: FixtureChanges;
 }
 
-/** What can change in a window, a door or any other opening: its place along the wall and its height */
-export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel'>>;
-/** Parts of the plan moved in a design: openings, fixtures and the points of the fixed lights, by id. A point that is `null` has been taken away. */
+/** What can change in a window, a door or any other opening: its place along the wall, its height, its type and the way it opens */
+export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars' | 'action' | 'design' | 'hinge' | 'opens'>>;
+/** Parts of the plan changed in a design: openings, fixtures, railings and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
   openings?: Record<string, OpeningChange>;
-  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>>>;
+  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
   lights?: Record<string, Record<string, Point | null>>;
+  /** What the railing of each terrace, and of the stairs, looks like */
+  railings?: Record<string, RailingLook>;
 }
 
 /** What a proposal or a design changes in the plan. The data of the home is not touched. */
@@ -332,6 +364,7 @@ export interface FixtureChanges {
   added?: Fixture[];
   openings?: Record<string, OpeningChange>;
   lights?: PlanChanges['lights'];
+  railings?: PlanChanges['railings'];
 }
 
 /** Piece that can be added from the web */

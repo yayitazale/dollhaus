@@ -1,3 +1,4 @@
+import { letsLight } from './doors';
 import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
 import { roofAt, skylightsOf } from './roofs';
 import { holes } from './stairs';
@@ -88,8 +89,8 @@ function solids(v: Home): Rect[] {
   return r;
 }
 
-/** Those that stop the light when closed. Stained glass and windows let it through, and none comes from the landing. */
-export const blocksLight = (h: Opening) => (h.type === 'door' || h.type === 'gate') && !h.stainedGlass;
+/** Those that stop the light when closed. Those with glass and windows let it through, and none comes from the landing. */
+export const blocksLight = (h: Opening) => (h.type === 'door' || h.type === 'gate') && !letsLight(h);
 /** The house with those doors closed, as far as light goes */
 export const withDoorsClosed = (v: Home, closedOnes: ReadonlySet<string>): Home => ({
   ...v,
