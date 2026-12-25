@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
+import { basinsOf } from '../src/basins';
 import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES } from '../src/bathroom';
 import { driving, lids, problems } from '../src/fitting';
 import { Piece } from '../src/fixtures';
@@ -131,6 +132,54 @@ describe('kitchen and bathroom furniture', () => {
     const { movedOnes, problems: wrong } = resize(unit, [0.6, 0.6, 0.94], [unit, toaster], v);
     expect(wrong).toEqual([]);
     expect(movedOnes.find((q) => q.id === 't')!.y).toBeCloseTo(0.94);
+  });
+  it('nothing is left on a basin or its tap, whichever way it faces', () => {
+    const cup = (center: Point, y: number) => ({ id: 'cup', type: 'cup', room: room.id, center, turn: 0, size: [0.06, 0.06, 0.1], y }) as unknown as Furniture;
+    const withBasin = pieces.filter((p) => /vanity/.test(p.type) || p.design === 'sink');
+    expect(pieces.filter((p) => basinsOf(p).rects.length)).toEqual(withBasin);
+    for (const p of withBasin) for (const turn of [0, 90, 180, 270]) for (const mirror of [false, true]) {
+      const unit = { ...p, turn, mirror, center: placed(p.id).center };
+      const top = (unit.y ?? 0) + unit.size[2];
+      const message = p.type === 'kitchen-base' ? 'it would be on top of the sink' : 'it would be on top of the washbasin';
+      // Without the walls: only what one does to the other
+      const between = (q: Furniture, m: Furniture) => problems(q, [q, m], v).filter((x) => /on top of|bumps/.test(x));
+      const { rects } = basinsOf(unit);
+      for (const basin of outlines({ ...unit, footprint: rects })) {
+        const c = cup([(basin[0][0] + basin[2][0]) / 2, (basin[0][1] + basin[2][1]) / 2], top);
+        expect(between(c, unit), p.id).toEqual([message]);
+        expect(between(unit, c), p.id).toEqual([message]);
+        expect(between({ ...c, y: top + 0.6 }, unit), p.id).toEqual([]);
+      }
+      // Beside the basin, where there is room
+      if (rects[0][0] > 0.075) {
+        const [corner] = outlines({ ...unit, footprint: [[0, 0.1, rects[0][0], 0.2]] });
+        expect(between(cup([(corner[0][0] + corner[2][0]) / 2, (corner[0][1] + corner[2][1]) / 2], top), unit), p.id).toEqual([]);
+      }
+    }
+  });
+  it('what is brought from the catalogue goes beside the sink, not on it', () => {
+    const unit = placed('sink-unit');
+    const toaster = { ...unit, id: 't', type: 'toaster', design: undefined, againstWall: undefined, size: [0.1, 0.25, 0.2], y: 0.9 } as unknown as Furniture;
+    const q = findSpot(toaster, room.id, unit.center, [unit], v)!;
+    expect(q.y).toBeCloseTo(0.89);
+    expect(problems(q, [unit, q], v)).toEqual([]);
+  });
+  it('what is above the top is what a basin keeps free', () => {
+    for (const p of pieces.filter((q) => basinsOf(q).rects.length)) for (const which of [0, 1] as const) {
+      const m = sized(p, which);
+      const [w, d, h] = m.size;
+      const q = new Piece(w, d);
+      FURNITURE[p.type](q, m, h);
+      q.g.updateMatrixWorld(true);
+      const { rects, tall } = basinsOf(m);
+      q.g.traverse((o) => {
+        if (!(o as THREE.Mesh).isMesh) return;
+        const b = new THREE.Box3().setFromObject(o, true);
+        if (b.max.y < h + 0.004) return;
+        expect(b.max.y - h, p.id).toBeLessThan(tall + 0.005);
+        expect(rects.some(([x0, z0, x1, z1]) => b.min.x > x0 - 0.01 && b.max.x < x1 + 0.01 && b.min.z > z0 - 0.01 && b.max.z < z1 + 0.01), `${p.id} ${JSON.stringify(b)}`).toBe(true);
+      });
+    }
   });
   it('one door can be hung on the other side, a pair cannot', () => {
     expect(isSided(get('larder-unit'))).toBe(true);

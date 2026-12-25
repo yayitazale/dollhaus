@@ -1,3 +1,4 @@
+import { basinsOf } from './basins';
 import { BAR_FEET } from './kitchen-bar';
 import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { DESK_FEET } from './office';
@@ -139,6 +140,14 @@ function planOverlap(a: Furniture, b: Furniture): boolean {
   return (isChair(chair) && overlap(backrest(chair), outlines(table))) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }
 
+/** Whether something is on the basin of a unit, or in the way of its tap. What hangs on the window behind does not count. */
+function onBasin(m: Furniture, unit: Furniture): boolean {
+  if (m.type === 'blind' || m.type === 'curtain') return false;
+  const { rects, tall } = basinsOf(unit);
+  const top = heights(unit)[1];
+  return rects.length > 0 && matchAll(heights(m), [top - 0.005, top + tall]) && overlap(outlines(m), outlines({ ...unit, footprint: rects }));
+}
+
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
   const r: string[] = [];
@@ -158,6 +167,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     if ((m.type === 'curtain' && q.type === 'blind') || (m.type === 'blind' && q.type === 'curtain')) continue;
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
+    else if (onBasin(m, q) || onBasin(q, m)) r.push([m, q].some((u) => u.type === 'kitchen-base' && u.design === 'sink') ? t('it would be on top of the sink') : t('it would be on top of the washbasin'));
   }
   if (outlet) {
     // In the wall, there is only something in the way if the wall is missing

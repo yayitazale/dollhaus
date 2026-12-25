@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TAP, sinkHole } from './basins';
 import { bar } from './fitted-furniture';
 import { M, Piece } from './fixtures';
 import type { Constructor } from './furniture';
@@ -134,10 +135,8 @@ export const KITCHEN_BASES: Record<string, Constructor> = {
   sink(p, m, h) {
     const { c, high, f0, f1, y1 } = base(p, m, h);
     openAbove(p, c, 0, p.w, PLINTH, high, f0);
-    const half = Math.min(0.27, p.w / 2 - 0.06);
-    const middle = p.w / 2;
-    sunk(p, topOf(m), M.steel, [0, 0, p.w, p.d], h, TOP, [middle - half, 0.12, middle + half, p.d - 0.08], 0.19);
-    tap(p, M.steel, middle, h, 0.065, 0.32, 0.19);
+    sunk(p, topOf(m), M.steel, [0, 0, p.w, p.d], h, TOP, sinkHole(p.w, p.d), 0.19);
+    tap(p, M.steel, p.w / 2, h, TAP, 0.32, 0.19);
     crockery(p, 0.05, p.w - 0.05, PLINTH + G, 0.08, f0 - 0.05, 0.35, 3);
     doors(p, c, 0.003, p.w - 0.003, PLINTH, y1, f0, f1, 'left', 0.006);
   },

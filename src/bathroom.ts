@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TAP, VESSEL_TAP, basinHole, smallHole, vesselAt } from './basins';
 import { bar } from './fitted-furniture';
 import { M, Piece } from './fixtures';
 import type { Constructor } from './furniture';
@@ -49,18 +50,16 @@ function knobbed(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number
     });
 }
 /** Ceramic top with a basin sunk in it and its tap */
-function ceramic(p: Piece, x0: number, x1: number, h: number, wide = Math.min(0.5, x1 - x0 - 0.08)) {
-  const c = (x0 + x1) / 2;
-  sunk(p, M.porcelain, BASIN, [x0, 0, x1, p.d], h, CERAMIC, [c - wide / 2, 0.13, c + wide / 2, p.d - 0.05], DEEP);
-  tap(p, M.steel, c, h, 0.065, 0.13, 0.13);
+function ceramic(p: Piece, x0: number, x1: number, h: number) {
+  sunk(p, M.porcelain, BASIN, [x0, 0, x1, p.d], h, CERAMIC, basinHole(x0, x1, p.d), DEEP);
+  tap(p, M.steel, (x0 + x1) / 2, h, TAP, 0.13, 0.13);
 }
 /** Round basin that stands on a top at height y, with a tall tap behind */
-function vessel(p: Piece, x: number, y: number) {
-  const r = Math.min(0.2, p.w * 0.35, (p.d - 0.12) / 2);
-  const z = p.d - 0.03 - r;
+function vessel(p: Piece, y: number) {
+  const { x, z, r } = vesselAt(p.w, p.d);
   turnedShape(p, M.porcelain, x, z, [[0, y], [r * 0.6, y], [r * 0.93, y + 0.07], [r, y + 0.13], [r - 0.012, y + 0.13], [r * 0.88, y + 0.07], [r * 0.5, y + 0.022], [0, y + 0.018]]);
   p.cyl(M.steel, 0.02, 0.004, x, y + 0.021, z);
-  tap(p, M.black, x, y, 0.045, 0.25, z - 0.09);
+  tap(p, M.black, x, y, VESSEL_TAP, 0.25, z - 0.09);
 }
 /** A column of two drawers. The upper one is shallow, to go under the basin. */
 function twoDrawers(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number) {
@@ -90,7 +89,7 @@ export const WALL_VANITIES: Record<string, Constructor> = {
     openAbove(p, c, 0, p.w, 0, top, p.d - T - 0.002);
     bathroom(p, 0.04, p.w - 0.04, T, 0.03, p.d - T - 0.03, top - DEEP - 0.05, 0);
     p.leaf('left', [0.002, p.w - 0.002, 0, top - 0.003], p.d - 0.001, () => front(p, c, 0.002, p.w - 0.002, 0, top - 0.003, p.d - 0.001));
-    sunk(p, M.porcelain, BASIN, [0, 0, p.w, p.d], h, CERAMIC, [0.035, 0.035, p.w - 0.13, p.d - 0.035], DEEP * 0.8);
+    sunk(p, M.porcelain, BASIN, [0, 0, p.w, p.d], h, CERAMIC, smallHole(p.w, p.d), DEEP * 0.8);
     const o = new Piece(p.w, p.d);
     tap(o, M.steel, 0, 0, 0, 0.11, 0.1);
     o.g.rotation.y = -Math.PI / 2;
@@ -100,7 +99,7 @@ export const WALL_VANITIES: Record<string, Constructor> = {
   /** A thick board with a basin on it, and nothing below */
   board(p, m, h) {
     p.box(woodOf(m), 0, p.w, 0, h, 0, p.d, 0.004);
-    vessel(p, p.w / 2, h);
+    vessel(p, h);
   },
 };
 
@@ -129,7 +128,7 @@ export const VANITIES: Record<string, Constructor> = {
     const a = (p.d - 0.02) / n;
     for (let i = 0; i < n; i++) p.box(c, 0.012, p.w - 0.012, 0.21, 0.225, 0.01 + i * a + 0.008, 0.01 + (i + 1) * a - 0.008);
     bathroom(onShow(p), 0.07, p.w - 0.07, 0.225, 0.06, p.d - 0.06, 0.32, 0);
-    vessel(p, p.w / 2, h);
+    vessel(p, h);
   },
 };
 
