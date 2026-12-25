@@ -58,7 +58,7 @@ const slopesOf = (r: PitchedRoof) => {
   if (!cache.has(r)) cache.set(r, slopes(r));
   return cache.get(r)!;
 };
-const roofsOf = (v: Home) => v.pitchedRoofs ?? [];
+export const roofsOf = (v: Home) => v.pitchedRoofs ?? [];
 const within = ([x, z]: Point, [x0, z0, x1, z1]: Rect, slack = 0.001) => x >= x0 - slack && x <= x1 + slack && z >= z0 - slack && z <= z1 + slack;
 
 /** Height of the sloping roof over a point, from below, or Infinity where there is none */

@@ -299,6 +299,12 @@ export interface Placed {
   herringbone?: boolean;
 }
 
+/** Skirting board of a room: what was chosen for it, whether there is one and how tall it is */
+export interface SkirtingLook extends Placed {
+  on?: boolean;
+  height?: number;
+}
+
 export interface Style {
   id: string;
   name: string;
@@ -308,7 +314,17 @@ export interface Style {
   /** Tiles of the sloping roofs. Without it, clay ones. */
   roof?: string;
   /** `turn`: which way the floor planks run, if it is wood. It also applies to any other wood put there. */
-  rooms: Record<string, { floor: string; turn?: number; wall?: string; ceiling?: string; skirting?: boolean; worktop?: string; fronts?: string }>;
+  rooms: Record<string, { floor: string; turn?: number; wall?: string; ceiling?: string; skirting?: boolean; worktop?: string; fronts?: string } & RoomExtras>;
+  /** Material of a door or a window that is not like the others, by its id. It goes before the colour of `joinery`. */
+  openings?: Record<string, string>;
+}
+/** What a room can have besides its usual finishes */
+export interface RoomExtras {
+  /** Material and height, if they are not those of all the skirting boards */
+  skirtingMaterial?: string;
+  skirtingHeight?: number;
+  /** Material of a single wall. Each one is called after the id of the wall and the way it looks, as in `hall-study:E`. */
+  walls?: Record<string, string>;
 }
 
 /** Style that starts from another and only says what changes */

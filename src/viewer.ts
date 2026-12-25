@@ -32,6 +32,7 @@ import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
 import { openLeaves } from './doors';
 import { canOpen, canTilt, isGlazed, MIN_TURN, freeTurns, panels } from './windows';
 import { ceilingAt, on, parapetOf, shellOf, skylightsOf, THICKNESS, topOf } from './roofs';
+import { wallAt, wallSides } from './surfaces';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
 
 /** `whole`: all the floors, on top of each other */
@@ -250,6 +251,7 @@ export class Viewer {
     if (yes === this.changing) return;
     const prior = this.showsRoof();
     this.changing = yes;
+    this.frameIt();
     // The roof of a single floor would hide what is being changed
     if (prior !== this.showsRoof()) {
       this.raise();
@@ -262,6 +264,15 @@ export class Viewer {
   readonly unlocked = new Set<string>();
   /** An item was tapped, or nothing */
   onPick: (m: Furniture | null) => void = () => {};
+  /** While redesigning, a wall or its skirting board was tapped */
+  onTapWall: (wall: { room: string; key: string; skirting: boolean }) => void = () => {};
+  private markedWall: { room: string; key: string } | null = null;
+  /** Puts the frame around a wall, if no item has it */
+  markWall(wall: { room: string; key: string } | null) {
+    if (wall?.room === this.markedWall?.room && wall?.key === this.markedWall?.key) return;
+    this.markedWall = wall;
+    this.frameIt();
+  }
   /** An item was released: those that move with their new place, or the reasons why it does not fit */
   onRelease: (movedOnes: Furniture[], problems: string[], withKeys?: boolean) => void = () => {};
   /** How the chosen item is being moved */
@@ -717,8 +728,15 @@ export class Viewer {
     const g = this.chosen && this.group(this.chosen);
     const shown = this.chosen ? this.shownNow(this.chosen) : undefined;
     const part = shown && isPart(shown) ? shown : null;
-    this.frame.visible = !!part || (!!g && this.withFurniture);
-    if (part) {
+    const side = !this.chosen && this.changing && this.markedWall ? wallSides(this.home).find((q) => q.room === this.markedWall!.room && q.key === this.markedWall!.key) : undefined;
+    this.frame.visible = !!part || (!!g && this.withFurniture) || !!side?.box;
+    if (side?.box) {
+      const { center, size: [w, d, h] } = side.box;
+      const tall = Math.min(h, this.cut());
+      this.frame.scale.set(w, tall, 2 * d + 0.01);
+      this.frame.position.set(center[0], this.level(side.room) + tall / 2, center[1]);
+      this.frame.rotation.y = side.look === 'E' || side.look === 'W' ? Math.PI / 2 : 0;
+    } else if (part) {
       this.frame.scale.set(part.size[0] + 0.04, part.size[2] + 0.04, part.size[1] + 0.04);
       this.frame.position.set(part.center[0], this.level(part.room) + part.y! + part.size[2] / 2, part.center[1]);
       this.frame.rotation.y = THREE.MathUtils.degToRad(part.turn);
@@ -1963,6 +1981,9 @@ export class Viewer {
       if (!this.goToPoint([hit.point.x, hit.point.z])) this.onUnreachable();
       return;
     }
+    // A bare piece of wall is chosen to change its material
+    const wall = !o && hit && this.changing && !this.chosen && !this.gathering ? wallAt(this.home, hit.point.toArray(), this.style) : null;
+    if (wall) return this.onTapWall(wall);
     if (!this.withFurniture) return;
     if (!o) return this.pick(null);
     // Blinds are tapped to move them, except while redesigning; the rest is chosen

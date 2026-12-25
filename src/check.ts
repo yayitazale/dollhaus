@@ -1,4 +1,5 @@
 import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
+import { wallSides } from './surfaces';
 import { cleanRailing, RAILING_DESIGNS } from './railings';
 import { isRadiator, radiatorDesigns } from './radiators';
 import { LEAF_WAYS, stuckLeaves } from './windows';
@@ -289,6 +290,19 @@ function checkStyle(space: Space, shared: { rooms: Set<string>; items: Set<strin
     if (!r) say(`“rooms” needs “${z.id}”`);
     else for (const [k, id] of Object.entries({ floor: r.floor, ...(v.rooms.includes(z as never) && { wall: r.wall, ceiling: r.ceiling }) })) if (!style.materials[id ?? '']) say(`“rooms”, “${z.id}”: “${k}” says “${id}”, which is not in “materials”`);
   }
+  const sides = wallSides(v);
+  const inIt = (where: string, id: string) => { if (!style.materials[id]) say(`${where} says “${id}”, which is not in “materials”`); };
+  for (const z of v.rooms) {
+    const { walls = {}, skirtingMaterial, skirtingHeight } = style.rooms[z.id] ?? {};
+    if (skirtingMaterial) inIt(`“rooms”, “${z.id}”: “skirtingMaterial”`, skirtingMaterial);
+    if (skirtingHeight !== undefined && !(IS.number[0](skirtingHeight) && skirtingHeight > 0 && skirtingHeight < z.ceiling)) say(`“rooms”, “${z.id}”: “skirtingHeight” has to be a height in metres`);
+    for (const [key, id] of Object.entries(walls)) {
+      inIt(`“rooms”, “${z.id}”, “walls”, “${key}”`, id);
+      const own = sides.filter((w) => w.room === z.id).map((w) => w.key);
+      if (!own.includes(key)) say(`“rooms”, “${z.id}”, “walls”: there is no “${key}”. There are: ${own.join(', ')}`);
+    }
+  }
+  for (const [key, id] of Object.entries(style.openings ?? {})) inIt(`“openings”, “${key}”`, id);
   for (const id of Object.keys(style.rooms)) if (!shared.rooms.has(id)) say(`“rooms” has “${id}”, which is not in the plan`);
   for (const x of space.derived) {
     const known = new Set(['painted', 'wood', 'all', ...shared.rooms]);

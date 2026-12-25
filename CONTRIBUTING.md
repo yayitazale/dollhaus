@@ -53,7 +53,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | Furniture | `furniture.ts`, `fitted-furniture.ts`, `fitted-wardrobes.ts`, `kitchen-units.ts`, `bathroom.ts`, `sanitary.ts` (toilets, bidets and baths), `showers.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `inside.ts` (what is behind them) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `wet-room.ts` and `wet-shapes.ts` (screens on their trays), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
-| Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts` |
+| Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `surfaces.ts` (single walls, skirting boards, and what doors and windows are made of), `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts` |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
 | Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |
 | Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |

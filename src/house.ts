@@ -13,6 +13,7 @@ import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
 import { actionOf, BARN_DEPTH, designOf, EDGE, SURROUND } from './doors';
 import { leafHeights, isGlazed, innerSide, FRAME, panels, HIGHLIGHT } from './windows';
+import { curveKey, SKIRTING, SKIRTING_DEPTH, skirtingOf, wallBehind, wallKeys } from './surfaces';
 import type { Fixture, Layout, MaterialDef, Style, Opening, Outline, Wall, Point, Rect, Home } from './types';
 
 export interface Leaf {
@@ -57,14 +58,33 @@ const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 
 const boxOf = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
 
+/** UVs in metres for a box, with the grain along the longer side of each face */
+function grained(g: THREE.BoxGeometry) {
+  const { width, height, depth } = g.parameters;
+  const long = [width, height, depth];
+  const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const at = [p.getX(i), p.getY(i), p.getZ(i)];
+    const across = [n.getX(i), n.getY(i), n.getZ(i)].findIndex((k) => Math.abs(k) > 0.5);
+    const [a, b] = [0, 1, 2].filter((k) => k !== across).sort((q, r) => long[r] - long[q]);
+    uv.set([at[a], at[b]], 2 * i);
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
 class Batch {
   private byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  /** `asBoards`: each box is a piece of wood or metal, with its grain along it */
+  constructor(private readonly asBoards = false) {}
   add(mat: THREE.Material, geo: THREE.BufferGeometry) {
     const g = geo.index ? geo.toNonIndexed() : geo;
     this.byMaterial.set(mat, [...(this.byMaterial.get(mat) ?? []), g]);
   }
   box(mat: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
-    this.add(mat, boxOf(x0, y0, z0, x1, y1, z1));
+    const g = boxOf(x0, y0, z0, x1, y1, z1);
+    this.add(mat, this.asBoards && (mat as THREE.MeshStandardMaterial).map ? grained(g) : g);
   }
   dump(destination: THREE.Group, shadow = true) {
     for (const [mat, geos] of this.byMaterial) {
@@ -253,7 +273,6 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     jamb: plain('#e9e7e1', 0.9),
     door: plain(style.joinery.doors, 0.45),
     window: plain(style.joinery.windows, 0.4),
-    skirting: plain(style.joinery.skirting, 0.5),
     metal: new THREE.MeshStandardMaterial({ color: '#a9abad', roughness: 0.35, metalness: 0.7 }),
     glazing: new THREE.MeshStandardMaterial({ color: '#cfe0e6', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }),
     matte: new THREE.MeshStandardMaterial({ color: '#dfe7e8', roughness: 0.7, transparent: true, opacity: 0.72, depthWrite: false }),
@@ -282,11 +301,18 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     walls.add(ownLight.get(material)!, g);
   };
   const ceilingOf = new Map(v.rooms.map((e) => [e.id, e.ceiling]));
-  for (const c of verticalFaces(v)) {
+  const skirtings = new Map<string, THREE.MeshStandardMaterial>();
+  const skirtingMat = (room: string) => {
+    if (!skirtings.has(room)) skirtings.set(room, createMaterial(skirtingOf(style, room)));
+    return skirtings.get(room)!;
+  };
+  const faces = verticalFaces(v);
+  const keyOf = wallKeys(faces);
+  for (const c of faces) {
     const y1 = Math.min(c.y1, cutHeight);
     if (y1 <= c.y0) continue;
     const styleX = style.rooms[c.finish];
-    const material = styleX?.wall ? mat(styleX.wall) : c.finish === 'facade' ? mat(style.facade) : c.finish === 'jamb' ? m.jamb : m.exterior;
+    const material = styleX?.wall ? mat(styleX.walls?.[keyOf(c)] ?? styleX.wall) : c.finish === 'facade' ? mat(style.facade) : c.finish === 'jamb' ? m.jamb : m.exterior;
     const y0 = c.finish === 'facade' && c.y0 === 0 ? TERRACE_LEVEL : c.y0;
     if (!sloped) face(material, c.finish, vertical(c.axis, c.pos, c.normal, c.u0, c.u1, y0, y1));
     else for (const [a, b, ya, yb] of profile(v, c.axis, c.pos, c.u0, c.u1, y1)) {
@@ -300,15 +326,16 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       else for (const [u0, u1, ya, yb] of profile(v, c.axis, c.pos, c.u0, c.u1, ceiling)) if (Math.min(ya, yb) > ceiling - 0.001) above.add(m.contact, contact({ ...c, u0, u1 }, ceiling - 0.003, false));
     }
     if (styleX?.skirting && c.y0 === 0) {
-      const [p0, p1] = [c.pos, c.pos + c.normal * 0.012].sort((a, b) => a - b);
-      if (c.axis === 'x') face(m.skirting, c.finish, boxOf(c.u0, 0, p0, c.u1, 0.08, p1));
-      else face(m.skirting, c.finish, boxOf(p0, 0, c.u0, p1, 0.08, c.u1));
+      const [p0, p1] = [c.pos, c.pos + c.normal * SKIRTING_DEPTH].sort((a, b) => a - b);
+      // Under a low window it does not go over its sill
+      const h = Math.min(styleX.skirtingHeight ?? SKIRTING, c.y1);
+      face(skirtingMat(c.finish), c.finish, grained(c.axis === 'x' ? boxOf(c.u0, 0, p0, c.u1, h, p1) : boxOf(p0, 0, c.u0, p1, h, c.u1)));
     }
   }
   for (const c of curvedFaces(v)) {
     const y1 = Math.min(c.y1, cutHeight);
     const styleX = style.rooms[c.finish];
-    const material = styleX?.wall ? mat(styleX.wall) : c.finish === 'facade' ? mat(style.facade) : m.exterior;
+    const material = styleX?.wall ? mat(styleX.walls?.[curveKey(c)] ?? styleX.wall) : c.finish === 'facade' ? mat(style.facade) : m.exterior;
     // A little inside the wall: on its very face, where the roof ends, there would be none
     const under = (p: Point, n: Point) => (sloped ? roofAt(v, [p[0] - n[0] * 1e-4, p[1] - n[1] * 1e-4]) : Infinity);
     const [ra, rb] = [under(c.a, c.na), under(c.b, c.nb)];
@@ -320,9 +347,10 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       if (Math.min(ra, rb) > ceiling - 0.001) above.add(m.contact, contactOn(c, ceiling - 0.003, false));
     }
     if (styleX?.skirting) {
-      const out = (p: Point, n: Point): Point => [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012];
-      face(m.skirting, c.finish, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, 0.08, 0.08)!);
-      face(m.skirting, c.finish, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], 0.08, true).toNonIndexed());
+      const out = (p: Point, n: Point): Point => [p[0] + n[0] * SKIRTING_DEPTH, p[1] + n[1] * SKIRTING_DEPTH];
+      const h = styleX.skirtingHeight ?? SKIRTING;
+      face(skirtingMat(c.finish), c.finish, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, h, h)!);
+      face(skirtingMat(c.finish), c.finish, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], h, true).toNonIndexed());
     }
   }
   for (const wall of v.walls)
@@ -338,7 +366,9 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     }
 
   // --- Joinery ---
-  const wood = new Batch();
+  const wood = new Batch(true);
+  /** What a door or a window is made of, if it is not like the others */
+  const ownFinish = (id: string) => (style.openings?.[id] ? mat(style.openings[id]) : undefined);
   const doors: House['doors'] = new Map();
   const landings: Rect[] = [];
   for (const wall of v.walls) for (const h of wall.openings ?? []) joinery(wood, wall, h);
@@ -347,6 +377,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const axis = axisOf(wall);
     const [x0, z0, x1, z1] = wall.rect;
     const [t0, t1] = axis === 'x' ? [z0, z1] : [x0, x1];
+    const own = ownFinish(h.id);
+    const door = own ?? m.door;
     // Box in opening coordinates: u along the wall, t across its thickness
     let batch = l;
     const box = (material: THREE.Material, ua: number, ub: number, ya: number, yb: number, ta: number, tb: number) => {
@@ -358,7 +390,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     };
 
     if (isGlazed(h)) {
-      const ofLeaf = h.color ? plain(h.color, 0.4) : m.window;
+      const ofLeaf = own ?? (h.color ? plain(h.color, 0.4) : m.window);
       const asTrim = h.architrave ? plain(h.architrave, 0.5) : ofLeaf;
       const s = innerSide(v, wall, h);
       const face = s === 1 ? t1 : t0;
@@ -384,7 +416,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       group.name = h.id;
       root.add(group);
       const vine = h.translucent ? m.matte : m.glazing;
-      const stillOne = (batch = new Batch());
+      const stillOne = (batch = new Batch(true));
       frame(h.from, h.to, h.sill, cab, FRAME, 0, 0.08);
       if (h.fixedBottom) {
         const height = base - 0.06;
@@ -405,7 +437,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         for (let k = 1; k < up; k++) box(ofLeaf, a + g, b - g, ya + g + (tall * k) / up - e, ya + g + (tall * k) / up + e, T(middle - 0.012), T(middle + 0.017));
       };
       const swivel = list.map((p, i) => {
-        const leaf = p.way ? new Batch() : stillOne;
+        const leaf = p.way ? new Batch(true) : stillOne;
         batch = leaf;
         const middle = (base + limit) / 2;
         if (p.way === 'sash') {
@@ -494,12 +526,12 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
 
     if (h.type === 'gate') {
       // Up-and-over metal gate: on opening, its top edge runs inwards and the bottom one rises outwards
-      for (const [a, b, ya, yb] of [[h.from, h.from + 0.08, 0, h.lintel], [h.to - 0.08, h.to, 0, h.lintel], [h.from, h.to, h.lintel - 0.08, h.lintel]] as const) box(m.door, a, b, ya, yb, t0 - 0.02, t1 + 0.002);
+      for (const [a, b, ya, yb] of [[h.from, h.from + 0.08, 0, h.lintel], [h.to - 0.08, h.to, 0, h.lintel], [h.from, h.to, h.lintel - 0.08, h.lintel]] as const) box(door, a, b, ya, yb, t0 - 0.02, t1 + 0.002);
       const [w, height, thick] = [h.to - h.from - 0.18, h.lintel - 0.1, 0.04];
-      const leaf = new Batch();
-      leaf.box(m.door, 0, -height, 0, w, 0, thick);
+      const leaf = new Batch(true);
+      leaf.box(door, 0, -height, 0, w, 0, thick);
       // Ribs outside and frame inside
-      for (let u = 0.06; u < w - 0.05; u += 0.12) leaf.box(m.door, u, -height + 0.03, thick, u + 0.05, -0.03, thick + 0.012);
+      for (let u = 0.06; u < w - 0.05; u += 0.12) leaf.box(door, u, -height + 0.03, thick, u + 0.05, -0.03, thick + 0.012);
       for (const y of [-0.06, -height / 2, -height]) leaf.box(m.metal, 0, y, -0.03, w, y + 0.06, 0);
       for (const u of [0, w / 3, (2 * w) / 3, w - 0.05]) leaf.box(m.metal, u, -height, -0.03, u + 0.05, 0, 0);
       const g = new THREE.Group();
@@ -524,11 +556,11 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       [h.to - surround, h.to, 0, h.lintel],
       [h.from + surround, h.to - surround, h.lintel - surround, h.lintel],
     ] as const)
-      box(m.door, a, b, ya, yb, t0 - 0.002, t1 + 0.002);
+      box(door, a, b, ya, yb, t0 - 0.002, t1 + 0.002);
     for (const [ta, tb] of [[t0 - 0.012, t0], [t1, t1 + 0.012]]) {
-      box(m.door, h.from - tj, h.from, 0, h.lintel + tj, ta, tb);
-      box(m.door, h.to, h.to + tj, 0, h.lintel + tj, ta, tb);
-      box(m.door, h.from, h.to, h.lintel, h.lintel + tj, ta, tb);
+      box(door, h.from - tj, h.from, 0, h.lintel + tj, ta, tb);
+      box(door, h.to, h.to + tj, 0, h.lintel + tj, ta, tb);
+      box(door, h.from, h.to, h.lintel, h.lintel + tj, ta, tb);
     }
     const action = h.type === 'entrance' ? 'swing' : actionOf(h);
     const g = new THREE.Group();
@@ -564,29 +596,30 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       const side = narrow ? 0.08 : 0.12;
       if (design === 'glazed') {
         const [plinth, top] = [0.35, h.lintel - 0.17];
-        outline(m.door, side, plinth, top);
+        outline(door, side, plinth, top);
         const n = h.panes ?? 1;
         for (let i = 1; i < n; i++) {
           const y = plinth + ((top - plinth) * i) / n;
-          part(m.door, side, y - side / 2, w - side, y + side / 2);
+          part(door, side, y - side / 2, w - side, y + side / 2);
         }
         part(m.matte, side, plinth, w - side, top, e / 2 - 0.004);
       } else if (design === 'half-glazed') {
         const [middle, top] = [1, whole - side];
-        outline(m.door, side, 0.2, top);
-        part(m.door, side, middle - side, w - side, middle);
-        part(m.door, side, 0.2, w - side, middle - side, 0.01);
-        part(m.door, side + 0.05, 0.25, w - side - 0.05, middle - side - 0.05, 0.004);
+        outline(door, side, 0.2, top);
+        part(door, side, middle - side, w - side, middle);
+        part(door, side, 0.2, w - side, middle - side, 0.01);
+        part(door, side + 0.05, 0.25, w - side - 0.05, middle - side - 0.05, 0.004);
         part(m.matte, side, middle, w - side, top, e / 2 - 0.004);
       } else if (design === 'panes') {
         const top = whole - side;
-        outline(m.door, side, 0.22, top);
-        grid(m.door, side, 0.22, w - side, top, narrow ? 1 : 2, 5, 0.025);
+        outline(door, side, 0.22, top);
+        grid(door, side, 0.22, w - side, top, narrow ? 1 : 2, 5, 0.025);
         part(m.glazing, side, 0.22, w - side, top, e / 2 - 0.004);
       } else if (design === 'steel') {
         const top = whole - 0.035;
-        outline(m.steel, 0.035, 0.3, top);
-        grid(m.steel, 0.035, 0.3, w - 0.035, top, narrow ? 1 : 2, 4, 0.022);
+        const steel = own ?? m.steel;
+        outline(steel, 0.035, 0.3, top);
+        grid(steel, 0.035, 0.3, w - 0.035, top, narrow ? 1 : 2, 4, 0.022);
         part(m.glazing, 0.035, 0.3, w - 0.035, top, e / 2 - 0.004);
       } else if (design === 'glass') {
         part(m.glazing, 0, 0.005, w, whole, e / 2 - 0.005);
@@ -595,27 +628,27 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         for (const x of [0, w - 0.004]) part(m.matte, x, 0.005, x + 0.004, whole, e / 2 - 0.005);
       } else if (design === 'panels') {
         const top = whole - side;
-        outline(m.door, side, 0.2, top);
-        part(m.door, side, 0.9, w - side, 1.04);
-        if (!narrow) part(m.door, w / 2 - 0.045, 0.2, w / 2 + 0.045, top);
+        outline(door, side, 0.2, top);
+        part(door, side, 0.9, w - side, 1.04);
+        if (!narrow) part(door, w / 2 - 0.045, 0.2, w / 2 + 0.045, top);
         for (const [x0, x1] of narrow ? [[side, w - side]] : [[side, w / 2 - 0.045], [w / 2 + 0.045, w - side]])
           for (const [y0, y1] of [[0.2, 0.9], [1.04, top]]) {
-            part(m.door, x0, y0, x1, y1, 0.013);
-            part(m.door, x0 + 0.035, y0 + 0.035, x1 - 0.035, y1 - 0.035, 0.005);
+            part(door, x0, y0, x1, y1, 0.013);
+            part(door, x0 + 0.035, y0 + 0.035, x1 - 0.035, y1 - 0.035, 0.005);
           }
       } else if (design === 'louvred') {
         const top = whole - 0.1;
-        outline(m.door, 0.07, 0.16, top);
-        part(m.door, 0.07, 0.94, w - 0.07, 1.1);
+        outline(door, 0.07, 0.16, top);
+        part(door, 0.07, 0.94, w - 0.07, 1.1);
         for (let y = 0.17; y < Math.min(top, height) - 0.03; y += 0.045) {
           if (y > 0.92 && y < 1.08) continue;
-          leaf.add(m.door, new THREE.BoxGeometry(w - 0.14, 0.008, 0.045).rotateX(0.75).translate(w / 2, y + 0.022, e / 2));
+          leaf.add(door, grained(new THREE.BoxGeometry(w - 0.14, 0.008, 0.045)).rotateX(0.75).translate(w / 2, y + 0.022, e / 2));
         }
       } else if (design === 'grooved') {
         const n = Math.max(2, Math.round(w / 0.13));
-        part(m.door, 0.002, 0.005, w - 0.002, whole, 0.006);
-        for (let i = 0; i < n; i++) part(m.door, (w * i) / n + (i ? 0.004 : 0), 0.005, (w * (i + 1)) / n - (i < n - 1 ? 0.004 : 0), whole);
-      } else part(m.door, 0, 0.005, w, whole);
+        part(door, 0.002, 0.005, w - 0.002, whole, 0.006);
+        for (let i = 0; i < n; i++) part(door, (w * i) / n + (i ? 0.004 : 0), 0.005, (w * (i + 1)) / n - (i < n - 1 ? 0.004 : 0), whole);
+      } else part(door, 0, 0.005, w, whole);
     };
     /** Lever on both faces, near the free edge */
     const handle = (leaf: Batch, w: number) => {
@@ -645,7 +678,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       const moves: ((k: number) => void)[] = [];
       if (action === 'double') {
         for (const facingA of [true, false]) {
-          const [side, leaf, body] = [new THREE.Group(), new Batch(), new THREE.Group()];
+          const [side, leaf, body] = [new THREE.Group(), new Batch(true), new THREE.Group()];
           drawLeaf(leaf, half - 0.002);
           if (!facingA || h.hinge === 'to') handle(leaf, half);
           leaf.dump(body);
@@ -659,7 +692,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
         // Two halves: the second one folds back against the first, and its end follows the wall
         const [first, second] = [new THREE.Group(), new THREE.Group()];
         const bodies = [first, second].map((where) => {
-          const [leaf, body] = [new Batch(), new THREE.Group()];
+          const [leaf, body] = [new Batch(true), new THREE.Group()];
           drawLeaf(leaf, half - 0.002);
           if (where === second) leaf.box(m.metal, half - 0.05, 0.98, -0.012, half - 0.035, 1.12, e + 0.012);
           leaf.dump(body);
@@ -680,7 +713,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       doors.set(h.id, { group: g, set: (k) => moves.forEach((move) => move(k)) });
       return;
     }
-    const leaf = new Batch();
+    const leaf = new Batch(true);
     if (action === 'barn') {
       // It hangs from a rail over the opening, on the side it opens to
       const wide = h.to - h.from + 0.06;
@@ -724,7 +757,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       const zone = new THREE.Group();
       zone.name = h.id;
       const [za, zb] = atEnd ? [h.to - 0.16, h.to + tj] : [h.from - tj, h.from + 0.16];
-      const tap = new Batch();
+      const tap = new Batch(true);
       if (axis === 'x') tap.box(INVISIBLE, za, 0, t0 - 0.03, zb, Math.min(h.lintel, cutHeight), t1 + 0.03);
       else tap.box(INVISIBLE, t0 - 0.03, 0, za, t1 + 0.03, Math.min(h.lintel, cutHeight), zb);
       tap.dump(zone, false);
@@ -780,6 +813,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
 
   /** The sloping roofs from outside, with their windows */
   function pitchedRoofs() {
+    if (!sloped && !v.chimneys?.length) return;
     const batch = new Batch();
     const outdoors = (q: THREE.Material) => Object.assign(q, { userData: { outdoors: true } });
     const [tiles, gravel, edge, wall] = [createMaterial(style.materials[style.roof ?? ''] ?? TILES).clone(), createMaterial(GRAVEL).clone(), plain('#e4dfd5', 0.9), mat(style.facade).clone()].map(outdoors);
@@ -865,8 +899,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     still.dump(base);
     const g = new THREE.Group();
     g.name = id;
-    const leaf = new Batch();
-    ring(leaf, m.window, 0, 0.06, -0.03, 0.03);
+    const leaf = new Batch(true);
+    ring(leaf, ownFinish(id) ?? m.window, 0, 0.06, -0.03, 0.03);
     ring(leaf, m.panel, 0.04, 0.09, 0.03, 0.06);
     leaf.box(m.glazing, 0.06 - w / 2, 0.06, 0, w / 2 - 0.06, l - 0.06, 0.008);
     if (!fixed) leaf.box(m.metal, -0.06, l - 0.045, -0.05, 0.06, l - 0.025, -0.03);
@@ -1095,10 +1129,11 @@ export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number
     g.removeFromParent();
     g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
-  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0), (room) => {
-    const wall = style.materials[style.rooms[room]?.wall ?? ''];
-    const skirting = style.rooms[room]?.skirting ? createMaterial({ name: '', type: 'plain', color: style.joinery.skirting, roughness: 0.5 }, 'piece') : undefined;
-    return wall && { wall: createMaterial(wall, 'piece'), skirting };
+  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0), (item) => {
+    const e = style.rooms[item.room];
+    const wall = style.materials[(e?.walls && e.walls[wallBehind(v, item) ?? '']) ?? e?.wall ?? ''];
+    const skirting = e?.skirting ? createMaterial(skirtingOf(style, item.room), 'piece') : undefined;
+    return wall && { wall: createMaterial(wall, 'piece'), skirting, height: e?.skirtingHeight };
   });
   trimTo(furniture, cutHeight, v);
   for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));

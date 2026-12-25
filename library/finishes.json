@@ -38,5 +38,15 @@
     { "name": "Moss green", "color": "#6c7355" },
     { "name": "Night blue", "color": "#34455a" },
     { "name": "Burgundy", "color": "#6e3a3d" }
+  ],
+  "joinery": [
+    { "name": "White", "color": "#f4f2ed" },
+    { "name": "Cream", "color": "#e6dcc6" },
+    { "name": "Light grey", "color": "#b9bab8" },
+    { "name": "Anthracite", "color": "#3d4246" },
+    { "name": "Black", "color": "#232426" },
+    { "name": "Bronze", "color": "#5a4a3c" },
+    { "name": "Forest green", "color": "#4f5f50" },
+    { "name": "Night blue", "color": "#34455a" }
   ]
 }
