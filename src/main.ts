@@ -15,6 +15,7 @@ import type { Home, Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
 import type { Kept } from './storey';
+import { canOpen } from './windows';
 import { Viewer, type Mode, type Passage } from './viewer';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -184,6 +185,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       loaded();
     };
     viewer.onPaint = () => {
+      plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
@@ -535,10 +537,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
 
     // --- Doors ---
     const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door' || p.h.type === 'skylight';
-    const groups = [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p))], ['windows', [...viewer.doors.values()].filter(isWindow)]] as const;
+    // A design can change a window for one that does not open, so it is asked every time
+    const groups = () => [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p) && canOpen(p.h))], ['windows', [...viewer.doors.values()].filter((p) => isWindow(p) && canOpen(p.h))]] as const;
     function leaves() {
       const spotlight = (document.activeElement as HTMLElement | null)?.dataset.door;
-      for (const [box, list] of groups) $(box).replaceChildren(...list.map((p) => {
+      for (const [box, list] of groups()) $(box).replaceChildren(...list.map((p) => {
         const e = document.createElement('label');
         const i = Object.assign(document.createElement('input'), { type: 'checkbox', checked: p.meta === 1 });
         i.dataset.door = p.id;
@@ -546,17 +549,18 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         e.append(i, p.name.replace(/^(Puerta|Ventana) (del|de la) /, '').replace(/^./, (c) => c.toUpperCase()));
         return e;
       }));
+      $('with-windows').hidden = !groups()[1][1].length;
       if (spotlight) document.querySelector<HTMLElement>(`[data-door="${spotlight}"]`)?.focus();
     }
     viewer.onDoorsMove = leaves;
     leaves();
-    viewer.onOpenFail = (name) => notify(t('{0}: there is no room to open it. Move the furniture in front of it.', name));
-    for (const [box, list] of groups) {
-      const ids = list.map((p) => p.id);
-      $(`${box}-yes`).addEventListener('click', () => viewer.openDoors(ids, true));
-      $(`${box}-no`).addEventListener('click', () => viewer.openDoors(ids, false));
+    viewer.onOpenFail = (name, fixed) => notify(fixed ? t('{0}: it does not open.', name) : t('{0}: there is no room to open it. Move the furniture in front of it.', name));
+    for (const i of [0, 1]) {
+      const [box] = groups()[i];
+      const ids = () => groups()[i][1].map((p) => p.id);
+      $(`${box}-yes`).addEventListener('click', () => viewer.openDoors(ids(), true));
+      $(`${box}-no`).addEventListener('click', () => viewer.openDoors(ids(), false));
     }
-    $('with-windows').hidden = !groups[1][1].length;
 
     const fronts = () => void ($('with-fronts').hidden = !viewer.frontsIn().length);
     viewer.onFrontsMove = fronts;

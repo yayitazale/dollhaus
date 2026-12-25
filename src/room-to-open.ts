@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { heights, fixedHeights, isOutlet } from './fitting';
+import { heights, isOutlet } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { fromRect, outlines, outlinesOverlap, stretches, type Outline } from './geometry';
 import { leafOf, QUARTER, slides } from './leaves';
 import type { Home, Layout, Point } from './types';

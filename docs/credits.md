@@ -53,10 +53,11 @@ Four pieces of the catalogue follow designs that are free because of their age: 
 It has been drawn again from its published measurements and plans. None of the original drawings is included. The sources are *Staatliches Bauhaus in Weimar 1919–1923* (1923), pages 159 to 161, and András Ferkai's 2011 [thesis on Molnár](https://real-d.mtak.hu/658/), section 2.5. The [MoMA](https://www.moma.org/collection/works/154379) keeps one of the drawings.
 
 - **From Molnár**: the cube of 10 m, the rooms, the stairs, the height of the ceilings, the red outside with white and black, and where most of the furniture goes.
+- **From his perspective of the street**: every window is a single pane, with no bars or leaves.
 - **Estimated**: the heights of the windows, measured on his perspectives.
-- **Changed**: some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
+- **Changed**: he does not say which windows open. The large ones are fixed and the small ones tilt. Some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
-- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture and the proposal that turns a bedroom into an office.
+- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture, the proposal that turns a bedroom into an office, and the one that turns the stairs round.
 
 ## The Crescent
 

@@ -1,5 +1,6 @@
 import { t } from './i18n';
-import { fixtureName, wardrobeLeaves, heights, fixedHeights, problems, stepsOnLeaf, flatShape } from './fitting';
+import { fixtureName, wardrobeLeaves, heights, problems, stepsOnLeaf, flatShape } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { withFixed } from './fixture-changes';
 import { planRects, doOverlap } from './geometry';
 import type { FixtureChanges, Layout, DerivedLayout, Fixture, Furniture, Home } from './types';
@@ -16,6 +17,7 @@ export function unfold(dist: Layout, ...from: DerivedLayout[]): Layout {
     added: [...new Map(works.flatMap((f) => f.added ?? []).map((q) => [q.id, q])).values()],
     ...(works.some((f) => f.openings) && { openings: Object.assign({}, ...works.map((f) => f.openings)) }),
     ...(works.some((f) => f.lights) && { lights: Object.assign({}, ...works.map((f) => f.lights)) }),
+    ...(works.some((f) => f.railings) && { railings: Object.assign({}, ...works.map((f) => f.railings)) }),
   };
   return { id: from.map((p) => p.id).join('+'), name: from.map((p) => p.name).join(' + '), furniture, ...(works.length && { fixtures }) };
 }

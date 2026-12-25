@@ -4,6 +4,7 @@ import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { BARS } from './kitchen-bar';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
 import { COTS, changingUnit, playSet, toyChest, toyCupboard } from './children';
+import { COMPUTERS, MONITORS, ceilingAntenna, ceilingCamera, keyboard, nas, networkRack, printer, tableAntenna, tableCamera, wallAntenna, wallCamera, wifiRouter } from './computing';
 import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
@@ -13,6 +14,7 @@ import { clothesHorse, dryer, ironingBoard, laundryBasket, laundryTower, robotVa
 import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, microwave, microwaveUnit, miniOven, portableHob, slotToaster, standMixer } from './small-appliances';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
+import { ON_CEILING } from './fitting';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
@@ -465,6 +467,23 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   'wall-hood': wallHood,
   'island-hood': islandHood,
+  computer(p, m, h) {
+    (COMPUTERS[m.design as string] ?? COMPUTERS.tower)(p, m, h);
+  },
+  monitor(p, m, h) {
+    (MONITORS[m.design as string] ?? MONITORS.standard)(p, m, h);
+  },
+  keyboard,
+  printer,
+  'wifi-router': wifiRouter,
+  'ceiling-antenna': ceilingAntenna,
+  'wall-antenna': wallAntenna,
+  'table-antenna': tableAntenna,
+  nas,
+  'network-rack': networkRack,
+  'ceiling-camera': ceilingCamera,
+  'wall-camera': wallCamera,
+  'table-camera': tableCamera,
   'toy-cupboard': toyCupboard,
   'changing-unit': changingUnit,
   'toy-chest': toyChest,
@@ -925,7 +944,7 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     g.position.set(m.center[0], base(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
     g.add(p.g);
-    (m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' ? hanging : furniture).add(g);
+    (m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type) ? hanging : furniture).add(g);
   }
   return { furniture, hanging };
 }

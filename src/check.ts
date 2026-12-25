@@ -1,13 +1,18 @@
+import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
+import { cleanRailing, RAILING_DESIGNS } from './railings';
+import { isRadiator, radiatorDesigns } from './radiators';
+import { LEAF_WAYS, stuckLeaves } from './windows';
 import type { Data } from './data';
 import { assess } from './evaluate';
 import { withFixed } from './fixture-changes';
 import { CATALOG } from './fixtures';
 import { FURNITURE } from './furniture';
-import { area, axisOf, cellsOf, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
-import { fixedHeights, flatShape, heights } from './fitting';
+import { area, axisOf, cellsOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
+import { flatShape, heights } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
 import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
-import { floorsOf, linkFloors, MAX_GAP, type Space, type Spaces } from './spaces';
+import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Fixture, Home, Layout, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
@@ -112,6 +117,11 @@ function checkPlan(v: Home, say: (what: string) => void) {
       if (h.lintel <= h.sill || h.lintel > v.clearHeight) say(`${where}: “lintel” (${h.lintel}) has to be above “sill” (${h.sill}) and not above “clearHeight” (${v.clearHeight})`);
       if (!h.name) say(`${where} has no “name”, and it is shown in the list of doors and windows`);
       if (h.hinges && h.leaves && h.hinges.length !== h.leaves) say(`${where}: “hinges” needs one value per leaf (${h.leaves})`);
+      for (const b of h.hinges ?? []) if (!LEAF_WAYS.includes(b)) say(`${where}: “hinges” has “${b}”, and each one has to be one of ${LEAF_WAYS.join(', ')}`);
+      if (h.hinges && stuckLeaves(h.hinges).length) say(`${where}: a leaf that slides needs a “fixed” one beside it, on the side it slides to`);
+      if (h.action !== undefined && !DOOR_ACTIONS.some((a) => a.id === h.action)) say(`${where}: “action” is “${h.action}” and has to be one of ${DOOR_ACTIONS.map((a) => a.id).join(', ')}`);
+      if (h.design !== undefined && !DOOR_DESIGNS.some((a) => a.id === h.design)) say(`${where}: “design” is “${h.design}” and has to be one of ${DOOR_DESIGNS.map((a) => a.id).join(', ')}`);
+      if (h.bars && !(h.bars.length === 2 && h.bars.every((n) => Number.isInteger(n) && n > 0))) say(`${where}: “bars” has to be [panes across, panes up]`);
       end = h.to;
     }
   }
@@ -154,7 +164,14 @@ function checkPlan(v: Home, say: (what: string) => void) {
     }
   }
 
+  const railings = [...v.terraces.map((z) => ({ where: `terrace “${z.id}”`, look: z.railing })), ...v.fixtures.map((q) => ({ where: `fixture “${q.id}”`, look: q.railing }))];
+  for (const { where, look } of railings) {
+    if (look === undefined) continue;
+    const written = Object.keys(look ?? {}).length;
+    if (!written || Object.keys(cleanRailing(look) ?? {}).length !== written) say(`${where}: “railing” has to be { "design", "color" }, with a colour such as “#26292c” and a design that is one of ${RAILING_DESIGNS.map((d) => d.id).join(', ')}`);
+  }
   for (const q of v.fixtures) {
+    if (isRadiator(q) && q.design !== undefined && !radiatorDesigns(q).some((d) => d.id === q.design)) say(`fixture “${q.id}”: “design” is “${q.design}” and has to be one of ${radiatorDesigns(q).map((d) => d.id).join(', ')}`);
     if (!CATALOG[q.type]) say(`fixture “${q.id}”: there is no type “${q.type}”. There are: ${Object.keys(CATALOG).join(', ')}`);
     const zone = zones.find((z) => z.id === q.room);
     if (!zone) say(`fixture “${q.id}”: there is no room “${q.room}”`);
@@ -239,6 +256,10 @@ function checkStairs({ data: v }: Space, above: Space | undefined, say: (what: s
       if (deep < 0.17) say(`${where}: the steps are ${cm(deep)} deep and a foot does not fit. “rect” is too short, or there are too many “steps”`);
     }
     if (!inside(landing(s, 'foot'), v.rooms.find((r) => r.id === q.room)?.polygon ?? [])) say(`${where}: whoever is about to climb would be at ${at(landing(s, 'foot'))}, outside “${q.room}”. “front” is the side of the first step`);
+    for (const [floor, home] of [['', v], [` of “${above.id}”`, above.data]] as const) {
+      const wall = home.walls.find((m) => s.parts.some((p) => doOverlap(p, m.rect, 0.015)));
+      if (wall) say(`${where}: they go through the wall “${wall.id}”${floor}`);
+    }
     if (![...above.data.rooms, ...above.data.terraces].some((z) => inside(landing(s, 'top'), z.polygon))) say(`${where}: they come out at ${at(landing(s, 'top'))}, where “${above.id}” has no room. Both floors have the same origin`);
   }
 }
@@ -344,6 +365,16 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
   });
   const floors = floorsOf(spaces);
   const all = Object.values(spaces) as Space[];
+  if (!bad.size) for (const { id } of floors[0].proposals.filter((p) => p.house)) attempt(`layouts, “${id}”`, (say) => {
+    if (floors.length < 2) say('“floors” is for houses with several floors. With only one, use “base”');
+    const changed = floorsOf(withDesign(spaces, id));
+    changed.forEach((e, i) => {
+      const parts = floors[i].proposals.find((p) => p.house && p.id === id)!;
+      for (const q of Object.keys(parts.fixtures?.changes ?? {})) if (!floors[i].data.fixtures.some((x) => x.id === q)) say(`there is no fixture “${q}” in “${e.id}”`);
+      // Those that stay as they were have already been checked
+      if (parts.fixtures?.changes || parts.fixtures?.added) checkStairs(e, changed[i + 1], say);
+    });
+  });
   for (const space of all) {
     if (bad.has(space.id)) continue;
     const f = filesOf(space);
@@ -356,11 +387,11 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
     const shared = { rooms: new Set(sharing.flatMap((e) => [...e.data.rooms, ...e.data.terraces].map((z) => z.id))), items: new Set(sharing.flatMap((e) => e.layout.furniture.map((m) => m.id))) };
     attempt(f.style, (say) => checkStyle(space, shared, say));
     attempt(f.layout, (say) => checkLayout(space.data, space.layout, say, true, space.bare));
-    for (const p of space.proposals) attempt(`layouts, “${p.id}”`, (say) => {
+    for (const p of space.proposals) attempt(p.house ? `layouts, “${p.id}”, “${space.id}”` : `layouts, “${p.id}”`, (say) => {
       for (const id of Object.keys(p.furniture ?? {})) if (!space.layout.furniture.some((m) => m.id === id)) say(`there is no item “${id}”`);
       const stairs = (q: Partial<Fixture> & { id?: string }) => space.data.fixtures.some((x) => x.id === q.id && x.type.startsWith('stair')) || q.type === 'stairs';
-      if ([...Object.keys(p.fixtures?.changes ?? {}).map((id) => ({ id })), ...(p.fixtures?.added ?? [])].some(stairs)) say('a proposal cannot change the stairs, because the other floor would not know');
-      if (!p.reason) say('“reason” is missing: what is gained and what is lost, in one or two sentences');
+      if ([...Object.keys(p.fixtures?.changes ?? {}).map((id) => ({ id })), ...(p.fixtures?.added ?? [])].some(stairs) && !p.house) say('a proposal of one floor cannot change the stairs, because the other floor would not know. Use “floors” instead of “base”, and it changes the whole house');
+      if (!p.reason && !(p.house && space !== floors[0])) say('“reason” is missing: what is gained and what is lost, in one or two sentences');
       checkLayout(space.data, unfold(space.layout, p), say);
     });
   }

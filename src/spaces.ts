@@ -1,7 +1,8 @@
 import { DATA } from './data';
+import { withFixed } from './fixture-changes';
 import { inside } from './geometry';
-import { landing, stairsOf } from './stairs';
-import type { Layout, DerivedLayout, Fixture, Style, DerivedStyle, Home } from './types';
+import { isStairs, landing, stairsOf } from './stairs';
+import type { Layout, DerivedLayout, Fixture, FixtureChanges, Style, DerivedStyle, Home } from './types';
 
 /** `home`, `garage` or the name the house gives to another floor */
 export type SpaceId = string;
@@ -39,11 +40,46 @@ export const floorsOf = (spaces: Spaces): Space[] =>
 /** The most there can be between the ceiling of a floor and the next one */
 export const MAX_GAP = 1;
 
+/** The house as a design of the whole house leaves it: its stairs, and whatever else it changes in the plan of each floor */
+export const withDesign = (spaces: Spaces, id: string): Spaces => ({
+  ...spaces,
+  ...Object.fromEntries(floorsOf(spaces).map((e) => [e.id, { ...e, data: withFixed(e.data, { fixtures: e.proposals.find((p) => p.house && p.id === id)?.fixtures }) }])),
+});
+
+/** What a fixture has to change to become another one, including what it no longer has */
+const turnedInto = (from: Fixture, to: Fixture): Partial<Fixture> => ({ ...Object.fromEntries(Object.keys(from).filter((k) => !(k in to)).map((k) => [k, undefined])), ...to });
+
 /**
- * The spaces with their floors joined by the stairs. Stairs are written once, on the floor they start from: here they learn how
- * high they climb, and the floor above gets the hole they come out of, as one more fixture.
+ * The spaces with their floors joined by the stairs, today's and those of each design of the whole house. A design changes the stairs
+ * on the floor they start from, as the plan does: here the floor above learns where the hole is now.
  */
 export function linkFloors(spaces: Spaces): Spaces {
+  const r = joined(spaces);
+  const floors = floorsOf(spaces);
+  for (const { id } of floors[0].proposals.filter((p) => p.house)) {
+    const changed = joined(withDesign(spaces, id));
+    for (const e of floors) {
+      const [today, then] = [r[e.id], changed[e.id]].map((x) => x.data.fixtures.filter(isStairs));
+      const work: FixtureChanges = {
+        changes: Object.fromEntries([
+          ...then.flatMap((q) => today.filter((o) => o.id === q.id && JSON.stringify(o) !== JSON.stringify(q)).map((o) => [q.id, turnedInto(o, q)] as const)),
+          ...today.filter((o) => !then.some((q) => q.id === o.id)).map((o) => [o.id, { removed: true }] as const),
+        ]),
+        added: then.filter((q) => !today.some((o) => o.id === q.id)),
+      };
+      if (!Object.keys(work.changes!).length && !work.added!.length) continue;
+      r[e.id].proposals = r[e.id].proposals.map((p) => (p.house && p.id === id
+        ? { ...p, fixtures: { ...p.fixtures, changes: { ...p.fixtures?.changes, ...work.changes }, added: [...(p.fixtures?.added ?? []).filter((q) => !isStairs(q)), ...work.added!] } } : p));
+    }
+  }
+  return r;
+}
+
+/**
+ * The spaces with their floors joined by today's stairs. Stairs are written once, on the floor they start from: here they learn how
+ * high they climb, and the floor above gets the hole they come out of, as one more fixture.
+ */
+function joined(spaces: Spaces): Spaces {
   const r = { ...spaces };
   const floors = floorsOf(spaces);
   const fixtures = new Map(floors.map((e) => [e.id, [...e.data.fixtures]]));

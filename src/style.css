@@ -261,7 +261,17 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 #s-materials .title-bar { margin: 14px 0 8px; }
 #room-styles label { justify-content: space-between; margin-bottom: 6px; }
 #room-styles select { flex: 0 0 150px; width: 150px; }
-#card-material select { flex: 0 0 140px; width: 140px; min-height: 34px; padding: 2px 8px; }
+#card-material select, #card-glazing select { flex: 0 0 140px; width: 140px; min-height: 34px; padding: 2px 8px; }
+#card-glazing select { flex-basis: 100px; width: 100px; }
+#of-railings { display: grid; gap: 12px; }
+#of-railings[hidden] { display: none; }
+#surfaces button { flex: 1 1 auto; padding: 0 5px; font-size: 13px; }
+#of-railings label { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+#of-railings label.tinted { flex-direction: row; align-items: center; justify-content: space-between; }
+#of-railings select { width: 100%; min-height: 34px; padding: 2px 8px; }
+#of-railings .link { justify-self: start; }
+#card-window, #card-door, #card-door-look, #card-radiator { flex-direction: column; align-items: stretch; gap: 4px; }
+#card-window select, #card-door select, #card-door-look select, #card-radiator select { width: 100%; min-height: 34px; padding: 2px 8px; }
 #palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #palettes button { padding: 7px; border: 1px solid transparent; border-radius: 13px; text-align: start; font-size: 13.5px; font-weight: 500; }
 #palettes button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
@@ -293,6 +303,25 @@ figcaption { display: flex; justify-content: space-between; align-items: center;
 .pair section { display: grid; gap: 10px; }
 .pair select { width: 100%; }
 .pair .frame { aspect-ratio: 4 / 3; }
+.pair .frame { background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
+#compare-how { grid-template-columns: auto auto; flex: none; }
+#compare-how button { padding: 0 14px; }
+/* One over the other: the right one is cut where the slider is */
+.slider { display: none; }
+.over section { display: contents; }
+.over select { grid-row: 1; }
+.over :is(.frame, .slider) { grid-area: 2 / 1 / 3 / 3; justify-self: center; width: min(100%, (100dvh - 250px) * 4 / 3); min-width: min(100%, 320px); aspect-ratio: 4 / 3; }
+.over section + section .frame { clip-path: inset(0 0 0 var(--at)); }
+.over .slider { display: block; position: relative; overflow: hidden; border-radius: 14px; }
+/* Half a thumb wider on each side, so that its middle reaches the edges */
+.slider input { position: absolute; inset: 0 -22px; width: calc(100% + 44px); height: 100%; opacity: 0; appearance: none; cursor: ew-resize; touch-action: pan-y; }
+.slider input::-webkit-slider-runnable-track { height: 100%; }
+.slider input::-webkit-slider-thumb { appearance: none; width: 44px; height: 100%; }
+.slider input::-moz-range-track { height: 100%; }
+.slider input::-moz-range-thumb { width: 44px; height: 100%; border: 0; }
+.slider div { position: absolute; inset: 0 auto 0 var(--at); width: 5px; translate: -50%; background: var(--panel); border: solid var(--edge); border-width: 0 1.5px; pointer-events: none; }
+.slider .icon { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: 44px; height: 44px; padding: 8px; background: var(--pick); color: var(--on-pick); border: var(--border); border-radius: 50%; }
+.slider input:focus-visible + div .icon { outline: 2px solid var(--action); outline-offset: 2px; }
 .pair section > button { justify-self: center; min-height: 40px; padding: 4px 18px; border: var(--border); font-weight: 600; }
 dialog table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14.5px; }
 dialog td, dialog th { padding: 8px 4px; border-top: 1px solid var(--line); font-weight: 400; text-align: center; }
@@ -412,5 +441,10 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #tags small { display: none; }
   dialog { width: 100vw; height: 100dvh; border-radius: 0; padding: 0 12px 12px; }
   .pair { gap: 8px; }
+  #comparison > header { flex-wrap: wrap; }
+  #comparison h2 { flex: 1 0 calc(100% - 50px); }
+  #comparison [data-close] { order: 1; }
+  #compare-how, #compare-view { order: 2; }
+  #compare-view { flex: 1; }
   label { min-height: 44px; }
 }
