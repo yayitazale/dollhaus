@@ -2,6 +2,7 @@ import { builtInLimits, isBuiltIn } from './built-in';
 import { onGlass } from './curtains';
 import { envelope, outlines } from './geometry';
 import { heldOnes, driving, withLoad, problems } from './fitting';
+import { inchesOf } from './media';
 import type { Trial } from './move';
 import type { Furniture, Home, Point } from './types';
 
@@ -74,6 +75,8 @@ export interface Measures {
   mattress: boolean;
   /** Usual widths, one tap away */
   usual: number[];
+  /** Of a screen: the diagonals on offer, in inches. Width and height go together. */
+  inches?: number[];
   /** The depth goes with the width */
   round: boolean;
 }
@@ -89,6 +92,8 @@ export function measuresOf(m: Furniture): Measures | null {
     };
   }
   const plain = { step: 0.01, extra: [0, 0] as [number, number], mattress: false, usual: [], round: m.design === 'round' || m.type === 'round-table' };
+  const inches = inchesOf(m);
+  if (inches) return { ...plain, limits: [null, null, null], inches };
   // A shop model is only sold in its size
   if (m.type === 'nightstand' && !m.model) return { ...plain, limits: [[0.3, 0.7], plain.round ? null : [0.25, 0.6], [0.35, 0.75]] };
   if (m.type === 'wall-nightstand') return { ...plain, limits: [[0.3, 0.9], [0.2, 0.45], [0.1, 0.35]] };
@@ -153,8 +158,10 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
   const slide = (s: number, aside: boolean): Trial => {
     // What hangs keeps its centre and its top
     const hangs = driving(m) === 'ceiling' || onGlass(m);
+    // and a television on the wall, its middle
+    const middle = m.type === 'television' && driving(m) === 'wall';
     const movedOnes = [
-      { ...(hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
+      { ...(middle ? at({ ...m, y: mm(Math.max(0.05, (m.y ?? 0) - tall / 2)) }, s, 0) : hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
       ...load.map((q) => {
         const [x, z] = local(q);
         return at(q, s + x * (size[0] / m.size[0] - 1), deep / 2 + z * (size[1] / m.size[1] - 1), Math.abs((q.y ?? 0) - top) < 0.03 ? tall : 0);

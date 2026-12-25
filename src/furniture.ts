@@ -9,6 +9,7 @@ import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
+import { CONSOLES, SPEAKERS, TELEVISIONS, projectionScreen, projector, turntable, wallSpeaker } from './media';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { canvasBasket, clothesHorse, dryer, ironingBoard, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
 import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, microwave, microwaveUnit, miniOven, portableHob, slotToaster, standMixer } from './small-appliances';
@@ -316,6 +317,8 @@ export const FURNITURE: Record<string, Constructor> = {
     for (const x of [0.1, p.w - 0.1]) for (const z of [0.06, p.d - 0.06]) p.cyl(M.black, 0.012, 0.14, x, 0.07, z);
   },
   television(p, m, h) {
+    const design = TELEVISIONS[m.design as string];
+    if (design) return design(p, m, h);
     // Hung, or on two feet if it stands on a unit
     const y = m.feet ? 0.06 : 0;
     const [z0, z1] = m.feet ? [p.d / 2 - 0.025, p.d / 2 + 0.025] : [0, p.d];
@@ -500,6 +503,16 @@ export const FURNITURE: Record<string, Constructor> = {
   'ceiling-camera': ceilingCamera,
   'wall-camera': wallCamera,
   'table-camera': tableCamera,
+  speaker(p, m, h) {
+    (SPEAKERS[m.design as string] ?? SPEAKERS.shelf)(p, m, h);
+  },
+  'wall-speaker': wallSpeaker,
+  turntable,
+  projector,
+  'projection-screen': projectionScreen,
+  console(p, m, h) {
+    (CONSOLES[m.design as string] ?? CONSOLES.home)(p, m, h);
+  },
   'toy-cupboard': toyCupboard,
   'changing-unit': changingUnit,
   'toy-chest': toyChest,

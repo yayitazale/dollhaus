@@ -24,6 +24,7 @@ import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVar
 import { type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
+import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
@@ -1174,8 +1175,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const size = [...m.size] as Furniture['size'];
     size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
+    makeIt(size);
+  };
+  const makeIt = (size: Furniture['size']) => {
+    const m = chosen!;
     const r = resize(m, size, shown().layout.furniture, viewer.home, viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i] ? 'bigger' : undefined));
+    if (r.problems.length) return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
@@ -1207,7 +1212,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       r.value = String(now);
       $(`card-${k}-cm`).textContent = `${now} cm`;
     });
-    $('card-usual').hidden = !a.usual.length;
+    const { inches } = a as { inches?: number[] };
+    $('card-usual').hidden = !a.usual.length && !inches;
+    if (inches) return void $('card-usual').replaceChildren(...inches.map((n) => {
+      const b = option(() => makeIt(screenSize(m, n)), `${n}″`);
+      b.setAttribute('aria-pressed', String(n === diagonal(m)));
+      b.setAttribute('aria-label', t('{0} inches', n));
+      return b;
+    }));
     $('card-usual').replaceChildren(...a.usual.map((n) => {
       const b = option(() => giveSize(0, cm(n)), String(cm(n)));
       b.setAttribute('aria-pressed', String(cm(n) === cm(m.size[0] - a.extra[0])));
