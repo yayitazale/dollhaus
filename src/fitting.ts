@@ -141,6 +141,22 @@ function planOverlap(a: Furniture, b: Furniture): boolean {
   return (isChair(chair) && overlap(backrest(chair), outlines(table))) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }
 
+/** From the worktop to the top of the tap */
+const SINK: [number, number] = [0.885, 1.174];
+/** What the sink of a worktop takes up on it, with its tap, as it is drawn in `fixtures.ts` */
+export function sinkRect(q: Fixture): Rect | null {
+  if (q.type !== 'base-units' || !q.sink) return null;
+  const [x0, z0, x1, z1] = q.rect;
+  const u = q.sink === true ? (q.front === 'E' || q.front === 'W' ? z1 - z0 : x1 - x0) / 2 : (q.sink as number);
+  const [a, b, near, far] = [u - 0.25, u + 0.25, 0.046, 0.5];
+  return {
+    S: [x0 + a, z0 + near, x0 + b, z0 + far] as Rect,
+    N: [x1 - b, z1 - far, x1 - a, z1 - near] as Rect,
+    E: [x0 + near, z1 - b, x0 + far, z1 - a] as Rect,
+    W: [x1 - far, z0 + a, x1 - near, z0 + b] as Rect,
+  }[q.front];
+}
+
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
   const r: string[] = [];
@@ -176,6 +192,8 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     const s = stairsOf(q);
     return s.treads.every((step) => heights(m)[1] <= step.y - FLIGHT + 0.005 || heights(m)[0] >= step.y + 1.9 || !overlap(mine, [step.outline]));
   };
+  // What hangs on the window behind the tap does not get in its way
+  if (m.type !== 'blind' && m.type !== 'curtain' && matchAll(heights(m), SINK) && v.fixtures.map(sinkRect).some((q) => q && overlaps(q))) r.push(t('it would be on top of the sink'));
   if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (isStairs(q)) {
     if (q.type === 'stairs' ? !underStairs(q) : matchAll(heights(m), fixedHeights(q)) && fixtureRects(q).some(overlaps)) r.push(t('it bumps into: {0}', name(q.id)));
   } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
