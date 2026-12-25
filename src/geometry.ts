@@ -88,6 +88,8 @@ export function verticalFaces(v: Home): Face[] {
   const curved = v.walls.filter((m) => m.arc);
   const blocks = v.walls.filter((m) => !m.arc).map((m) => ({ m, t: stretches(m, height) }));
   const solids = blocks.flatMap((b) => b.t).filter((t) => t.y0 === 0 && t.y1 === height);
+  // What is under a window or over a door hides the side of the opening behind it
+  const partial = blocks.flatMap((b) => b.t).filter((t) => t.y0 > 0 || t.y1 < height);
   const openings = v.walls.flatMap((m) => (m.openings ?? []).map((h) => openingRect(m, h)));
   const cuts = {
     x: [...v.walls.flatMap((m) => [m.rect[0], m.rect[2]]), ...v.rooms.flatMap((e) => e.polygon.map((p) => p[0])), ...openings.flatMap((h) => [h[0], h[2]])],
@@ -116,9 +118,12 @@ export function verticalFaces(v: Home): Face[] {
           if (curved.some((q) => inWall(off(FLUSH), q))) continue;
           const styleX = v.rooms.find((e) => inside(p, e.polygon)) ?? (curved.length ? [NEARBY, FLUSH].map((d) => v.rooms.find((e) => inside(off(d), e.polygon))).find(Boolean) : undefined);
           const finish = styleX?.id ?? (openings.some((h) => inRect(p, h)) ? 'jamb' : m.type === 'facade' ? 'facade' : 'exterior');
-          const lastPos = faces[faces.length - 1];
-          if (lastPos && lastPos.axis === axis && lastPos.pos === pos && lastPos.normal === normal && lastPos.finish === finish && lastPos.y0 === y0 && lastPos.y1 === y1 && Math.abs(lastPos.u1 - u0) < EPS) lastPos.u1 = u1;
-          else faces.push({ axis, pos, normal, u0, u1, y0, y1, finish, wall: m.id });
+          const seen = partial.filter((s) => inRect(p, s.rect)).reduce((r, s) => r.flatMap(([a, b]) => [[a, Math.min(b, s.y0)], [Math.max(a, s.y1), b]].filter(([c, d]) => d - c > EPS)), [[y0, y1]]);
+          for (const [y0, y1] of seen) {
+            const lastPos = faces[faces.length - 1];
+            if (lastPos && lastPos.axis === axis && lastPos.pos === pos && lastPos.normal === normal && lastPos.finish === finish && lastPos.y0 === y0 && lastPos.y1 === y1 && Math.abs(lastPos.u1 - u0) < EPS) lastPos.u1 = u1;
+            else faces.push({ axis, pos, normal, u0, u1, y0, y1, finish, wall: m.id });
+          }
         }
       }
     }

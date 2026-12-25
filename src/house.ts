@@ -285,12 +285,12 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   // --- Walls ---
   const walls = new Batch();
   const above = new Batch();
-  // With curved walls, each face says which room it is seen from, so that it only gets the light of that room
-  const bent = v.walls.some((q) => q.arc);
+  // Each face says which room it is seen from, so that it only gets the light of that room. Underground there is no daylight to tell apart.
+  const marked = !v.underground;
   const zone = zoneNumber(v);
   const ownLight = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
   const face = (material: THREE.MeshStandardMaterial, finish: string, g: THREE.BufferGeometry) => {
-    if (!bent) return walls.add(material, g);
+    if (!marked) return walls.add(material, g);
     if (!ownLight.has(material)) {
       const own = material.clone();
       own.userData = { ...own.userData, ownLight: true };
