@@ -22,6 +22,7 @@ import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from './office';
 import { LOUNGERS, OUTDOOR_CHAIRS, bistroTable, outdoorArmchair, outdoorLowTable, outdoorTable } from './outdoor';
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
+import { fittedWardrobe } from './fitted-wardrobes';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
@@ -673,6 +674,7 @@ export const FURNITURE: Record<string, Constructor> = {
   'coat-stand': COAT_RACKS.standing,
   'wall-coat-rack': COAT_RACKS.wall,
   /** Freestanding. `design`: its number of doors. */
+  'fitted-wardrobe': fittedWardrobe,
   wardrobe: (p, m, h) => (WARDROBES[m.design as string] ?? WARDROBES.two)(p, m, h),
   /** Hangs from the ceiling and can be moved. `design`: which one it is. */
   ...ELECTRICS,
