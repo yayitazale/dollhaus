@@ -535,6 +535,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (!destinations(surface).length) surface = 'floor';
     paintRailings();
     for (const { s, b } of ofSurface) b.setAttribute('aria-pressed', String(s === surface && !ofRailings));
+    // Rows as even as they can be, with no gap at the end: five are three and two
+    const tabs = [...ofSurface.map((q) => q.b), railingTab].filter((b) => !b.hidden);
+    const rows = Math.ceil(tabs.length / 4);
+    const first = Math.ceil(tabs.length / rows);
+    tabs.forEach((b, i) => {
+      const row = Math.floor(i / first);
+      b.style.gridColumn = `span ${12 / Math.min(first, tabs.length - row * first)}`;
+    });
     const s = surface;
     const ids = destinations(s);
     const ref = ids[0];

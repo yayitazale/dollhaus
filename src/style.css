@@ -266,6 +266,7 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 #card-glazing select { flex-basis: 100px; width: 100px; }
 #of-railings { display: grid; gap: 12px; }
 #of-railings[hidden] { display: none; }
+#surfaces { grid-template-columns: repeat(12, 1fr); }
 #surfaces button { padding: 0 5px; font-size: 13px; }
 #of-railings label { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 #of-railings label.tinted { flex-direction: row; align-items: center; justify-content: space-between; }
