@@ -1,0 +1,37 @@
+{
+  "name": "The Steiner House, Adolf Loos, 1910",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Main floor",
+      "title": "The Steiner House",
+      "current": "Main floor in 1910",
+      "whole": "The whole main floor",
+      "data": "main-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/main-floor.json"
+    },
+    {
+      "id": "first-floor",
+      "name": "First floor",
+      "elevation": 3.2,
+      "title": "The Steiner House",
+      "current": "First floor, as we imagine it",
+      "whole": "The whole first floor",
+      "data": "first-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/first-floor.json"
+    },
+    {
+      "id": "second-floor",
+      "name": "Second floor",
+      "elevation": 6.35,
+      "title": "The Steiner House",
+      "current": "Second floor, as we imagine it",
+      "whole": "The whole second floor",
+      "data": "second-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/second-floor.json"
+    }
+  ]
+}
