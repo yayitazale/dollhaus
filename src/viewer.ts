@@ -251,7 +251,7 @@ export class Viewer {
     // The roof of a single floor would hide what is being changed
     if (prior !== this.showsRoof()) {
       this.raise();
-      this.dollhouse();
+      this.reframe();
     } else this.refresh();
   }
   private changing = false;
@@ -457,10 +457,16 @@ export class Viewer {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     if (!w || !h) return;
     this.measure();
-    if (this.viewMode === 'dollhouse') this.dollhouse();
-    else if (this.viewMode === 'plan') this.plan();
-    else if (this.viewMode === 'whole') this.whole();
+    this.reframe();
     this.repaint();
+  }
+
+  /** Makes the house fit again after the space for it changes, unless the camera has been moved: then it stays where it was left */
+  private reframe() {
+    const { viewMode, framed } = this;
+    if (viewMode === 'interior') return;
+    const moved = framed && (framed.position.distanceTo(this.camera.position) > 0.001 || framed.target.distanceTo(this.orbit.target) > 0.001);
+    if (!moved) this[viewMode]();
   }
 
   private measure() {
@@ -1960,6 +1966,8 @@ export class Viewer {
 
   /** Part of the screen covered by the controls, to frame the house in what is left free */
   marginBox = { above: 0, below: 0 };
+  /** Where the camera was left when the house was last framed, to know whether it has been moved since */
+  private framed: { position: THREE.Vector3; target: THREE.Vector3 } | null = null;
 
   /** Brings the view closer (k < 1) or further (k > 1) */
   approach(k: number) {
@@ -1985,7 +1993,7 @@ export class Viewer {
     const { cutaway } = this;
     const limits = { maxPolarAngle: this.orbit.maxPolarAngle, maxDistance: this.orbit.maxDistance };
     let asBefore = () => {};
-    const before = { viewMode: this.viewMode, zone: this.zone, turn: this.turn, bob: this.bob, marginBox: this.marginBox, style: this.style, layout: this.layout, chosen: this.chosen, litOnes: this.litOnes, foot: this.foot, query: this.query, separates: this.separates, stuck: this.stuck, shoulder: this.shoulder };
+    const before = { viewMode: this.viewMode, zone: this.zone, turn: this.turn, bob: this.bob, marginBox: this.marginBox, framed: this.framed, style: this.style, layout: this.layout, chosen: this.chosen, litOnes: this.litOnes, foot: this.foot, query: this.query, separates: this.separates, stuck: this.stuck, shoulder: this.shoulder };
     const camera = { p: this.camera.position.clone(), q: this.camera.quaternion.clone(), fov: this.camera.fov, white: this.orbit.target.clone(), turns: this.orbit.enableRotate };
     const { onZoneChange, onPick, onPaint } = this;
     this.onZoneChange = this.onPaint = this.onPick = () => {};
@@ -2057,7 +2065,7 @@ export class Viewer {
     this.change(before.viewMode);
     this.roofed = roofed;
     if (covered || (this.floors.length > 1 && cutaway)) this.raise();
-    Object.assign(this, { zone: before.zone, turn: before.turn, bob: before.bob, marginBox: before.marginBox, foot: before.foot, query: before.query, separates: before.separates, stuck: before.stuck, shoulder: before.shoulder });
+    Object.assign(this, { zone: before.zone, turn: before.turn, bob: before.bob, marginBox: before.marginBox, framed: before.framed, foot: before.foot, query: before.query, separates: before.separates, stuck: before.stuck, shoulder: before.shoulder });
     this.camera.position.copy(camera.p);
     this.camera.quaternion.copy(camera.q);
     this.camera.fov = camera.fov;
@@ -2128,6 +2136,7 @@ export class Viewer {
     this.orbit.target.copy(goal);
     this.camera.position.copy(goal).addScaledVector(dir, d);
     this.orbit.update();
+    this.framed = { position: this.camera.position.clone(), target: goal };
     this.repaint();
   }
 
