@@ -53,7 +53,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | Furniture | `furniture.ts`, `fitted-furniture.ts`, `fitted-wardrobes.ts`, `kitchen-units.ts`, `bathroom.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `inside.ts` (what is behind them) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
-| Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `finish.ts`, `project-uv.ts`, `existing.ts` |
+| Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts` |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
 | Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |
 | Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |
@@ -62,4 +62,4 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 It is a function in `FURNITURE` (`furniture.ts`, `fitted-furniture.ts`, `workshop.ts` or `vehicles.ts`), and what is built in goes in `CATALOG` (`fixtures.ts`). Both are drawn in local coordinates, with the back at z = 0 and the front towards +z, and have to fill the `size` they are given.
 
-If it hangs on a wall or from the ceiling, add it in `fitting.ts`, where `driving` says how each type moves. Add it to `library/catalog.json` and to the table in [the files of a home](docs/house-format.md#kinds-of-furniture): a test checks that none is missing. Compare the drawn size with the declared one with `npm run views -- --pieces <id>`.
+If it hangs on a wall or from the ceiling, add it in `fitting.ts`, where `driving` says how each type moves. Add it to `library/catalog.json` and to the table in [the files of a home](docs/house-format.md#kinds-of-furniture): a test checks that none is missing. If people call it by other names, add them to `search` in the files of `locales/`, and to `src/search.ts` for English. Compare the drawn size with the declared one with `npm run views -- --pieces <id>`.
