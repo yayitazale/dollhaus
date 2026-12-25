@@ -85,6 +85,21 @@ It has been drawn again from the plans in Nikolaus Pevsner's article on Voysey i
 
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 
+## The Steiner House
+
+`houses/steiner-house` follows the house that Adolf Loos (1870–1933) built for Hugo and Lilly Steiner in Vienna in 1910. He died more than 80 years ago, and we have found no co-author. In countries where rights last longer, check it before selling anything made with it. The real house is still there and is somebody's home: this is not a plan of how it is now.
+
+It has been drawn again from the plan of the main floor and the section shown by [Architectuul](https://architectuul.com/architecture/steiner-house), from old photographs, and from the descriptions of [hietzing.at](https://hietzing.at/Bezirk/geschichte2.php?id=318) and the [Wien Geschichte Wiki](https://www.geschichtewiki.wien.gv.at/Haus_Steiner). They were only used to measure and to look: none of them is included.
+
+- **From Loos**: the rooms of the main floor with their walls, windows and two staircases, the terrace between the two wings, the bay of the hall with a balcony on top, the heights of the three floors, the plain white walls with dark windows, the straight front in the middle of the street side, the fireplace, the corner bench and the dark beams of the living room.
+- **Imagined**: the rooms of the two upper floors. We have found no plan of them. The descriptions say there were two bedrooms with a bathroom between them, a children's room, the painting studio of Lilly Steiner, and rooms for the servants. Where they go is our guess, made to fit the windows of the photographs and the stairs. The side that faces north has hardly been photographed, and its upper windows are a guess too.
+- **Estimated**: the height of the windows, the size of the chimneys and the place of the roof light over the stairs.
+- **Changed**: the curved sheet-metal roof is made of five flat slopes on straight walls, so the first floor is 60 cm shorter on that side. The steps to the front door are a flat landing, and the corners of the larder and the cleaning room are square. The kitchen and the bathrooms are fitted, and the railings are those of the program.
+- **Left out**: the basement, the steps from the terrace to the garden, the slope of the plot, the small windows inside the vestibule, the wood panelling of the walls and the piano.
+- **Ours**: the colours inside, the furniture and where most of it goes, the plants, the lamps, the sockets and switches, and all the proposals.
+
+Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
+
 ## A car model of your own
 
 The car of the garage is of no brand. If you have the mesh of another one and may use it, put it in `library/models/car.json` of the [data folder](install.md): it replaces the drawn one. Fill in its `credit` with the author and the license, and the web shows it under "Controls". Do not send it to this repository.
