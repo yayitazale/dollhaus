@@ -1,0 +1,46 @@
+{
+  "id": "living-room-television",
+  "name": "Living room with a sofa and television",
+  "base": "current",
+  "reason": "A three-seat sofa faces a television and the bench stays for reading. In exchange, the music cabinet and one of the fireside armchairs go.",
+  "furniture": {"living-cabinet": {"removed": true}, "plant-cabinet": {"removed": true}, "living-armchair-1": {"removed": true}},
+  "added": [
+    {
+      "id": "television-unit",
+      "name": "Television unit",
+      "type": "tv-unit",
+      "room": "living-room",
+      "center": [11.96, 8.2],
+      "size": [1.4, 0.4, 0.5],
+      "turn": 270,
+      "design": "legs",
+      "color": "#4a3527",
+      "legs": "#4a3527"
+    },
+    {
+      "id": "television",
+      "name": "Television",
+      "type": "television",
+      "room": "living-room",
+      "center": [11.96, 8.2],
+      "size": [1.23, 0.08, 0.72],
+      "turn": 270,
+      "y": 0.5,
+      "feet": true
+    },
+    {
+      "id": "television-sofa",
+      "name": "Sofa",
+      "type": "sofa",
+      "room": "living-room",
+      "center": [8.95, 8.2],
+      "size": [2.1, 0.92, 0.86],
+      "turn": 90,
+      "design": "nordic",
+      "seats": 3,
+      "color": "#5f6b55",
+      "finish": "wool",
+      "legs": "#4a3527"
+    }
+  ]
+}
