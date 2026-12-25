@@ -46,9 +46,9 @@ export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet', 'wall-speaker']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera', 'turntable', 'projector', 'console']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar|kitchen-base|kitchen-trolley|(wall-)?vanity)$/;
 
@@ -69,10 +69,11 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
   if (isLocked(m)) return null;
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
-  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
+  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
+  if (m.type === 'television' && m.design === 'tripod') return 'floor';
   // Built in, it hangs like the wall units of a kitchen
   if (m.type === 'microwave' && m.integrated) return 'wall';
   // On brackets from the wall, or standing on the floor

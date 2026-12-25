@@ -18,6 +18,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^(microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer)$/, t('Small appliances')],
   [/^(standing-fan|table-fan|ceiling-fan|portable-ac|air-purifier|dehumidifier|electric-radiator|split|console-ac|outdoor-unit)$/, t('Climate')],
   [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],
+  [/^(television|soundbar|speaker|wall-speaker|turntable|projector|projection-screen|console)$/, t('Television, sound and games')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],

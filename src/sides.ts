@@ -5,7 +5,7 @@ import type { Trial } from './move';
 import type { Furniture, Home, Point } from './types';
 
 /** Types and designs that are not the same on the left as on the right */
-const TYPES = new Set(['modular-sofa', 'tall-cabinet', 'toy-cupboard', 'washing-machine', 'dryer', 'laundry-tower', 'ironing-board', 'microwave', 'mini-oven', 'espresso-machine', 'stand-mixer', 'electric-radiator', 'outdoor-unit', 'keyboard']);
+const TYPES = new Set(['modular-sofa', 'tall-cabinet', 'toy-cupboard', 'washing-machine', 'dryer', 'laundry-tower', 'ironing-board', 'microwave', 'mini-oven', 'espresso-machine', 'stand-mixer', 'electric-radiator', 'outdoor-unit', 'keyboard', 'turntable']);
 const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'refrigerator:combi', 'refrigerator:american', 'refrigerator:retro', 'refrigerator:low', 'refrigerator:wine', 'cot:bars', 'cot:bedside', 'desk:drawers', 'bar:corner', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading', 'tv-unit:legs', 'rug:blocks', 'sideboard:sliding', 'toaster:slots', 'wardrobe:one', 'wardrobe:three', 'fitted-wardrobe:hinged', 'fitted-wardrobe:sliding', 'fitted-wardrobe:mirror', 'kitchen-base:blind', 'kitchen-tall:brooms', 'wall-vanity:small']);
 const MODULES = new Set(['left-arm', 'right-arm', 'chaise']);
 /** With a single door, up to a width of so many metres */
