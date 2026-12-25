@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
-import { withData, BadData, designNames, readData, readLocales, listHouses, planOf } from './house.mjs';
+import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
@@ -168,6 +168,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
     // Today's design has a file once it is changed, and it is already there
     const named = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
     return [...always, ...named.map((v) => {
+      if (v.space === WHOLE) return { space: WHOLE, place: 'Whole house', id: v.id, name: v.name.slice(0, 40) };
       const { space, place } = always.find((x) => x.space === (v.space ?? 'home')) ?? { space: 'home' };
       return { space, place, id: v.id, name: v.name.slice(0, 40) };
     })];
@@ -224,12 +225,14 @@ export async function createApp({ web, data, houses, library, locales, ...option
       // The designs go inside the page: there is nothing else to ask for with a link
       const files = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
       const always = await designNames(c.folder);
-      const shared = l.designs.flatMap((d) => (files.has(d.id) ? [{ ...d, variant: files.get(d.id) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
+      // What a link says is for one floor does not show the rest, nor the other way round
+      const ofThat = (d) => files.has(d.id) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
+      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: files.get(d.id) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
-      if (!shared.some((d) => d.space === 'home')) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
+      if (!shared.some((d) => isFor(d, 'home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
       // The garage and the other floors are only sent if the link shows some design of them
-      for (const id of Object.keys(houseData.spaces)) if (!shared.some((d) => d.space === id)) delete houseData.spaces[id];
+      for (const id of Object.keys(houseData.spaces)) if (!shared.some((d) => isFor(d, id))) delete houseData.spaces[id];
       const text = withData(linkHtml, { ...houseData, locales: await languages(), session: { house: c.name, permission: 'view', shared } });
       return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
     } catch (err) {
