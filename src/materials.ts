@@ -432,7 +432,98 @@ function textile(d: MaterialDef): Drawing {
   return { color: a.c, relief: b.c, measurement: [side, side] };
 }
 
+/** Side of the piece of carpet that repeats, in metres, and in pixels */
+const [PILE_SIDE, PILE_PIXELS] = [1, 1024];
+/** Height of the pile, from 0 to 1, and how much lighter or darker each tuft is, from -1 to 1. Both match across the edges. */
+function pileOf(pile: NonNullable<MaterialDef['pile']>) {
+  const S = PILE_PIXELS;
+  const height = new Float32Array(S * S);
+  const fleck = new Float32Array(S * S);
+  const r = random(41);
+  /** Leaves on show whatever stands highest */
+  const raise = (x: number, y: number, h: number, f: number) => {
+    const i = (y & (S - 1)) * S + (x & (S - 1));
+    if (h <= height[i]) return;
+    height[i] = h;
+    fleck[i] = f;
+  };
+  if (pile === 'long') {
+    // Loose strands lying every way, each one rising towards its tip
+    for (let i = 0; i < 26000; i++) {
+      const [x, y, long, top, f] = [r() * S, r() * S, 16 + r() * 20, 0.45 + r() * 0.55, r() * 2 - 1];
+      let bearing = r() * 6.28;
+      const bend = (r() - 0.5) * 0.09;
+      let [px, py] = [x, y];
+      for (let k = 0; k < long; k++) {
+        px += Math.cos(bearing);
+        py += Math.sin(bearing);
+        bearing += bend;
+        const h = top * (0.35 + (0.65 * k) / long);
+        const [a, b] = [Math.floor(px), Math.floor(py)];
+        raise(a, b, h, f);
+        raise(a + 1, b, h * 0.85, f);
+        raise(a, b + 1, h * 0.7, f);
+      }
+    }
+    return { height, fleck };
+  }
+  // Tufts in rows: long ones for loops, and small and uneven when they are cut
+  const [cols, rows, uneven] = { cut: [256, 256, 0.9], loop: [128, 170, 0.25], ribbed: [170, 102, 0.12] }[pile];
+  const [w, h] = [S / cols, S / rows];
+  const [rw, rh] = pile === 'cut' ? [w * 0.8, h * 0.8] : pile === 'loop' ? [w * 0.56, h * 0.56] : [w * 0.6, h * 0.5];
+  for (let f = 0; f < rows; f++) for (let c = 0; c < cols; c++) {
+    const x = (c + (pile !== 'cut' && f % 2 ? 0.5 : 0) + 0.5 + (r() - 0.5) * uneven) * w;
+    const y = (f + 0.5 + (r() - 0.5) * (pile === 'ribbed' ? 0 : uneven)) * h;
+    const top = pile === 'cut' ? 0.45 + r() * 0.55 : 0.85 + r() * 0.15;
+    const tint = r() * 2 - 1;
+    for (let b = Math.floor(y - rh); b <= y + rh; b++) for (let a = Math.floor(x - rw); a <= x + rw; a++) {
+      const far = ((a + 0.5 - x) / rw) ** 2 + ((b + 0.5 - y) / rh) ** 2;
+      if (far < 1) raise(a, b, top * Math.sqrt(1 - far), tint);
+    }
+  }
+  return { height, fleck };
+}
+const piles = new Map<string, ReturnType<typeof pileOf>>();
+
+/** Fitted carpet. With `piece` it comes in tiles, each a quarter turn from the next, as they are usually laid. */
+function carpet(d: MaterialDef): Drawing {
+  const pile = d.pile ?? 'cut';
+  // Every colour of a carpet has the same pile
+  if (!piles.has(pile)) piles.set(pile, pileOf(pile));
+  const { height, fleck } = piles.get(pile)!;
+  const measurement: [number, number] = d.piece ? [d.piece[0] * 2, d.piece[1] * 2] : [PILE_SIDE, PILE_SIDE];
+  const esc = Math.min(PILE_PIXELS / PILE_SIDE, 2048 / Math.max(...measurement));
+  const [W, H] = measurement.map((m) => Math.round(m * esc));
+  const [a, b] = [canvas(W, H), canvas(W, H)];
+  const [color, relief] = [a.g.createImageData(W, H), b.g.createImageData(W, H)];
+  const base = Number.parseInt(d.color.slice(1), 16);
+  const rgb = [(base >> 16) & 255, (base >> 8) & 255, base & 255];
+  const average = height.reduce((s, h) => s + h, 0) / height.length;
+  const depth = { cut: 0.3, loop: 0.42, ribbed: 0.5, long: 0.38 }[pile];
+  const flecks = d.variation ?? { cut: 0.05, loop: 0.09, ribbed: 0.04, long: 0.04 }[pile];
+  const toField = PILE_PIXELS / PILE_SIDE / esc;
+  const wave = (x: number, y: number) => Math.sin(6.2832 * x + 1.7 * Math.sin(6.2832 * y)) * Math.sin(6.2832 * y + 1.3 * Math.sin(6.2832 * x) + 2);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const odd = !!d.piece && x < W / 2 !== y < H / 2;
+    const [u, v] = [Math.floor(x * toField), Math.floor(y * toField)];
+    const i = ((odd ? u : v) & (PILE_PIXELS - 1)) * PILE_PIXELS + ((odd ? v : u) & (PILE_PIXELS - 1));
+    // The seam between tiles hardly shows; each way of laying them catches the light a little differently
+    const seam = !!d.piece && Math.min(x % (W / 2), y % (H / 2)) < 0.002 * esc;
+    const light = 1 + depth * (height[i] - average) + flecks * fleck[i] + (d.piece ? (odd ? -0.025 : 0.025) : 0.018 * wave(x / W, y / H)) - (seam ? 0.18 : 0);
+    const k = (y * W + x) * 4;
+    for (let q = 0; q < 3; q++) {
+      color.data[k + q] = rgb[q] * light;
+      relief.data[k + q] = seam ? 0 : height[i] * 255;
+    }
+    color.data[k + 3] = relief.data[k + 3] = 255;
+  }
+  a.g.putImageData(color, 0, 0);
+  b.g.putImageData(relief, 0, 0);
+  return { color: a.c, relief: b.c, measurement };
+}
+
 function draw(d: MaterialDef): Drawing {
+  if (d.type === 'carpet') return carpet(d);
   if (d.type === 'fabric' || d.type === 'leather') return textile(d);
   if (d.herringbone && elongated(d)) return herringbone(d);
   if (d.type === 'wood' || d.type === 'veneer') return wood(d);
@@ -443,9 +534,11 @@ function draw(d: MaterialDef): Drawing {
 
 /** Swatch of a material to choose it: a piece `metres` wide, with its turn */
 const swatches = new Map<string, string>();
+/** Metres a swatch shows. The pile of a carpet is only seen up close; its tiles, from as far as the others. */
+const metresOf = (d: MaterialDef) => (d.type === 'carpet' && !d.piece ? (d.pile === 'long' ? 0.35 : 0.2) : 1.6);
 /** The swatch, if it has already been drawn */
-export const drawnSwatch = ({ name: _, ...d }: MaterialDef, metres = 1.6) => swatches.get(`${metres}${JSON.stringify(d)}`);
-export function swatchOf({ name: _, ...d }: MaterialDef, metres = 1.6): string {
+export const drawnSwatch = ({ name: _, ...d }: MaterialDef, metres = metresOf(d)) => swatches.get(`${metres}${JSON.stringify(d)}`);
+export function swatchOf({ name: _, ...d }: MaterialDef, metres = metresOf(d)): string {
   const k = `${metres}${JSON.stringify(d)}`;
   if (!swatches.has(k)) {
     const { c, g } = canvas(240, 150);
@@ -504,7 +597,7 @@ export function createMaterial({ name: _, ...d }: MaterialDef, use: 'house' | 'p
   return m;
 }
 
-const ROUGHNESS: Record<MaterialDef['type'], number> = { plain: 0.92, wood: 0.55, veneer: 0.55, tile: 0.5, brick: 0.9, concrete: 0.9, marble: 0.35, granite: 0.35, terrazzo: 0.45, fabric: 0.95, leather: 0.42 };
+const ROUGHNESS: Record<MaterialDef['type'], number> = { plain: 0.92, wood: 0.55, veneer: 0.55, tile: 0.5, brick: 0.9, concrete: 0.9, marble: 0.35, granite: 0.35, terrazzo: 0.45, fabric: 0.95, leather: 0.42, carpet: 1 };
 function newMaterial(d: MaterialDef): THREE.MeshStandardMaterial {
   const finish = { roughness: d.roughness ?? ROUGHNESS[d.type], metalness: d.metal ?? 0 };
   if (d.type === 'plain') return new THREE.MeshStandardMaterial({ color: d.color, ...finish });
@@ -512,7 +605,7 @@ function newMaterial(d: MaterialDef): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({
     map: texture(dib.color, dib.measurement, true, turnOf(d)),
     bumpMap: texture(dib.relief, dib.measurement, false, turnOf(d)),
-    bumpScale: d.type === 'brick' ? 3 : 0.6,
+    bumpScale: d.type === 'brick' ? 3 : d.type === 'carpet' ? 1.5 : 0.6,
     ...finish,
   });
 }
