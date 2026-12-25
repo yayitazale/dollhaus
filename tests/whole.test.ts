@@ -12,9 +12,13 @@ import { agreeing, designIn, type Doing, follow, joinVariant, splitVariant, togg
 
 const raw = (await readData({ house: folderOf('red-cube'), libraries: [LIBRARY] })) as Data;
 const two = (await readData({ house: folderOf('two-floors'), libraries: [LIBRARY] })) as Data;
+// The house comes with one, and here there are two, to see how they get along
+const spiral = { id: 'house-spiral-stairs', name: 'Spiral stairs', reason: 'They take less space.', house: true as const };
+raw.spaces.home.proposals.push({ ...spiral, base: raw.spaces.home.layout.id, fixtures: { changes: { stairs: { shape: 'spiral', rect: [0.4, 5.2, 2.5, 7.3], steps: 21, angle: 360 } } } });
+raw.spaces['first-floor'].proposals.push({ ...spiral, base: raw.spaces['first-floor'].layout.id });
 const floors = floorsOf(linkFloors(raw.spaces));
 const [ground, first] = floors;
-const [SPIRAL, TURNED] = ['house-spiral-stairs', 'house-stairs-turned'];
+const [SPIRAL, TURNED] = [spiral.id, 'house-stairs-turned'];
 const today = (e: Space) => structuredClone(builtIn(e)[0]);
 const part = (e: Space, id: string) => e.proposals.find((p) => p.id === id)!;
 const planOf = (e: Space, goes: Variant) => withFixed(e.data, layoutOf(e.layout, goes, e.proposals));

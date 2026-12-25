@@ -57,7 +57,7 @@ It has been drawn again from its published measurements and plans. None of the o
 - **Estimated**: the heights of the windows, measured on his perspectives.
 - **Changed**: he does not say which windows open. The large ones are fixed and the small ones tilt. Some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
-- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture, the proposal that turns a bedroom into an office, and those that change the stairs.
+- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture, the proposal that turns a bedroom into an office, and the one that turns the stairs round.
 
 ## The Crescent
 
