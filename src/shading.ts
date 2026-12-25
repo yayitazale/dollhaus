@@ -23,7 +23,7 @@ const lightOfFloor = () => ({
   rows: { value: 1 },
   day: { value: null as THREE.DataTexture | null },
   dayBox: { value: new THREE.Vector4() },
-  /** Maps one on top of another: the whole floor and, with curved walls, one for each room */
+  /** Maps one on top of another: the whole floor and, where there is daylight, one for each room */
   dayLayers: { value: 1 },
   spotlightZone: { value: new Array<number>(MAXIMUM).fill(0) },
   /** Height of the floor in the scene */
@@ -201,6 +201,10 @@ if (zoneHere > 0.5 && vHouse.y > -0.04) {
   vec2 center = dayUv + houseNormal.xz * 0.2 * dayBox.zw;
   vec2 farOff = 0.35 * dayBox.zw;
   vec4 sides = vec4(dayIn(center + vec2(farOff.x, 0.0), layer), dayIn(center - vec2(farOff.x, 0.0), layer), dayIn(center + vec2(0.0, farOff.y), layer), dayIn(center - vec2(0.0, farOff.y), layer));
+#ifdef OWN_LIGHT
+  // Where the room is at its minimum there is no such side: a wall would only be darker around its own doors
+  sides = max(sides, vec4(minDay));
+#endif
   vec2 slope = vec2(sides.x - sides.y, sides.z - sides.w) / (dot(sides, vec4(0.25)) + 0.05);
   dayShare *= 1.0 + clamp(dot(houseNormal.xz, slope) * 0.9, -0.4, 0.45);
 }
