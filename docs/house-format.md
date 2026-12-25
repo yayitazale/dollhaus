@@ -445,6 +445,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
 | Appliances | `refrigerator` (`design`: `combi`, `american`, `retro`, `low`, `wine`), `dishwasher`, `cooker` (`design`: `single`, `wide`), `wall-hood`, `island-hood`; all take `steel: true` for brushed metal. They stand on their own: those built into a kitchen are modules of its [fixtures](#fixtures) |
+| Computers and security | `computer` (`design`: `tower`, `all-in-one`, `laptop`), `monitor` (`design`: `standard`, `ultrawide`), `keyboard`, `printer`, `wifi-router`, `nas`, `network-rack` on a wall; `ceiling-antenna`, `wall-antenna`, `table-antenna`; `ceiling-camera`, `wall-camera`, `table-camera` |
 | Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
 | Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola` (`design`: `canopy`, a flat slab on two posts with the colour in `legs`), `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
@@ -454,7 +455,9 @@ The size of a bed with a `design` includes its frame, and the mattress is what i
 
 A `pendant` or an `island-hood` hangs from the ceiling: its height is measured from the bottom of the piece to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 
-A `ceiling-fitting` goes against the ceiling in the same way. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
+What hangs on a wall can also be on the outer walls that a terrace has in front.
+
+A `ceiling-fitting` goes against the ceiling in the same way, and so do a `ceiling-antenna` and a `ceiling-camera`. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
 
 `locked: true` keeps an item where it is until someone opens its padlock.
 

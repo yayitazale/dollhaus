@@ -1,14 +1,29 @@
 import { freeWindow, onGlass } from './curtains';
-import { heights, isOutlet, driving, flatShape, problems, lids, underCeiling } from './fitting';
-import { fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
+import { ON_CEILING, heights, isOutlet, driving, flatShape, problems, lids, underCeiling } from './fitting';
+import { inside as inPolygon, fitsIn, verticalFaces, outlines, envelope, planRects, type Face } from './geometry';
 import { ceilingOver } from './roofs';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
 
 const inside = new WeakMap<Home, Face[]>();
-/** Every face of a wall seen from a room, also above and below its openings */
+/** The outer walls as a terrace sees them: only the stretch that is in front of it */
+function terraceFaces(v: Home, all: Face[]): Face[] {
+  return all.filter((c) => c.finish === 'facade' || c.finish === 'exterior').flatMap((c) =>
+    v.terraces.filter((t) => !t.shared).flatMap((t) => {
+      const along = t.polygon.map((p) => p[c.axis === 'x' ? 0 : 1]).filter((u) => u > c.u0 && u < c.u1);
+      const cuts = [c.u0, ...along, c.u1].sort((a, b) => a - b);
+      return cuts.slice(1).flatMap((u1, i): Face[] => {
+        const [u, s] = [(cuts[i] + u1) / 2, c.pos + c.normal * 0.02];
+        return u1 - cuts[i] > 0.005 && inPolygon(c.axis === 'x' ? [u, s] : [s, u], t.polygon) ? [{ ...c, u0: cuts[i], u1, finish: t.id }] : [];
+      });
+    }));
+}
+/** Every face of a wall seen from a room or a terrace, also above and below its openings */
 export function wallFaces(v: Home): Face[] {
-  if (!inside.has(v)) inside.set(v, verticalFaces(v).filter((c) => v.rooms.some((e) => e.id === c.finish)));
+  if (!inside.has(v)) {
+    const all = verticalFaces(v);
+    inside.set(v, [...all.filter((c) => v.rooms.some((e) => e.id === c.finish)), ...terraceFaces(v, all)]);
+  }
   return inside.get(v)!;
 }
 const cache = new WeakMap<Home, Face[]>();
@@ -78,7 +93,7 @@ export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home, reach = 0.8):
 
 /** Height of a picture: its centre at eye level unless told otherwise, and always below the ceiling */
 export function pictureHeight(m: Furniture, v: Home, room: string, center = 1.5) {
-  const ceiling = v.rooms.find((e) => e.id === room)!.ceiling;
+  const ceiling = v.rooms.find((e) => e.id === room)?.ceiling ?? v.clearHeight;
   return Math.min(Math.max(center - m.size[2] / 2, 0.1), ceiling - m.size[2] - 0.05);
 }
 
@@ -125,7 +140,7 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
   if (driving(m) === 'ceiling') {
     m = underCeiling({ ...m, room }, v);
     // Over a table that has no lamp yet
-    const lampless = m.type === 'island-hood' ? [] : all.filter((q) => q.room === room && /^(round-)?table$/.test(q.type) && q.size[2] > 0.65 && !q.againstWall && !all.some((l) => /^(pendant|linear-lamp)$/.test(l.type) && Math.hypot(l.center[0] - q.center[0], l.center[1] - q.center[1]) < 0.5));
+    const lampless = m.type === 'island-hood' || ON_CEILING.has(m.type) ? [] : all.filter((q) => q.room === room && /^(round-)?table$/.test(q.type) && q.size[2] > 0.65 && !q.againstWall && !all.some((l) => /^(pendant|linear-lamp)$/.test(l.type) && Math.hypot(l.center[0] - q.center[0], l.center[1] - q.center[1]) < 0.5));
     for (const q of lampless) over.push({ ...m, center: q.center, turn: m.size[0] > m.size[1] ? q.turn % 180 : 0 });
   }
   const above = first(over);
