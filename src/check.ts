@@ -7,7 +7,8 @@ import { assess } from './evaluate';
 import { withFixed } from './fixture-changes';
 import { CATALOG } from './fixtures';
 import { FURNITURE } from './furniture';
-import { area, axisOf, cellsOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
+import { inWall } from './curves';
+import { area, axisOf, curvedFaces, tilesOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
 import { flatShape, heights } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
@@ -107,6 +108,7 @@ function checkPlan(v: Home, say: (what: string) => void) {
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
 
   for (const m of v.walls) {
+    if (m.arc) continue;
     const [from, to] = axisOf(m) === 'x' ? [m.rect[0], m.rect[2]] : [m.rect[1], m.rect[3]];
     let end = from;
     for (const h of [...(m.openings ?? [])].sort((a, b) => a.from - b.from)) {
@@ -136,8 +138,9 @@ function checkPlan(v: Home, say: (what: string) => void) {
 
   // Each room, closed by walls all around, except where it opens onto another one
   const faces = verticalFaces(v);
+  const curves = curvedFaces(v);
   for (const r of v.rooms) {
-    const long = faces.filter((c) => c.finish === r.id && c.y1 === v.clearHeight).reduce((t, c) => t + c.u1 - c.u0, 0);
+    const long = faces.filter((c) => c.finish === r.id && c.y1 === v.clearHeight).reduce((t, c) => t + c.u1 - c.u0, 0) + curves.filter((c) => c.finish === r.id).reduce((t, c) => t + Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]), 0);
     let shared = 0;
     for (const o of zones) if (o !== r) for (const [a, b] of edges(r.polygon)) for (const [c, d] of edges(o.polygon)) for (const k of [0, 1] as const) {
       const j = (1 - k) as 0 | 1;
@@ -157,7 +160,7 @@ function checkPlan(v: Home, say: (what: string) => void) {
       seen.add(here[0].id + here[1].id);
       say(`“${here[0].id}” and “${here[1].id}” overlap around ${at(p)}`);
     }
-    const wall = here.length && v.walls.find((m) => inRect(p, [m.rect[0] + 0.015, m.rect[1] + 0.015, m.rect[2] - 0.015, m.rect[3] - 0.015]));
+    const wall = here.length && v.walls.find((m) => inWall(p, m, 0.015));
     if (wall && !seen.has(here[0].id + wall.id)) {
       seen.add(here[0].id + wall.id);
       say(`“${here[0].id}” goes into the wall “${wall.id}” around ${at(p)}`);
@@ -331,7 +334,7 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
   }
   // One stoops into a store room under the roof
   const low = lowParts(v, STEP_HEIGHT);
-  for (const z of zones) if (!arrives.has(z.id) && cellsOf(z.polygon, low).length) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
+  for (const z of zones) if (!arrives.has(z.id) && tilesOf(z.polygon, low).length) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
 }
 
 /** Everything that is wrong in a house. Empty if it is ready to be opened. */

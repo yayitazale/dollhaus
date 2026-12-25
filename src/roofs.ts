@@ -1,4 +1,4 @@
-import { cellsOf, fromRect, area, trimTo, type Outline } from './geometry';
+import { cellsOf, fromRect, area, tilesOf, trimTo, type Outline } from './geometry';
 import type { Home, PitchedRoof, Point, Rect, Room, Side } from './types';
 
 /** Under this height a room is hard to use: its area is given apart */
@@ -178,12 +178,12 @@ export function lowParts(v: Home, height: number): Rect[] {
 /** The same, only inside the rooms */
 export function lowRooms(v: Home, height: number): Outline[] {
   const low = lowParts(v, height);
-  return v.rooms.flatMap((e) => cellsOf(e.polygon, [])).flatMap((c) => low.map((q) => trimTo(fromRect(c), q))).filter((p) => p.length > 2 && area(p) > 0.001);
+  return v.rooms.flatMap((e) => tilesOf(e.polygon, [])).flatMap((c) => low.map((q) => trimTo(c, q))).filter((p) => p.length > 2 && area(p) > 0.001);
 }
 /** Lowest and highest a sloping ceiling gets in a room, or null if none is over it */
 export function ceilingSpan(v: Home, { id, polygon, ceiling }: Room): [number, number] | null {
   if (!roofsOf(v).length) return null;
-  const heights = cellsOf(polygon, []).flatMap((c) => pieces(v, fromRect(c), ceiling)).flatMap(({ outline, slope }) => outline.map((p) => on(slope, p)));
+  const heights = tilesOf(polygon, []).flatMap((c) => pieces(v, c, ceiling)).flatMap(({ outline, slope }) => outline.map((p) => on(slope, p)));
   const span: [number, number] = [Math.min(...heights), Math.max(...heights)];
   if (!heights.length) throw new Error(`“${id}” has no floor`);
   return span[1] - span[0] < 0.01 ? null : span;
@@ -194,7 +194,7 @@ export function usefulArea(v: Home, id: string): number | null {
   const low = e && roofsOf(v).length ? lowParts(v, USEFUL_HEIGHT) : [];
   if (!e || !low.length) return null;
   const total = area(e.polygon);
-  const high = cellsOf(e.polygon, low).reduce((t, [x0, z0, x1, z1]) => t + (x1 - x0) * (z1 - z0), 0);
+  const high = tilesOf(e.polygon, low).reduce((t, c) => t + area(c), 0);
   return total - high < 0.05 ? null : (high / total) * e.surface;
 }
 

@@ -1,0 +1,15 @@
+{
+  "name": "Curved walls",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Home",
+      "title": "Curved walls",
+      "current": "Current home",
+      "whole": "The whole home",
+      "data": "home.json",
+      "style": "styles/current.json",
+      "layout": "layouts/home.json"
+    }
+  ]
+}

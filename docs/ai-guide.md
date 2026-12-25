@@ -10,7 +10,7 @@ The result is a folder in `my-houses/<name>/`. No code is touched. Keep [the fil
 - **No personal details in the files.** No names, addresses or number plates. Give coordinates with two decimals.
 - **Do not make measurements up in silence.** Each one comes from the plan, from the person, or is an estimate. Write down which.
 - **Ask little and well.** Go ahead with a reasonable estimate, write it down, and ask at the end about those that matter, all together.
-- **Do not change the engine to make a home fit.** If the home has something it cannot do (a dormer, a slanted wall), say so and draw the closest thing.
+- **Do not change the engine to make a home fit.** If the home has something it cannot do (a dormer, a slanted wall, a window in a curved one), say so and draw the closest thing.
 
 ## 1. Look at everything first
 
@@ -36,6 +36,7 @@ Copy `houses/sample` as a start (`cp -r houses/sample my-houses/<name>`), delete
 1. **Fix the origin** in the outer corner at the top left. Write, for each wall that goes down the page, its two `x`; for each one that goes across, its two `z`. Work out everything in this list of coordinates, adding up walls and rooms from left to right and from top to bottom, before writing any JSON.
 2. **Check that it adds up**: the rooms and walls in a row have to give the total. If they do not, find out why before going on. Rounding on a plan gives 1 or 2 cm; 20 cm is a mistake.
 3. **Walls.** Without measurements: 0.25 to 0.35 m outside, 0.1 m inside, 0.2 m next to a neighbour.
+   A round wall is a [curved one](house-format.md#curved-walls): look for its centre, which is usually in line with where the straight walls end, and check that its distance to three points of the curve is the same. An ellipse or a free curve is not possible: use the arc that looks most like it, or two in a row, and say so.
 4. **Rooms**, with their polygon along the inner faces of the walls and the `surface` the plan gives.
 5. **Openings.** The common heights: doors 2.03 to 2.1 m; windows from 0.9 to 2.1 or 2.3 m; in a kitchen or bathroom they start higher. Look at the photos to see which side the hinges are on.
 6. **The roof**: `pitchedRoofs`, on the top floor. If it is flat, `shape` is `flat` and the ceiling height is enough; if people go up to it, it is one more floor (`tests/houses/roof-terrace-house`). If it slopes, you need the height of the low wall, that of the ridge and which way it runs. If the plan has no section, ask for them: from the floor to the ceiling at the lowest and at the highest point. A dashed line on the plan of an attic is usually where the ceiling is 1.5 m high.

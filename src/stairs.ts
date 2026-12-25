@@ -1,4 +1,5 @@
-import { envelope, fromRect, inside, inRect, type Outline } from './geometry';
+import { inWall } from './curves';
+import { envelope, fromRect, inside, type Outline } from './geometry';
 import type { Fixture, Home, Point, Rect, Wall } from './types';
 
 /** Height of a step when nobody says how many there are */
@@ -195,7 +196,7 @@ export function sidePieces(outline: Outline, keep: (middle: Point, out: Point) =
   });
   return r;
 }
-const againstWall = (walls: Wall[], [x, z]: Point, [dx, dz]: Point) => walls.some((m) => inRect([x + dx * 0.08, z + dz * 0.08], m.rect));
+const againstWall = (walls: Wall[], [x, z]: Point, [dx, dz]: Point) => walls.some((m) => inWall([x + dx * 0.08, z + dz * 0.08], m));
 
 /** Sides of a stairwell that need a railing: neither against a wall nor where you step out */
 export function wellRailings(q: Fixture, v: Home): [Point, Point][] {

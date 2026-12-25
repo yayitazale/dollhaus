@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { wallPath } from './curves';
 import { addDimensions } from './dimensions';
 import { stairDrawings, svg } from './drawings';
 import { isStairs } from './stairs';
@@ -105,7 +106,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     ...furniture.map((m) => m.drawing),
     ...fixtures.filter((e) => !isStairs(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
     ...stairs,
-    ...v.walls.map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#3d323f' })),
+    ...v.walls.map((m) => svg('path', { d: wallPath(m), fill: '#3d323f' })),
     ...openings,
     ...skylightsOf(v).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#dbe7ee', 'fill-opacity': 0.5, stroke: '#5c86a0', 'stroke-width': 0.025, 'stroke-dasharray': '0.1 0.06' })),
     ...lines, marks, ...texts,
