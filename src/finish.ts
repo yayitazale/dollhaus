@@ -9,7 +9,7 @@ import type { Furniture } from './types';
 export const FINISHABLE = new Set([
   'table', 'coffee-table', 'round-table', 'drawer-table', 'nightstand', 'wall-nightstand', 'desk', 'tv-unit', 'panelled-unit', 'dresser', 'bookcase', 'built-in-bookcase',
   'wall-shelving', 'wall-shelves', 'bed', 'bar-stool', 'bar', 'drawer-unit', 'tall-cabinet', 'shoe-cabinet',
-  'sideboard', 'glass-cabinet', 'wall-glass-cabinet', 'wall-tv-unit', 'coat-stand', 'wall-coat-rack', 'wardrobe', 'fitted-wardrobe', 'cot', 'changing-unit', 'toy-chest', 'play-set',
+  'sideboard', 'glass-cabinet', 'wall-glass-cabinet', 'wall-tv-unit', 'coat-stand', 'wall-coat-rack', 'wardrobe', 'fitted-wardrobe', 'cot', 'changing-unit', 'toy-chest', 'play-set', 'oven',
   'kitchen-base', 'kitchen-wall', 'kitchen-tall', 'kitchen-trolley', 'vanity', 'wall-vanity', 'mirror-cabinet', 'bathroom-cabinet', 'wall-bathroom-cabinet', 'over-toilet-shelves', 'towel-ladder',
 ]);
 
@@ -20,7 +20,9 @@ export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'stra
 const WOODEN_CHAIRS = new Set(['cafe', 'slatted', 'ladder', 'windsor', 'folding']);
 
 /** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
-export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
+export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; integrated?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
+  // Behind the fronts of a kitchen, it takes the same materials as them
+  if (m.integrated) return 'item';
   if (m.type === 'bed' && m.design === 'upholstered') return 'upholstery';
   if (m.type === 'bed' && m.design === 'steel') return null;
   if (m.type === 'chair' && WOODEN_CHAIRS.has(m.design as string)) return 'item';

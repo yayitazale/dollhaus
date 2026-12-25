@@ -13,7 +13,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
   [/^kitchen-(base|wall|tall|trolley)$/, t('Kitchen units')],
   [/vanity$|^(mirror-cabinet|(wall-)?bathroom-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|laundry-basket)$/, t('Bathroom')],
-  [/^(refrigerator|dishwasher|cooker)$|-hood$/, t('Appliances')],
+  [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
   [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],

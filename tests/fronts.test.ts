@@ -53,6 +53,21 @@ describe('fronts that open', () => {
       if (/^(refrigerator|dishwasher|cooker|bar)$/.test(p.type) && n) expect(leavesIn(drawn(piece(p))), p.id).toHaveLength(n);
     }
   });
+  it('the oven has its drawer and its door, and what is built in opens as when it stands alone', () => {
+    const by = (id: string) => catalog.furniture.find((p) => p.id === id)!;
+    expect(leavesIn(drawn(piece(by('built-in-oven'))))).toHaveLength(2);
+    for (const [id, n] of [['combi-fridge', 2], ['low-fridge', 1], ['dishwasher', 1]] as const) {
+      const g = drawn(piece(by(id), { integrated: true, top: '#39332f' }));
+      expect(leavesIn(g), id).toHaveLength(n);
+      const closed = boxOf(g);
+      for (const o of leavesIn(g)) {
+        setLeaf(o, leafOf(o)!.full);
+        expect(boxOf(o).max.z, id).toBeGreaterThan(closed.max.z + 0.1);
+        setLeaf(o, 0);
+      }
+      expect(boxOf(g).equals(closed), id).toBe(true);
+    }
+  });
   it('every wardrobe, cupboard, chest of drawers and bathroom unit has its fronts', () => {
     for (const [e, n] of [...WARDROBES, ...BATHROOM]) expect(leavesIn(equip([e])), e.type).toHaveLength(n);
     for (const [id, n] of Object.entries(CUPBOARDS)) expect(leavesIn(drawn(piece(catalog.furniture.find((p) => p.id === id)!))), id).toHaveLength(n);

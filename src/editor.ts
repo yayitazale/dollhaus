@@ -1,3 +1,4 @@
+import { canIntegrate } from './appliances';
 import { bringable, type Bringing } from './bring';
 import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t } from './i18n';
@@ -979,6 +980,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
     });
   });
+  /** Behind fronts like those of the kitchen in its room, or on its own again with its colours */
+  $('card-integrate').addEventListener('click', () => {
+    const m = chosen!;
+    const { style, layout } = shown();
+    const like = (s: 'fronts' | 'worktop') => (style.rooms[m.room]?.[s] ? defOf(style, m.room, s) : currentPiece(s, withFixed(home, layout).fixtures, m.room));
+    const fronts = like('fronts');
+    const same = MATERIALS.filter((x) => x.appliesTo.includes('item') && x.def.type === fronts.type && fronts.type !== 'plain');
+    const material = (same.find((x) => x.def.color === fronts.color) ?? same[0])?.id;
+    // With its worktop level with that of the fixed units
+    const level = m.integrated || m.design === 'combi' ? null : resize(m, [m.size[0], m.size[1], 0.89], layout.furniture, viewer.home, viewer.name);
+    const fits = level && !level.problems.length;
+    change('', (v) => {
+      if (fits) put(v, level.movedOnes);
+      const { integrated: _i, color: _c, top: _t, finish: _f, ...rest } = v.furniture[m.id] ?? {};
+      v.furniture[m.id] = m.integrated ? rest : { ...rest, ...(fits && { size: [m.size[0], m.size[1], 0.89] as Furniture['size'] }), integrated: true, color: fronts.color, top: like('worktop').color, ...(material && { finish: material }) };
+    });
+  });
   $('card-remove').addEventListener('click', () => {
     const ids = together();
     change('', (v) => {
@@ -1570,6 +1588,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);
+      $('card-integrate').hidden = locked || !canIntegrate(m);
+      $('card-integrate').textContent = m.integrated ? t('Make free-standing') : t('Build in');
       $('card-raise').hidden = !m.liftable || locked;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');
