@@ -53,7 +53,7 @@ const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) ? runsAt(v, .
 
 const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' | 'z', Record<number, number>>;
 /** What makes no sense in the middle of a room */
-const WALL_ONLY = new Set(['bookcase', 'dresser', 'sideboard', 'glass-cabinet', 'wardrobe', 'floor-mirror']);
+const WALL_ONLY = new Set(['bookcase', 'dresser', 'sideboard', 'glass-cabinet', 'wardrobe', 'fitted-wardrobe', 'kitchen-tall', 'bathroom-cabinet', 'towel-ladder', 'floor-mirror']);
 /** What goes head-on into its parking space and never across it */
 export const VEHICLE = new Set(['car', 'coupe', 'sedan', 'suv', 'van', 'motorbike', 'smart-2', 'microlino', 'microverdi', 'scooter', 'moped', 'sport-bike', 'trail-bike', 'custom-bike']);
 const mm = (n: number) => Math.round(n * 1000) / 1000;
@@ -121,6 +121,18 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
     const s = first(spots);
     if (s) return s;
     m = { ...m, y: 0 };
+  }
+  if (m.type === 'kitchen-base' && m.design === 'corner') {
+    // Its two backs, against two walls that meet: the end of one that has another across, on its left
+    const panes = panePieces(v).filter((q) => q.finish === room);
+    const corners = panes.flatMap((c) => {
+      const end = direction(c) > 0 ? c.u0 : c.u1;
+      const meets = panes.some((q) => q.axis !== c.axis && Math.abs(q.pos - end) < 0.01 && q.u0 < c.pos + 0.01 && q.u1 > c.pos - 0.01);
+      const q = meets ? onPane(m, c, end) : null;
+      return q ? [q] : [];
+    });
+    const s = first(corners);
+    if (s) return s;
   }
   if (hung || m.againstWall) {
     const spots: Furniture[] = [];

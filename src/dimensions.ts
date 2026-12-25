@@ -1,5 +1,6 @@
 import { sweepsOf } from './doors';
 import { LANG, t } from './i18n';
+import { arcCrossings, arcPoint, inWall, wallRects } from './curves';
 import { inside, axisOf, envelope } from './geometry';
 import { ceilingSpan } from './roofs';
 import type { Room, Opening, Wall, Point, Rect, Home, Zone } from './types';
@@ -28,16 +29,25 @@ interface Stretch {
   wall: Wall | null;
 }
 
+/** Between which coordinates a line of the plan goes through a wall: twice, if it is a curve that comes back */
+function depths(m: Wall, axis: 'x' | 'z', t: number): [number, number][] {
+  if (!m.arc) return [axis === 'z' ? [m.rect[1], m.rect[3]] : [m.rect[0], m.rect[2]]];
+  const c = arcCrossings(m.arc, axis, t).sort((a, b) => a - b);
+  return c.slice(1).flatMap((b, i): [number, number][] => {
+    const middle = (c[i] + b) / 2;
+    return inWall(axis === 'x' ? [middle, t] : [t, middle], m) ? [[c[i], b]] : [];
+  });
+}
+
 /** What you meet when entering the house from one side: the face of the wall and the room right behind it */
 function lookTowards(v: Home, side: PlanSide): Stretch[] {
   const { k, s } = SEEN[side];
-  const o = (1 - k) as 0 | 1;
   const cuts = unique([...v.walls.flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...v.rooms.flatMap((e) => e.polygon.map((p) => p[k]))]);
   const r: Stretch[] = [];
   for (let i = 0; i < cuts.length - 1; i++) {
     const t = (cuts[i] + cuts[i + 1]) / 2;
     const walls = v.walls.filter((m) => m.rect[k] < t && m.rect[k + 2] > t)
-      .map((m) => ({ m, from: s === 1 ? m.rect[o] : -m.rect[o + 2], a: s === 1 ? m.rect[o + 2] : -m.rect[o] })).sort((p, q) => p.from - q.from);
+      .flatMap((m) => depths(m, k === 0 ? 'z' : 'x', t).map(([b, c]) => ({ m, from: s === 1 ? b : -c, a: s === 1 ? c : -b }))).sort((p, q) => p.from - q.from);
     if (!walls.length) continue;
     let first = 0;
     let room: Room | null = null;
@@ -45,7 +55,8 @@ function lookTowards(v: Home, side: PlanSide): Stretch[] {
       const start = j;
       let end = walls[j].a;
       while (j < walls.length && walls[j].from <= end + EPS) end = Math.max(end, walls[j++].a);
-      if (end - walls[start].from > THICKNESS) break;
+      // Near its ends, a curve is gone through almost lengthwise
+      if (end - walls[start].from > THICKNESS && !walls.slice(start, j).some((q) => q.m.arc && q.from - walls[start].from < THICKNESS)) break;
       const p = (k === 0 ? [t, s * (end + 0.02)] : [s * (end + 0.02), t]) as Point;
       room = v.rooms.find((e) => inside(p, e.polygon)) ?? null;
       if (room) {
@@ -65,7 +76,13 @@ function lookTowards(v: Home, side: PlanSide): Stretch[] {
 /** Outer measurements of the house: the rooms with the walls that enclose them, without the terrace walls */
 export function exterior(v: Home): Rect {
   const face = (l: PlanSide) => {
-    const c = lookTowards(v, l).filter((t) => t.room).map((t) => t.face);
+    const { k, s } = SEEN[l];
+    // The furthest point of a curve is between two of the places where it is looked at
+    const c = lookTowards(v, l).filter((t) => t.room).map(({ face, wall }) => {
+      if (!wall?.arc) return face;
+      const end = wall.rect[s === 1 ? 1 - k : 3 - k];
+      return Math.abs(face - end) < 0.03 ? end : face;
+    });
     return SEEN[l].s === 1 ? Math.min(...c) : Math.max(...c);
   };
   return [face('left'), face('above'), face('right'), face('below')];
@@ -146,6 +163,16 @@ export function lights(z: Zone): Light[] {
         else all.push({ zone: z.id, axis: k === 0 ? 'x' : 'z', from, a, strip: [cuts[i], cuts[i + 1]] });
       }
     }
+    // Between two curves the width changes all the time: only the widest place counts, with what is around it
+    if (p.some((q, i) => { const r = p[(i + 1) % p.length]; return Math.abs(q[0] - r[0]) > 1e-6 && Math.abs(q[1] - r[1]) > 1e-6; })) {
+      const long = (l: Light) => l.a - l.from;
+      const widest = all.reduce((a, b) => (long(b) > long(a) + 1e-6 ? b : a));
+      const near = all.filter((l) => long(l) > long(widest) - 0.02 && Math.abs(l.from - widest.from) < 0.02);
+      const [s0, s1] = [Math.min(...near.map((l) => l.strip[0])), Math.max(...near.map((l) => l.strip[1]))];
+      const middle = (s0 + s1) / 2;
+      widest.strip = [Math.min(s0, middle - 0.15), Math.max(s1, middle + 0.15)];
+      return [widest, ...all.filter((l) => l !== widest && !near.includes(l) && l.strip[1] - l.strip[0] >= STRIP - EPS)].filter((l, i, r) => r.findIndex((q) => q.from === l.from && q.a === l.a) === i);
+    }
     const thickness = (l: Light) => l.strip[1] - l.strip[0];
     all.sort((a, b) => thickness(b) - thickness(a));
     // The same measurement between the same walls, only once
@@ -202,7 +229,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
   const labels: Label[] = [];
   const strokePaths: Stroke[] = [];
   const sweepAreas: Rect[] = [];
-  const walls = v.walls.map((m) => m.rect);
+  const walls = v.walls.flatMap(wallRects);
   const facades = facadeDimensions(v);
   const onFacade = new Set(facades.flatMap((f) => f.chains.flatMap((c) => c.openings)));
   const plus = (l: Rect[], c: Rect) => l.reduce((t, r) => t + overlaps(r, c), 0);
@@ -225,6 +252,17 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       }));
       labels.push(best(l, ({ r, slides }) => lid(boxOf(r)) + 10 * depth(boxOf(r)) + Math.abs(slides)).r);
     }
+
+  // The radius of each curve, on the inside of it
+  for (const { arc } of v.walls) {
+    if (!arc) continue;
+    const text = `R ${metres(arc.inner)}`;
+    const l = Array.from({ length: 19 }, (_, i) => {
+      const [x, y] = arcPoint(arc, Math.max(0, arc.inner - 0.32), arc.from + ((arc.to - arc.from) * (i + 1)) / 20);
+      return { r: { text, dims: DETAIL, kind: 'detail', x, y } as Label, slides: Math.abs(i - 9) * 0.05 };
+    });
+    labels.push(best(l, ({ r, slides }) => lid(boxOf(r)) + 10 * depth(boxOf(r)) + slides).r);
+  }
 
   // Name, area and ceiling
   for (const z of zones) {

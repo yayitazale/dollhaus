@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COOKERS, REFRIGERATORS, dishwasher, islandHood, wallHood } from './appliances';
+import { COOKERS, HOBS, REFRIGERATORS, canIntegrate, dishwasher, integrated, islandHood, ovenUnit, wallHood } from './appliances';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { BARS } from './kitchen-bar';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
@@ -22,6 +22,9 @@ import { DESKS, DRAWER_UNITS, WORK_CHAIRS } from './office';
 import { LOUNGERS, OUTDOOR_CHAIRS, bistroTable, outdoorArmchair, outdoorLowTable, outdoorTable } from './outdoor';
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
+import { fittedWardrobe } from './fitted-wardrobes';
+import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley } from './kitchen-units';
+import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
 import type { Layout, Furniture } from './types';
@@ -430,6 +433,19 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   'bar-stool': barStool,
   bar: (p, m, h) => (BARS[m.design as string] ?? BARS.island)(p, m, h),
+  'kitchen-base': (p, m, h) => (KITCHEN_BASES[m.design as string] ?? KITCHEN_BASES.doors)(p, m, h),
+  'kitchen-wall': (p, m, h) => (KITCHEN_WALLS[m.design as string] ?? KITCHEN_WALLS.doors)(p, m, h),
+  'kitchen-tall': (p, m, h) => (KITCHEN_TALLS[m.design as string] ?? KITCHEN_TALLS.larder)(p, m, h),
+  'kitchen-trolley': kitchenTrolley,
+  vanity: (p, m, h) => (VANITIES[m.design as string] ?? VANITIES.doors)(p, m, h),
+  'wall-vanity': (p, m, h) => (WALL_VANITIES[m.design as string] ?? WALL_VANITIES.drawers)(p, m, h),
+  'bathroom-mirror': (p, m, h) => (BATHROOM_MIRRORS[m.design as string] ?? BATHROOM_MIRRORS.round)(p, m, h),
+  'mirror-cabinet': mirrorCabinet,
+  'bathroom-cabinet': (p, m, h) => (BATHROOM_CABINETS[m.design as string] ?? BATHROOM_CABINETS.tall)(p, m, h),
+  'wall-bathroom-cabinet': wallBathroomCabinet,
+  'over-toilet-shelves': overToilet,
+  'towel-ladder': towelLadder,
+  'laundry-basket': laundryBasket,
   lounger(p, m, h) {
     (LOUNGERS[m.design as string] ?? LOUNGERS.wheels)(p, m, h);
   },
@@ -440,6 +456,10 @@ export const FURNITURE: Record<string, Constructor> = {
     (REFRIGERATORS[m.design as string] ?? REFRIGERATORS.combi)(p, m, h);
   },
   dishwasher,
+  oven: ovenUnit,
+  hob(p, m, h) {
+    (HOBS[m.design as string] ?? HOBS.glass)(p, m, h);
+  },
   cooker(p, m, h) {
     (COOKERS[m.design as string] ?? COOKERS.single)(p, m, h);
   },
@@ -672,6 +692,7 @@ export const FURNITURE: Record<string, Constructor> = {
   'coat-stand': COAT_RACKS.standing,
   'wall-coat-rack': COAT_RACKS.wall,
   /** Freestanding. `design`: its number of doors. */
+  'fitted-wardrobe': fittedWardrobe,
   wardrobe: (p, m, h) => (WARDROBES[m.design as string] ?? WARDROBES.two)(p, m, h),
   /** Hangs from the ceiling and can be moved. `design`: which one it is. */
   ...ELECTRICS,
@@ -920,7 +941,7 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     if (!create) throw new Error(`Unknown type of furniture: ${m.type}`);
     const [w, f, h] = m.size;
     const p = new Piece(w, f);
-    create(p, m, h);
+    (m.integrated && canIntegrate(m) ? integrated : create)(p, m, h);
     reface(p.g, m);
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;

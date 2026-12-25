@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example, and there are four famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, `houses/the-orchard`, with two floors and a roof of many slopes, and `houses/steiner-house`, with three floors and a curved roof made of flat slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, `houses/curved-walls` is a small one with [curved walls](#curved-walls), and there are four famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, `houses/the-orchard`, with two floors and a roof of many slopes, and `houses/steiner-house`, with three floors and a curved roof made of flat slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -32,7 +32,7 @@ Everything is in **metres**, seen from above as in a plan.
 - A point is `[x, z]`. A rectangle is `[x0, z0, x1, z1]`, with the smaller values first.
 - Heights go apart: `elevation`, `sill`, `lintel`, `y`, `ceiling`.
 - Heights under a sloping roof are those of its lower side: what you would measure from the floor to the ceiling.
-- Walls follow `x` or `z`. There are no slanted ones.
+- Walls follow `x` or `z`, or are part of a circle. There are no slanted ones.
 - `turn` is in degrees and says where the front of an item faces:
 
 | `turn` | Faces | `front` of a fixture |
@@ -116,6 +116,24 @@ Each floor is one more space, with its own plan and its own furniture:
 - `rect` is the real thickness of the wall, seen from above. Its long side is the direction of the wall.
 - Walls touch but do not overlap. In a corner, one of them takes the corner and the other ends where it begins.
 
+#### Curved walls
+
+A wall that is part of a circle has `arc` instead of `rect`:
+
+```json
+{ "id": "corner", "type": "facade", "arc": { "center": [8.5, 2.5], "inner": 2.2, "outer": 2.5, "from": 90, "to": 180 } }
+```
+
+- `center` is that of the circle, and `inner` and `outer` the distances from it to the two faces of the wall. The thickness is what there is between them.
+- `from` and `to` are the angles where it starts and ends, in degrees, like [`turn`](#coordinates): 0 is the bottom of the plan, 90 the right, 180 the top and 270 the left. `to` is always the greater: from the left to the bottom is `270` to `360`. A round room is `0` to `360`.
+- **In the polygon of a room**, put the `id` of the wall between the two points where its curve starts and ends. The web works out the points in between: `[[6.6, 0.3], [8.5, 0.3], "corner", [10.7, 2.5], [10.7, 4.4], [6.6, 4.4]]`. Both points have to be on the same face of the wall. In a whole circle, one point is enough: `[[5, 3], "ring"]`.
+- `slab` and `roof` are still rectangles: the web cuts from them what is outside a curved façade.
+- The end of a curve goes against a straight wall, with no gap. If a curve and a straight wall meet at an angle, one of them can go into the other.
+- **They have no `openings` yet.** Put a window or a door in a straight stretch, with a curve at each side, as in the bow window of the example.
+- Nothing can be hung on them, and furniture is not drawn towards them. `pitchedRoofs` do not follow them either: they are always over a rectangle.
+
+`houses/curved-walls` has a round corner, a bow window and a curved partition.
+
 ### Openings
 
 They go inside their wall:
@@ -183,7 +201,7 @@ They go inside their wall:
   "view": { "pos": [3.6, 3], "lookAt": [1.2, 0.9] } }
 ```
 
-- `polygon` goes around the room **along the inner faces of its walls**, exactly. That is how each wall knows which room it belongs to.
+- `polygon` goes around the room **along the inner faces of its walls**, exactly. Along a [curved one](#curved-walls), it names it. That is how each wall knows which room it belongs to.
 - `surface` is the floor area the plan gives. The checker compares it with the polygon: it is the best way to find a wrong measurement.
 - `view` is where you stand when you enter the room, and what you look at. Not inside a piece of furniture.
 - `ceiling` is the height of the ceiling. Terraces have none.
@@ -419,7 +437,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Sofas and seats | `sofa` (`design`: `nordic`, `straight`, `curved`, `tube`; `seats`: from 1, an armchair, to 4), `sofa-module` (`design`: `plush`, `raised`; `module`: `seat`, `left-arm`, `right-arm`, `corner`, `chaise`, `pouf`), `modular-sofa` (`arm`, `depth`, `modules`: width of each seat), `straight-sofa` (`seat`, `seats`, `tufted`, `cushions`), `armchair` (`design`: `outdoor`), `easychair`, `reclined-armchair`, `pouf`, `chair` (`design`: `cafe`, `slatted`, `ladder`, `windsor`, `upholstered`, `shell`, `cantilever`; `folding` and `stacking` for outside), `bar-stool`, `rush-chair`, `office-chair` (`design`: `high`, `low`; `arms`), `rod-seat`, `booth`, `stool` |
 | Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`, `outdoor`; `legs`, `stone`), `round-table` (`design`: `pedestal`, `bistro`; `fourLegs`), `coffee-table` (`design`: `outdoor`), `desk` (`design`: `simple`, `drawers`, `trestle`, `standing`, `secretary`; `liftable`, `legs`, `radius`, `monitor`, `screenColor`), `drawer-table`, `bar` (`design`: `island`, or `corner`, a high one in an L, with its `footprint`; `top`: colour of the top) |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
-| Storage | `bookcase` (`design`: `tall`, `low`, `tube`; without a design it has a back), `built-in-bookcase` (`units`), `dresser` (`design`: `three`, `six`, `tall`, `legs`), `sideboard` (`design`: `doors`, `sliding`, `middle`), `glass-cabinet` (`design`: `tall`, `low`), `wall-glass-cabinet`, `wardrobe` (`design`: `one`, `two`, `three`), `coat-stand`, `wall-coat-rack`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`design`: `legs`, `shelves`; `tabletop`), `wall-tv-unit`, `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
+| Storage | `bookcase` (`design`: `tall`, `low`, `tube`; without a design it has a back), `built-in-bookcase` (`units`), `dresser` (`design`: `three`, `six`, `tall`, `legs`), `sideboard` (`design`: `doors`, `sliding`, `middle`), `glass-cabinet` (`design`: `tall`, `low`), `wall-glass-cabinet`, `wardrobe` (`design`: `one`, `two`, `three`), `fitted-wardrobe` (built in; `design`: `hinged`, `sliding`, `mirror`; `doors`: how many, or by its width without it), `coat-stand`, `wall-coat-rack`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`design`: `legs`, `shelves`; `tabletop`), `wall-tv-unit`, `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
 | Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
 | Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `surface`, `disc`, `panel`, `rail`) |
 | Sockets and switches | `socket` (`gangs`: 1 to 3; `design`: `usb`, `data`), `switch` (`gangs`: 1 to 3; `design`: `dimmer`) |
@@ -427,7 +445,9 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
-| Appliances | `refrigerator` (`design`: `combi`, `american`, `retro`, `low`, `wine`), `dishwasher`, `cooker` (`design`: `single`, `wide`), `wall-hood`, `island-hood`; all take `steel: true` for brushed metal. They stand on their own: those built into a kitchen are modules of its [fixtures](#fixtures) |
+| Kitchen units | `kitchen-base` (`design`: `doors`, `drawers`, `sink`, `corner`, in an L with its `footprint`, `blind`, `open`, `bottles`; `top`: colour of the worktop, which is part of its height), `kitchen-wall` (`design`: `doors`, `glass`, `lift`, `open`), `kitchen-tall` (`design`: `larder`, `pull-out`, `ovens`, `brooms`), `kitchen-trolley` (`top`). To try another kitchen; the one there is goes in the [fixtures](#fixtures) |
+| Bathroom | `vanity` (`design`: `doors`, `open`), `wall-vanity` (`design`: `drawers`, `double`, `small`, `board`), `bathroom-mirror` (`design`: `round`, `rectangular`; it is also a lamp), `mirror-cabinet`, `bathroom-cabinet` (`design`: `tall`, `laundry`), `wall-bathroom-cabinet`, `over-toilet-shelves` (with the `footprint` of its two sides), `towel-ladder`, `laundry-basket`. The height of a vanity ends at its top: the tap is above |
+| Appliances | `refrigerator` (`design`: `combi`, `american`, `retro`, `low`, `wine`), `dishwasher`, `cooker` (`design`: `single`, `wide`), `hob` (`design`: `glass`, `gas`), `oven` (in its kitchen unit), `wall-hood`, `island-hood`; all take `steel: true` for brushed metal. With `integrated: true`, a `combi` or `low` refrigerator and a `dishwasher` go behind fronts like those of a kitchen, and `top` is the colour of the worktop, as in an `oven`. Those of a fixed kitchen are modules of its [fixtures](#fixtures) |
 | Computers and security | `computer` (`design`: `tower`, `all-in-one`, `laptop`), `monitor` (`design`: `standard`, `ultrawide`), `keyboard`, `printer`, `wifi-router`, `nas`, `network-rack` on a wall; `ceiling-antenna`, `wall-antenna`, `table-antenna`; `ceiling-camera`, `wall-camera`, `table-camera` |
 | Television, sound and games | `television` (`design`: `wall`, `stand` with `feet: true`, `tripod`; without one, a plain black screen), `soundbar` (`design`: `cloth`), `speaker` (`design`: `shelf`, `floor`, `satellite`, `satellite-stand`, `subwoofer`), `wall-speaker`, `turntable`, `projector`, `projection-screen` from the ceiling, `console` (`design`: `home`, `handheld`, `retro`) |
 | Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
@@ -435,7 +455,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
 | Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 
-The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, appliances, bar cots, changing units, toy chests and storage with a `design` can be changed, and so can that of wall units.
+The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, appliances, kitchen and bathroom furniture, bar cots, changing units, toy chests and storage with a `design` can be changed (built-in wardrobes also have a button to fill the gap they are in), and so can that of wall units.
 
 A `pendant` or an `island-hood` hangs from the ceiling: its height is measured from the bottom of the piece to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ANGLES, CELL, type Spotlight, type DayMap } from './lights';
+import { ANGLES, CELL, lightBeyond, type Spotlight, type DayMap } from './lights';
 
 /** Spotlights the shading allows at once */
 const MAXIMUM = 40;
@@ -23,6 +23,8 @@ const lightOfFloor = () => ({
   rows: { value: 1 },
   day: { value: null as THREE.DataTexture | null },
   dayBox: { value: new THREE.Vector4() },
+  /** Maps one on top of another: the whole floor and, with curved walls, one for each room */
+  dayLayers: { value: 1 },
   spotlightZone: { value: new Array<number>(MAXIMUM).fill(0) },
   /** Height of the floor in the scene */
   storey: { value: 0 },
@@ -72,6 +74,10 @@ uniform sampler2D silhouettes;
 uniform float rows;
 uniform sampler2D day;
 uniform vec4 dayBox;
+uniform float dayLayers;
+#ifdef OWN_LIGHT
+varying float vRoom;
+#endif
 uniform float minDay;
 uniform sampler2D occlusion;
 uniform vec2 screen;
@@ -83,6 +89,11 @@ uniform sampler2D previous;
 uniform float reflections;
 uniform mat4 projection;
 
+/** Daylight at a point of the map, in one of its layers */
+float dayIn(vec2 uv, float layer) {
+  float edge = 0.5 * dayLayers / float(textureSize(day, 0).y);
+  return textureLod(day, vec2(uv.x, dayLayers > 1.5 ? (layer + clamp(uv.y, edge, 1.0 - edge)) / dayLayers : uv.y), 0.0).r;
+}
 /** Two random numbers per pixel, spread evenly over the passes */
 vec2 random() {
   vec3 p = fract(vec3(gl_FragCoord.xyx) * vec3(0.1031, 0.1030, 0.0973));
@@ -176,14 +187,20 @@ vec3 houseNormal = inverseTransformDirection(geometryNormal, viewMatrix);
 vec2 here = vHouse.xz + houseNormal.xz * 0.12;
 vec2 dayUv = (here - dayBox.xy) * dayBox.zw;
 bool onMap = all(greaterThan(dayUv, vec2(0.0))) && all(lessThan(dayUv, vec2(1.0)));
-ivec2 cell = ivec2(clamp(dayUv, 0.0, 0.999) * vec2(textureSize(day, 0)));
+ivec2 cell = ivec2(clamp(dayUv, 0.0, 0.999) * vec2(textureSize(day, 0)) / vec2(1.0, dayLayers));
 float zoneHere = onMap ? floor(texelFetch(day, cell, 0).g + 0.5) : 0.0;
-float dayShare = onMap && vHouse.y > -0.04 ? max(minDay, textureLod(day, dayUv, 0.0).r) : 1.0;
+float layer = 0.0;
+#ifdef OWN_LIGHT
+// A wall knows which room it is seen from. -1: from outside.
+if (abs(vRoom) > 0.5) zoneHere = layer = max(0.0, floor(vRoom + 0.5));
+if (vRoom < -0.5) onMap = false;
+#endif
+float dayShare = onMap && vHouse.y > -0.04 ? max(minDay, dayIn(dayUv, layer)) : 1.0;
 // Indoors, light comes from where there is more: faces towards the window are brighter than the others
 if (zoneHere > 0.5 && vHouse.y > -0.04) {
   vec2 center = dayUv + houseNormal.xz * 0.2 * dayBox.zw;
   vec2 farOff = 0.35 * dayBox.zw;
-  vec4 sides = vec4(textureLod(day, center + vec2(farOff.x, 0.0), 0.0).r, textureLod(day, center - vec2(farOff.x, 0.0), 0.0).r, textureLod(day, center + vec2(0.0, farOff.y), 0.0).r, textureLod(day, center - vec2(0.0, farOff.y), 0.0).r);
+  vec4 sides = vec4(dayIn(center + vec2(farOff.x, 0.0), layer), dayIn(center - vec2(farOff.x, 0.0), layer), dayIn(center + vec2(0.0, farOff.y), layer), dayIn(center - vec2(0.0, farOff.y), layer));
   vec2 slope = vec2(sides.x - sides.y, sides.z - sides.w) / (dot(sides, vec4(0.25)) + 0.05);
   dayShare *= 1.0 + clamp(dot(houseNormal.xz, slope) * 0.9, -0.4, 0.45);
 }
@@ -240,14 +257,17 @@ export function lightUp(m: THREE.Material, floor: FloorLight = u) {
   const contact = !m.transparent;
   // A roof is over the rooms, but the light inside them does not reach it
   const outdoors = !!m.userData.outdoors;
-  m.customProgramCacheKey = () => `house${ceiling}${contact}${outdoors}`;
+  // Its geometry says which room each face belongs to
+  const ownLight = !!m.userData.ownLight;
+  m.customProgramCacheKey = () => `house${ceiling}${contact}${outdoors}${ownLight}`;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, floor);
+    const own = ownLight ? '#define OWN_LIGHT\n' : '';
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vHouse;\nuniform float storey;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvHouse = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, storey, 0.0);');
+      .replace('#include <common>', `${own}#include <common>\nvarying vec3 vHouse;\nuniform float storey;${ownLight ? '\nattribute float room;\nvarying float vRoom;' : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvHouse = (modelMatrix * vec4(transformed, 1.0)).xyz - vec3(0.0, storey, 0.0);${ownLight ? '\nvRoom = room;' : ''}`);
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\n${SHARED}`)
+      .replace('#include <common>', `${own}#include <common>\n${SHARED}`)
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${outdoors ? '' : LIGHT}${contact ? CONTACT : ''}${ceiling ? 'totalEmissiveRadiance *= dayShare;' : ''}`);
   };
   m.needsUpdate = true;
@@ -278,18 +298,22 @@ export function putSpotlights(list: { spotlight: Spotlight; row: number; zone: n
 
 export function setDay(map: DayMap, values: Float32Array, floor: FloorLight = u) {
   // Each space has its map, and they can differ in size
-  if (floor.day.value?.image.width !== map.width || floor.day.value.image.height !== map.height) {
+  // One layer for each zone number, though some may have no cells
+  const layers = 1 + Math.max(0, ...(map.beyond ?? []).map((b) => b.zone));
+  if (floor.day.value?.image.width !== map.width || floor.day.value.image.height !== map.height * layers) {
     floor.day.value?.dispose();
-    const t = new THREE.DataTexture(new Uint16Array(values.length * 2), map.width, map.height, THREE.RGFormat, THREE.HalfFloatType);
+    const t = new THREE.DataTexture(new Uint16Array(values.length * 2 * layers), map.width, map.height * layers, THREE.RGFormat, THREE.HalfFloatType);
     t.minFilter = t.magFilter = THREE.LinearFilter;
     floor.day.value = t;
   }
   floor.dayBox.value.set(map.x0, map.z0, 1 / (map.width * CELL), 1 / (map.height * CELL));
+  floor.dayLayers.value = layers;
   const pixels = floor.day.value.image.data as Uint16Array;
   for (let i = 0; i < values.length; i++) {
     pixels[2 * i] = THREE.DataUtils.toHalfFloat(Math.min(DAY_LIMIT, values[i]));
     pixels[2 * i + 1] = THREE.DataUtils.toHalfFloat(map.zones[i]);
   }
+  for (const b of map.beyond ?? []) lightBeyond(b, values).forEach((x, i) => (pixels[2 * (b.zone * values.length + i)] = THREE.DataUtils.toHalfFloat(Math.min(DAY_LIMIT, x))));
   floor.day.value.needsUpdate = true;
 }
 export function dayMinimum(x: number) {

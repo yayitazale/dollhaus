@@ -188,6 +188,39 @@ function oven(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y
   });
 }
 
+/** Outlines of the four rings of a glass hob of depth `d` */
+function rings(p: Piece, y: number, d: number) {
+  const ring = mat('#8b8f92', 0.5);
+  const fits = Math.min(1, p.w / 0.56, d / 0.52);
+  for (const [x, z, r] of [[0.27, 0.27, 0.075], [0.73, 0.27, 0.095], [0.27, 0.7, 0.095], [0.73, 0.7, 0.075]]) {
+    const o = p.add(new THREE.RingGeometry(r * fits - 0.004, r * fits, 40), ring, p.w * x, y + 0.0008, d * z);
+    o.rotation.x = -Math.PI / 2;
+  }
+}
+
+/** Gas burners on a top of depth `d`, under two or three iron grates side by side. With three, a large one in the middle. */
+function gas(p: Piece, top: number, h: number, d: number, grates: 2 | 3) {
+  const iron = mat('#232425', 0.7);
+  const burner = (x: number, z: number, r: number) => {
+    p.cyl(M.steel, r * 1.25, 0.008, x, top + 0.004, z);
+    p.cyl(iron, r, 0.012, x, top + 0.014, z);
+  };
+  const [back, near] = [d * 0.28, d * 0.72];
+  const each = (p.w - 0.04) / grates;
+  for (let i = 0; i < grates; i++) {
+    const [x0, x1] = [0.02 + i * each + 0.005, 0.02 + (i + 1) * each - 0.005];
+    const [z0, z1] = [0.05, d - 0.045];
+    const [y0, y1] = [top + 0.028, h];
+    const middle = grates === 3 && i === 1;
+    if (middle) burner(p.w / 2, d / 2, 0.06);
+    else for (const z of [back, near]) burner((x0 + x1) / 2, z, 0.036);
+    for (const z of [z0, z1 - 0.012]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
+    for (const x of [x0, (x0 + x1) / 2 - 0.006, x1 - 0.012]) p.box(iron, x, x + 0.012, y0, y1, z0, z1);
+    for (const z of middle ? [d / 2 - 0.006] : [back - 0.006, near - 0.006]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
+    for (const x of [x0, x1 - 0.012]) for (const z of [z0, z1 - 0.012]) p.box(iron, x, x + 0.012, top, y0, z, z + 0.012);
+  }
+}
+
 /** Cookers with their oven, by design */
 export const COOKERS: Record<string, Constructor> = {
   /** Glass hob with four rings */
@@ -196,11 +229,7 @@ export const COOKERS: Record<string, Constructor> = {
     const door = base(p, 0.06);
     const front = p.d - 0.036;
     p.box(DARK_GLASS, 0, p.w, h - 0.012, h, 0, front + 0.006, 0.004);
-    const ring = mat('#8b8f92', 0.5);
-    for (const [x, z, r] of [[0.27, 0.27, 0.075], [0.73, 0.27, 0.095], [0.27, 0.7, 0.095], [0.73, 0.7, 0.075]]) {
-      const o = p.add(new THREE.RingGeometry(r - 0.004, r, 40), ring, p.w * x, h + 0.0008, front * z);
-      o.rotation.x = -Math.PI / 2;
-    }
+    rings(p, h, front);
     const panel = h - 0.115;
     p.box(c, 0, p.w, panel - 0.002, h - 0.012, 0, door);
     p.box(c, 0.002, p.w - 0.002, panel, h - 0.014, door, front, 0.005);
@@ -214,35 +243,89 @@ export const COOKERS: Record<string, Constructor> = {
   /** Wide, with five gas burners under iron grates and a wide oven */
   wide(p, m, h) {
     const c = coat(m);
-    const iron = mat('#232425', 0.7);
     const top = h - 0.042;
     const door = base(p, 0.1);
     const front = p.d - 0.036;
     for (const x of [0.05, p.w - 0.05]) p.cyl(M.steel, 0.02, 0.1, x, 0.05, door - 0.04);
     p.box(M.steel, 0, p.w, top - 0.02, top, 0, front + 0.006, 0.004);
-    const burner = (x: number, z: number, r: number) => {
-      p.cyl(M.steel, r * 1.25, 0.008, x, top + 0.004, z);
-      p.cyl(iron, r, 0.012, x, top + 0.014, z);
-    };
-    const [back, near] = [front * 0.28, front * 0.72];
-    for (const x of [0.18, 0.82]) for (const z of [back, near]) burner(p.w * x, z, 0.036);
-    burner(p.w / 2, front / 2, 0.06);
-    // Three grates side by side
-    const third = (p.w - 0.04) / 3;
-    for (let i = 0; i < 3; i++) {
-      const [x0, x1] = [0.02 + i * third + 0.005, 0.02 + (i + 1) * third - 0.005];
-      const [z0, z1] = [0.05, front - 0.045];
-      const [y0, y1] = [top + 0.028, h];
-      for (const z of [z0, z1 - 0.012]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
-      for (const x of [x0, (x0 + x1) / 2 - 0.006, x1 - 0.012]) p.box(iron, x, x + 0.012, y0, y1, z0, z1);
-      for (const z of i === 1 ? [front / 2 - 0.006] : [back - 0.006, near - 0.006]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
-      for (const x of [x0, x1 - 0.012]) for (const z of [z0, z1 - 0.012]) p.box(iron, x, x + 0.012, top, y0, z, z + 0.012);
-    }
+    gas(p, top, h, front, 3);
     const panel = top - 0.125;
     p.box(c, 0, p.w, panel - 0.002, top - 0.002, 0, door);
     p.box(c, 0.002, p.w - 0.002, panel, top - 0.022, door, front, 0.005);
     for (let i = 0; i < 7; i++) knob(p, p.w * (0.11 + i * 0.13), panel + 0.052, front, 0.021);
     oven(p, c, 0.002, p.w - 0.002, 0.104, panel - 0.004, door);
+  },
+};
+
+/** Appliances that can also go behind the fronts of a kitchen: they say so with `integrated`, and `top` is the colour of their worktop */
+const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher']);
+export const canIntegrate = (m: Furniture) => INTEGRABLE.has(m.design ? `${m.type}:${m.design}` : m.type);
+
+/** Plinth and, if it has one, worktop of a kitchen unit of the same make as the fixed ones. Returns where its body and its fronts end. */
+function unit(p: Piece, m: Furniture, h: number, worktop: boolean) {
+  p.box(M.plinthOf, 0, p.w, 0, 0.1, 0, p.d - 0.06);
+  if (worktop) p.box(mat((m.top as string | undefined) ?? '#39332f', 0.35), 0, p.w, h - 0.03, h, 0, p.d);
+  const body = worktop ? h - 0.03 : h;
+  return { c: mat(m.color!, 0.3), f0: p.d - 0.03, f1: p.d - 0.01, body, top: worktop ? body - 0.03 : h };
+}
+/** What is seen of an appliance behind the fronts of a kitchen */
+export const integrated: Constructor = (p, m, h) => {
+  const tall = m.design === 'combi';
+  const { c, f0, f1, body, top } = unit(p, m, h, !tall);
+  const [x0, x1] = [0.003, p.w - 0.003];
+  if (m.type === 'dishwasher') {
+    dishCavity(p, c, 0, p.w, 0.1, body, f0 - 0.002);
+    return p.leaf('down', [x0, x1, 0.1, top], f1, () => {
+      p.box(c, x0, x1, 0.1, top, f0, f1);
+      p.box(M.steel, x0 + 0.02, x1 - 0.02, 0.12, top - 0.02, f0 - 0.0015, f0);
+    });
+  }
+  const split = 0.1 + (h - 0.1) * 0.35;
+  const rooms: [number, number, number, boolean][] = tall ? [[0.1, split, split - 0.003, true], [split, h, h, false]] : [[0.1, body, top, false]];
+  for (const [y0, y1, high, frozen] of rooms) {
+    coldRoom(p, c, 0, p.w, y0, y1, f0 - 0.002, frozen);
+    p.leaf('left', [x0, x1, y0, high], f1, () => {
+      p.box(c, x0, x1, y0, high, f0, f1);
+      coldDoor(p, x0, x1, y0, high, f0, frozen);
+    });
+  }
+};
+
+/** Oven in a kitchen unit, with a drawer below and a worktop where a hob can go */
+export const ovenUnit: Constructor = (p, m, h) => {
+  const { c, f0, f1: z, body, top } = unit(p, m, h, true);
+  const [x0, x1] = [0.004, p.w - 0.004];
+  const [low, panel] = [0.235, top - 0.1];
+  hollow(p, c, 0, p.w, 0.1, low + 0.003, 0, f0 - 0.002);
+  drawer(p, c, x0, x1, 0.1, low, f0, z, () => p.box(c, x0, x1, 0.1, low, f0, z));
+  ovenCavity(p, c, 0, p.w, low + 0.003, panel, f0 - 0.002);
+  p.leaf('down', [x0, x1, low + 0.005, panel - 0.003], z, () => {
+    p.box(DARK_GLASS, x0, x1, low + 0.005, panel - 0.003, f0, z, 0.003);
+    p.box(mat('#0f1113', 0.3), x0 + 0.07, x1 - 0.07, 0.31, panel - 0.1, z - 0.001, z + 0.0008);
+    p.box(M.steel, x0 + 0.05, x1 - 0.05, panel - 0.05, panel - 0.037, z, z + 0.01, 0.003);
+  });
+  p.box(c, 0, p.w, panel, body, 0, f0);
+  p.box(M.steel, x0, x1, panel, top, f0, z, 0.003);
+  p.box(M.black, p.w / 2 - 0.055, p.w / 2 + 0.055, panel + 0.03, panel + 0.07, z - 0.001, z + 0.001);
+  for (const x of [0.17, 0.83]) p.cyl(M.steel, 0.019, 0.01, p.w * x, panel + 0.05, z + 0.005, true);
+};
+
+/** Hobs that rest on a worktop, by design */
+export const HOBS: Record<string, Constructor> = {
+  glass(p, m, h) {
+    p.box(mat(m.color!, 0.08), 0, p.w, 0, h, 0, p.d, 0.003);
+    rings(p, h, p.d - 0.03);
+    // Touch controls at the front edge
+    const mark = mat('#c9cccd', 0.5);
+    for (let i = -3; i <= 3; i++) p.box(mark, p.w / 2 + i * 0.03 - 0.004, p.w / 2 + i * 0.03 + 0.004, h, h + 0.0006, p.d - 0.03, p.d - 0.022);
+  },
+  gas(p, m, h) {
+    const top = Math.min(0.012, h / 3);
+    p.box(coat(m), 0, p.w, 0, top, 0, p.d, 0.003);
+    const wide = p.w > 0.7;
+    gas(p, top, h, p.d - 0.06, wide ? 3 : 2);
+    const n = wide ? 5 : 4;
+    for (let i = 0; i < n; i++) p.cyl(M.black, 0.016, 0.02, p.w / 2 + (i - (n - 1) / 2) * 0.06, top + 0.01, p.d - 0.045);
   },
 };
 

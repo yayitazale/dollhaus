@@ -1,3 +1,4 @@
+import { canIntegrate } from './appliances';
 import { bareStyle } from '../server/bare.mjs';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
@@ -6,6 +7,7 @@ import { DATA } from './data';
 import { withLoad, driving, problems } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
+import { isBuiltIn } from './built-in';
 import { isExtendable } from './extendable';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
@@ -26,7 +28,7 @@ export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture');
 export const PICTURE_CATALOG = TODO.filter((p) => p.type === 'picture');
 const PIECES = new Map([...FURNITURE_CATALOG, ...PICTURE_CATALOG, SHEET].map((p) => [p.id, p]));
 /** Colours that can be changed on each item */
-export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['ceiling', t('Ceiling')]];
+export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['ceiling', t('Ceiling')], ['top', t('Worktop')]];
 
 /** Which palette colour each type of item takes */
 const FROM_PALETTE: Record<string, [string, number][]> = {
@@ -354,7 +356,8 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (!c) continue;
     const q: Partial<Furniture> = {};
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
-    const kind = finishOf(m);
+    if (c.integrated === true && canIntegrate(m)) q.integrated = true;
+    const kind = finishOf({ ...m, ...q });
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
     // The blind of a window that has been moved goes with it
@@ -363,6 +366,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (typeof c.locked === 'boolean') q.locked = c.locked;
     if (typeof c.group === 'string' && /^(g-[a-z0-9-]{1,40})?$/.test(c.group)) q.group = c.group;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
+    if (isBuiltIn(m) && Number.isInteger(c.doors) && (c.doors as number) > 0 && (c.doors as number) < 20) q.doors = c.doors;
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
     if (typeof c.mirror === 'boolean') q.mirror = c.mirror;
