@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { equip } from './fixtures';
+import { KEPT, leavesIn } from './leaves';
 import { mergeMeshes } from './merge';
 import { trimmed } from './curves';
 import { curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces, axisOf, wallBlocks, type Facet } from './geometry';
@@ -1004,7 +1005,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
   ceilings.add(onCeiling);
   for (const l of v.lights) if (l.fixture) glosses.set(l.id, takeOwnership((fixtures.getObjectByName(l.fixture) ?? ceilings.getObjectByName(l.fixture))!));
-  for (const e of [...fixtures.children, ...onCeiling.children]) mergeMeshes(e);
+  for (const e of [...fixtures.children, ...onCeiling.children]) mergeItem(e);
   // With the walls cut, what stands out is clipped at the same height
   trimTo(fixtures, cutHeight, v);
   root.add(fixtures, ceilings, roof, points);
@@ -1070,6 +1071,17 @@ function takeOwnership(g: THREE.Object3D) {
   return [...ownOnes.values()];
 }
 
+/** Merges what is still and, apart, each front that opens */
+function mergeItem(g: THREE.Object3D) {
+  mergeMeshes(g);
+  leavesIn(g).forEach(mergeMeshes);
+  g.traverse((o) => {
+    if (o.name !== KEPT) return;
+    mergeMeshes(o);
+    o.visible = false;
+  });
+}
+
 function trimTo(g: THREE.Object3D, cutHeight: number, v: Home) {
   const plans = cutHeight < v.clearHeight ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), cutHeight)] : null;
   g.traverse((o) => {
@@ -1086,7 +1098,7 @@ export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number
   const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0));
   trimTo(furniture, cutHeight, v);
   for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));
-  for (const g of [...furniture.children, ...hanging.children]) mergeMeshes(g);
+  for (const g of [...furniture.children, ...hanging.children]) mergeItem(g);
   house.root.add(hanging);
   house.root.add(furniture);
   house.furniture = furniture;

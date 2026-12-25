@@ -908,6 +908,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     viewer.moveBlind(chosen!.id);
     paint();
   });
+  $('card-fronts').addEventListener('click', () => {
+    const all = viewer.frontsIn(chosen!.id);
+    viewer.moveFronts(all, !all.some(viewer.isFrontOpen));
+    paint();
+  });
   $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
   $('card-restore').addEventListener('click', () => putBack(chosen as Part));
   /** What turns on with a lamp: all the points of a fixed light go together */
@@ -1401,6 +1406,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-light').textContent = viewer.lit(lampId(m)) ? t('Turn off') : t('Turn on');
       $('card-blind').hidden = m.type !== 'blind';
       $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
+      const fronts = viewer.frontsIn(m.id);
+      $('card-fronts').hidden = !fronts.length;
+      $('card-fronts').textContent = fronts.some(viewer.isFrontOpen) ? t('Close doors') : t('Open the doors');
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);

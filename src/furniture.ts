@@ -8,6 +8,7 @@ import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
+import { boxes, drawer, hollow, shelved } from './inside';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { MOTORBIKES } from './motorbikes';
@@ -485,13 +486,14 @@ export const FURNITURE: Record<string, Constructor> = {
     const mad = mat(m.color!, 0.55);
     const cols = p.w > 1.2 ? 3 : 2;
     const rows = p.w > 1.2 ? 2 : 3;
-    p.box(mad, 0, p.w, 0.14, h, 0, p.d - 0.018);
+    hollow(p, mad, 0, p.w, 0.14, h, 0, p.d - 0.018);
     const [a, b] = [p.w / cols, (h - 0.17) / rows];
+    for (let i = 1; i < cols; i++) p.box(mad, i * a - 0.009, i * a + 0.009, 0.158, h - 0.018, 0.018, p.d - 0.018);
     for (let i = 0; i < cols; i++)
-      for (let k = 0; k < rows; k++) {
+      for (let k = 0; k < rows; k++) drawer(p, mad, i * a + 0.006, (i + 1) * a - 0.006, 0.146 + k * b, 0.146 + (k + 1) * b - 0.01, p.d - 0.018, p.d, () => {
         p.box(mad, i * a + 0.006, (i + 1) * a - 0.006, 0.146 + k * b, 0.146 + (k + 1) * b - 0.01, p.d - 0.018, p.d, 0.004);
         p.cyl(M.steel, 0.011, 0.02, (i + 0.5) * a, 0.146 + (k + 0.62) * b, p.d + 0.008, true);
-      }
+      }, p.d - 0.06, 'clothes');
     for (const x of [0.06, p.w - 0.06]) for (const z of [0.05, p.d - 0.07]) p.cyl(M.black, 0.013, 0.14, x, 0.07, z);
   },
   'shade-lamp'(p, m, h) {
@@ -712,16 +714,16 @@ export const FURNITURE: Record<string, Constructor> = {
     const f = p.d - 0.02;
     for (const y of [0, h - g]) p.box(M.black, 0, p.w, y, y + g, 0, p.d);
     p.box(M.black, 0, p.w, g, h - g, 0, 0.008);
-    p.box(M.black, a, p.w, g, h - g, 0.008, f);
+    for (let i = 1; i < n; i++) shelved(p, M.black, i * a, (i + 1) * a, 0, h, f, i, undefined, boxes);
     // Thin frame and glass on the front and the side
     for (const z of [0, p.d - g]) p.box(M.black, 0, g, g, h - g, z, z + g);
     p.box(M.black, a - g, a, g, h - g, p.d - g, p.d);
     p.box(M.glazing, g, a - g, g, h - g, p.d - 0.01, p.d - 0.006);
     p.box(M.glazing, 0.006, 0.01, g, h - g, g, p.d - g);
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < n; i++) p.leaf('right', [i * a + 0.002, (i + 1) * a - 0.002, g + 0.002, h - g - 0.002], p.d - 0.002, () => {
       p.box(mat(m.color!, 0.6), i * a + 0.002, (i + 1) * a - 0.002, g + 0.002, h - g - 0.002, f, p.d - 0.002);
       p.box(M.oak, i * a + 0.03, i * a + 0.07, 0.05, 0.06, p.d - 0.002, p.d + 0.008);
-    }
+    });
   },
   'pegboard'(p, _m, h) {
     const t = drawing(380, 280, (g) => {
@@ -854,9 +856,12 @@ export const FURNITURE: Record<string, Constructor> = {
   },
   'resin-cabinet'(p, m, h) {
     const c = mat(m.color!, 0.7);
-    p.box(c, 0, p.w, 0, h, 0, p.d - 0.02, 0.01);
-    for (const s of [0, 1]) p.box(c, s ? p.w / 2 + 0.003 : 0.02, s ? p.w - 0.02 : p.w / 2 - 0.003, 0.05, h - 0.05, p.d - 0.02, p.d, 0.008);
-    for (const x of [p.w / 2 - 0.05, p.w / 2 + 0.03]) p.box(M.black, x, x + 0.02, h * 0.5, h * 0.72, p.d, p.d + 0.015);
+    shelved(p, c, 0, p.w, 0, h, p.d - 0.02, 1, undefined, boxes);
+    for (const [x0, x1, hinge, x] of [[0.02, p.w / 2 - 0.003, 'left', p.w / 2 - 0.05], [p.w / 2 + 0.003, p.w - 0.02, 'right', p.w / 2 + 0.03]] as const)
+      p.leaf(hinge, [x0, x1, 0.05, h - 0.05], p.d, () => {
+        p.box(c, x0, x1, 0.05, h - 0.05, p.d - 0.02, p.d, 0.008);
+        p.box(M.black, x, x + 0.02, h * 0.5, h * 0.72, p.d, p.d + 0.015);
+      });
   },
   'outdoor-unit'(p, _m, h) {
     p.box(M.white, 0, p.w, 0, h, 0.02, p.d - 0.01, 0.012);

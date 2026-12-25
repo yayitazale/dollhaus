@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { bar } from './fitted-furniture';
+import { coldDoor, coldRoom, dishCavity, drawer, hollow, ovenCavity, SOOT } from './inside';
 import { M, type Piece } from './fixtures';
 import { mat } from './paint';
 import type { Constructor } from './furniture';
@@ -7,18 +8,35 @@ import type { Furniture } from './types';
 
 /** Painted sheet, or brushed steel if the piece says `steel` */
 const coat = (m: Furniture) => (m.steel ? mat(m.color!, 0.34, 0.55) : mat(m.color!, 0.3));
+/** Edge of the opening of a rounded fridge */
+const RIM = 0.06;
 const DARK_GLASS = mat('#1c1f22', 0.08);
 const SEAL = mat('#3a3c3f', 0.8);
-/** What is seen inside when a door is of glass */
-const INSIDE = mat('#2a2724', 0.8);
 
-/** Body with a dark line behind its doors, on a plinth that stands back */
-function body(p: Piece, m: Furniture, h: number, plinth = 0.05) {
+/** Where the body ends and the doors start. The plinth stands back. */
+function base(p: Piece, plinth = 0.05) {
   const door = p.d - 0.055;
   p.box(M.black, 0.02, p.w - 0.02, 0, plinth + 0.002, 0.02, door - 0.03);
-  p.box(coat(m), 0, p.w, plinth, h, 0, door - 0.006, 0.006);
-  p.box(SEAL, 0.008, p.w - 0.008, plinth + 0.006, h - 0.008, door - 0.007, door + 0.001);
   return door;
+}
+/** Dark line around an opening, behind its door */
+function seal(p: Piece, x0: number, x1: number, y0: number, y1: number, door: number) {
+  const [t, z0, z1] = [0.014, door - 0.007, door + 0.001];
+  // Set back from the sides, and up to the edge between two doors
+  const [a, b] = [x0 ? x0 : 0.006, x1 < p.w ? x1 : p.w - 0.006];
+  for (const x of [a, b - t]) p.box(SEAL, x, x + t, y0 + 0.001, y1 - 0.001, z0, z1);
+  for (const y of [y0 + 0.001, y1 - t - 0.001]) p.box(SEAL, a + t, b - t, y, y + t, z0, z1);
+}
+/** Compartment of a fridge between those limits, with its door and what `more` adds to it */
+function cold(p: Piece, c: THREE.Material, [x0, x1, y0, y1]: [number, number, number, number], [door, front]: [number, number], hinge: 'left' | 'right', frozen: boolean, more: () => void) {
+  coldRoom(p, c, x0, x1, y0, y1, door - 0.006, frozen);
+  seal(p, x0, x1, y0, y1, door);
+  const [a, b, low, high] = [x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.003];
+  p.leaf(hinge, [a, b, low, high], front, () => {
+    p.box(c, a, b, low, high, door, front, 0.008);
+    coldDoor(p, a, b, low, high, door + 0.001, frozen);
+    more();
+  });
 }
 
 /** Upright bar handle standing off a door that ends at z */
@@ -41,28 +59,27 @@ export const REFRIGERATORS: Record<string, Constructor> = {
   /** Freezer below and fridge above */
   combi(p, m, h) {
     const c = coat(m);
-    const door = body(p, m, h);
+    const door = base(p);
     const front = p.d - 0.036;
     const split = 0.05 + (h - 0.05) * 0.35;
-    p.box(c, 0.002, p.w - 0.002, 0.052, split - 0.004, door, front, 0.008);
-    p.box(c, 0.002, p.w - 0.002, split + 0.004, h, door, front, 0.008);
-    handle(p, p.w - 0.05, split - 0.42, split - 0.06, front);
-    handle(p, p.w - 0.05, split + 0.06, split + 0.62, front);
+    cold(p, c, [0, p.w, 0.05, split], [door, front], 'left', true, () => handle(p, p.w - 0.05, split - 0.42, split - 0.06, front));
+    cold(p, c, [0, p.w, split, h], [door, front], 'left', false, () => handle(p, p.w - 0.05, split + 0.06, split + 0.62, front));
   },
   /** Two tall doors, with ice and water in the narrow one */
   american(p, m, h) {
     const c = coat(m);
-    const door = body(p, m, h);
+    const door = base(p);
     const front = p.d - 0.036;
     const split = p.w * 0.43;
-    p.box(c, 0.002, split - 0.003, 0.052, h, door, front, 0.01);
-    p.box(c, split + 0.003, p.w - 0.002, 0.052, h, door, front, 0.01);
-    for (const x of [split - 0.04, split + 0.04]) handle(p, x, h * 0.32, h * 0.86, front);
-    const [x0, x1] = [split * 0.2, split * 0.2 + 0.19];
-    p.box(M.black, x0, x1, h * 0.53, h * 0.73, front - 0.002, front + 0.003, 0.002);
-    p.box(mat('#4a4d50', 0.6), x0 + 0.02, x1 - 0.02, h * 0.54, h * 0.65, front, front + 0.0045);
-    p.box(M.steel, (x0 + x1) / 2 - 0.015, (x0 + x1) / 2 + 0.015, h * 0.61, h * 0.65, front, front + 0.012, 0.002);
-    p.box(mat('#9fc4d4', 0.3), x0 + 0.05, x1 - 0.05, h * 0.68, h * 0.705, front, front + 0.004);
+    cold(p, c, [split, p.w, 0.05, h], [door, front], 'right', false, () => handle(p, split + 0.04, h * 0.32, h * 0.86, front));
+    cold(p, c, [0, split, 0.05, h], [door, front], 'left', true, () => {
+      handle(p, split - 0.04, h * 0.32, h * 0.86, front);
+      const [x0, x1] = [split * 0.2, split * 0.2 + 0.19];
+      p.box(M.black, x0, x1, h * 0.53, h * 0.73, front - 0.002, front + 0.003, 0.002);
+      p.box(mat('#4a4d50', 0.6), x0 + 0.02, x1 - 0.02, h * 0.54, h * 0.65, front, front + 0.0045);
+      p.box(M.steel, (x0 + x1) / 2 - 0.015, (x0 + x1) / 2 + 0.015, h * 0.61, h * 0.65, front, front + 0.012, 0.002);
+      p.box(mat('#9fc4d4', 0.3), x0 + 0.05, x1 - 0.05, h * 0.68, h * 0.705, front, front + 0.004);
+    });
   },
   /** Rounded corners, bulging door and chromed details, as in the fifties */
   retro(p, m, h) {
@@ -74,29 +91,36 @@ export const REFRIGERATORS: Record<string, Constructor> = {
     const r = 0.075;
     for (const x of [0.07, p.w - 0.07]) for (const z of [0.08, door - 0.05]) p.cyl(chrome, 0.018, feet, x, feet / 2, z);
     // Rounded seen from the front, and a little on the edges of the door
-    const slab = (y0: number, y1: number, z0: number, z1: number, edge: number, material: THREE.Material, inset = 0) => {
+    const slab = (y0: number, y1: number, z0: number, z1: number, edge: number, material: THREE.Material, inset = 0, open = false) => {
       const [w, k] = [p.w / 2 - inset, (y1 - y0) / 2];
       const q = Math.min(r, w, k) - inset;
       const s = new THREE.Shape();
       s.moveTo(-w + q, -k).lineTo(w - q, -k).quadraticCurveTo(w, -k, w, -k + q).lineTo(w, k - q).quadraticCurveTo(w, k, w - q, k).lineTo(-w + q, k).quadraticCurveTo(-w, k, -w, k - q).lineTo(-w, -k + q).quadraticCurveTo(-w, -k, -w + q, -k);
+      if (open) s.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([a, b]) => new THREE.Vector2(a * (p.w / 2 - RIM), b * ((h - feet) / 2 - RIM)))));
       const g = new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * edge, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: 5, curveSegments: 10 });
       return p.add(g, material, p.w / 2, (y0 + y1) / 2, z0 + edge);
     };
-    slab(feet, h, 0, door - 0.004, 0.012, c);
-    slab(feet + 0.006, h - 0.006, door - 0.006, door + 0.004, 0.001, SEAL, 0.01);
-    slab(feet, h, door + 0.002, front, 0.032, c);
-    rail(p, p.w - 0.2, p.w - 0.05, h * 0.62, front - 0.008);
-    p.box(chrome, p.w * 0.12, p.w * 0.42, h * 0.845, h * 0.845 + 0.012, front - 0.002, front + 0.004, 0.003);
+    slab(feet, h, 0, 0.028, 0.012, c);
+    slab(feet, h, 0.014, door - 0.004, 0.012, c, 0, true);
+    slab(feet + 0.006, h - 0.006, door - 0.006, door + 0.004, 0.001, SEAL, 0.01, true);
+    // It goes inside the hole of the body
+    const [x0, x1, y0, y1] = [RIM + 0.001 - 0.035, p.w - RIM - 0.001 + 0.035, feet + RIM + 0.001 - 0.035, h - RIM - 0.001 + 0.035];
+    coldRoom(p, c, x0, x1, y0, y1, door - 0.012);
+    p.leaf('left', [0, p.w, feet, h], front, () => {
+      slab(feet, h, door + 0.002, front, 0.032, c);
+      coldDoor(p, 0.03, p.w - 0.03, feet + 0.03, h - 0.03, door + 0.002);
+      rail(p, p.w - 0.2, p.w - 0.05, h * 0.62, front - 0.008);
+      p.box(chrome, p.w * 0.12, p.w * 0.42, h * 0.845, h * 0.845 + 0.012, front - 0.002, front + 0.004, 0.003);
+    });
   },
   /** To go under a worktop, or on its own with things on top */
   low(p, m, h) {
     const c = coat(m);
-    const door = body(p, m, h - 0.026, 0.045);
+    const door = base(p, 0.045);
     const front = p.d - 0.02;
     p.box(c, 0, p.w, h - 0.025, h, 0, p.d - 0.01, 0.006);
-    p.box(c, 0.002, p.w - 0.002, 0.047, h - 0.031, door, front, 0.008);
     // A finger grip instead of a handle
-    p.box(M.black, p.w * 0.6, p.w - 0.04, h - 0.062, h - 0.046, front - 0.004, front + 0.001);
+    cold(p, c, [0, p.w, 0.045, h - 0.026], [door, front], 'left', false, () => p.box(M.black, p.w * 0.6, p.w - 0.04, h - 0.062, h - 0.046, front - 0.004, front + 0.001));
   },
   /** Glass door and bottles lying on their racks */
   wine(p, m, h) {
@@ -108,12 +132,14 @@ export const REFRIGERATORS: Record<string, Constructor> = {
     p.box(M.black, 0.02, p.w - 0.02, 0, feet, 0.02, door - 0.03);
     for (const x of [0, p.w - g]) p.box(c, x, x + g, feet, h, 0, door - 0.004);
     for (const y of [feet, h - g]) p.box(c, g, p.w - g, y, y + g, 0, door - 0.004);
-    p.box(INSIDE, g, p.w - g, feet + g, h - g, 0, 0.02);
+    p.box(SOOT, g, p.w - g, feet + g, h - g, 0, 0.02);
     const e = 0.035;
-    for (const x of [0.002, p.w - e - 0.002]) p.box(c, x, x + e, feet, h, door, front, 0.004);
-    for (const y of [feet, h - e]) p.box(c, e, p.w - e, y, y + e, door, front, 0.004);
-    p.box(M.glazing, e, p.w - e, feet + e, h - e, door + 0.006, door + 0.012);
-    handle(p, p.w - 0.022, h * 0.42, h * 0.72, front);
+    p.leaf('left', [0.002, p.w - 0.002, feet, h], front, () => {
+      for (const x of [0.002, p.w - e - 0.002]) p.box(c, x, x + e, feet, h, door, front, 0.004);
+      for (const y of [feet, h - e]) p.box(c, e, p.w - e, y, y + e, door, front, 0.004);
+      p.box(M.glazing, e, p.w - e, feet + e, h - e, door + 0.006, door + 0.012);
+      handle(p, p.w - 0.022, h * 0.42, h * 0.72, front);
+    });
     const racks = Math.max(3, Math.round((h - 0.2) / 0.16));
     const step = (h - feet - 2 * g) / racks;
     const across = Math.max(2, Math.floor((p.w - 2 * g - 0.02) / 0.098));
@@ -134,23 +160,32 @@ export const REFRIGERATORS: Record<string, Constructor> = {
 
 export const dishwasher: Constructor = (p, m, h) => {
   const c = coat(m);
-  const door = body(p, m, h - 0.022, 0.08);
+  const door = base(p, 0.08);
+  dishCavity(p, c, 0, p.w, 0.08, h - 0.022, door - 0.006);
+  seal(p, 0, p.w, 0.08, h - 0.022, door);
   const front = p.d - 0.036;
   p.box(c, 0, p.w, h - 0.021, h, 0, front + 0.004, 0.005);
   const panel = h - 0.13;
-  p.box(c, 0.002, p.w - 0.002, 0.084, panel - 0.003, door, front, 0.006);
-  p.box(c, 0.002, p.w - 0.002, panel, h - 0.025, door, front, 0.006);
-  p.box(M.black, p.w / 2 - 0.05, p.w / 2 + 0.05, panel + 0.03, panel + 0.07, front - 0.001, front + 0.002);
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.cyl(M.steel, 0.007, 0.004, p.w / 2 + s * (0.1 + i * 0.035), panel + 0.05, front + 0.001, true);
-  rail(p, p.w * 0.14, p.w * 0.86, panel - 0.05, front);
+  p.leaf('down', [0.002, p.w - 0.002, 0.084, h - 0.025], front, () => {
+    p.box(c, 0.002, p.w - 0.002, 0.084, panel - 0.003, door, front, 0.006);
+    p.box(c, 0.002, p.w - 0.002, panel, h - 0.025, door, front, 0.006);
+    p.box(M.black, p.w / 2 - 0.05, p.w / 2 + 0.05, panel + 0.03, panel + 0.07, front - 0.001, front + 0.002);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.cyl(M.steel, 0.007, 0.004, p.w / 2 + s * (0.1 + i * 0.035), panel + 0.05, front + 0.001, true);
+    rail(p, p.w * 0.14, p.w * 0.86, panel - 0.05, front);
+  });
 };
 
-/** Glass door of an oven, with its handle */
+/** Oven with its glass door, which opens downwards */
 function oven(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number, z: number) {
   const front = p.d - 0.036;
-  p.box(c, x0, x1, y0, y1, z, front, 0.006);
-  p.box(DARK_GLASS, x0 + 0.05, x1 - 0.05, y0 + 0.07, y1 - 0.11, front - 0.002, front + 0.0015, 0.001);
-  rail(p, x0 + 0.05, x1 - 0.05, y1 - 0.045, front);
+  ovenCavity(p, c, 0, p.w, y0 - 0.002, y1 + 0.002, z - 0.006);
+  seal(p, 0, p.w, y0 - 0.002, y1 + 0.002, z);
+  p.leaf('down', [x0, x1, y0, y1], front, () => {
+    p.box(c, x0, x1, y0, y1, z, front, 0.006);
+    // The glass is seen from both sides
+    for (const [a, b] of [[z - 0.0015, z + 0.002], [front - 0.002, front + 0.0015]]) p.box(DARK_GLASS, x0 + 0.05, x1 - 0.05, y0 + 0.07, y1 - 0.11, a, b, 0.001);
+    rail(p, x0 + 0.05, x1 - 0.05, y1 - 0.045, front);
+  });
 }
 
 /** Cookers with their oven, by design */
@@ -158,7 +193,7 @@ export const COOKERS: Record<string, Constructor> = {
   /** Glass hob with four rings */
   single(p, m, h) {
     const c = coat(m);
-    const door = body(p, m, h - 0.012, 0.06);
+    const door = base(p, 0.06);
     const front = p.d - 0.036;
     p.box(DARK_GLASS, 0, p.w, h - 0.012, h, 0, front + 0.006, 0.004);
     const ring = mat('#8b8f92', 0.5);
@@ -167,19 +202,21 @@ export const COOKERS: Record<string, Constructor> = {
       o.rotation.x = -Math.PI / 2;
     }
     const panel = h - 0.115;
+    p.box(c, 0, p.w, panel - 0.002, h - 0.012, 0, door);
     p.box(c, 0.002, p.w - 0.002, panel, h - 0.014, door, front, 0.005);
     for (const x of [0.12, 0.24, 0.76, 0.88]) knob(p, p.w * x, panel + 0.05, front);
     p.box(M.black, p.w / 2 - 0.045, p.w / 2 + 0.045, panel + 0.032, panel + 0.068, front - 0.001, front + 0.002);
-    const drawer = 0.2;
-    p.box(c, 0.002, p.w - 0.002, 0.064, drawer, door, front, 0.006);
-    oven(p, c, 0.002, p.w - 0.002, drawer + 0.005, panel - 0.004, door);
+    const low = 0.2;
+    hollow(p, c, 0, p.w, 0.06, low + 0.003, 0, door - 0.006);
+    drawer(p, c, 0.002, p.w - 0.002, 0.064, low, door, front, () => p.box(c, 0.002, p.w - 0.002, 0.064, low, door, front, 0.006));
+    oven(p, c, 0.002, p.w - 0.002, low + 0.005, panel - 0.004, door);
   },
   /** Wide, with five gas burners under iron grates and a wide oven */
   wide(p, m, h) {
     const c = coat(m);
     const iron = mat('#232425', 0.7);
     const top = h - 0.042;
-    const door = body(p, m, top - 0.002, 0.1);
+    const door = base(p, 0.1);
     const front = p.d - 0.036;
     for (const x of [0.05, p.w - 0.05]) p.cyl(M.steel, 0.02, 0.1, x, 0.05, door - 0.04);
     p.box(M.steel, 0, p.w, top - 0.02, top, 0, front + 0.006, 0.004);
@@ -202,6 +239,7 @@ export const COOKERS: Record<string, Constructor> = {
       for (const x of [x0, x1 - 0.012]) for (const z of [z0, z1 - 0.012]) p.box(iron, x, x + 0.012, top, y0, z, z + 0.012);
     }
     const panel = top - 0.125;
+    p.box(c, 0, p.w, panel - 0.002, top - 0.002, 0, door);
     p.box(c, 0.002, p.w - 0.002, panel, top - 0.022, door, front, 0.005);
     for (let i = 0; i < 7; i++) knob(p, p.w * (0.11 + i * 0.13), panel + 0.052, front, 0.021);
     oven(p, c, 0.002, p.w - 0.002, 0.104, panel - 0.004, door);
