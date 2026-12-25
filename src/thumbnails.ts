@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { flatShape } from './fitting';
+import { ON_CEILING, flatShape } from './fitting';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { reface } from './finish';
 import { builderOf } from './furniture';
@@ -63,7 +63,7 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   p.g.position.set(FAR_AWAY - (side * w) / 2, 0, -d / 2);
   scene.add(p.g);
   const picture = m.type === 'picture' || m.type === 'blind';
-  floor.visible = !picture && m.type !== 'pendant' && m.type !== 'island-hood' && m.type !== 'ceiling-fan';
+  floor.visible = !picture && m.type !== 'pendant' && m.type !== 'island-hood' && m.type !== 'ceiling-fan' && !ON_CEILING.has(m.type);
   wall.visible = picture;
   wall.position.z = -d / 2;
   const box = new THREE.Box3().setFromObject(p.g);
