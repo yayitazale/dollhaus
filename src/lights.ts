@@ -207,7 +207,7 @@ export interface DayMap {
   zones: Uint8Array;
   /** What there is with every window covered: 1 where it is open air, and what comes down the stairs from the floor above or through the roof windows, which have no blinds */
   base: Float32Array;
-  /** With curved walls, how the light of each room is carried on into its walls and what is behind them. By zone number. */
+  /** How the light of each room is carried on into its walls and what is behind them, by zone number. Not underground. */
   beyond?: Beyond[];
 }
 /** Cells to fill, one after another, each with the average of the four in `from`. The first ones are those of the room. */
@@ -325,7 +325,7 @@ export function dayMap(v: Home): DayMap {
   }
   const numbers = zoneNumber(v);
   const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
-  return { x0, z0, width, height, windows, zones, base, ...(curved && { beyond: beyondRooms(zones, neighbours) }) };
+  return { x0, z0, width, height, windows, zones, base, beyond: beyondRooms(zones, neighbours) };
 }
 
 /**
