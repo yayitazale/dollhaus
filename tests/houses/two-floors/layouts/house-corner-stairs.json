@@ -1,0 +1,8 @@
+{
+  "id": "house-corner-stairs",
+  "name": "Stairs against the wall",
+  "reason": "The stairs go along two walls and leave the middle of the hall free. In exchange, they start by the laundry, further from the door.",
+  "floors": {
+    "home": {"fixtures": {"changes": {"stairs": {"shape": "l", "front": "S", "toward": "left", "width": 0.9}}}}
+  }
+}

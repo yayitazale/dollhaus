@@ -1,6 +1,6 @@
 # The files of a home
 
-A home is a folder with JSON files. `houses/sample` is a complete example, and there are three famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, and `houses/the-orchard`, with two floors and a roof of many slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
+A home is a folder with JSON files. `houses/sample` is a complete example, and there are four famous ones: `houses/the-crescent`, with one floor, a gable roof and a garage on the same plan, `houses/red-cube`, with two floors, `houses/the-orchard`, with two floors and a roof of many slopes, and `houses/steiner-house`, with three floors and a curved roof made of flat slopes: the quickest way to start is to have it open next to this page. `npm run check -- <name>` says what is missing or does not add up. The exact definition of each field is in `src/types.ts`.
 
 ```
 my-houses/flat/
@@ -96,7 +96,7 @@ Each floor is one more space, with its own plan and its own furniture:
 | `fixtures`, `lights` | [Below](#fixtures) |
 | `railings` | Lines of points around terraces: `[[[0, 8], [0, 10.4], [5.7, 10.4]]]`. What they look like goes in the [`railing`](#railings) of each terrace |
 | `dividers` | Pairs of points: screens between neighbouring terraces |
-| `bulkheads` | Lowered ceilings: `{ "id", "room", "rect", "elevation" }` |
+| `bulkheads` | Lowered ceilings, or beams: `{ "id", "room", "rect", "elevation", "color"? }`. `elevation` is the height of the lower side. Without `color`, like the ceiling |
 | `neighbours` | Nearby buildings that cast a shadow or are seen from inside: `{ "rect", "height", "start"?, "color"? }` |
 | `bounds` | Lines that cannot be crossed on foot where there is no wall, such as the edge of a driveway |
 | `excluded` | Rectangles inside `map` that are neither the home nor open air, such as the stairwell |
@@ -281,7 +281,8 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 - The tiles are the material that `roof` names in the style. Without it, clay ones.
 - **A flat roof nobody walks on** is `flat`, with `eaves` at `clearHeight` or a little more. It is covered with gravel.
 - **A roof terrace** is not written here: it is one more floor, with its `elevation`, a terrace in `terraces`, its `railings` and the small room where the stairs come out. That room can have its own `flat` roof.
-- **Chimneys** go in `chimneys`, next to `pitchedRoofs`: `{ "id", "rect", "top", "color"?, "pots"? }`. `top` is the height of the stack, measured like `ridge`, and `pots` how many it has in a line. Without `color` they are like the façade.
+- **Chimneys** go in `chimneys`, next to `pitchedRoofs`: `{ "id", "rect", "top", "color"?, "pots"? }`. `top` is the height of the stack, measured like `ridge`, and `pots` how many it has in a line: 1 without it, `0` for none. Without `color` they are like the façade.
+- **A curved roof** is several `shed` ones in a row, each starting at the height where the one before ends, as in `houses/steiner-house`.
 - There are no dormers. The older `roof` list only closes the home on top, to stop the light. It is not drawn under a `pitchedRoofs` one.
 
 | Example | Roof |
@@ -390,6 +391,23 @@ A proposal says only what changes:
 
 `reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `railings` for the look of the railing of a terrace or of the stairs, by `id`, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`, or in doors, `action`, `design`, `hinge`, `opens`). The web groups proposals by room and lets people combine them, so make one per room.
 
+### Designs of the whole house
+
+In a house with [several floors](#several-floors), a design can change several of them at once, such as other stairs, or the same ones in another place. It has `floors` instead of `base`, with what changes on each one written as in a proposal:
+
+```json
+{
+  "id": "spiral-stairs", "name": "Spiral stairs",
+  "reason": "They take half the space, and a desk fits on the landing. In exchange, large furniture does not go up.",
+  "floors": {
+    "home": { "fixtures": { "changes": { "stairs": { "shape": "spiral", "rect": [4.6, 0.3, 6.4, 2.1] } } } },
+    "first-floor": { "added": [{ "id": "landing-desk", "name": "Desk", "type": "desk", "room": "landing", "center": [5.2, 3.2], "size": [1, 0.5, 0.75], "turn": 180 }] }
+  }
+}
+```
+
+Stairs are changed only on the floor they start from: the hole above them moves on its own. The floors that are not named stay as they are. It is chosen from any floor, in **Whole house**, and it is put on, saved and undone on all of them together. `npm run check` looks at every floor: the stairs have to start and come out in a room, go through no wall and have nothing in the way.
+
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 
 ## Kinds of furniture
@@ -412,6 +430,7 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Kitchen units | `kitchen-base` (`design`: `doors`, `drawers`, `sink`, `corner`, in an L with its `footprint`, `blind`, `open`, `bottles`; `top`: colour of the worktop, which is part of its height), `kitchen-wall` (`design`: `doors`, `glass`, `lift`, `open`), `kitchen-tall` (`design`: `larder`, `pull-out`, `ovens`, `brooms`), `kitchen-trolley` (`top`). To try another kitchen; the one there is goes in the [fixtures](#fixtures) |
 | Bathroom | `vanity` (`design`: `doors`, `open`), `wall-vanity` (`design`: `drawers`, `double`, `small`, `board`), `bathroom-mirror` (`design`: `round`, `rectangular`; it is also a lamp), `mirror-cabinet`, `bathroom-cabinet` (`design`: `tall`, `laundry`), `wall-bathroom-cabinet`, `over-toilet-shelves` (with the `footprint` of its two sides), `towel-ladder`, `laundry-basket`. The height of a vanity ends at its top: the tap is above |
 | Appliances | `refrigerator` (`design`: `combi`, `american`, `retro`, `low`, `wine`), `dishwasher`, `cooker` (`design`: `single`, `wide`), `wall-hood`, `island-hood`; all take `steel: true` for brushed metal. They stand on their own: those built into a kitchen are modules of its [fixtures](#fixtures) |
+| Computers and security | `computer` (`design`: `tower`, `all-in-one`, `laptop`), `monitor` (`design`: `standard`, `ultrawide`), `keyboard`, `printer`, `wifi-router`, `nas`, `network-rack` on a wall; `ceiling-antenna`, `wall-antenna`, `table-antenna`; `ceiling-camera`, `wall-camera`, `table-camera` |
 | Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
 | Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola` (`design`: `canopy`, a flat slab on two posts with the colour in `legs`), `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
@@ -421,7 +440,9 @@ The size of a bed with a `design` includes its frame, and the mattress is what i
 
 A `pendant` or an `island-hood` hangs from the ceiling: its height is measured from the bottom of the piece to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 
-A `ceiling-fitting` goes against the ceiling in the same way. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
+What hangs on a wall can also be on the outer walls that a terrace has in front.
+
+A `ceiling-fitting` goes against the ceiling in the same way, and so do a `ceiling-antenna` and a `ceiling-camera`. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
 
 `locked: true` keeps an item where it is until someone opens its padlock.
 

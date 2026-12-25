@@ -57,7 +57,7 @@ It has been drawn again from its published measurements and plans. None of the o
 - **Estimated**: the heights of the windows, measured on his perspectives.
 - **Changed**: he does not say which windows open. The large ones are fixed and the small ones tilt. Some doors are wider. The plan says where they are but not which way they open, so that is ours, chosen for them not to hit each other, and the one between the bathroom and the washroom slides. The square table is in front of the corner sofa, not against its end. And the folding door between the living room and the dining room is an open gap.
 - **Left out**: the half basement, the glazed porch, the window over the front door, the grand piano and the garden.
-- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture and the proposal that turns a bedroom into an office.
+- **Ours**: the finishes and colours inside, the lamps, the plants, the sockets and switches, the look of the furniture, the proposal that turns a bedroom into an office, and the one that turns the stairs round.
 
 ## The Crescent
 
@@ -82,6 +82,21 @@ It has been drawn again from the plans in Nikolaus Pevsner's article on Voysey i
 - **Changed**: the porch has a straight top, not a round arch. The passages to the scullery and to bedrooms 3 and 4 have square corners, not slanted ones. The coal store is a plain store, and the kitchen and scullery are fitted.
 - **Left out**: the bay added in 1913, the buttresses, the slits of the gables, the leaded glass and the loft.
 - **Ours**: the colours inside, the tiles, the furniture and where most of it goes, the plants, the lamps, the sockets and switches, and all the proposals.
+
+Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
+
+## The Steiner House
+
+`houses/steiner-house` follows the house that Adolf Loos (1870–1933) built for Hugo and Lilly Steiner in Vienna in 1910. He died more than 80 years ago, and we have found no co-author. In countries where rights last longer, check it before selling anything made with it. The real house is still there and is somebody's home: this is not a plan of how it is now.
+
+It has been drawn again from the plan of the main floor and the section shown by [Architectuul](https://architectuul.com/architecture/steiner-house), from old photographs, and from the descriptions of [hietzing.at](https://hietzing.at/Bezirk/geschichte2.php?id=318) and the [Wien Geschichte Wiki](https://www.geschichtewiki.wien.gv.at/Haus_Steiner). They were only used to measure and to look: none of them is included.
+
+- **From Loos**: the rooms of the main floor with their walls, windows and two staircases, the terrace between the two wings, the bay of the hall with a balcony on top, the heights of the three floors, the plain white walls with dark windows, the straight front in the middle of the street side, the fireplace, the corner bench and the dark beams of the living room.
+- **Imagined**: the rooms of the two upper floors. We have found no plan of them. The descriptions say there were two bedrooms with a bathroom between them, a children's room, the painting studio of Lilly Steiner, and rooms for the servants. Where they go is our guess, made to fit the windows of the photographs and the stairs. The side that faces north has hardly been photographed, and its upper windows are a guess too.
+- **Estimated**: the height of the windows, the size of the chimneys and the place of the roof light over the stairs.
+- **Changed**: the curved sheet-metal roof is made of five flat slopes on straight walls, so the first floor is 60 cm shorter on that side. The steps to the front door are a flat landing, and the corners of the larder and the cleaning room are square. The kitchen and the bathrooms are fitted, and the railings are those of the program.
+- **Left out**: the basement, the steps from the terrace to the garden, the slope of the plot, the small windows inside the vestibule, the wood panelling of the walls and the piano.
+- **Ours**: the colours inside, the furniture and where most of it goes, the plants, the lamps, the sockets and switches, and all the proposals.
 
 Is something of yours here and you would rather it were not, or is it wrongly credited? [Open an issue](https://github.com/yayitazale/dollhaus/issues) and it will be corrected or removed.
 

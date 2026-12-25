@@ -6,7 +6,7 @@ import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(blind|island-hood|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|laundry-basket|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|island-hood|ceiling-(antenna|camera)|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|laundry-basket|pendant|curtain|ceiling-fitting|ladder|car|motorbike)$|(^|-)(chair|rug)$/;
 /** Designs of tables and seats that are for outside */
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
@@ -14,6 +14,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/^kitchen-(base|wall|tall|trolley)$/, t('Kitchen units')],
   [/vanity$|^(mirror-cabinet|(wall-)?bathroom-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|laundry-basket)$/, t('Bathroom')],
   [/^(refrigerator|dishwasher|cooker)$|-hood$/, t('Appliances')],
+  [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
   [/^sofa-module$/, t('Modular sofas')],
