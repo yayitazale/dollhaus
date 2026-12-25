@@ -11,7 +11,7 @@ import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
-import { snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
+import { inRow, snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
@@ -925,7 +925,8 @@ export class Viewer {
     if (like === 'wall') {
       const s = this.onWall({ ...m, y: m.y ?? 1.5 - m.size[2] / 2 }, ray, new THREE.Vector3(0, m.size[2] / 2, m.size[1]));
       const p = at(0);
-      return s ?? (p && onNearbyWall({ ...m, y: last.y ?? 1.5 - m.size[2] / 2 }, p, this.home));
+      const q = s ?? (p && onNearbyWall({ ...m, y: last.y ?? 1.5 - m.size[2] / 2 }, p, this.home));
+      return q && inRow(m, q, this.layout.furniture, this.home);
     }
     if (like === 'on') {
       const s = this.onSurface({ ...last, y: 0 }, ray, new THREE.Vector3());
@@ -943,7 +944,11 @@ export class Viewer {
     if (!p) return null;
     // What goes against a wall turns its back to the one it is near
     const wall = m.againstWall && spun === null ? onNearbyWall(m, p, this.home, m.size[1] / 2 + 0.35) : null;
-    if (wall && !this.tryOut(m, wall).problems.length) return wall;
+    if (wall) {
+      // And against what is already there, such as the next unit of a kitchen
+      const row = snapped(m, wall, this.layout.furniture, this.home);
+      if (!this.tryOut(m, row).problems.length) return row;
+    }
     // Away from it, it faces the front again
     const s = to(p, { ...last, turn: spun ?? m.turn })!;
     const joined = attracted(s, this.layout.furniture, this.home);
@@ -2395,7 +2400,7 @@ export class Viewer {
         grip.z += m.size[1] / 2;
         grab(e, m, (q) => {
           const s = this.onWall(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, s));
+          if (s) this.probe(this.tryOut(m, inRow(m, s, this.layout.furniture, this.home)));
         });
       } else if (like === 'on' && !m.group) {
         grab(e, m, (q) => {
