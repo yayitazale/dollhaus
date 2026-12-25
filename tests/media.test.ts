@@ -20,7 +20,7 @@ const unit = findSpot({ ...catalog.furniture.find((p) => p.id === 'legged-tv-uni
 
 describe('television, sound and games', () => {
   it('every design is in the catalogue', () => {
-    expect(pieces).toHaveLength(12);
+    expect(pieces).toHaveLength(16);
     for (const [type, all] of [['television', TELEVISIONS], ['speaker', SPEAKERS], ['console', CONSOLES]] as const) expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
     expect(pieces.filter(isSided).map((p) => p.id)).toEqual(['turntable']);
   });
@@ -40,7 +40,7 @@ describe('television, sound and games', () => {
       const q = findSpot(p, room.id, unit.center, [unit], v)!;
       expect(q, p.id).toBeTruthy();
       expect(problems(q, [unit, q], v), p.id).toEqual([]);
-      expect(driving(q), p.id).toBe(p.id === 'projection-screen' ? 'ceiling' : p.id === 'wall-television' ? 'wall' : /tripod|floor/.test(p.id) ? 'floor' : 'on');
+      expect(driving(q), p.id).toBe(p.id === 'projection-screen' ? 'ceiling' : /^wall-/.test(p.id) ? 'wall' : /tripod|floor|subwoofer|standing-satellite/.test(p.id) ? 'floor' : 'on');
     }
     const tv = findSpot(piece('standing-television'), room.id, unit.center, [unit], v)!;
     expect(tv.y).toBeCloseTo(unit.size[2]);

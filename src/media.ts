@@ -3,7 +3,7 @@ import { picture } from './computing';
 import { bar } from './fitted-furniture';
 import { M, type Piece } from './fixtures';
 import { mat } from './paint';
-import { rod } from './shapes';
+import { board, rod } from './shapes';
 import type { Constructor } from './furniture';
 import type { Furniture } from './types';
 
@@ -88,6 +88,29 @@ function speakerCase(p: Piece, m: Furniture, y0: number, h: number, cones: [numb
   for (const [r, y] of cones) cone(p, r, p.w / 2, y, front);
 }
 
+/** Small wireless loudspeaker wrapped in cloth, with its touch controls on top, between those limits */
+function satellite(p: Piece, m: Furniture, [x0, x1]: [number, number], y0: number, y1: number, [z0, z1]: [number, number]) {
+  const c = mat(m.color!, 0.45);
+  const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+  const wide = Math.min(x1 - x0, z1 - z0);
+  // Wider than deep, or the other way round: always rounded on its four edges
+  board(p, c, [x0 + 0.004, z0 + 0.004, x1 - 0.004, z1 - 0.004], y0, y0 + 0.014, 3.2, 0.004);
+  board(p, mat(m.color!, 0.97), [x0, z0, x1, z1], y0 + 0.012, y1 - 0.011, 3.2, 0.002);
+  board(p, c, [x0 + 0.001, z0 + 0.001, x1 - 0.001, z1 - 0.001], y1 - 0.013, y1, 3.2, 0.004);
+  const mark = mat('#8b8f92', 0.5);
+  p.cyl(mark, wide * 0.07, 0.0008, x, y1 + 0.0002, z);
+  for (const k of [-1, 1]) p.cyl(mark, 0.003, 0.0008, x + k * wide * 0.2, y1 + 0.0002, z);
+  p.box(LED, x - 0.003, x + 0.003, y1, y1 + 0.0006, z + wide * 0.3, z + wide * 0.3 + 0.003);
+}
+
+/** On its bracket, a little away from the wall */
+export const wallSpeaker: Constructor = (p, m, h) => {
+  const y = h * 0.55;
+  p.box(DARK, p.w / 2 - 0.022, p.w / 2 + 0.022, y - 0.045, y + 0.045, 0, 0.008, 0.003);
+  bar(p, DARK, [p.w / 2, y, 0.006], [p.w / 2, y, 0.07], 0.009);
+  satellite(p, m, [0, p.w], 0, h, [0.045, p.d]);
+};
+
 /** Loudspeakers by design */
 export const SPEAKERS: Record<string, Constructor> = {
   shelf(p, m, h) {
@@ -98,6 +121,28 @@ export const SPEAKERS: Record<string, Constructor> = {
     p.box(DARK, 0, p.w, 0, 0.02, 0, p.d, 0.004);
     p.box(DARK, 0.02, p.w - 0.02, 0.02, 0.035, 0.02, p.d - 0.03);
     speakerCase(p, m, 0.035, h, [[p.w * 0.36, h * 0.3], [p.w * 0.36, h * 0.3 + p.w * 0.84], [p.w * 0.36, h - p.w * 1.05], [p.w * 0.15, h - p.w * 0.38]]);
+  },
+  satellite: (p, m, h) => satellite(p, m, [0, p.w], 0, h, [0, p.d]),
+  /** A satellite on a pole, for the sides of a sofa */
+  'satellite-stand'(p, m, h) {
+    const [x, z] = [p.w / 2, p.d / 2];
+    const leg = mat((m.legs as string | undefined) ?? '#2b2d30', 0.45);
+    p.cyl(leg, Math.min(x, z), 0.012, x, 0.006, z);
+    p.cyl(leg, 0.011, h - 0.18, x, (h - 0.18) / 2 + 0.01, z);
+    p.cyl(leg, 0.035, 0.006, x, h - 0.173, z);
+    satellite(p, m, [x - 0.06, x + 0.06], h - 0.17, h, [z - 0.07, z + 0.07]);
+  },
+  /** A box on short feet, with a large cone behind its cloth */
+  subwoofer(p, m, h) {
+    const c = mat(m.color!, 0.35);
+    const front = p.d - 0.02;
+    for (const a of [0.045, p.w - 0.045]) for (const b of [0.045, front - 0.045]) p.cyl(DARK, 0.018, 0.022, a, 0.011, b);
+    p.box(c, 0, p.w, 0.02, h, 0, front, 0.022);
+    const [x, y, r] = [p.w / 2, (h + 0.02) / 2, Math.min(p.w, h) * 0.39];
+    p.add(new THREE.TorusGeometry(r, 0.008, 12, 56), c, x, y, front + 0.002);
+    // The cloth bulges out a little over the cone
+    p.add(new THREE.SphereGeometry(r, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2).scale(1, 1, 0.02 / r), CLOTH, x, y, front - 0.0005);
+    p.box(LED, x - 0.006, x + 0.006, 0.034, 0.037, front - 0.001, front + 0.0006);
   },
 };
 

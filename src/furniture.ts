@@ -9,7 +9,7 @@ import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
-import { CONSOLES, SPEAKERS, TELEVISIONS, projectionScreen, projector, turntable } from './media';
+import { CONSOLES, SPEAKERS, TELEVISIONS, projectionScreen, projector, turntable, wallSpeaker } from './media';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
@@ -465,6 +465,7 @@ export const FURNITURE: Record<string, Constructor> = {
   speaker(p, m, h) {
     (SPEAKERS[m.design as string] ?? SPEAKERS.shelf)(p, m, h);
   },
+  'wall-speaker': wallSpeaker,
   turntable,
   projector,
   'projection-screen': projectionScreen,
