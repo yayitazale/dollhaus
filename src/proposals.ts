@@ -1,5 +1,6 @@
 import { t } from './i18n';
-import { fixtureName, wardrobeLeaves, heights, fixedHeights, problems, stepsOnLeaf, flatShape } from './fitting';
+import { fixtureName, wardrobeLeaves, heights, problems, stepsOnLeaf, flatShape } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { withFixed } from './fixture-changes';
 import { planRects, doOverlap } from './geometry';
 import type { FixtureChanges, Layout, DerivedLayout, Fixture, Furniture, Home } from './types';

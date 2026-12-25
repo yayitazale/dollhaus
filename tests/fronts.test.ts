@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
-import { fixedHeights } from '../src/fitting';
+import { fixedHeights } from '../src/fixture-heights';
 import { equip, M, Piece } from '../src/fixtures';
 import { furnish } from '../src/furniture';
 import { crossed, LEAF, leafOf, leavesIn, setLeaf, slides } from '../src/leaves';

@@ -33,7 +33,9 @@ The padlock on the card of an item fixes it: it is not moved, turned or removed 
 These are part of the plan, so they come **locked**. Tap one, or find it in **Furniture → Part of the house**, and open its padlock. The web reminds you that in real life it means building work. The plan of the home does not change: only your design does.
 
 - **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
-- **Radiators** and other things on a wall go along the walls. Kitchen units, wardrobes and bathroom fixtures move over the floor.
+- **Type of window** changes one for another in the same place: fixed, fixed down to the floor, with leaves, tilt and turn, sliding, sash, hung from the top or tilting. **Change side** makes it open on the other one, and **Glazing bars** splits its glass. Balcony doors have the types one can walk through.
+- **Type of door** makes it turn in one leaf or two, slide into the wall or along it, fold, or takes it away and leaves the doorway. **Leaf** changes what it looks like. **Change side** moves its hinges, or the side it slides to, and **Open the other way** makes it open towards the other room. If it does not fit, the web says what is in the way.
+- **Radiators** and other things on a wall go along the walls. **Type of radiator** changes a radiator or a towel rail for another: sections, panel, columns, cast iron, bars… Their colour, width and height can be changed too. Kitchen units, wardrobes and bathroom fixtures move over the floor.
 - **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger while you redesign, so that they can be seen. **Type of light** swaps one for a round light, a panel, a rail, a pendant… in the same place.
 
 **Put back** returns each one to where the home has it. The padlocks close again when you open another design.
@@ -47,6 +49,8 @@ Choose the whole house or one room, and then the surface: floor, walls, worktop 
 Among the floors there are fitted carpets, with cut, loop, ribbed or long pile, and carpet tiles. They have colours of their own.
 
 A change to the whole house only affects the wooden floors. For kitchens, bathrooms and terraces, choose the room.
+
+Where there is a terrace or stairs, there is also **Railing**: bars, cables, glass, solid panels, balusters, a low wall… with its colour. The whole house changes all those on that floor, and a room or a terrace only its own. The steps and the hole they come out of are on two floors, so each one is changed on its own.
 
 ## Layout
 
