@@ -58,7 +58,7 @@ The **?** at the bottom right shows them at any time.
 The buttons on the right change what is around you:
 
 - **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
-- **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off.
+- **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off. Their colour and brightness are changed [while you redesign](redesign.md#colour-and-brightness-of-a-light).
 - **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you. A tilt and turn window first tilts, with another tap it opens and with one more it closes. Fixed windows are not in the list.
 - **Cupboards and appliances.** Tap a kitchen unit, a drawer, a wardrobe, a sideboard, a washbasin unit, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. The lid of a toilet, the door of a shower and its curtain work the same way. They stop before hitting what is in front. Sliding doors go over their neighbour, so opening one closes the one it crosses. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
 

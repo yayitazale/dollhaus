@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { ANGLES, CELL, lightBeyond, type Spotlight, type DayMap } from './lights';
+import { ANGLES, CELL, lightBeyond, REACHES, type Spotlight, type DayMap } from './lights';
 
 /** Spotlights the shading allows at once */
-const MAXIMUM = 40;
+export const MAXIMUM = 40;
+/** And with the light quality, since each one is reckoned at every point of the image */
+export const FEWER = 24;
 const DAY_LIMIT = 1.1;
 /** Each spotlight has a tile, in a common map, with what it sees when looking at the floor */
 export const ATLAS_COLUMNS = 8;
@@ -18,6 +20,8 @@ const LAMP_RADIUS = 0.09;
 const lightOfFloor = () => ({
   spotlightAt: { value: Array.from({ length: MAXIMUM }, () => new THREE.Vector4()) },
   spotlightColor: { value: Array.from({ length: MAXIMUM }, () => new THREE.Vector4()) },
+  /** Half of a strip, from its middle, and how far each one reaches, squared */
+  spotlightHalf: { value: Array.from({ length: MAXIMUM }, () => new THREE.Vector4()) },
   spotlights: { value: 0 },
   silhouettes: { value: null as THREE.DataTexture | null },
   rows: { value: 1 },
@@ -68,6 +72,7 @@ const SHARED = /* glsl */ `
 varying vec3 vHouse;
 uniform vec4 spotlightAt[${MAXIMUM}];
 uniform vec4 spotlightColor[${MAXIMUM}];
+uniform vec4 spotlightHalf[${MAXIMUM}];
 uniform float spotlightZone[${MAXIMUM}];
 uniform int spotlights;
 uniform sampler2D silhouettes;
@@ -213,19 +218,32 @@ radiance *= dayShare;
 for (int i = 0; i < ${MAXIMUM}; i++) {
   if (i >= spotlights) break;
   vec3 towards = spotlightAt[i].xyz - vHouse;
+  float reach2 = spotlightHalf[i].w;
+  float weight = 0.0;
+  float half2 = dot(spotlightHalf[i].xyz, spotlightHalf[i].xyz);
+  if (half2 > 0.0) {
+    // A strip: from its nearest point, and with what comes from all along it
+    float l = sqrt(half2);
+    vec3 axis = spotlightHalf[i].xyz / l;
+    float s = -dot(towards, axis);
+    float d = sqrt(max(0.0, dot(towards, towards) - s * s) + 0.25);
+    weight = (atan((l - s) / d) + atan((l + s) / d)) / (2.0 * l * d);
+    towards += axis * clamp(s, -l, l);
+  }
   float d2 = dot(towards, towards);
-  if (d2 > 64.0) continue;
+  if (d2 > reach2) continue;
+  if (half2 <= 0.0) weight = 1.0 / (d2 + 0.25);
   vec2 p = vHouse.xz + houseNormal.xz * 0.05 - spotlightAt[i].xz;
   float wall = 1.0 / textureLod(silhouettes, vec2(atan(p.y, p.x) / 6.2831853 + 0.5, (spotlightColor[i].w + 0.5) / rows), 0.0).r;
   float arrives = 1.0 - smoothstep(0.0, 0.05, length(p) - wall);
   if (arrives <= 0.0) continue;
-  vec3 dir = towards / sqrt(d2);
-  float edgeLine = 1.0 - d2 / 64.0;
+  vec3 dir = towards / sqrt(max(d2, 1e-6));
+  float edgeLine = 1.0 - d2 / reach2;
   float cone = mix(1.0, smoothstep(0.0, 0.7, dir.y), spotlightAt[i].w);
   vec3 color = spotlightColor[i].rgb * arrives * edgeLine * edgeLine;
   IncidentLight spotlight;
   if (fract(spotlightZone[i]) > 0.1) cone *= lampVisible(vHouse + houseNormal * 0.025 - spotlightAt[i].xyz, spotlightColor[i].w);
-  spotlight.color = color * 1.22 * cone / (d2 + 0.25);
+  spotlight.color = color * 1.22 * cone * weight;
   spotlight.direction = normalize((viewMatrix * vec4(dir, 0.0)).xyz);
   spotlight.visible = true;
   RE_Direct(spotlight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
@@ -287,16 +305,49 @@ export function putSilhouettes(data: Float32Array, rows: number, floor: FloorLig
   floor.rows.value = Math.max(1, rows);
 }
 
-const color = new THREE.Color();
-/** Lit spotlights, each with the row of its silhouette */
-export function putSpotlights(list: { spotlight: Spotlight; row: number; zone: number }[], floor: FloorLight = u) {
-  floor.spotlights.value = Math.min(MAXIMUM, list.length);
-  if (floor === u) litRows = list.slice(0, MAXIMUM).map((l) => l.row);
-  list.slice(0, MAXIMUM).forEach(({ spotlight, row, zone }, i) => {
+/** A lit spotlight, with the row of its silhouette and the number of its zone */
+export interface Lit {
+  spotlight: Spotlight;
+  row: number;
+  zone: number;
+}
+/** What is written in the shading for it */
+type Ray = Lit & { rgb: THREE.Color };
+/**
+ * No more than `most` lights. Instead of leaving some out, which would darken a room, the nearest two of a room become one,
+ * with the light of both, where the stronger one was.
+ */
+export function gathered(list: Lit[], most: number): Ray[] {
+  const r: Ray[] = list.map((l) => ({ ...l, rgb: new THREE.Color(l.spotlight.color).multiplyScalar(l.spotlight.strength) }));
+  const sum = ({ rgb }: Ray) => rgb.r + rgb.g + rgb.b;
+  while (r.length > most) {
+    let best: { i: number; j: number; d: number } | null = null;
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) {
+      const [a, b] = [r[i].spotlight, r[j].spotlight];
+      if (r[i].zone !== r[j].zone || a.below !== b.below || a.half || b.half) continue;
+      const d = Math.hypot(...a.at.map((n, k) => n - b.at[k]));
+      if (!best || d < best.d) best = { i, j, d };
+    }
+    if (!best) break;
+    const [a, b] = [r[best.i], r[best.j]];
+    const [strong, weak] = sum(a) >= sum(b) ? [a, b] : [b, a];
+    const reach = Math.max(strong.spotlight.reach ?? REACHES, weak.spotlight.reach ?? REACHES);
+    r[best.i] = { ...strong, spotlight: { ...strong.spotlight, reach }, rgb: strong.rgb.clone().add(weak.rgb) };
+    r.splice(best.j, 1);
+  }
+  // Nothing else to put together: the weakest are left out
+  return r.length > most ? r.sort((a, b) => sum(b) - sum(a)).slice(0, most) : r;
+}
+
+export function putSpotlights(list: Lit[], floor: FloorLight = u, most = MAXIMUM) {
+  const lit = gathered(list, Math.min(most, MAXIMUM));
+  floor.spotlights.value = lit.length;
+  if (floor === u) litRows = lit.map((l) => l.row);
+  lit.forEach(({ spotlight, row, zone, rgb }, i) => {
     floor.spotlightAt.value[i].set(...spotlight.at, spotlight.below);
+    floor.spotlightHalf.value[i].set(...(spotlight.half ?? [0, 0, 0]), (spotlight.reach ?? REACHES) ** 2);
     floor.spotlightZone.value[i] = zone;
-    color.set(spotlight.color).multiplyScalar(spotlight.strength);
-    floor.spotlightColor.value[i].set(color.r, color.g, color.b, row);
+    floor.spotlightColor.value[i].set(rgb.r, rgb.g, rgb.b, row);
   });
 }
 

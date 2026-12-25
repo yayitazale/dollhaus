@@ -53,8 +53,8 @@ const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaste
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar|kitchen-base|kitchen-trolley|(wall-)?vanity)$/;
 
-/** Sockets and switches: so thin that furniture goes in front of them */
-export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch';
+/** What is set into the wall, sockets, switches and strips of light: so thin that furniture goes in front of it */
+export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch' || m.type === 'wall-strip';
 /** Lamps that come with the home, held in place until they are unlocked */
 export const isFixedLamp = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'linear-lamp';
 /** Whether it is held where it is */

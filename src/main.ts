@@ -103,7 +103,7 @@ function setUpHouses() {
     $('subtitle').textContent = t('View only');
   }
   // Images and the plan can be saved; the design and the model are for whoever works on the home
-  if (VIEW_ONLY) for (const id of ['redesign', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
+  if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;
   $('subtitle').textContent = session.me.name;
   $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');

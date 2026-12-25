@@ -315,7 +315,9 @@ export function fitsIn(c: Outline, poly: Point[], marginBox = 0.01): boolean {
   const n = c.length;
   const towards = (p: Point, q: Point): Point => {
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    return [((q[0] - p[0]) / l) * marginBox, ((q[1] - p[1]) / l) * marginBox];
+    // Something thinner than its margins shrinks to a line, and does not come out on the other side
+    const k = Math.min(marginBox, l / 2) / l;
+    return [(q[0] - p[0]) * k, (q[1] - p[1]) * k];
   };
   const e = c.map((p, i): Point => {
     const [u, w] = [towards(p, c[(i + 1) % n]), towards(p, c[(i + n - 1) % n])];

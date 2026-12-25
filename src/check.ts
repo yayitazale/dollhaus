@@ -15,7 +15,8 @@ import { unfold } from './proposals';
 import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
-import type { Fixture, Home, Layout, Point, Zone } from './types';
+import { cleanLook, LEVELS } from './glow';
+import type { Fixture, Home, Layout, LightLook, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
 import { obstacles, RADIUS, setAside, STEP_HEIGHT, zoneAt } from './walk';
 
@@ -97,8 +98,17 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
   });
   if (home.chimneys !== undefined && !Array.isArray(home.chimneys)) say('data', '“chimneys” has to be a list');
   else home.chimneys?.forEach((c, i) => look('data', nameOf('chimneys', c, i), c, CHIMNEY));
-  home.lights?.forEach((l, i) => look('data', nameOf('lights', l, i), l, LIGHT));
-  layout.furniture?.forEach((m, i) => look('layout', nameOf('furniture', m, i), m, ITEM));
+  const glows = (file: 'data' | 'layout', where: string, x?: LightLook) => {
+    if (x !== undefined && Object.keys(cleanLook(x) ?? {}).length !== Object.keys(x ?? {}).length) say(file, `${where}: “glow” has to be { "color": "#rrggbb", "level": from ${LEVELS.join(' to ')} }, or only one of them`);
+  };
+  home.lights?.forEach((l, i) => {
+    look('data', nameOf('lights', l, i), l, LIGHT);
+    glows('data', nameOf('lights', l, i), l?.glow);
+  });
+  layout.furniture?.forEach((m, i) => {
+    look('layout', nameOf('furniture', m, i), m, ITEM);
+    glows('layout', nameOf('furniture', m, i), m?.glow);
+  });
 }
 
 /** Walls, openings and rooms fit together as in a real house */
