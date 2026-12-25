@@ -63,7 +63,7 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   p.g.position.set(FAR_AWAY - (side * w) / 2, 0, -d / 2);
   scene.add(p.g);
   const picture = m.type === 'picture' || m.type === 'blind';
-  floor.visible = !picture && m.type !== 'pendant';
+  floor.visible = !picture && m.type !== 'pendant' && m.type !== 'island-hood';
   wall.visible = picture;
   wall.position.z = -d / 2;
   const box = new THREE.Box3().setFromObject(p.g);

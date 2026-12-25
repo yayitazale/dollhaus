@@ -1,0 +1,247 @@
+import * as THREE from 'three';
+import { bar } from './fitted-furniture';
+import { M, type Piece } from './fixtures';
+import { mat } from './paint';
+import type { Constructor } from './furniture';
+import type { Furniture } from './types';
+
+/** Painted sheet, or brushed steel if the piece says `steel` */
+const coat = (m: Furniture) => (m.steel ? mat(m.color!, 0.34, 0.55) : mat(m.color!, 0.3));
+const DARK_GLASS = mat('#1c1f22', 0.08);
+const SEAL = mat('#3a3c3f', 0.8);
+/** What is seen inside when a door is of glass */
+const INSIDE = mat('#2a2724', 0.8);
+
+/** Body with a dark line behind its doors, on a plinth that stands back */
+function body(p: Piece, m: Furniture, h: number, plinth = 0.05) {
+  const door = p.d - 0.055;
+  p.box(M.black, 0.02, p.w - 0.02, 0, plinth + 0.002, 0.02, door - 0.03);
+  p.box(coat(m), 0, p.w, plinth, h, 0, door - 0.006, 0.006);
+  p.box(SEAL, 0.008, p.w - 0.008, plinth + 0.006, h - 0.008, door - 0.007, door + 0.001);
+  return door;
+}
+
+/** Upright bar handle standing off a door that ends at z */
+function handle(p: Piece, x: number, y0: number, y1: number, z: number) {
+  bar(p, M.steel, [x, y0, z + 0.028], [x, y1, z + 0.028], 0.008);
+  for (const y of [y0 + 0.04, y1 - 0.04]) bar(p, M.steel, [x, y, z], [x, y, z + 0.028], 0.006);
+}
+/** The same, lying */
+function rail(p: Piece, x0: number, x1: number, y: number, z: number) {
+  bar(p, M.steel, [x0, y, z + 0.028], [x1, y, z + 0.028], 0.008);
+  for (const x of [x0 + 0.04, x1 - 0.04]) bar(p, M.steel, [x, y, z], [x, y, z + 0.028], 0.006);
+}
+const knob = (p: Piece, x: number, y: number, z: number, r = 0.018) => {
+  p.cyl(M.steel, r, 0.024, x, y, z + 0.012, true);
+  p.box(M.black, x - 0.002, x + 0.002, y, y + r * 0.8, z + 0.024, z + 0.0255);
+};
+
+/** Refrigerators by design. They open with the hinges on the left; the other side is chosen with `mirror`. The handles stand out within the depth. */
+export const REFRIGERATORS: Record<string, Constructor> = {
+  /** Freezer below and fridge above */
+  combi(p, m, h) {
+    const c = coat(m);
+    const door = body(p, m, h);
+    const front = p.d - 0.036;
+    const split = 0.05 + (h - 0.05) * 0.35;
+    p.box(c, 0.002, p.w - 0.002, 0.052, split - 0.004, door, front, 0.008);
+    p.box(c, 0.002, p.w - 0.002, split + 0.004, h, door, front, 0.008);
+    handle(p, p.w - 0.05, split - 0.42, split - 0.06, front);
+    handle(p, p.w - 0.05, split + 0.06, split + 0.62, front);
+  },
+  /** Two tall doors, with ice and water in the narrow one */
+  american(p, m, h) {
+    const c = coat(m);
+    const door = body(p, m, h);
+    const front = p.d - 0.036;
+    const split = p.w * 0.43;
+    p.box(c, 0.002, split - 0.003, 0.052, h, door, front, 0.01);
+    p.box(c, split + 0.003, p.w - 0.002, 0.052, h, door, front, 0.01);
+    for (const x of [split - 0.04, split + 0.04]) handle(p, x, h * 0.32, h * 0.86, front);
+    const [x0, x1] = [split * 0.2, split * 0.2 + 0.19];
+    p.box(M.black, x0, x1, h * 0.53, h * 0.73, front - 0.002, front + 0.003, 0.002);
+    p.box(mat('#4a4d50', 0.6), x0 + 0.02, x1 - 0.02, h * 0.54, h * 0.65, front, front + 0.0045);
+    p.box(M.steel, (x0 + x1) / 2 - 0.015, (x0 + x1) / 2 + 0.015, h * 0.61, h * 0.65, front, front + 0.012, 0.002);
+    p.box(mat('#9fc4d4', 0.3), x0 + 0.05, x1 - 0.05, h * 0.68, h * 0.705, front, front + 0.004);
+  },
+  /** Rounded corners, bulging door and chromed details, as in the fifties */
+  retro(p, m, h) {
+    const c = coat(m);
+    const chrome = mat('#d5d8d9', 0.16, 0.85);
+    const feet = 0.07;
+    const door = p.d - 0.12;
+    const front = p.d - 0.036;
+    const r = 0.075;
+    for (const x of [0.07, p.w - 0.07]) for (const z of [0.08, door - 0.05]) p.cyl(chrome, 0.018, feet, x, feet / 2, z);
+    // Rounded seen from the front, and a little on the edges of the door
+    const slab = (y0: number, y1: number, z0: number, z1: number, edge: number, material: THREE.Material, inset = 0) => {
+      const [w, k] = [p.w / 2 - inset, (y1 - y0) / 2];
+      const q = Math.min(r, w, k) - inset;
+      const s = new THREE.Shape();
+      s.moveTo(-w + q, -k).lineTo(w - q, -k).quadraticCurveTo(w, -k, w, -k + q).lineTo(w, k - q).quadraticCurveTo(w, k, w - q, k).lineTo(-w + q, k).quadraticCurveTo(-w, k, -w, k - q).lineTo(-w, -k + q).quadraticCurveTo(-w, -k, -w + q, -k);
+      const g = new THREE.ExtrudeGeometry(s, { depth: z1 - z0 - 2 * edge, bevelThickness: edge, bevelSize: edge, bevelOffset: -edge, bevelSegments: 5, curveSegments: 10 });
+      return p.add(g, material, p.w / 2, (y0 + y1) / 2, z0 + edge);
+    };
+    slab(feet, h, 0, door - 0.004, 0.012, c);
+    slab(feet + 0.006, h - 0.006, door - 0.006, door + 0.004, 0.001, SEAL, 0.01);
+    slab(feet, h, door + 0.002, front, 0.032, c);
+    rail(p, p.w - 0.2, p.w - 0.05, h * 0.62, front - 0.008);
+    p.box(chrome, p.w * 0.12, p.w * 0.42, h * 0.845, h * 0.845 + 0.012, front - 0.002, front + 0.004, 0.003);
+  },
+  /** To go under a worktop, or on its own with things on top */
+  low(p, m, h) {
+    const c = coat(m);
+    const door = body(p, m, h - 0.026, 0.045);
+    const front = p.d - 0.02;
+    p.box(c, 0, p.w, h - 0.025, h, 0, p.d - 0.01, 0.006);
+    p.box(c, 0.002, p.w - 0.002, 0.047, h - 0.031, door, front, 0.008);
+    // A finger grip instead of a handle
+    p.box(M.black, p.w * 0.6, p.w - 0.04, h - 0.062, h - 0.046, front - 0.004, front + 0.001);
+  },
+  /** Glass door and bottles lying on their racks */
+  wine(p, m, h) {
+    const c = coat(m);
+    const feet = 0.05;
+    const door = p.d - 0.055;
+    const front = p.d - 0.036;
+    const g = 0.03;
+    p.box(M.black, 0.02, p.w - 0.02, 0, feet, 0.02, door - 0.03);
+    for (const x of [0, p.w - g]) p.box(c, x, x + g, feet, h, 0, door - 0.004);
+    for (const y of [feet, h - g]) p.box(c, g, p.w - g, y, y + g, 0, door - 0.004);
+    p.box(INSIDE, g, p.w - g, feet + g, h - g, 0, 0.02);
+    const e = 0.035;
+    for (const x of [0.002, p.w - e - 0.002]) p.box(c, x, x + e, feet, h, door, front, 0.004);
+    for (const y of [feet, h - e]) p.box(c, e, p.w - e, y, y + e, door, front, 0.004);
+    p.box(M.glazing, e, p.w - e, feet + e, h - e, door + 0.006, door + 0.012);
+    handle(p, p.w - 0.022, h * 0.42, h * 0.72, front);
+    const racks = Math.max(3, Math.round((h - 0.2) / 0.16));
+    const step = (h - feet - 2 * g) / racks;
+    const across = Math.max(2, Math.floor((p.w - 2 * g - 0.02) / 0.098));
+    const glass = [mat('#2f3b2c', 0.25), mat('#40201f', 0.25), mat('#7d7a4a', 0.25)];
+    const wood = mat('#a9845a', 0.6);
+    for (let i = 0; i < racks; i++) {
+      const y = feet + g + i * step;
+      p.box(wood, g, p.w - g, y + 0.012, y + 0.03, door - 0.05, door - 0.03);
+      for (let k = 0; k < across; k++) {
+        const x = g + ((k + 0.5) * (p.w - 2 * g)) / across;
+        const which = glass[i < racks * 0.6 ? (i * 3 + k) % 5 === 0 ? 1 : 0 : 2];
+        p.cyl(which, 0.036, 0.2, x, y + 0.068, door - 0.2, true);
+        p.cyl(which, 0.014, 0.09, x, y + 0.068, door - 0.06, true);
+      }
+    }
+  },
+};
+
+export const dishwasher: Constructor = (p, m, h) => {
+  const c = coat(m);
+  const door = body(p, m, h - 0.022, 0.08);
+  const front = p.d - 0.036;
+  p.box(c, 0, p.w, h - 0.021, h, 0, front + 0.004, 0.005);
+  const panel = h - 0.13;
+  p.box(c, 0.002, p.w - 0.002, 0.084, panel - 0.003, door, front, 0.006);
+  p.box(c, 0.002, p.w - 0.002, panel, h - 0.025, door, front, 0.006);
+  p.box(M.black, p.w / 2 - 0.05, p.w / 2 + 0.05, panel + 0.03, panel + 0.07, front - 0.001, front + 0.002);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.cyl(M.steel, 0.007, 0.004, p.w / 2 + s * (0.1 + i * 0.035), panel + 0.05, front + 0.001, true);
+  rail(p, p.w * 0.14, p.w * 0.86, panel - 0.05, front);
+};
+
+/** Glass door of an oven, with its handle */
+function oven(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number, z: number) {
+  const front = p.d - 0.036;
+  p.box(c, x0, x1, y0, y1, z, front, 0.006);
+  p.box(DARK_GLASS, x0 + 0.05, x1 - 0.05, y0 + 0.07, y1 - 0.11, front - 0.002, front + 0.0015, 0.001);
+  rail(p, x0 + 0.05, x1 - 0.05, y1 - 0.045, front);
+}
+
+/** Cookers with their oven, by design */
+export const COOKERS: Record<string, Constructor> = {
+  /** Glass hob with four rings */
+  single(p, m, h) {
+    const c = coat(m);
+    const door = body(p, m, h - 0.012, 0.06);
+    const front = p.d - 0.036;
+    p.box(DARK_GLASS, 0, p.w, h - 0.012, h, 0, front + 0.006, 0.004);
+    const ring = mat('#8b8f92', 0.5);
+    for (const [x, z, r] of [[0.27, 0.27, 0.075], [0.73, 0.27, 0.095], [0.27, 0.7, 0.095], [0.73, 0.7, 0.075]]) {
+      const o = p.add(new THREE.RingGeometry(r - 0.004, r, 40), ring, p.w * x, h + 0.0008, front * z);
+      o.rotation.x = -Math.PI / 2;
+    }
+    const panel = h - 0.115;
+    p.box(c, 0.002, p.w - 0.002, panel, h - 0.014, door, front, 0.005);
+    for (const x of [0.12, 0.24, 0.76, 0.88]) knob(p, p.w * x, panel + 0.05, front);
+    p.box(M.black, p.w / 2 - 0.045, p.w / 2 + 0.045, panel + 0.032, panel + 0.068, front - 0.001, front + 0.002);
+    const drawer = 0.2;
+    p.box(c, 0.002, p.w - 0.002, 0.064, drawer, door, front, 0.006);
+    oven(p, c, 0.002, p.w - 0.002, drawer + 0.005, panel - 0.004, door);
+  },
+  /** Wide, with five gas burners under iron grates and a wide oven */
+  wide(p, m, h) {
+    const c = coat(m);
+    const iron = mat('#232425', 0.7);
+    const top = h - 0.042;
+    const door = body(p, m, top - 0.002, 0.1);
+    const front = p.d - 0.036;
+    for (const x of [0.05, p.w - 0.05]) p.cyl(M.steel, 0.02, 0.1, x, 0.05, door - 0.04);
+    p.box(M.steel, 0, p.w, top - 0.02, top, 0, front + 0.006, 0.004);
+    const burner = (x: number, z: number, r: number) => {
+      p.cyl(M.steel, r * 1.25, 0.008, x, top + 0.004, z);
+      p.cyl(iron, r, 0.012, x, top + 0.014, z);
+    };
+    const [back, near] = [front * 0.28, front * 0.72];
+    for (const x of [0.18, 0.82]) for (const z of [back, near]) burner(p.w * x, z, 0.036);
+    burner(p.w / 2, front / 2, 0.06);
+    // Three grates side by side
+    const third = (p.w - 0.04) / 3;
+    for (let i = 0; i < 3; i++) {
+      const [x0, x1] = [0.02 + i * third + 0.005, 0.02 + (i + 1) * third - 0.005];
+      const [z0, z1] = [0.05, front - 0.045];
+      const [y0, y1] = [top + 0.028, h];
+      for (const z of [z0, z1 - 0.012]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
+      for (const x of [x0, (x0 + x1) / 2 - 0.006, x1 - 0.012]) p.box(iron, x, x + 0.012, y0, y1, z0, z1);
+      for (const z of i === 1 ? [front / 2 - 0.006] : [back - 0.006, near - 0.006]) p.box(iron, x0, x1, y0, y1, z, z + 0.012);
+      for (const x of [x0, x1 - 0.012]) for (const z of [z0, z1 - 0.012]) p.box(iron, x, x + 0.012, top, y0, z, z + 0.012);
+    }
+    const panel = top - 0.125;
+    p.box(c, 0.002, p.w - 0.002, panel, top - 0.022, door, front, 0.005);
+    for (let i = 0; i < 7; i++) knob(p, p.w * (0.11 + i * 0.13), panel + 0.052, front, 0.021);
+    oven(p, c, 0.002, p.w - 0.002, 0.104, panel - 0.004, door);
+  },
+};
+
+/** Canopy of a hood that slopes from `y1` to a duct, and the lip with its filters below */
+function canopy(p: Piece, c: THREE.Material, h: number, z: number, duct: [number, number]) {
+  const lip = 0.05;
+  const slope = Math.min(0.2, h * 0.3);
+  p.box(c, 0, p.w, 0, lip, 0, p.d, 0.003);
+  for (const i of [0, 1]) p.box(M.graphite, 0.04 + i * (p.w / 2 - 0.03), p.w / 2 - 0.01 + i * (p.w / 2 - 0.03), -0.0015, 0.004, 0.05, p.d - 0.09);
+  // Four slopes from the lip to the duct
+  const [a, b] = [[0.004, 0.004, p.w - 0.004, p.d - 0.004], [p.w / 2 - duct[0] / 2, z - duct[1] / 2, p.w / 2 + duct[0] / 2, z + duct[1] / 2]];
+  const corners = ([x0, z0, x1, z1]: number[], y: number) => [[x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]];
+  const [low, high] = [corners(a, lip), corners(b, lip + slope)];
+  const points: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const k = (i + 1) % 4;
+    points.push(...low[i], ...low[k], ...high[k], ...low[i], ...high[k], ...high[i]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((points.length / 3) * 2).fill(0), 2));
+  g.computeVertexNormals();
+  p.add(g, c);
+  p.box(c, b[0], b[2], lip + slope - 0.002, h, b[1], b[3], 0.002);
+  for (let i = 0; i < 4; i++) p.cyl(M.black, 0.006, 0.004, p.w / 2 - 0.045 + i * 0.03, lip / 2, p.d + 0.0005, true);
+}
+
+/** Hood with a chimney against the wall */
+export const wallHood: Constructor = (p, m, h) => canopy(p, coat(m), h, 0.14, [0.26, 0.28]);
+/** Flat hood that hangs from the ceiling over an island */
+export const islandHood: Constructor = (p, m, h) => {
+  const c = coat(m);
+  const [x, z] = [p.w / 2, p.d / 2];
+  p.box(c, 0, p.w, 0, 0.055, 0, p.d, 0.004);
+  p.box(M.graphite, 0.06, p.w - 0.06, -0.0015, 0.004, 0.06, p.d - 0.06);
+  p.box(c, x - p.w * 0.29, x + p.w * 0.29, 0.054, 0.14, z - p.d * 0.29, z + p.d * 0.29, 0.004);
+  p.cyl(c, 0.095, h - 0.139, x, (h + 0.139) / 2, z);
+  p.cyl(c, 0.125, 0.025, x, h - 0.0125, z);
+  for (let i = 0; i < 4; i++) p.cyl(M.black, 0.006, 0.004, x - 0.045 + i * 0.03, 0.0275, p.d + 0.0005, true);
+};

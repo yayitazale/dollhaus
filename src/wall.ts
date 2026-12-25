@@ -125,7 +125,7 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
   if (driving(m) === 'ceiling') {
     m = underCeiling({ ...m, room }, v);
     // Over a table that has no lamp yet
-    const lampless = all.filter((q) => q.room === room && /^(round-)?table$/.test(q.type) && q.size[2] > 0.65 && !q.againstWall && !all.some((l) => /^(pendant|linear-lamp)$/.test(l.type) && Math.hypot(l.center[0] - q.center[0], l.center[1] - q.center[1]) < 0.5));
+    const lampless = m.type === 'island-hood' ? [] : all.filter((q) => q.room === room && /^(round-)?table$/.test(q.type) && q.size[2] > 0.65 && !q.againstWall && !all.some((l) => /^(pendant|linear-lamp)$/.test(l.type) && Math.hypot(l.center[0] - q.center[0], l.center[1] - q.center[1]) < 0.5));
     for (const q of lampless) over.push({ ...m, center: q.center, turn: m.size[0] > m.size[1] ? q.turn % 180 : 0 });
   }
   const above = first(over);
