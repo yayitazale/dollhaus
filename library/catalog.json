@@ -207,7 +207,19 @@
     { "id": "network-rack", "name": "Small network rack", "category": "Computers and security", "type": "network-rack", "size": [0.55, 0.4, 0.38], "y": 1.7, "color": "#3a3d40", "againstWall": true },
     { "id": "ceiling-camera", "name": "Dome security camera", "category": "Computers and security", "type": "ceiling-camera", "size": [0.12, 0.12, 0.09], "color": "#f4f3ef" },
     { "id": "wall-camera", "name": "Outdoor security camera", "category": "Computers and security", "type": "wall-camera", "size": [0.09, 0.24, 0.13], "y": 2.2, "color": "#f4f3ef", "againstWall": true },
-    { "id": "table-camera", "name": "Indoor security camera", "category": "Computers and security", "type": "table-camera", "size": [0.07, 0.07, 0.12], "y": 0.74, "color": "#f4f3ef" }
+    { "id": "table-camera", "name": "Indoor security camera", "category": "Computers and security", "type": "table-camera", "size": [0.07, 0.07, 0.12], "y": 0.74, "color": "#f4f3ef" },
+    { "id": "wall-television", "name": "Wall television", "category": "Television, sound and games", "type": "television", "design": "wall", "size": [1.23, 0.05, 0.71], "color": "#17181a", "y": 0.95, "againstWall": true },
+    { "id": "standing-television", "name": "Television on feet", "category": "Television, sound and games", "type": "television", "design": "stand", "size": [1.23, 0.26, 0.78], "color": "#17181a", "feet": true, "y": 0.5, "againstWall": true },
+    { "id": "tripod-television", "name": "Television on a tripod", "category": "Television, sound and games", "type": "television", "design": "tripod", "size": [1.23, 0.6, 1.435], "color": "#17181a", "legs": "#a9845a" },
+    { "id": "soundbar", "name": "Soundbar", "category": "Television, sound and games", "type": "soundbar", "design": "cloth", "size": [0.95, 0.11, 0.065], "color": "#2b2d30", "y": 0.5, "againstWall": true },
+    { "id": "shelf-speaker", "name": "Bookshelf speaker", "category": "Television, sound and games", "type": "speaker", "design": "shelf", "size": [0.18, 0.24, 0.3], "color": "#8a5f3e", "y": 0.74, "againstWall": true },
+    { "id": "floor-speaker", "name": "Floor speaker", "category": "Television, sound and games", "type": "speaker", "design": "floor", "size": [0.21, 0.32, 1.0], "color": "#8a5f3e", "againstWall": true },
+    { "id": "turntable", "name": "Record player", "category": "Television, sound and games", "type": "turntable", "size": [0.44, 0.37, 0.36], "color": "#a9845a", "y": 0.74, "againstWall": true },
+    { "id": "projector", "name": "Projector", "category": "Television, sound and games", "type": "projector", "size": [0.3, 0.24, 0.11], "color": "#efeeea", "y": 0.74 },
+    { "id": "projection-screen", "name": "Projection screen", "category": "Television, sound and games", "type": "projection-screen", "size": [2.334, 0.09, 1.665], "color": "#efeeea" },
+    { "id": "home-console", "name": "Games console", "category": "Television, sound and games", "type": "console", "design": "home", "size": [0.36, 0.38, 0.075], "color": "#efeeea", "y": 0.5, "againstWall": true },
+    { "id": "handheld-console", "name": "Handheld console in its dock", "category": "Television, sound and games", "type": "console", "design": "handheld", "size": [0.24, 0.09, 0.125], "color": "#2f8f86", "y": 0.5 },
+    { "id": "retro-console", "name": "Eighties games console", "category": "Television, sound and games", "type": "console", "design": "retro", "size": [0.38, 0.34, 0.085], "color": "#d6d3ca", "y": 0.5 }
   ],
   "pictures": [
     { "id": "great-wave", "name": "The Great Wave", "type": "picture", "image": "hokusai-great-wave.jpg", "size": [0.412, 0.03, 0.29], "frame": "#1b1b1b", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },

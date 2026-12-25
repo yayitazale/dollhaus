@@ -56,7 +56,7 @@ export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'o
 /** What is fixed to the wall: it slides along it and goes up and down */
 const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera', 'turntable', 'projector', 'console']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|workbench|base-units|bar)$/;
 
@@ -77,10 +77,11 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
   if (isLocked(m)) return null;
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
-  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
+  if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
+  if (m.type === 'television' && m.design === 'tripod') return 'floor';
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
   if (m.type === 'floor-mirror') return 'floor';

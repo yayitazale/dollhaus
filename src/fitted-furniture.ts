@@ -1,3 +1,4 @@
+import { soundbar } from './media';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { M, type Piece } from './fixtures';
@@ -408,6 +409,7 @@ export const FITTED: Record<string, Constructor> = {
     p.cyl(gloss('#fff0d8', 1.1), r * 0.78, 0.006, p.w - r, h - 0.005, r);
   },
   'soundbar'(p, m, h) {
+    if (m.design) return soundbar(p, m, h);
     p.box(mat(m.color!, 0.85), 0, p.w, 0, h, 0, p.d, 0.025);
   },
   /** Wall shelves on brackets, with boxes, towels and jars in order */

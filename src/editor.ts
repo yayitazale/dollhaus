@@ -23,6 +23,7 @@ import { type Setting, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { changeOf, isPart, openingLimits, partsOf, pointChange, tryPart, type Part } from './parts';
+import { diagonal, screenSize } from './media';
 import { measuresOf, resize } from './resize';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -918,8 +919,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const size = [...m.size] as Furniture['size'];
     size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
+    makeIt(size);
+  };
+  const makeIt = (size: Furniture['size']) => {
+    const m = chosen!;
     const r = resize(m, size, shown().layout.furniture, viewer.home, viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems, size[i] > m.size[i] ? 'bigger' : undefined));
+    if (r.problems.length) return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
@@ -951,7 +956,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       r.value = String(now);
       $(`card-${k}-cm`).textContent = `${now} cm`;
     });
-    $('card-usual').hidden = !a.usual.length;
+    const { inches } = a as { inches?: number[] };
+    $('card-usual').hidden = !a.usual.length && !inches;
+    if (inches) return void $('card-usual').replaceChildren(...inches.map((n) => {
+      const b = option(() => makeIt(screenSize(m, n)), `${n}″`);
+      b.setAttribute('aria-pressed', String(n === diagonal(m)));
+      b.setAttribute('aria-label', t('{0} inches', n));
+      return b;
+    }));
     $('card-usual').replaceChildren(...a.usual.map((n) => {
       const b = option(() => giveSize(0, cm(n)), String(cm(n)));
       b.setAttribute('aria-pressed', String(cm(n) === cm(m.size[0] - a.extra[0])));

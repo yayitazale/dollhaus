@@ -12,7 +12,7 @@ const DARK = mat('#17181a', 0.5);
 const KEY = mat('#2b2d30', 0.7);
 
 /** A picture on a screen, in the colours of the house of the logo. It looks towards +z from `z`. */
-function picture(p: Piece | THREE.Group, x0: number, x1: number, y0: number, y1: number, z: number) {
+export function picture(p: Piece | THREE.Group, x0: number, x1: number, y0: number, y1: number, z: number) {
   const g = p instanceof THREE.Group ? p : p.g;
   const put = (geometry: THREE.BufferGeometry, color: string, x: number, y: number, k: number) => {
     const o = new THREE.Mesh(geometry, mat(color, 0.35));
