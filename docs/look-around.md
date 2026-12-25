@@ -59,7 +59,7 @@ The buttons on the right change what is around you:
 
 - **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
 - **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off.
-- **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you.
+- **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you. A tilt and turn window first tilts, with another tap it opens and with one more it closes. Fixed windows are not in the list.
 
 ## If it runs slowly
 

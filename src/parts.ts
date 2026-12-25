@@ -7,6 +7,7 @@ import { carry, turning, type Trial } from './move';
 import { roofAt } from './roofs';
 import type { Fixture, FixedLight, Furniture, Home, Opening, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { onNearbyWall } from './wall';
+import { cleanType, typeChange, type WindowType } from './window-types';
 import { zoneAt } from './walk';
 
 /**
@@ -117,7 +118,7 @@ function settled(v: Home, m: Part, a: Part): Part {
     const width = mm(Math.min(Math.max(a.size[0], MIN_OPENING), end - start));
     const height = mm(Math.min(Math.max(a.size[2], MIN_OPENING), v.clearHeight));
     const u = mm(Math.min(Math.max(a.center[m.turn ? 1 : 0], start + width / 2), end - width / 2));
-    const y = m.moves === 'wall' ? mm(Math.min(Math.max(a.y!, 0.1), v.clearHeight - height)) : m.y!;
+    const y = m.moves === 'wall' ? mm(Math.min(Math.max(a.y!, 0), v.clearHeight - height)) : m.y!;
     return { ...m, size: [width, m.size[1], height], center: m.turn ? [m.center[0], u] : [u, m.center[1]], y };
   }
   if (m.moves === 'along') {
@@ -211,8 +212,19 @@ export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, n
   return { movedOnes, problems: [...new Set(wrong)] };
 }
 
+/** The opening a part stands for, as it is now */
+export const openingOf = (v: Home, id: string): Opening => wallOf(v, id).h;
+
+/** A window with another type in the same place, or going down to the floor. `plan` is what has to be written, apart from what moves. */
+export function tryType(m: Part, k: WindowType, all: Furniture[], v: Home, name?: (id: string) => string): Trial & { plan: PlanChanges } {
+  const { sill, ...type } = typeChange(k, openingOf(v, m.id));
+  const y = sill ?? m.y!;
+  const r = tryPart(m, { ...m, y, size: [m.size[0], m.size[1], mm(m.y! + m.size[2] - y)] }, all, v, name);
+  return { ...r, plan: { openings: { [m.id]: type } } };
+}
+
 /** Between which heights the bottom of a window can be */
-export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0.1, Math.max(0.1, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
+export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0, Math.max(0, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
 /** Between which measurements an opening can change: width and height */
 export function openingLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
   if (m.part !== 'opening') return null;
@@ -238,8 +250,8 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       if (!c || ![c.from, c.to, c.sill, c.lintel].every(isNumber)) continue;
       const { from, to, sill, lintel } = c as Record<'from' | 'to' | 'sill' | 'lintel', number>;
       const [start, end] = ends(wallOf(v, m.id).wall);
-      if (from < start - 0.001 || to > end + 0.001 || to - from < MIN_OPENING - 0.001 || lintel > v.clearHeight + 0.001 || lintel - sill < MIN_OPENING - 0.001 || (m.moves === 'wall' ? sill < 0.05 : sill !== m.y)) continue;
-      r.openings[m.id] = { from, to, sill, lintel };
+      if (from < start - 0.001 || to > end + 0.001 || to - from < MIN_OPENING - 0.001 || lintel > v.clearHeight + 0.001 || lintel - sill < MIN_OPENING - 0.001 || (m.moves === 'wall' ? sill < 0 : sill !== m.y)) continue;
+      r.openings[m.id] = { from, to, sill, lintel, ...((m.type === 'window' || m.type === 'balcony-door') && cleanType(c)) };
     } else if (m.part === 'light') {
       const [light, key] = [m.id.slice(0, m.id.lastIndexOf('#')), m.id.slice(m.id.lastIndexOf('#') + 1)];
       const p = lights?.[light]?.[key];

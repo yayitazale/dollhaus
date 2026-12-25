@@ -1,5 +1,5 @@
 import { isStairs } from './stairs';
-import type { Layout, Fixture, FixtureChanges, FixedLight, Home, OpeningChange, PlanChanges, Point, Rect, Side } from './types';
+import type { Layout, Fixture, FixtureChanges, FixedLight, Home, Opening, OpeningChange, PlanChanges, Point, Rect, Side } from './types';
 
 const QUARTERS: Record<Side, number> = { S: 0, E: 1, N: 2, W: 3 };
 const mm = (n: number) => Math.round(n * 1000) / 1000;
@@ -23,10 +23,16 @@ function withPoints(l: FixedLight, moved: Record<string, Point | null>): FixedLi
   return { ...l, keys: left.map((x) => x.key), points: left.map((x) => x.p!) };
 }
 
+/** An opening with its changes. Another type of window leaves nothing of the one it had. */
+function changedOpening(h: Opening, c?: OpeningChange): Opening {
+  if (!c) return h;
+  const { doorHandle, ...rest } = h;
+  return { ...(c.hinges ? rest : h), ...c };
+}
 /** The home with other openings in its walls */
 const withOpenings = (v: Home, openings: Record<string, OpeningChange>): Home => ({
   ...v,
-  walls: v.walls.map((m) => (m.openings?.some((h) => openings[h.id]) ? { ...m, openings: m.openings.map((h) => ({ ...h, ...openings[h.id] })) } : m)),
+  walls: v.walls.map((m) => (m.openings?.some((h) => openings[h.id]) ? { ...m, openings: m.openings.map((h) => changedOpening(h, openings[h.id])) } : m)),
 });
 
 /** The home with what a layout changes in it: kitchen, bathrooms and wardrobes, and the windows, doors and radiators that were moved */
