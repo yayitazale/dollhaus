@@ -13,7 +13,7 @@ import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './pa
 import { attracted, sofaOf } from './modules';
 import { isEnclosure, seated } from './wet-room';
 import { inRow, snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
-import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
+import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, runsAt, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
 import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
@@ -22,11 +22,12 @@ import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
 import { RADIUS, walk, setAside, obstacles, zoneAt } from './walk';
 import { Person } from './person';
+import { shine } from './glow';
 import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
 import { along, isStairs, landing, pathLength, stairsOf, type Stairs } from './stairs';
 import { band, exposedRoof, Storey, type Floor, type Kept } from './storey';
 import { Realism, type Quality } from './realism';
-import { lightUp, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
+import { FEWER, lightUp, MAXIMUM, dayMinimum, setDay, putSpotlights, putSilhouettes, groundShade } from './shading';
 import { towardsSun, moment, sunPosition, seasonDay, type Day } from './sun';
 import { openLeaves } from './doors';
 import { canOpen, canTilt, isGlazed, MIN_TURN, freeTurns, panels } from './windows';
@@ -357,6 +358,7 @@ export class Viewer {
     this.realism = new Realism(this.render, this.scene, sun);
     this.realism.onLower = () => {
       this.measure();
+      if (this.house) this.giveLight();
       this.repaint();
     };
     // While the page is being used, even a menu, the image is not refined
@@ -448,6 +450,7 @@ export class Viewer {
   }
   set quality(c: Quality) {
     this.realism.quality = c;
+    this.giveLight();
     this.measure();
     this.repaint();
   }
@@ -513,6 +516,12 @@ export class Viewer {
   /** Changes finishes, furniture and fixtures. If only the furniture changes it does not rebuild the house. */
   dressUp(style: Style, layout: Layout) {
     const sameFixed = JSON.stringify(layout.fixtures) === JSON.stringify(this.layout.fixtures);
+    // While the colour of a light is being chosen, only the light changes
+    if (sameFixed && JSON.stringify(layout.glow) !== JSON.stringify(this.layout.glow) && JSON.stringify([style, layout.furniture]) === JSON.stringify([this.style, this.layout.furniture])) {
+      this.layout = layout;
+      this.lights = lightsOf(this.home, layout);
+      return this.giveLight();
+    }
     if (!sameFixed) {
       const stairs = JSON.stringify(this.home.fixtures.filter(isStairs));
       this.home = withFixed(this.original, layout);
@@ -641,6 +650,15 @@ export class Viewer {
       const p = ray.at(t, new THREE.Vector3());
       const u = c.axis === 'x' ? p.x : p.z;
       if (u < c.u0 || u > c.u1 || p.y < c.y0 || p.y > Math.min(c.y1, this.cut())) continue;
+      if (m.type === 'wall-strip' && m.size[0] > m.size[2]) {
+        // It is longer than the wall between two windows, but it can go over them
+        const y = Math.max(c.y0, Math.min(Math.round((p.y - grip.y) * 100) / 100, c.y1 - m.size[2]));
+        const run = runsAt(this.home, y, y + m.size[2]).find((r) => r.axis === c.axis && r.normal === c.normal && r.finish === c.finish && Math.abs(r.pos - c.pos) < 0.001 && u >= r.u0 && u <= r.u1);
+        const q = run && onPane(m, run, u - grip.x * direction(c), y);
+        const [low, high] = q ? heightMargin(q, this.home) : [0, 0];
+        if (q && y >= low && y <= high) best = { t, q };
+        continue;
+      }
       const [low, high] = heightMargin({ ...m, room: c.finish }, this.home);
       const [min, max] = [Math.max(low, c.y0), Math.min(high, c.y1 - m.size[2])];
       if (min > max) continue;
@@ -1115,10 +1133,11 @@ export class Viewer {
         if (yes) list.push({ spotlight, row, zone: zone(l.room), id: l.id });
         row++;
       }
-      for (const m of this.house.glosses.get(l.id) ?? []) m.emissiveIntensity = yes ? ((m.userData.brightness as number | undefined) ?? 1.5) : 0;
+      shine(this.house.glosses.get(l.id) ?? [], yes, l.look);
     }
-    putSpotlights(list);
-    this.realism.lamps(list.map(({ row, id }) => ({ row, owner: this.house.root.getObjectByName(id) })));
+    putSpotlights(list, undefined, this.realism.light ? FEWER : MAXIMUM);
+    // The shadows of a strip are too soft to be seen
+    this.realism.lamps(list.filter((l) => !l.spotlight.half).map(({ row, id }) => ({ row, owner: this.house.root.getObjectByName(id) })));
     this.illuminate();
   }
 
@@ -1885,9 +1904,15 @@ export class Viewer {
     const { left, top } = this.canvas.getBoundingClientRect();
     let best: { id: string; d: number } | null = null;
     for (const m of only ? [this.shownNow(only)!] : [...this.planParts().filter((q) => q.part === 'light'), ...(this.withFurniture ? this.layout.furniture : [])]) {
-      if (driving({ ...m, locked: false }) !== 'ceiling' || m.size[0] > 0.2) continue;
-      const p = this.onScreen(new THREE.Vector3(m.center[0], m.y!, m.center[1]));
-      const d = p ? Math.hypot(p[0] + left - x, p[1] + top - y) : Infinity;
+      const strip = m.type === 'ceiling-fitting' && m.design === 'strip';
+      if (driving({ ...m, locked: false }) !== 'ceiling' || (m.size[0] > 0.2 && !strip)) continue;
+      // A strip is long but so thin that it is hard to hit
+      const a = THREE.MathUtils.degToRad(m.turn);
+      const along = strip ? Array.from({ length: 21 }, (_, i) => (i / 20 - 0.5) * m.size[0]) : [0];
+      const d = Math.min(...along.map((s) => {
+        const p = this.onScreen(new THREE.Vector3(m.center[0] + Math.cos(a) * s, m.y!, m.center[1] - Math.sin(a) * s));
+        return p ? Math.hypot(p[0] + left - x, p[1] + top - y) : Infinity;
+      }));
       if (d < 16 && (!best || d < best.d)) best = { id: m.id, d };
     }
     return best?.id ?? null;

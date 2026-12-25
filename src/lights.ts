@@ -1,9 +1,10 @@
 import { arcBlocks, inWall } from './curves';
 import { letsLight } from './doors';
+import { cleanLook } from './glow';
 import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
 import { roofAt, skylightsOf } from './roofs';
 import { holes } from './stairs';
-import type { Layout, Opening, Outline, Furniture, Point, Rect, Home } from './types';
+import type { Layout, LightLook, Opening, Outline, Furniture, Point, Rect, Home } from './types';
 
 /** A point light comes from */
 export interface Spotlight {
@@ -12,20 +13,29 @@ export interface Spotlight {
   strength: number;
   /** 1 if it only shines downwards */
   below: number;
+  /** A strip shines all along: from its middle to one end */
+  half?: [number, number, number];
+  /** How far it reaches, in metres. Without it, `REACHES`. */
+  reach?: number;
 }
+/** How far a light reaches */
+export const REACHES = 8;
 /** What a switch turns on */
 export interface Light {
   id: string;
   name: string;
   room: string;
   spotlights: Spotlight[];
+  /** The colour it comes with */
+  ownColor: string;
+  look: LightLook;
 }
 
 const WARM = '#ffd5a3';
 const NEUTRAL = '#ffe6c9';
 
 /** What light each type of lamp gives: points in proportion to its size, colour, strength and whether it only goes down */
-const LAMPS: Record<string, { points: [number, number][]; color: string; strength: number; below: number }> = {
+const LAMPS: Record<string, { points: [number, number][]; color: string; strength: number; below: number; reach?: number }> = {
   'ceiling-light': { points: [[0, -0.6]], color: WARM, strength: 5, below: 0 },
   'linear-lamp': { points: [[-0.3, -0.5], [0.3, -0.5]], color: WARM, strength: 1.6, below: 1 },
   'ellipse-lamp': { points: [[0, 1.4]], color: '#ff9a3d', strength: 0.7, below: 0 },
@@ -53,31 +63,59 @@ const DESIGNS: typeof LAMPS = {
   'pendant:cluster': { points: [[0, 0]], color: WARM, strength: 3.4, below: 1 },
   pendant: { points: [[0, 0]], color: WARM, strength: 4, below: 0 },
   'ceiling-fitting:recessed': { points: [[0, -1]], color: NEUTRAL, strength: 1.5, below: 1 },
+  'ceiling-fitting:downlight': { points: [[0, -1]], color: NEUTRAL, strength: 2.6, below: 1, reach: 6 },
+  'ceiling-fitting:square': { points: [[0, -1]], color: NEUTRAL, strength: 2.6, below: 1, reach: 6 },
   'ceiling-fitting:surface': { points: [[0, -0.3]], color: NEUTRAL, strength: 1.7, below: 1 },
   'ceiling-fitting:panel': { points: [[0, -1]], color: NEUTRAL, strength: 4.5, below: 1 },
   'ceiling-fitting:rail': { points: [[-0.33, -0.2], [0.33, -0.2]], color: NEUTRAL, strength: 2, below: 1 },
   'ceiling-fitting': { points: [[0, -0.6]], color: WARM, strength: 4.5, below: 0 },
 };
+/** What a metre of strip gives, how far and whether only downwards */
+const STRIPS: Record<string, { strength: number; below: number }> = {
+  'ceiling-fitting:strip': { strength: 1.4, below: 1 },
+  'wall-strip': { strength: 0.8, below: 0 },
+};
+const stripOf = (m: Furniture) => STRIPS[`${m.type}:${m.design}`] ?? STRIPS[m.type];
+/** A longer strip is reckoned in several stretches, so that it also gets round corners */
+const STRETCH = 2.5;
+/** How far from its wall or its ceiling a strip shines from, so that they are lit too */
+const OFF = 0.06;
+function stripLights(m: Furniture): Spotlight[] {
+  const { strength, below } = stripOf(m);
+  const a = (m.turn * Math.PI) / 180;
+  const [w, , h] = m.size;
+  const [long, up] = [Math.max(w, h), h > w];
+  const n = Math.ceil(long / STRETCH);
+  const along = up ? [0, 1, 0] : [Math.cos(a), 0, -Math.sin(a)];
+  const wall = m.type === 'wall-strip';
+  const middle = [m.center[0] + (wall ? Math.sin(a) * OFF : 0), (m.y ?? 0) + (wall ? h / 2 : h - OFF), m.center[1] + (wall ? Math.cos(a) * OFF : 0)];
+  return Array.from({ length: n }, (_, i): Spotlight => {
+    const s = ((i + 0.5) / n - 0.5) * long;
+    const put = (f: (k: number) => number) => [0, 1, 2].map(f) as [number, number, number];
+    return { at: put((k) => middle[k] + along[k] * s), half: put((k) => (along[k] * long) / n / 2), color: WARM, strength: (strength * long) / n, below, reach: 6 };
+  });
+}
 const lampOf = (m: Furniture) => DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
-export const isLamp = (m: Furniture) => !!lampOf(m);
+export const isLamp = (m: Furniture) => !!lampOf(m) || !!stripOf(m);
 
 /** All the lights: the fixed ones of the house and the lamps of a layout */
 export function lightsOf(v: Home, d: Layout): Light[] {
-  const fixedOnes = v.lights.map((l) => ({
-    id: l.id,
-    name: l.name,
-    room: l.room,
-    spotlights: l.points.map(([x, z]): Spotlight => ({ at: [x, l.elevation - 0.04, z], color: l.cool ? '#e6f3ff' : NEUTRAL, strength: l.strength, below: l.downward === false ? 0 : 1 })),
-  }));
+  /** With the colour and the brightness it has been given */
+  const looking = (id: string, name: string, room: string, own: LightLook | undefined, spotlights: Spotlight[]): Light => {
+    const look: LightLook = { ...cleanLook(own), ...cleanLook(d.glow?.[id]) };
+    return { id, name, room, look, ownColor: cleanLook(own)?.color ?? spotlights[0]?.color ?? NEUTRAL, spotlights: spotlights.map((s) => ({ ...s, color: look.color ?? s.color, strength: s.strength * (look.level ?? 1) })) };
+  };
+  const fixedOnes = v.lights.map((l) => looking(l.id, l.name, l.room, l.glow, l.points.map(([x, z]): Spotlight => ({ at: [x, l.elevation - 0.04, z], color: l.cool ? '#e6f3ff' : NEUTRAL, strength: l.strength, below: l.downward === false ? 0 : 1 }))));
   const furniture = d.furniture.filter(isLamp).map((m) => {
+    if (stripOf(m)) return looking(m.id, m.name, m.room, m.glow, stripLights(m));
     const t = lampOf(m);
     const side = m.mirror ? -1 : 1;
     const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
     const spotlights = t.points.map(([across, h]) => [across * side, h]).map(([u, h]): Spotlight => ({
       at: [m.center[0] + u * m.size[0] * cos, (m.y ?? 0) + Math.max(-0.1, h * m.size[2]), m.center[1] - u * m.size[0] * sine],
-      color: t.color, strength: t.strength, below: t.below,
+      color: t.color, strength: t.strength, below: t.below, ...(t.reach && { reach: t.reach }),
     }));
-    return { id: m.id, name: m.name, room: m.room, spotlights };
+    return looking(m.id, m.name, m.room, m.glow, spotlights);
   });
   return [...furniture, ...fixedOnes];
 }

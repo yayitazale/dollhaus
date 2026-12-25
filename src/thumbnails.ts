@@ -54,6 +54,8 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   studio ??= mountStudio();
   const { render, scene, camera, floor, wall } = studio;
   render.setPixelRatio(scale);
+  // Of a strip of light, only a piece: whole, it would be a hair
+  if (m.type === 'wall-strip' || (m.type === 'ceiling-fitting' && m.design === 'strip')) m = { ...m, size: m.size.map((n) => Math.min(n, 0.25)) as Furniture['size'] };
   const [w, d, h] = m.size;
   const p = new Piece(w, d);
   builderOf(m)!(p, m, h);
@@ -62,13 +64,15 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   p.g.scale.x = side;
   p.g.position.set(FAR_AWAY - (side * w) / 2, 0, -d / 2);
   scene.add(p.g);
-  const picture = m.type === 'picture' || m.type === 'blind';
-  floor.visible = !picture && m.type !== 'pendant' && m.type !== 'island-hood' && m.type !== 'ceiling-fan' && m.type !== 'projection-screen' && !ON_CEILING.has(m.type);
+  const picture = m.type === 'picture' || m.type === 'blind' || m.type === 'wall-strip';
+  // What is set into the ceiling is seen from below
+  const above = m.type === 'ceiling-fitting';
+  floor.visible = !picture && !above && m.type !== 'pendant' && m.type !== 'island-hood' && m.type !== 'ceiling-fan' && m.type !== 'projection-screen' && !ON_CEILING.has(m.type);
   wall.visible = picture;
   wall.position.z = -d / 2;
   const box = new THREE.Box3().setFromObject(p.g);
   const center = box.getCenter(new THREE.Vector3());
-  const dir = picture ? new THREE.Vector3(0.25, 0.1, 1) : new THREE.Vector3(0.75, flatShape(m) ? 1.1 : 0.55, 1);
+  const dir = above ? new THREE.Vector3(0.5, -0.8, 1) : picture ? new THREE.Vector3(0.25, 0.1, 1) : new THREE.Vector3(0.75, flatShape(m) ? 1.1 : 0.55, 1);
   const dims = box.getSize(new THREE.Vector3());
   const radius = dims.length() / 2;
   camera.position.copy(center).addScaledVector(dir.normalize(), (radius * 0.94) / Math.sin(THREE.MathUtils.degToRad(12)));

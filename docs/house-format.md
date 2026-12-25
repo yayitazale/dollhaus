@@ -322,6 +322,8 @@ Ceiling spotlights, strips and lit mirrors. Lamps are furniture and light up on 
 
 `strength` goes from about 0.5 (accent) to 3 (a garage tube). `strip` draws a strip, `cool` is white light, `downward: false` shines all around, and `fixture` is the `id` of the fixture that already draws it.
 
+A light, and any lamp of a layout, can have a `glow`: `{ "color": "#ffd5a3", "level": 0.6 }`. `color` is that of its light and `level` how bright it is: 1 is how it comes, from 0.05 to 2. In the web both are changed on its card.
+
 ### measure
 
 ```json
@@ -446,8 +448,8 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | Tables | `table` (`design`: `tapered`, `extending`, `oval`, `trestle`, `tube`, `outdoor`; `legs`, `stone`), `round-table` (`design`: `pedestal`, `bistro`; `fourLegs`), `coffee-table` (`design`: `outdoor`), `desk` (`design`: `simple`, `drawers`, `trestle`, `standing`, `secretary`; `liftable`, `legs`, `radius`, `monitor`, `screenColor`), `drawer-table`, `bar` (`design`: `island`, or `corner`, a high one in an L, with its `footprint`; `top`: colour of the top) |
 | Beds | `bed` (`design`: `platform`, `slats`, `upholstered`, `storage`, `steel`, `canopy`, `daybed`, `bunk`; or `mattress`, without a design), `made-bed` (`headboard`, `clothes`, `bedspread`, `pillows`), `nightstand` (`design`: `cube`, `drawer`, `two-drawers`, `round`), `wall-nightstand` |
 | Storage | `bookcase` (`design`: `tall`, `low`, `tube`; without a design it has a back), `built-in-bookcase` (`units`), `dresser` (`design`: `three`, `six`, `tall`, `legs`), `sideboard` (`design`: `doors`, `sliding`, `middle`), `glass-cabinet` (`design`: `tall`, `low`), `wall-glass-cabinet`, `wardrobe` (`design`: `one`, `two`, `three`), `fitted-wardrobe` (built in; `design`: `hinged`, `sliding`, `mirror`; `doors`: how many, or by its width without it), `coat-stand`, `wall-coat-rack`, `drawer-unit` (`design`: `mobile`, `fixed`, `filing`), `tall-cabinet`, `shoe-cabinet`, `tv-unit` (`design`: `legs`, `shelves`; `tabletop`), `wall-tv-unit`, `panelled-unit` (`rows`, `baskets`, `lift`), `wall-shelving`, `wall-shelves` (`n`), `resin-cabinet`, `pegboard` |
-| Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light` |
-| Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `surface`, `disc`, `panel`, `rail`) |
+| Lamps | `pendant` (`design`: `dome`, `globe`, `paper`, `linear`, `cluster`, `flared`), `floor-lamp` (`design`: `tripod`, `arc`, `reading`, `paper`), `shade-lamp`, `reading-lamp`, `table-lamp` (`design`: `fabric`, `globe`, `articulated`, `mushroom`), `ellipse-lamp`, `ceiling-light`, `ceiling-lamp`, `linear-lamp`, `spotlights`, `wall-light`, `wall-strip` (a LED strip set into a wall, upright if it is taller than wide) |
+| Fixed to the ceiling | `ceiling-fitting` (`design`: `recessed`, `downlight`, `square`, `strip`, `surface`, `disc`, `panel`, `rail`) |
 | Sockets and switches | `socket` (`gangs`: 1 to 3; `design`: `usb`, `data`), `switch` (`gangs`: 1 to 3; `design`: `dimmer`) |
 | Rugs and textiles | `rug` (`design`: `blocks`, `border`, `arches`, with `colors`), `curtain` (`design`: `pair`, `sheer`), `round-rug`, `block-rug`, `diamond-rug`, `blind` (`y`, the height of its case; `end`, how far down it comes; `opaque`, `rail`), `shower-curtain` (without a `design` it stays where it is) |
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
@@ -475,7 +477,7 @@ A `pendant` or an `island-hood` hangs from the ceiling: its height is measured f
 
 What hangs on a wall can also be on the outer walls that a terrace has in front.
 
-A `ceiling-fitting` goes against the ceiling in the same way, and so do a `ceiling-antenna` and a `ceiling-camera`. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
+A `ceiling-fitting` goes against the ceiling in the same way, and so do a `ceiling-antenna` and a `ceiling-camera`. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. A `wall-strip` is the same. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
 
 `locked: true` keeps an item where it is until someone opens its padlock.
 

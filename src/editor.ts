@@ -13,6 +13,7 @@ import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, un
 import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
+import { LEVELS, WHITES } from './glow';
 import { icon } from './icons';
 import { isLamp } from './lights';
 import { DATA, VIEW_ONLY } from './data';
@@ -21,7 +22,7 @@ import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
-import type { MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
+import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
 import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
@@ -1185,7 +1186,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     });
   });
   $('card-light').addEventListener('click', () => {
-    const id = lampId(chosen!);
+    const id = lampId(chosen!)!;
     viewer.turnOn([id], !viewer.lit(id));
     paint();
   });
@@ -1201,7 +1202,54 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
   $('card-restore').addEventListener('click', () => putBack(chosen as Part));
   /** What turns on with a lamp: all the points of a fixed light go together */
-  const lampId = (m: Furniture) => (isPart(m) ? lightOf(m.id)[0] : m.id);
+  const lampId = (m: Furniture): string | null => (!isPart(m) ? (isLamp(m) ? m.id : null) : m.part === 'light' ? lightOf(m.id)[0] : viewer.home.lights.find((l) => l.fixture === m.id)?.id ?? null);
+  // The colour of its light and how bright it is
+  const [glowColor, glowLevel] = [$<HTMLInputElement>('card-glow-color'), $<HTMLInputElement>('card-glow-level')];
+  [glowLevel.min, glowLevel.max] = LEVELS.map((n) => String(n * 100));
+  /** Gives some lights another look, or the one they came with, and turns them on to see it */
+  function changeGlow(ids: string[], look: LightLook | null, key = '') {
+    if (look) viewer.turnOn(ids.filter((id) => !viewer.lit(id)), true);
+    change(key, (v) => {
+      const lights = { ...v.lights };
+      for (const id of ids) {
+        if (look) lights[id] = { ...lights[id], ...look };
+        else delete lights[id];
+      }
+      if (Object.keys(lights).length) v.lights = lights;
+      else delete v.lights;
+    });
+  }
+  const whites = WHITES.map(({ name, color }) => {
+    const b = option(() => changeGlow([lampId(chosen!)!], { color }));
+    b.title = name;
+    b.setAttribute('aria-label', name);
+    b.style.background = color;
+    return { b, color };
+  });
+  $('card-whites').prepend(...whites.map((w) => w.b));
+  glowColor.addEventListener('input', () => changeGlow([lampId(chosen!)!], { color: glowColor.value }, `${chosen!.id}|glow`));
+  glowLevel.addEventListener('input', () => changeGlow([lampId(chosen!)!], { level: Number(glowLevel.value) / 100 }, `${chosen!.id}|level`));
+  $('card-glow-back').addEventListener('click', () => changeGlow([lampId(chosen!)!], null));
+  $('card-glow-room').addEventListener('click', () => {
+    const l = viewer.lights.find((q) => q.id === lampId(chosen!))!;
+    const all = viewer.lights.filter((q) => q.room === l.room);
+    changeGlow(all.map((q) => q.id), { color: l.look.color ?? l.ownColor, level: l.look.level ?? 1 });
+    say(t('The {0} lights of this room now have the same light.', all.length));
+  });
+  function paintGlow(m: Furniture) {
+    const id = lampId(m);
+    const l = id ? viewer.lights.find((q) => q.id === id) : undefined;
+    $('card-glow').hidden = !l;
+    if (!l) return;
+    const color = l.look.color ?? l.ownColor;
+    for (const w of whites) w.b.setAttribute('aria-pressed', String(w.color === color));
+    if (document.activeElement !== glowColor) glowColor.value = color;
+    const level = Math.round((l.look.level ?? 1) * 100);
+    glowLevel.value = String(level);
+    $('card-glow-percent').textContent = `${level} %`;
+    $('card-glow-back').hidden = comparing || !goes.lights?.[id!];
+    $('card-glow-room').hidden = viewer.lights.filter((q) => q.room === l.room).length < 2;
+  }
   const isCeilingLamp = (m: Furniture) => (isPart(m) ? m.part === 'light' : isFixedLamp(m) || m.type === 'ceiling-fitting' || m.type === 'pendant');
   const fittings = FURNITURE_CATALOG.filter((p) => p.type === 'ceiling-fitting' || p.type === 'pendant');
   const fitting = $<HTMLSelectElement>('card-fitting');
@@ -1210,6 +1258,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const m = chosen!;
     const { furniture } = shown().layout;
     const added = goes.added?.find((n) => n.id === m.id);
+    const look = goes.lights?.[lampId(m)!];
     const id = added?.id ?? `n-${newId().slice(0, 13)}`;
     const base: New = { id, from: fitting.value, room: m.room, center: m.center, turn: m.turn };
     const piece = underCeiling(mount(base), viewer.home);
@@ -1227,6 +1276,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       if (isPart(m)) v.plan = joinPlans(v.plan, pointChange(m.id, null));
       else extract(v, m.id, true);
       v.added = [...(v.added ?? []), { ...base, y: piece.y }];
+      if (look) v.lights = { ...v.lights, [id]: look };
     });
     viewer.choose(id);
   });
@@ -1761,8 +1811,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         fitting.replaceChildren(...(from ? [] : [new Option(isPart(m) ? t('Spotlight of the house') : m.name, '')]), ...fittings.map((p) => new Option(p.name, p.id)));
         fitting.value = from;
       }
-      $('card-light').hidden = isPart(m) ? m.part !== 'light' : !isLamp(m);
-      $('card-light').textContent = viewer.lit(lampId(m)) ? t('Turn off') : t('Turn on');
+      $('card-light').hidden = !lampId(m);
+      paintGlow(m);
+      $('card-light').textContent = viewer.lit(lampId(m) ?? '') ? t('Turn off') : t('Turn on');
       $('card-blind').hidden = m.type !== 'blind';
       $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
       const fronts = viewer.frontsIn(m.id);

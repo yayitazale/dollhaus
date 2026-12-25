@@ -172,6 +172,8 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
   }
   const above = first(over);
   if (above) return above;
+  /** Spotlights are spread over the ceiling, not one against another */
+  const apart = (q: Furniture) => m.type !== 'ceiling-fitting' || !all.some((o) => o.type === 'ceiling-fitting' && Math.hypot(o.center[0] - q.center[0], o.center[1] - q.center[1]) < (m.size[0] + o.size[0]) / 2 + 0.7);
   const poly = [...v.rooms, ...v.terraces].find((z) => z.id === room)!.polygon;
   const [xs, zs] = [poly.map((p) => p[0]), poly.map((p) => p[1])];
   const spots: Furniture[] = [];
@@ -183,5 +185,5 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
     const roomy = first(spots.map((q) => ({ ...q, size: [m.size[0] + 0.24, m.size[1] + 0.24, m.size[2]] })));
     if (roomy) return { ...roomy, size: m.size };
   }
-  return first(spots);
+  return first(spots.filter(apart)) ?? first(spots);
 }

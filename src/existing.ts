@@ -32,7 +32,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/(table|desk)$/, t('Tables')],
   [/(^|-)rug$/, t('Rugs')],
   [/^(curtain|blind)$/, t('Curtains and blinds')],
-  [/(lamp|wall-light)$|^pendant$|^ceiling-fitting$/, t('Lamps')],
+  [/(lamp|wall-light|wall-strip)$|^pendant$|^ceiling-fitting$/, t('Lamps')],
   [/^(socket|switch)$/, t('Sockets and switches')],
   [/^plant$|mirror$/, t('Plants and mirrors')],
 ];

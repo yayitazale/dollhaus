@@ -114,6 +114,11 @@ export function measuresOf(m: Furniture): Measures | null {
   if (m.type === 'table' && m.design === 'extending') return { ...plain, limits: [null, [0.7, 1.1], [0.7, 0.8]] };
   const table = m.type === 'table' ? TABLE_LIMITS[m.design as string] : undefined;
   if (table) return { ...plain, limits: [table[0], table[1], tall], usual: [1.2, 1.4, 1.6, 1.8, 2, 2.4].filter((n) => n <= table[0][1]) };
+  // Strips of light are cut to measure, and downlights come in several sizes
+  const strip = m.type === 'wall-strip' || (m.type === 'ceiling-fitting' && m.design === 'strip');
+  if (strip && m.size[2] > m.size[0]) return { ...plain, limits: [null, null, [0.3, 3]] };
+  if (strip) return { ...plain, limits: [[0.3, 4.9], null, null], usual: [1, 1.5, 2, 3, 4] };
+  if (m.type === 'ceiling-fitting' && (m.design === 'downlight' || m.design === 'square')) return { ...plain, limits: [[0.08, 0.25], null, null], usual: [0.09, 0.12, 0.17, 0.22], round: true };
   if (m.type === 'pendant') {
     const [least, most, drop] = PENDANT_LIMITS[m.design as string] ?? PENDANT_LIMITS.dome;
     return { ...plain, limits: [m.design === 'cluster' ? null : [least, most], null, [drop, 2]], round: m.design !== 'linear' };

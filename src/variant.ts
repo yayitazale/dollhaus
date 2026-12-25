@@ -2,6 +2,7 @@ import { canIntegrate } from './appliances';
 import { bareStyle } from '../server/bare.mjs';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
+import { cleanLook } from './glow';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
 import { withLoad, driving, problems } from './fitting';
@@ -17,7 +18,7 @@ import { floorOf } from './materials';
 import { joineryOf, openingIds, SKIRTING_LIMITS, PAINTED, skirtingOf, suits, wallSides } from './surfaces';
 import { turning } from './move';
 import { combinable, unfold, incompatible } from './proposals';
-import type { MaterialDef, Layout, PlanChanges, DerivedLayout, SkirtingLook, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
+import type { LightLook, MaterialDef, Layout, PlanChanges, DerivedLayout, SkirtingLook, Style, DerivedStyle, Furniture, Palette, CatalogPiece, Placed, Point, Surface, Home } from './types';
 
 export const FLOORS = MATERIALS.filter((m) => m.appliesTo.includes('floor'));
 
@@ -84,6 +85,8 @@ export interface Variant {
   added?: New[];
   /** Windows, doors, radiators, fixtures and light points that have been moved */
   plan?: PlanChanges;
+  /** Colour and brightness of the lights, by id: a lamp or a fixed light of the home */
+  lights?: Record<string, LightLook>;
   /** Starts from nothing: neither today's furniture nor what is built in */
   empty?: boolean;
   /** Saved and protected: it is opened and copied, but not changed or deleted */
@@ -334,7 +337,7 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
     const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => (!k.startsWith('legs') || /^#/.test(String(m[k]))) && !(k === 'color' && finishOf(m) === 'item')).map(([k, i]) => [k, palette.colors[i]])) : {};
     return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id], ...otherName(m, goes.furniture[m.id]) } as Furniture;
   }).filter((m) => !m.removed);
-  return { style, layout: { ...dist, furniture } };
+  return { style, layout: { ...dist, furniture, ...(goes.lights && { glow: goes.lights }) } };
 }
 
 const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
@@ -432,5 +435,11 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (c.removed === true) q.removed = true;
     r.furniture[m.id] = q;
   }
+  const withLight = new Set([...v.lights, ...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? [])].map((x) => x.id));
+  const lights = Object.entries(o.lights ?? {}).flatMap(([id, x]) => {
+    const look = withLight.has(id) && cleanLook(x);
+    return look ? [[id, look] as const] : [];
+  });
+  if (lights.length) r.lights = Object.fromEntries(lights);
   return r;
 }
