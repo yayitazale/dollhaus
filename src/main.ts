@@ -558,6 +558,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     $('with-windows').hidden = !groups[1][1].length;
 
+    const fronts = () => void ($('with-fronts').hidden = !viewer.frontsIn().length);
+    viewer.onFrontsMove = fronts;
+    fronts();
+    $('fronts-yes').addEventListener('click', () => viewer.moveFronts(viewer.frontsIn(), true));
+    $('fronts-no').addEventListener('click', () => viewer.moveFronts(viewer.frontsIn(), false));
+
     // --- Menu ---
     const language = $<HTMLSelectElement>('language');
     language.append(...LANGUAGES.map(([id, name]) => new Option(name, id, false, id === LANG)));
@@ -647,7 +653,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Go faster'), t('Shift'), ''],
       [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : t('pinch or + and −')],
       [t('Go into a room'), '', t('the list at the top or its name')],
-      [t('Open a door or a window, turn on a lamp'), '', 'touch'],
+      [t('Open a door, a window, a cupboard or an appliance, turn on a lamp'), '', 'touch'],
       [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
       [t('Floor plan'), 'P', ''],
       [t('Dollhouse'), 'T', ''],

@@ -14,6 +14,8 @@ import { attracted, sofaOf } from './modules';
 import { snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
+import { frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
+import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
 import { route } from './route';
 import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
@@ -207,6 +209,11 @@ export class Viewer {
   onDoorsMove: () => void = () => {};
   /** Someone tried to open a window that has no room */
   onOpenFail: (name: string) => void = () => {};
+  /** Fronts of cupboards and appliances, by their key, and those that are not closed: `free` is how far each one can open */
+  private fronts = new Map<string, THREE.Object3D>();
+  private openFronts = new Map<string, { value: number; meta: number; free: number }>();
+  /** A front has opened or closed, or there are others */
+  onFrontsMove: () => void = () => {};
   /** Balcony doors nearby, and those that opened by themselves on approach */
   private beside = new Set<string>();
   private aloneOnes = new Set<string>();
@@ -388,6 +395,7 @@ export class Viewer {
       if (this.viewMode !== 'interior') this.orbit.update();
       this.animateBlinds();
       this.animateDoors();
+      this.animateFronts();
       this.animateFloors();
       if (this.pending && !this.list) this.paint();
       else if (this.pending) {
@@ -496,6 +504,7 @@ export class Viewer {
     if ([...this.blinds.keys()].join() !== before) this.onBlindsMove();
     if (same) {
       putFurniture(this.house, this.home, layout, this.cut());
+      this.listFronts();
       this.recomputePassage();
       this.measureTurns();
       this.wire();
@@ -1024,6 +1033,7 @@ export class Viewer {
     }
     this.house = buildHouse(this.home, this.style, this.layout, this.cut());
     this.scene.add(this.house.root);
+    this.listFronts();
     this.recomputePassage();
     this.measureTurns();
     this.wire();
@@ -1187,6 +1197,75 @@ export class Viewer {
   private closeCovered() {
     const coveredOnes = [...this.doors.values()].filter((p) => p.meta === 1 && isGlazed(p.h) && !this.openable(p.id, true));
     if (coveredOnes.length) this.openDoors(coveredOnes.map((p) => p.id), false);
+  }
+
+  /** Finds the fronts of a house or furniture just drawn and leaves them as they were */
+  private listFronts() {
+    this.fronts = frontsOf(this.house);
+    for (const [k, p] of [...this.openFronts]) {
+      const o = this.fronts.get(k);
+      const free = o && p.meta ? this.roomToOpen(k) : p.free;
+      // What it bumps into now closes it
+      if (o && free) Object.assign(p, { free });
+      else {
+        this.openFronts.delete(k);
+        if (o) setLeaf(o, 0);
+      }
+    }
+    this.placeFronts();
+    this.onFrontsMove();
+  }
+
+  /** How far a front can open with what there is now, other open fronts included */
+  private roomToOpen(key: string) {
+    const id = ownerOf(key);
+    const others = [...this.openFronts].filter(([k, p]) => p.meta && ownerOf(k) !== id && this.fronts.has(k)).map(([k, p]) => sweptBy(this.fronts.get(k)!, p.free));
+    return freeOpening(this.fronts.get(key)!, [...obstaclesFor(id, this.home, this.withFurniture ? this.layout : null, this.withFixtures), ...others]);
+  }
+
+  /** The fronts of an item or, without it, all of them */
+  frontsIn = (id?: string) => [...this.fronts.keys()].filter((k) => id === undefined || ownerOf(k) === id);
+  isFrontOpen = (key: string) => !!this.openFronts.get(key)?.meta;
+
+  /** Opens or closes doors and drawers of cupboards and appliances */
+  moveFronts(keys: string[], yes: boolean) {
+    let stuck = 0;
+    for (const k of keys) {
+      const p = this.openFronts.get(k);
+      if (!yes) {
+        if (p) p.meta = 0;
+        continue;
+      }
+      if (p?.meta) continue;
+      const free = this.roomToOpen(k);
+      if (free) this.openFronts.set(k, { value: p?.value ?? 0, meta: 1, free });
+      else stuck++;
+    }
+    if (stuck && stuck === keys.length) {
+      const name = this.name(ownerOf(keys[0]));
+      this.onOpenFail(name[0].toUpperCase() + name.slice(1));
+    }
+    this.onFrontsMove();
+  }
+
+  private animateFronts() {
+    let changes = false;
+    for (const [k, p] of [...this.openFronts]) {
+      if (p.value === p.meta) continue;
+      p.value = Math.abs(p.meta - p.value) < 0.05 ? p.meta : p.value + Math.sign(p.meta - p.value) * 0.05;
+      changes = true;
+      if (p.value) continue;
+      setLeaf(this.fronts.get(k)!, 0);
+      this.openFronts.delete(k);
+    }
+    if (!changes) return;
+    this.placeFronts();
+    this.newShadows();
+    this.repaint();
+  }
+
+  private placeFronts() {
+    for (const [k, { value, free }] of this.openFronts) setLeaf(this.fronts.get(k)!, THREE.MathUtils.smoothstep(value, 0, 1) * free);
   }
 
   private animateDoors() {
@@ -1783,6 +1862,11 @@ export class Viewer {
     const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
     const p = door(o);
     if (p) return this.openDoors([p], this.doors.get(p)!.meta === 0);
+    // While redesigning, a tap chooses the whole item, and its card opens it
+    let front = this.changing ? null : o;
+    while (front && !leafOf(front)) front = front.parent;
+    const key = front && [...this.fronts].find(([, q]) => q === front)?.[0];
+    if (key) return this.moveFronts([key], !this.isFrontOpen(key));
     const flight = (q: THREE.Object3D | null): Climb | null => (q ? (this.climbs.find((c) => q.name === (c.base ? `well-${c.id}` : c.id)) ?? flight(q.parent)) : null);
     const stairs = this.viewMode === 'interior' && !this.redesigning ? flight(o) : null;
     if (stairs) return this.takeStairs(stairs) ? undefined : this.onUnreachable();
@@ -2116,12 +2200,15 @@ export class Viewer {
   keep = (): Kept => ({
     automatic: this.automatic, night: this.atNight, lit: [...this.litOnes],
     doors: new Map([...this.doors.values()].map((p) => [p.id, p.meta])), blinds: new Map([...this.blinds.values()].map((e) => [e.m.id, e.meta])),
+    fronts: new Map([...this.openFronts].filter(([, p]) => p.meta).map(([k, p]) => [k, p.free])),
   });
   restore(k: Kept) {
     this.automatic = k.automatic;
     if (k.night === this.atNight || !k.automatic || this.home.underground) this.litOnes = new Set(k.lit);
     for (const p of this.doors.values()) p.value = p.meta = k.doors.get(p.id) ?? p.meta;
     for (const e of this.blinds.values()) e.value = e.meta = k.blinds.get(e.m.id) ?? e.meta;
+    this.openFronts = new Map([...k.fronts].map(([key, free]) => [key, { value: 1, meta: 1, free }]));
+    this.listFronts();
     this.recomputePassage();
     this.placeDoors();
     this.spreadLight();

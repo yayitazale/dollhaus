@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { crockery, dishCavity, doors, drawer, drum, coldDoor, coldRoom, hollow, ovenCavity, shelved } from './inside';
+import { KEPT, LEAF, leafDefinition, leafOf, type Motion } from './leaves';
 import { mat } from './paint';
 import { projectOnto } from './project-uv';
 import { FLIGHT, localStairs } from './stairs';
@@ -67,6 +69,30 @@ export class Piece {
     if (lying) m.rotation.x = Math.PI / 2;
     return m;
   }
+  /**
+   * A front that opens: what `draw` paints, in the usual coordinates, moves together. `z`: where the front ends, which is
+   * where it turns, so that open it stays within its own width. `reach`: how far out it comes, if it is a drawer.
+   */
+  leaf(move: Motion, [x0, x1, y0, y1]: [number, number, number, number], z: number, draw: () => void, reach = 0.4) {
+    const whole = this.g;
+    const g = (this.g = new THREE.Group());
+    draw();
+    this.g = whole;
+    g.name = LEAF;
+    g.userData.leaf = leafDefinition(move, x1 - x0, y1 - y0, y0, z, reach);
+    g.position.set(move === 'right' ? x1 : x0, move === 'up' ? y1 : y0, z);
+    for (const o of g.children) o.position.sub(g.position);
+    whole.add(g);
+  }
+  /** What is kept inside: with everything closed it is not drawn */
+  kept(draw: () => void) {
+    const whole = this.g;
+    const g = (this.g = new THREE.Group());
+    draw();
+    this.g = whole;
+    g.name = KEPT;
+    whole.add(g);
+  }
 }
 
 /** Horizontal bar handle with its two feet, on a front that ends at z */
@@ -84,7 +110,7 @@ function robotWardrobe(p: Piece, x0: number, x1: number) {
   p.box(front, x0, x0 + g, 0, 0.86, 0, p.d - 0.03);
   p.box(front, x1 - g, x1, 0, 0.86, 0, p.d - 0.03);
   p.box(front, x0 + g, x1 - g, 0.8, 0.86, 0, p.d - 0.03);
-  p.box(front, x0 + 0.003, x1 - 0.003, ROBOT_STEP, 0.83, p.d - 0.03, p.d - 0.01);
+  doors(p, front, x0 + 0.003, x1 - 0.003, ROBOT_STEP, 0.83, p.d - 0.03, p.d - 0.01);
   p.box(M.plinthOf, x0 + g, x1 - g, 0, 0.8, 0, 0.01);
   const c = (x0 + x1) / 2;
   p.box(M.porcelain, c - 0.17, c + 0.17, 0.12, 0.5, 0.03, 0.25, 0.03);
@@ -128,6 +154,19 @@ function openGap(p: Piece, mat: THREE.Material, x0: number, x1: number, y0: numb
   });
 }
 
+/** Side on which a fixed fridge has its hinges, seen from the front */
+const hingeOf = (e: Fixture) => (e.hinge === 'right' ? 'right' : 'left');
+/** Compartment of a fridge with its door, which ends at `front` */
+function coldFront(p: Piece, e: Fixture, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, front: number) {
+  const z = front - 0.055;
+  const frozen = y1 - y0 < 0.8;
+  coldRoom(p, m, x0, x1, y0, y1, z - 0.004, frozen);
+  p.leaf(hingeOf(e), [x0, x1, y0, y1], front, () => {
+    p.box(m, x0, x1, y0, y1, z, front, 0.012);
+    coldDoor(p, x0, x1, y0, y1, z, frozen);
+  });
+}
+
 type Constructor = (p: Piece, e: Fixture) => void;
 
 /** Catalogue of what is fixed in the house. Furniture is in furniture.ts. */
@@ -145,26 +184,52 @@ export const CATALOG: Record<string, Constructor> = {
       end += a;
       if (mod === 'robot') return robotWardrobe(p, startPos, end);
       p.box(M.plinthOf, startPos, end, 0, 0.1, 0, p.d - 0.06);
-      p.box(front, startPos, end, 0.1, 0.86, 0, p.d - 0.03);
       const [x0, x1] = [startPos + 0.003, end - 0.003];
       const f0 = p.d - 0.03;
       const f1 = p.d - 0.01;
       const c = (x0 + x1) / 2;
-      if (mod === 'oven') {
-        p.box(M.black, x0, x1, 0.24, 0.83, f0, f1);
-        p.box(M.steel, x0 + 0.05, x1 - 0.05, 0.69, 0.705, f1, f1 + 0.03);
-        p.box(front, x0, x1, 0.1, 0.235, f0, f1);
-      } else if (mod === 'drawers')
-        [[0.1, 0.36], [0.365, 0.62], [0.625, 0.83]].forEach(([y0, y1]) => p.box(front, x0, x1, y0, y1, f0, f1));
-      else if (mod === 'washer') {
-        p.box(M.graphite, x0, x1, 0.02, 0.85, f0, f1);
-        p.cyl(M.steel, a * 0.36, 0.03, c, 0.43, f1 + 0.01, true);
-        p.cyl(M.black, a * 0.27, 0.035, c, 0.43, f1 + 0.012, true);
+      if (mod === 'washer') {
+        hollow(p, front, startPos, end, 0.1, 0.86, 0, f0);
+        drum(p, M.graphite, x0, x1, 0.02, 0.85, f0, f1, [c, 0.43], a * 0.29);
+        const r = a * 0.36;
+        p.leaf('left', [c - r, c + r, 0.43 - r, 0.43 + r], f1 + 0.025, () => {
+          p.cyl(M.steel, r, 0.025, c, 0.43, f1 + 0.0125, true);
+          p.cyl(M.black, a * 0.27, 0.029, c, 0.43, f1 + 0.0145, true);
+        });
         p.box(M.black, c - 0.05, c + 0.12, 0.76, 0.81, f1, f1 + 0.004);
-      } else if (mod === 'dishwasher') {
-        p.box(M.steel, x0, x1, 0.1, 0.83, f0, f1);
-        p.box(M.black, x0, x1, 0.77, 0.83, f1, f1 + 0.003);
-      } else p.box(front, x0, x1, 0.1, 0.83, f0, f1);
+        return;
+      }
+      if (mod === 'dishwasher') {
+        dishCavity(p, front, startPos, end, 0.1, 0.86, f0);
+        return p.leaf('down', [x0, x1, 0.1, 0.83], f1, () => {
+          p.box(M.steel, x0, x1, 0.1, 0.83, f0, f1);
+          p.box(M.black, x0, x1, 0.77, 0.83, f1, f1 + 0.003);
+        });
+      }
+      // Strip behind the gap to pull the fronts by
+      p.box(front, startPos + 0.018, end - 0.018, 0.825, 0.842, f0 - 0.018, f0);
+      if (mod === 'oven') {
+        hollow(p, front, startPos, end, 0.1, 0.24, 0, f0);
+        p.box(front, startPos, end, 0.72, 0.86, 0, f0);
+        ovenCavity(p, M.black, startPos, end, 0.24, 0.72, f0);
+        p.box(M.black, x0, x1, 0.72, 0.83, f0, f1);
+        p.leaf('down', [x0, x1, 0.24, 0.717], f1, () => {
+          p.box(M.black, x0, x1, 0.24, 0.717, f0, f1);
+          p.box(M.steel, x0 + 0.05, x1 - 0.05, 0.69, 0.705, f1, f1 + 0.03);
+        });
+        drawer(p, front, x0, x1, 0.1, 0.235, f0, f1, () => p.box(front, x0, x1, 0.1, 0.235, f0, f1));
+      } else if (mod === 'drawers') {
+        hollow(p, front, startPos, end, 0.1, 0.86, 0, f0);
+        for (const [y0, y1] of [[0.1, 0.36], [0.365, 0.62], [0.625, 0.83]]) drawer(p, front, x0, x1, y0, y1, f0, f1, () => p.box(front, x0, x1, y0, y1, f0, f1));
+      } else {
+        const sink = e.sink === true ? p.w * 0.5 : ((e.sink as number | undefined) ?? -1);
+        // Under the sink there is no room for a shelf
+        if (sink + 0.25 > startPos && sink - 0.25 < end) {
+          hollow(p, front, startPos, end, 0.1, 0.86, 0, f0);
+          crockery(p, x0 + 0.04, x1 - 0.04, 0.118, 0.1, f0 - 0.06, 0.4, 3);
+        } else shelved(p, front, startPos, end, 0.1, 0.86, f0, i);
+        doors(p, front, x0, x1, 0.1, 0.83, f0, f1, i % 2 ? 'right' : 'left', 0.006);
+      }
     });
     if (e.splashback) p.box(M.plinthOf, 0, p.w, 0.89, 1.45, 0, 0.008);
     // `plate` and `sink`: true, in their usual place, or how many metres from the left end they start or are centred
@@ -183,9 +248,21 @@ export const CATALOG: Record<string, Constructor> = {
     const n = e.modules as number;
     const a = p.w / n;
     const [y0, y1] = [1.45, (e.end as number | undefined) ?? 2.2];
-    p.box(front, 0, p.w, y0, y1, 0, p.d - 0.02);
-    for (let i = 0; i < n; i++) p.box(front, i * a + 0.002, (i + 1) * a - 0.002, y0, y1, p.d - 0.02, p.d);
-    if (e.microwave) p.box(M.black, 0.01, 0.59, y0 + 0.02, y0 + 0.37, p.d, p.d + 0.015);
+    const f = p.d - 0.02;
+    // The microwave takes the lower part of the first units
+    const over = e.microwave ? Math.min(n, Math.ceil(0.59 / a)) : 0;
+    const niche = y0 + 0.39;
+    for (let i = 0; i < n; i++) {
+      const base = i < over ? niche : y0;
+      shelved(p, front, i * a, (i + 1) * a, base, y1, f, i);
+      doors(p, front, i * a + 0.002, (i + 1) * a - 0.002, base, y1, f, p.d, i % 2 ? 'right' : 'left', 0.004);
+    }
+    if (!over) return;
+    ovenCavity(p, front, 0, 0.6, y0, niche - 0.002, f);
+    if (over * a > 0.6) p.box(front, 0.6, over * a, y0, niche - 0.002, 0, p.d);
+    // Its front stands out a little, on a frame like the units
+    for (const [x0, x1, b0, b1] of [[0.002, 0.01, y0, niche - 0.002], [0.59, 0.6, y0, niche - 0.002], [0.01, 0.59, y0, y0 + 0.02], [0.01, 0.59, y0 + 0.37, niche - 0.002]]) p.box(front, x0, x1, b0, b1, f, p.d);
+    p.leaf('left', [0.01, 0.59, y0 + 0.02, y0 + 0.37], p.d + 0.015, () => p.box(M.black, 0.01, 0.59, y0 + 0.02, y0 + 0.37, f + 0.002, p.d + 0.015));
   },
   fridge(p, e) {
     const front = p.front(M.white);
@@ -196,23 +273,27 @@ export const CATALOG: Record<string, Constructor> = {
       const end = e.end as number;
       const c = p.w - 0.02;
       p.box(front, c, p.w, 0, end, 0, f);
-      for (const [y0, y1] of [[0.04, 0.72], [0.73, 1.96]]) p.box(m, 0.008, c - 0.008, y0, y1, 0, p.d, 0.012);
-      p.box(front, 0, c, 1.98, end, 0, f - 0.02);
-      p.box(front, 0.002, c - 0.002, 1.98, end - 0.002, f - 0.02, f);
-      pull(p, c / 2 - 0.11, c / 2 + 0.11, 2.03, f);
+      for (const [y0, y1] of [[0.04, 0.72], [0.73, 1.96]]) coldFront(p, e, m, 0.008, c - 0.008, y0, y1, p.d);
+      shelved(p, front, 0, c, 1.98, end, f - 0.02, 1);
+      p.leaf('up', [0.002, c - 0.002, 1.98, end - 0.002], f, () => {
+        p.box(front, 0.002, c - 0.002, 1.98, end - 0.002, f - 0.02, f);
+        pull(p, c / 2 - 0.11, c / 2 + 0.11, 2.03, f);
+      });
       return;
     }
-    p.box(m, 0.01, p.w - 0.01, 0.05, 0.62, 0, p.d, 0.012);
-    p.box(m, 0.01, p.w - 0.01, 0.63, 1.85, 0, p.d, 0.012);
-    p.box(front, 0, p.w, 1.86, 2.2, 0, p.d - 0.05);
+    for (const [y0, y1] of [[0.05, 0.62], [0.63, 1.85]]) coldFront(p, e, m, 0.01, p.w - 0.01, y0, y1, p.d);
+    shelved(p, front, 0, p.w, 1.86, 2.2, p.d - 0.07, 1);
+    p.leaf('up', [0, p.w, 1.86, 2.2], p.d - 0.05, () => p.box(front, 0, p.w, 1.86, 2.2, p.d - 0.07, p.d - 0.05));
   },
-  'built-in-fridge'(p) {
+  'built-in-fridge'(p, e) {
     const front = p.front(M.white);
     // 60 cm column with the fridge-freezer behind two doors like those of the units, and a top cupboard
     const f0 = p.d - 0.02;
     p.box(M.plinthOf, 0, p.w, 0, 0.1, 0, p.d - 0.06);
-    p.box(front, 0, p.w, 0.1, 2.2, 0, f0 - 0.004);
-    for (const [y0, y1] of [[0.1, 0.8], [0.806, 1.9], [1.906, 2.2]]) p.box(front, 0.003, p.w - 0.003, y0, y1, f0, p.d);
+    coldRoom(p, front, 0, p.w, 0.1, 0.803, f0 - 0.004, true);
+    coldRoom(p, front, 0, p.w, 0.803, 1.903, f0 - 0.004);
+    shelved(p, front, 0, p.w, 1.903, 2.2, f0 - 0.004, 1);
+    for (const [y0, y1] of [[0.1, 0.8], [0.806, 1.9], [1.906, 2.2]]) p.leaf(hingeOf(e), [0.003, p.w - 0.003, y0, y1], p.d, () => p.box(front, 0.003, p.w - 0.003, y0, y1, f0, p.d));
   },
   'pantry-cupboard'(p, e) {
     const front = p.front(M.white);
@@ -221,15 +302,14 @@ export const CATALOG: Record<string, Constructor> = {
     const y = (e.start as number | undefined) ?? 1.35;
     const f0 = p.d - 0.02;
     const c = p.w / 2;
-    p.box(front, 0, p.w, y, height, 0, f0);
+    shelved(p, front, 0, p.w, y, 1.952, f0, 0);
+    shelved(p, front, 0, p.w, 1.952, height, f0, 2);
     if (y > base + 0.1) {
       p.box(front, 0, p.w, base, y, 0, 0.012);
       for (const x of [0, p.w - 0.018]) p.box(front, x, x + 0.018, base, y, 0.012, p.d);
     }
-    for (const [x0, x1] of [[0.002, c - 0.0015], [c + 0.0015, p.w - 0.002]]) {
-      p.box(front, x0, x1, y + 0.01, 1.95, f0, p.d);
-      p.box(front, x0, x1, 1.953, height, f0, p.d);
-    }
+    for (const [x0, x1, hinge] of [[0.002, c - 0.0015, 'left'], [c + 0.0015, p.w - 0.002, 'right']] as const)
+      for (const [y0, y1] of [[y + 0.01, 1.95], [1.953, height]]) p.leaf(hinge, [x0, x1, y0, y1], p.d, () => p.box(front, x0, x1, y0, y1, f0, p.d));
   },
   pantry(p) {
     const front = p.front(M.lightOak);
@@ -237,19 +317,23 @@ export const CATALOG: Record<string, Constructor> = {
     const f0 = p.d - 0.02;
     const height = 2.39;
     const pull = (x0: number, x1: number, y0: number, y1: number) => p.box(M.black, x0, x1, y0, y1, p.d, p.d + 0.02);
-    p.box(front, 0, p.w, 0.05, height, 0, f0);
+    hollow(p, front, 0, p.w, 0.05, 1.048, 0, f0);
+    shelved(p, front, 0, p.w, 1.048, 1.952, f0, 0);
+    shelved(p, front, 0, p.w, 1.952, height, f0, 2);
     p.box(M.plinthOf, 0, p.w, 0, 0.05, 0, f0 - 0.04);
     const c = p.w / 2;
-    for (const [x0, x1] of [[0.002, c - 0.0015], [c + 0.0015, p.w - 0.002]]) {
-      p.box(front, x0, x1, 1.05, 1.95, f0, p.d);
-      p.box(front, x0, x1, 1.953, height, f0, p.d);
+    for (const [x0, x1, hinge, knob] of [[0.002, c - 0.0015, 'left', c - 0.05], [c + 0.0015, p.w - 0.002, 'right', c + 0.035]] as const) {
+      p.leaf(hinge, [x0, x1, 1.05, 1.95], p.d, () => {
+        p.box(front, x0, x1, 1.05, 1.95, f0, p.d);
+        pull(knob, knob + 0.015, 1.1, 1.22);
+      });
+      p.leaf(hinge, [x0, x1, 1.953, height], p.d, () => p.box(front, x0, x1, 1.953, height, f0, p.d));
     }
-    pull(c - 0.05, c - 0.035, 1.1, 1.22);
-    pull(c + 0.035, c + 0.05, 1.1, 1.22);
-    for (const [y0, y1] of [[0.05, 0.33], [0.333, 0.62], [0.623, 0.84], [0.843, 1.047]]) {
-      p.box(front, 0.002, p.w - 0.002, y0, y1, f0, p.d);
-      pull(c - 0.07, c + 0.07, y1 - 0.06, y1 - 0.045);
-    }
+    for (const [y0, y1] of [[0.05, 0.33], [0.333, 0.62], [0.623, 0.84], [0.843, 1.047]])
+      drawer(p, front, 0.002, p.w - 0.002, y0, y1, f0, p.d, () => {
+        p.box(front, 0.002, p.w - 0.002, y0, y1, f0, p.d);
+        pull(c - 0.07, c + 0.07, y1 - 0.06, y1 - 0.045);
+      });
   },
   wardrobe(p) {
     const front = p.front(M.white);
@@ -434,20 +518,34 @@ export const CATALOG: Record<string, Constructor> = {
     const s = p.w / 3;
     const f = p.d - 0.02;
     p.box(M.plinthOf, 0, p.w, 0, 0.1, 0, f - 0.04);
-    p.box(front, 0, p.w, 0.1, 2.34, 0, f);
-    for (const [y0, y1] of [[0.1, 0.85], [0.85, 1.98], [1.98, 2.34]]) p.box(front, 0.002, s - 0.002, y0 + 0.002, y1 - 0.002, f, p.d);
-    for (const [y0, y1] of [[0.1, 0.55], [1.62, 2.34]]) p.box(front, s + 0.002, p.w - 0.002, y0 + 0.002, y1 - 0.002, f, p.d);
     const c = (s + p.w) / 2;
-    pull(p, s / 2 - 0.08, s / 2 + 0.08, 2.03, p.d);
-    pull(p, c - 0.11, c + 0.11, 0.47, p.d);
-    pull(p, c - 0.11, c + 0.11, 1.68, p.d);
-    p.box(M.steel, s - 0.05, s - 0.038, 0.55, 0.77, p.d + 0.018, p.d + 0.03);
-    for (const y of [0.55, 0.758]) p.box(M.steel, s - 0.05, s - 0.038, y, y + 0.012, p.d, p.d + 0.018);
-    for (const [y0, y1] of [[0.56, 1.15], [1.17, 1.6]]) {
-      p.box(M.steel, s + 0.003, p.w - 0.003, y0, y1, f, p.d);
-      p.box(M.black, s + 0.04, p.w - 0.04, y0 + 0.05, y1 - 0.12, p.d, p.d + 0.004);
+    /** Front with what goes on it */
+    const front2 = (x0: number, x1: number, y0: number, y1: number, more = () => {}) => () => {
+      p.box(front, x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.002, f, p.d);
+      more();
+    };
+    shelved(p, front, 0, s, 0.1, 0.85, f, 0);
+    shelved(p, front, 0, s, 0.85, 1.98, f, 2);
+    shelved(p, front, 0, s, 1.98, 2.34, f, 1);
+    p.leaf('left', [0.002, s - 0.002, 0.102, 0.848], p.d, front2(0, s, 0.1, 0.85, () => {
+      p.box(M.steel, s - 0.05, s - 0.038, 0.55, 0.77, p.d + 0.018, p.d + 0.03);
+      for (const y of [0.55, 0.758]) p.box(M.steel, s - 0.05, s - 0.038, y, y + 0.012, p.d, p.d + 0.018);
+    }));
+    p.leaf('left', [0.002, s - 0.002, 0.852, 1.978], p.d, front2(0, s, 0.85, 1.98));
+    p.leaf('up', [0.002, s - 0.002, 1.982, 2.338], p.d, front2(0, s, 1.98, 2.34, () => pull(p, s / 2 - 0.08, s / 2 + 0.08, 2.03, p.d)));
+    hollow(p, front, s, p.w, 0.1, 0.555, 0, f);
+    drawer(p, front, s + 0.002, p.w - 0.002, 0.102, 0.548, f, p.d, front2(s, p.w, 0.1, 0.55, () => pull(p, c - 0.11, c + 0.11, 0.47, p.d)));
+    shelved(p, front, s, p.w, 1.61, 2.34, f, 1);
+    p.leaf('left', [s + 0.002, p.w - 0.002, 1.622, 2.338], p.d, front2(s, p.w, 1.62, 2.34, () => pull(p, c - 0.11, c + 0.11, 1.68, p.d)));
+    // The microwave opens to the side and the oven, downwards
+    for (const [y0, y1, move] of [[0.56, 1.15, 'down'], [1.17, 1.6, 'left']] as const) {
+      ovenCavity(p, front, s, p.w, y0 - 0.005, y1 + 0.01 + (move === 'down' ? 0.005 : 0), f);
+      p.leaf(move, [s + 0.003, p.w - 0.003, y0, y1], p.d, () => {
+        p.box(M.steel, s + 0.003, p.w - 0.003, y0, y1, f, p.d);
+        p.box(M.black, s + 0.04, p.w - 0.04, y0 + 0.05, y1 - 0.12, p.d, p.d + 0.004);
+        if (move === 'down') p.box(M.steel, s + 0.05, p.w - 0.05, 1.045, 1.06, p.d, p.d + 0.035);
+      });
     }
-    p.box(M.steel, s + 0.05, p.w - 0.05, 1.045, 1.06, p.d, p.d + 0.035);
   },
   'folding-table'(p) {
     p.box(M.lightWood, 0, p.w, 0.72, 0.76, 0, p.d);
@@ -464,9 +562,13 @@ export const CATALOG: Record<string, Constructor> = {
     }
   },
   washer(p) {
-    p.box(M.porcelain, 0.005, p.w - 0.005, 0.02, 0.85, 0, p.d - 0.02, 0.01);
-    p.cyl(M.plinthOf, 0.2, 0.03, p.w / 2, 0.42, p.d - 0.01, true);
-    p.cyl(M.black, 0.145, 0.035, p.w / 2, 0.42, p.d - 0.008, true);
+    const [c, f] = [p.w / 2, p.d - 0.02];
+    hollow(p, M.porcelain, 0.005, p.w - 0.005, 0.02, 0.85, 0, f - 0.02);
+    drum(p, M.porcelain, 0.005, p.w - 0.005, 0.02, 0.85, f - 0.02, f, [c, 0.42], 0.16);
+    p.leaf('left', [c - 0.2, c + 0.2, 0.22, 0.62], p.d + 0.005, () => {
+      p.cyl(M.plinthOf, 0.2, 0.025, c, 0.42, f + 0.0125, true);
+      p.cyl(M.black, 0.145, 0.029, c, 0.42, f + 0.0145, true);
+    });
     p.box(M.black, p.w * 0.55, p.w - 0.06, 0.74, 0.81, p.d - 0.02, p.d - 0.016);
   },
   boiler(p) {
@@ -645,7 +747,7 @@ export function equip(list: Fixture[], dress: (room: string) => Dressed = () => 
     const selected: Dressed = { ...dress(e.room), ...(e.type === 'stairs' && floor && { floor: floor(e.room) }) };
     const p = new Piece(w, d, selected);
     create(p, e);
-    for (const o of p.g.children) if (o instanceof THREE.Mesh && o.material.map && Object.values(selected).includes(o.material)) projectOnto(o);
+    for (const o of p.g.children.flatMap((q) => (leafOf(q) ? q.children : q))) if (o instanceof THREE.Mesh && o.material.map && Object.values(selected).includes(o.material)) projectOnto(o);
     p.g.name = e.id;
     p.g.rotation.y = TURN[e.front];
     const [px, pz] = { S: [x0, z0], N: [x1, z1], E: [x0, z1], W: [x1, z0] }[e.front];
