@@ -1,3 +1,4 @@
+import { builtInLimits, isBuiltIn } from './built-in';
 import { onGlass } from './curtains';
 import { envelope, outlines } from './geometry';
 import { heldOnes, driving, withLoad, problems } from './fitting';
@@ -92,6 +93,7 @@ export function measuresOf(m: Furniture): Measures | null {
   if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
   const storage = m.model ? undefined : STORAGE_LIMITS[m.design ? `${m.type}:${m.design}` : m.type];
   if (storage) return { ...plain, limits: storage };
+  if (isBuiltIn(m)) return { ...plain, limits: builtInLimits(m) };
   if (m.type === 'drawer-unit') return { ...plain, limits: [[0.3, 0.6], [0.4, 0.7], m.design === 'filing' ? [0.7, 1.5] : [0.45, 0.72]] };
   if (m.type === 'rug' && m.design) return { ...plain, limits: [[0.6, 4], [0.5, 3], null], usual: [1.2, 1.6, 2, 2.4, 3] };
   if (m.type === 'blind') return { ...plain, limits: [[0.4, 4.9], null, null] };
