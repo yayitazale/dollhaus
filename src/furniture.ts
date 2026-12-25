@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { COOKERS, REFRIGERATORS, dishwasher, islandHood, wallHood } from './appliances';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { BARS } from './kitchen-bar';
 import { CHAIRS, TABLES, barStool, pedestal } from './dining';
@@ -429,6 +430,15 @@ export const FURNITURE: Record<string, Constructor> = {
   cot(p, m, h) {
     (COTS[m.design as string] ?? COTS.bars)(p, m, h);
   },
+  refrigerator(p, m, h) {
+    (REFRIGERATORS[m.design as string] ?? REFRIGERATORS.combi)(p, m, h);
+  },
+  dishwasher,
+  cooker(p, m, h) {
+    (COOKERS[m.design as string] ?? COOKERS.single)(p, m, h);
+  },
+  'wall-hood': wallHood,
+  'island-hood': islandHood,
   'toy-cupboard': toyCupboard,
   'changing-unit': changingUnit,
   'toy-chest': toyChest,

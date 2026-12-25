@@ -223,14 +223,16 @@ export interface Home {
 
 export interface MaterialDef {
   /** `veneer` is continuous wood, without planks: tabletops and doors */
-  type: 'plain' | 'wood' | 'veneer' | 'tile' | 'brick' | 'concrete' | 'marble' | 'granite' | 'terrazzo' | 'fabric' | 'leather';
+  type: 'plain' | 'wood' | 'veneer' | 'tile' | 'brick' | 'concrete' | 'marble' | 'granite' | 'terrazzo' | 'fabric' | 'leather' | 'carpet';
   /** What a fabric looks like up close */
   weave?: 'linen' | 'wool' | 'boucle' | 'velvet' | 'corduroy';
+  /** What a carpet looks like up close. `cut` if it does not say. */
+  pile?: 'cut' | 'loop' | 'ribbed' | 'long';
   /** In the finishes of a house, what the web calls it. Without a name it is not offered for other surfaces. */
   name?: string;
   color: string;
   joint?: string;
-  /** Tile or brick, in metres: long side first */
+  /** Tile, brick or carpet tile, in metres: long side first */
   piece?: [number, number];
   /** Plank, in metres: length and width */
   plank?: [number, number];

@@ -336,7 +336,7 @@ Ceiling spotlights, strips and lit mirrors. Lamps are furniture and light up on 
 
 Every room and terrace needs its entry; a terrace, only `floor`. `turn` is how much the planks of that room are turned. With 0, their long side is horizontal in the plan.
 
-A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`, `fabric`, `leather`) and `color`. A `fabric` also says its `weave`: `linen`, `wool`, `boucle`, `velvet` or `corduroy`. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
+A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`, `fabric`, `leather`, `carpet`) and `color`. A `fabric` also says its `weave`: `linen`, `wool`, `boucle`, `velvet` or `corduroy`. A `carpet` says its `pile`: `cut`, `loop`, `ribbed` or `long`; with `piece` it comes in tiles. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
 
 Any other style says only what changes:
 
@@ -409,14 +409,15 @@ Each `type` is drawn by code to the `size` it is given. Take the closest one: a 
 | On the walls | `picture` (`motif`: `fields`, `moon`, `hills`, `mist`, `arches`, `cutouts`, `fern`, `vase`, `horizon`, `grid`, `quarters`, `steps`, `rings`, `balance`, `bars`, `sails`; `colors`, `frame`), `leaning-frame`, `floor-mirror`, `television` (`feet` if it stands), `split` |
 | Plants | `plant` (`leaf`: `wide`, `tree`, `spear`; `leaves`, `pot`, `square`) |
 | Small things | `toaster`, `coffee-maker`, `soundbar`, `pedal-bin`, `litter-box`, `scratching-post` |
+| Appliances | `refrigerator` (`design`: `combi`, `american`, `retro`, `low`, `wine`), `dishwasher`, `cooker` (`design`: `single`, `wide`), `wall-hood`, `island-hood`; all take `steel: true` for brushed metal. They stand on their own: those built into a kitchen are modules of its [fixtures](#fixtures) |
 | Children | `cot` (`design`: `bars`, `bedside`; `cover`), `changing-unit` (`cover`), `toy-cupboard`, `toy-chest`, `play-set` |
 | Terrace | `lounger` (`design`: `wheels`, `canvas`; `legs`), and the tables and chairs above whose `design` is for outside; `pergola` (`design`: `canopy`, a flat slab on two posts with the colour in `legs`), `outdoor-unit` |
 | Garage | `workbench`, `tool-panel`, `workshop-shelf`, `workshop-shelves`, `pine-shelving` (`contents`: `boxes`, `narrow`, `doors`, `helmets`, `motorbike-cases`), `pine-cabinet`, `cardboard-box`, `top-case`, `cabin-cases`, `bag`, `3d-printer`, `welder`, `router`, `ladder`, `cover` |
 | Vehicles | `car`, `coupe`, `sedan`, `suv`, `van`, `moped`, `sport-bike`, `trail-bike`, `custom-bike`, `motorbike`, `scooter`, `smart-2`, `microlino`, `microverdi` |
 
-The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, bar cots, changing units, toy chests and storage with a `design` can be changed, and so can that of wall units.
+The size of a bed with a `design` includes its frame, and the mattress is what is left. In the web, the mattress of those beds and the size of nightstands and of tables, desks, drawer units, pendants, appliances, bar cots, changing units, toy chests and storage with a `design` can be changed, and so can that of wall units.
 
-A `pendant` hangs from the ceiling: its height is measured from the bottom of the lamp to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
+A `pendant` or an `island-hood` hangs from the ceiling: its height is measured from the bottom of the piece to the ceiling, cable included, and its `y` is the height of the ceiling minus that.
 
 A `ceiling-fitting` goes against the ceiling in the same way. A `socket` or a `switch` is on a wall: its `y` is its lower edge, about 0.3 for a socket and 1.05 for a switch, and furniture can go in front of it. `ceiling-light`, `spotlights` and `linear-lamp` are taken as part of the home, and are not moved in the web until their padlock is opened.
 
@@ -434,8 +435,8 @@ What all homes share, in `library/`:
 
 - `catalog.json`: furniture and pictures that can be added from the web. What is in the home today is added on its own.
 - `pictures/`: photos of works that are free to use, for the pictures of `catalog.json`. The picture says which with `image` (`name.jpg`), and whose it is with `credit`. All are listed in the [credits](credits.md).
-- `materials.json`: floors, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
+- `materials.json`: floors, carpets, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
 - `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
-- `finishes.json`: loose colours for walls, woods and stones.
+- `finishes.json`: loose colours for walls, woods, stones and carpets.
 
 Do not change or delete an `id` that has been published: saved designs use it.
