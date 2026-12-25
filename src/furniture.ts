@@ -27,7 +27,7 @@ import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { fittedWardrobe } from './fitted-wardrobes';
 import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley } from './kitchen-units';
-import { BATHTUBS, BIDETS, TOILETS } from './sanitary';
+import { BATHTUBS, BIDETS, TOILETS, canBeLikeWall, dressAsWall, type WallFinish } from './sanitary';
 import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS, bathFiller } from './showers';
 import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
@@ -967,7 +967,7 @@ export const FURNITURE: Record<string, Constructor> = {
 export const builderOf = (m: Furniture): Constructor | undefined => MODELS[m.model as string] ?? FURNITURE[m.type];
 
 /** Places each item by its centre and its turn in degrees (0 faces the south of the plan, 90 the east). */
-export function furnish(d: Layout, base: (room: string) => number): { furniture: THREE.Group; hanging: THREE.Group } {
+export function furnish(d: Layout, base: (room: string) => number, wall?: (room: string) => WallFinish | undefined): { furniture: THREE.Group; hanging: THREE.Group } {
   const furniture = new THREE.Group();
   // What is fixed to the ceiling is hidden with it so as not to cover the dollhouse view
   const hanging = new THREE.Group();
@@ -987,6 +987,8 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     g.position.set(m.center[0], base(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
     g.add(p.g);
+    const finish = canBeLikeWall(m) && m.likeWall ? wall?.(m.room) : undefined;
+    if (finish) dressAsWall(g, finish);
     (m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type) ? hanging : furniture).add(g);
   }
   return { furniture, hanging };

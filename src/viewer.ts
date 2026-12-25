@@ -511,7 +511,7 @@ export class Viewer {
     this.listBlinds();
     if ([...this.blinds.keys()].join() !== before) this.onBlindsMove();
     if (same) {
-      putFurniture(this.house, this.home, layout, this.cut());
+      putFurniture(this.house, this.home, layout, this.cut(), style);
       this.listFronts();
       this.recomputePassage();
       this.measureTurns();

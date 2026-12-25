@@ -3,7 +3,8 @@ import { M, Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { tap } from './kitchen-units';
 import { mat } from './paint';
-import { rod, tube, turnedShape } from './shapes';
+import { rod, turnedShape } from './shapes';
+import type { Furniture } from './types';
 import { bathRadius } from './wet-shapes';
 
 /** Toilets, bidets and baths */
@@ -15,6 +16,8 @@ interface Ring {
   x1: number;
   z0: number;
   z1: number;
+  /** How square its front and its back are, if they are not like the rest */
+  shape?: { front: number; back: number };
 }
 const POINTS = 56;
 /**
@@ -25,12 +28,12 @@ function body(p: Piece, material: THREE.Material, rings: Ring[], { front = 2, ba
   const at: number[] = [];
   const faces: number[] = [];
   const bend = (c: number, n: number) => Math.sign(c) * Math.abs(c) ** (2 / n);
-  for (const { y, x0, x1, z0, z1 } of rings) {
+  for (const { y, x0, x1, z0, z1, shape } of rings) {
     const [cx, a] = [(x0 + x1) / 2, (x1 - x0) / 2];
     const cz = (z0 + z1) / 2;
     for (let i = 0; i < POINTS; i++) {
       const t = (i / POINTS) * Math.PI * 2;
-      const n = Math.sin(t) >= 0 ? front : back;
+      const n = Math.sin(t) >= 0 ? (shape?.front ?? front) : (shape?.back ?? back);
       const x = cx + bend(Math.cos(t), n) * a;
       at.push(x, y + (lift?.(x / p.w, y) ?? 0), cz + bend(Math.sin(t), n) * ((z1 - z0) / 2));
     }
@@ -54,110 +57,175 @@ function body(p: Piece, material: THREE.Material, rings: Ring[], { front = 2, ba
   return p.add(g, material);
 }
 /** The same outline, `n` further in */
-const inner = (r: Ring, n: number, y = r.y): Ring => ({ y, x0: r.x0 + n, x1: r.x1 - n, z0: r.z0 + n, z1: r.z1 - n });
+const inner = (r: Ring, n: number, y = r.y): Ring => ({ ...r, y, x0: r.x0 + n, x1: r.x1 - n, z0: r.z0 + n, z1: r.z1 - n });
 
-const CERAMIC = mat('#f3f3f0', 0.12);
 /** A little darker, so that the inside can be told from the edge */
 const INSIDE = mat('#e3e6e5', 0.15);
 const WATER = mat('#cddde0', 0.05);
 const SEAT = mat('#fafaf8', 0.25);
-/** How square the back of a pan is: it goes against a wall or its cistern */
-const SHAPE = { front: 2.3, back: 5 };
+/** Seen from above, with nearly straight sides and a flat back */
+const SHAPE = { front: 2.7, back: 12 };
+const BOWL = { front: 2.4, back: 3.5 };
+const GLASS = mat('#1d1f22', 0.08);
 
-/** Pan with its bowl, and its seat and lid if it is a toilet. `low` is the narrow outline it starts from. */
-function pan(p: Piece, low: Ring, edge: Ring, lid: boolean) {
-  const middle: Ring = { y: low.y + (edge.y - low.y) * 0.62, x0: edge.x0 + (low.x0 - edge.x0) * 0.35, x1: edge.x1 + (low.x1 - edge.x1) * 0.35, z0: edge.z0, z1: edge.z1 + (low.z1 - edge.z1) * 0.35 };
-  body(p, CERAMIC, [{ ...low, y: low.y + 0.001 }, middle, { ...edge, y: edge.y - 0.05 }, { ...edge, y: edge.y - 0.008 }, inner(edge, 0.008)], SHAPE);
-  // The bowl starts in front of where the seat is fixed
-  const mouth = { ...inner(edge, 0.045), z0: edge.z0 + (lid ? 0.1 : 0.13) };
-  body(p, CERAMIC, [inner(edge, 0.008), mouth], SHAPE);
-  body(p, INSIDE, [mouth, inner(mouth, 0.012, edge.y - 0.05), { ...inner(mouth, 0.055, edge.y - 0.15), z0: mouth.z0 + 0.09 }], { ...SHAPE, back: 3, end: !lid });
-  if (!lid) return p.cyl(M.steel, 0.02, 0.004, p.w / 2, edge.y - 0.147, (mouth.z0 + 0.09 + mouth.z1 - 0.055) / 2);
-  body(p, WATER, [{ ...inner(mouth, 0.045, edge.y - 0.13), z0: mouth.z0 + 0.07 }, { ...inner(mouth, 0.055, edge.y - 0.13), z0: mouth.z0 + 0.08 }], { ...SHAPE, back: 3, end: true });
-  // Seat, and lid on its hinges
-  const hinge = edge.z0 + 0.05;
-  const [y0, y1, top] = [edge.y + 0.002, edge.y + 0.016, edge.y + 0.034];
-  const ring: Ring = { ...edge, z0: hinge + 0.02, y: y0 };
-  const hole = { ...inner(ring, 0.06), z0: ring.z0 + 0.075 };
-  body(p, SEAT, [ring, { ...ring, y: y1 }, { ...hole, y: y1 }, { ...hole, y: y0 }], SHAPE);
-  p.box(SEAT, p.w / 2 - 0.09, p.w / 2 + 0.09, y0, top, hinge - 0.02, hinge + 0.012, 0.006);
-  const cover: Ring = { ...edge, z0: hinge, y: y1 + 0.002 };
-  // Closed underneath too, which is what is seen with it up
-  const half = (cover.z0 + cover.z1) / 2;
-  const under = wide(p, 0.001, cover.y, half - 0.001, half + 0.001);
-  p.leaf('up', [cover.x0, cover.x1, y1, top], hinge, () => body(p, SEAT, [under, inner(cover, 0.012), cover, { ...cover, y: top - 0.006 }, inner(cover, 0.008, top)], { ...SHAPE, end: true }));
-}
 const wide = (p: Piece, half: number, y: number, z0: number, z1: number): Ring => ({ y, x0: p.w / 2 - half, x1: p.w / 2 + half, z0, z1 });
-/** Two buttons in one: on the lid of a cistern, or on the wall */
+/** Closed slab with soft edges, from y0 to y1 */
+function slab(p: Piece, c: THREE.Material, r: Ring, y0: number, y1: number, shape = SHAPE) {
+  const half = (r.z0 + r.z1) / 2;
+  body(p, c, [wide(p, 0.001, y0, half - 0.001, half + 0.001), inner(r, 0.006, y0), { ...r, y: y0 + 0.004 }, { ...r, y: y1 - 0.006 }, inner(r, 0.006, y1)], { ...shape, end: true });
+}
+
+/** Height of the seat and its lid, and of the seat that washes */
+const SEATS = { plain: 0.026, washes: 0.062 };
+/** Whether a toilet can have a Japanese seat, which washes, instead of a plain one */
+export const canWash = (m: Pick<Furniture, 'type'>) => m.type === 'toilet';
+
+/** Pan with a thin edge, on the outlines of its outside, the last one at its top. With its seat and its lid if it is a toilet. `behind`: what the cistern takes up on it. */
+function pan(p: Piece, m: Furniture, outside: Ring[], seat: boolean, behind = 0) {
+  const c = mat(m.type === 'toilet' && m.design === 'panel' ? '#f3f3f0' : m.color!, 0.12);
+  const edge = outside[outside.length - 1];
+  body(p, c, [...outside.slice(0, -1), { ...edge, y: edge.y - 0.006 }, inner(edge, 0.006)], SHAPE);
+  // The bowl starts in front of where the seat, or the tap, is fixed
+  const free = { ...edge, z0: edge.z0 + behind };
+  const mouth: Ring = { ...inner(edge, 0.028), shape: BOWL, z0: free.z0 + (seat ? 0.11 : 0.13) };
+  body(p, c, [inner(edge, 0.006), mouth], SHAPE);
+  body(p, INSIDE, [mouth, inner(mouth, 0.01, edge.y - 0.06), { ...inner(mouth, 0.065, edge.y - 0.16), z0: mouth.z0 + 0.08 }], { ...BOWL, end: !seat });
+  if (!seat) return p.cyl(M.steel, 0.02, 0.004, p.w / 2, edge.y - 0.157, (mouth.z0 + 0.08 + mouth.z1 - 0.065) / 2);
+  body(p, WATER, [{ ...inner(mouth, 0.055, edge.y - 0.14), z0: mouth.z0 + 0.07 }, { ...inner(mouth, 0.065, edge.y - 0.14), z0: mouth.z0 + 0.08 }], { ...BOWL, end: true });
+  if (m.washes) washingSeat(p, free);
+  else plainSeat(p, free);
+}
+/** Ring of a seat from y0 to y1 */
+function ringOf(p: Piece, r: Ring, y0: number, y1: number) {
+  const hole = { ...inner(r, 0.062), z0: r.z0 + 0.075 };
+  body(p, SEAT, [{ ...r, y: y0 }, { ...r, y: y1 - 0.003 }, inner(r, 0.004, y1), inner(hole, -0.006, y1), { ...hole, y: y1 - 0.005 }, { ...hole, y: y0 }], SHAPE);
+}
+function plainSeat(p: Piece, edge: Ring) {
+  const [y, hinge] = [edge.y + 0.002, edge.z0 + 0.035];
+  ringOf(p, { ...edge, z0: hinge + 0.004 }, y, y + 0.011);
+  p.box(M.steel, p.w / 2 - 0.1, p.w / 2 + 0.1, y, y + 0.011, hinge - 0.016, hinge + 0.002, 0.004);
+  p.leaf('up', [edge.x0, edge.x1, y + 0.012, edge.y + SEATS.plain], hinge, () => slab(p, SEAT, { ...edge, z0: hinge }, y + 0.012, edge.y + SEATS.plain));
+}
+/** Japanese seat: its machine behind, with its buttons and its light, and the arm that washes under it */
+function washingSeat(p: Piece, edge: Ring) {
+  const [y, top] = [edge.y + 0.002, edge.y + SEATS.washes];
+  const [back, front] = [edge.z0 + 0.005, edge.z0 + 0.125];
+  slab(p, SEAT, { ...edge, z0: back, z1: front }, y, top, { front: 12, back: 12 });
+  ringOf(p, { ...edge, z0: front - 0.02 }, y, y + 0.024);
+  // Buttons on its right, a sensor in the middle and a light below
+  const right = edge.x1 - 0.03;
+  p.box(GLASS, right - 0.1, right, top - 0.001, top + 0.0015, back + 0.02, front - 0.02, 0.001);
+  for (const k of [0, 1, 2]) p.cyl(mat('#dfe6e8', 0.3), 0.009, 0.002, right - 0.018 - k * 0.032, top + 0.002, (back + front) / 2);
+  p.box(mat('#6fc3e8', 0.2), edge.x0 + 0.04, edge.x0 + 0.1, top - 0.001, top + 0.0012, front - 0.02, front - 0.016);
+  p.cyl(M.steel, 0.008, 0.07, p.w / 2, edge.y - 0.03, front + 0.025).rotation.x = 1.25;
+  p.leaf('up', [edge.x0, edge.x1, y + 0.026, top - 0.012], front + 0.002, () => slab(p, SEAT, { ...edge, z0: front + 0.002 }, y + 0.026, top - 0.012));
+}
+
+/** Two buttons on something flat */
 const button = (p: Piece, y: number, z: number) => {
-  p.cyl(M.steel, 0.024, 0.006, p.w / 2, y + 0.003, z);
-  p.box(M.graphite, p.w / 2 - 0.001, p.w / 2 + 0.001, y + 0.0055, y + 0.007, z - 0.022, z + 0.022);
+  for (const [a, b] of [[-0.036, 0.008], [0.012, 0.036]]) p.box(M.steel, p.w / 2 + a, p.w / 2 + b, y - 0.001, y + 0.003, z - 0.018, z + 0.018, 0.001);
 };
+/** Glass plate on the wall, with two buttons */
 function plate(p: Piece, y: number, z: number) {
   const c = p.w / 2;
-  p.box(M.white, c - 0.12, c + 0.12, y - 0.08, y + 0.08, z, z + 0.008, 0.003);
-  for (const [a, b] of [[c - 0.105, c + 0.015], [c + 0.02, c + 0.105]]) p.box(M.steel, a, b, y - 0.06, y + 0.06, z + 0.006, z + 0.012, 0.003);
+  p.box(M.white, c - 0.12, c + 0.12, y - 0.075, y + 0.075, z, z + 0.007, 0.002);
+  for (const [a, b] of [[c - 0.1, c + 0.02], [c + 0.03, c + 0.1]]) p.box(M.steel, a, b, y - 0.022, y + 0.022, z + 0.006, z + 0.01, 0.002);
 }
-/** Pan that hangs from what is at z */
-function hung(p: Piece, z: number, lid: boolean, h = 0.42) {
-  const top = h - (lid ? 0.034 : 0);
-  pan(p, wide(p, 0.1, 0.09, z, z + (p.d - z) * 0.62), wide(p, 0.18, top, z, p.d), lid);
-}
+/** Pan that hangs from what is at z, with its top at y */
+const hanging = (p: Piece, z: number, y: number): Ring[] => [
+  wide(p, 0.09, y - 0.315, z, p.d - 0.2), wide(p, 0.145, y - 0.3, z, p.d - 0.11), wide(p, 0.168, y - 0.24, z, p.d - 0.045), wide(p, 0.177, y - 0.15, z, p.d - 0.01), wide(p, 0.18, y, z, p.d),
+];
+/** Pan closed down to the floor, with nothing in sight on its sides */
+const standing = (p: Piece, z: number, y: number): Ring[] => [
+  wide(p, 0.158, 0.001, z, p.d - 0.075), wide(p, 0.164, 0.03, z, p.d - 0.065), wide(p, 0.175, y * 0.6, z, p.d - 0.02), wide(p, 0.18, y, z, p.d),
+];
+/** Top of a pan */
+const PAN = 0.394;
 
 /** Toilets by design. Of the ones with their cistern in the wall, the size goes up to the lid. */
 export const TOILETS: Record<string, Constructor> = {
-  /** With its cistern on the pan */
-  classic(p, _m, h) {
-    pan(p, wide(p, 0.11, 0, 0.12, p.d - 0.16), wide(p, 0.18, 0.4, 0.13, p.d), true);
-    p.box(CERAMIC, 0.005, p.w - 0.005, 0.38, h - 0.03, 0.01, 0.165, 0.025);
-    p.box(CERAMIC, 0, p.w, h - 0.034, h - 0.007, 0.005, 0.172, 0.01);
-    button(p, h - 0.007, 0.09);
+  /** With a thin cistern on the pan, as wide as it */
+  classic(p, m, h) {
+    pan(p, m, standing(p, 0, PAN), true, 0.15);
+    const c = mat(m.color!, 0.12);
+    slab(p, c, wide(p, 0.18, 0, 0, 0.16), PAN - 0.012, h - 0.026, { front: 12, back: 40 });
+    slab(p, c, wide(p, 0.183, 0, 0, 0.163), h - 0.024, h - 0.003, { front: 12, back: 40 });
+    button(p, h - 0.003, 0.08);
   },
-  /** Short and closed down to the floor, against the wall */
-  compact(p, _m, h) {
-    pan(p, wide(p, 0.165, 0, 0, p.d - 0.06), wide(p, 0.175, 0.4, 0.1, p.d), true);
-    p.box(CERAMIC, 0, p.w, 0.36, h - 0.007, 0, 0.14, 0.008);
-    p.box(M.plinthOf, 0.004, p.w - 0.004, h - 0.04, h - 0.037, 0.1, 0.1405);
-    button(p, h - 0.007, 0.07);
+  /** In one piece, with a low cistern */
+  'one-piece'(p, m, h) {
+    pan(p, m, standing(p, 0, PAN), true, 0.17);
+    const c = mat(m.color!, 0.12);
+    body(p, c, [wide(p, 0.179, PAN - 0.02, 0, 0.21), wide(p, 0.179, PAN + 0.01, 0, 0.19), wide(p, 0.178, h - 0.03, 0, 0.175), wide(p, 0.176, h - 0.012, 0, 0.172), wide(p, 0.166, h - 0.003, 0.008, 0.162)], { front: 7, back: 40, end: true });
+    button(p, h - 0.003, 0.09);
   },
-  /** With its cistern high on the wall, and a chain */
-  high(p, m, h) {
-    const metal = mat(m.legs as string, 0.3, 0.7);
-    const c = p.w / 2;
-    pan(p, wide(p, 0.115, 0, 0.08, p.d - 0.17), wide(p, 0.18, 0.4, 0.09, p.d), true);
-    p.box(CERAMIC, 0, p.w, h - 0.32, h - 0.03, 0.005, 0.19, 0.02);
-    p.box(CERAMIC, -0.008, p.w + 0.008, h - 0.034, h, 0, 0.2, 0.01);
-    for (const x of [0.06, p.w - 0.06]) tube(p, metal, [[x, h - 0.44, 0.006], [x, h - 0.33, 0.012], [x, h - 0.33, 0.17]], 0.008, 0.03);
-    tube(p, metal, [[c, h - 0.32, 0.06], [c, 0.36, 0.06], [c, 0.36, 0.13]], 0.018, 0.05);
-    for (const y of [0.8, 1.35]) p.box(metal, c - 0.03, c + 0.03, y, y + 0.015, 0, 0.075);
-    const x = p.w - 0.03;
-    p.box(metal, x - 0.004, x + 0.05, h - 0.02, h - 0.012, 0.09, 0.1);
-    p.cyl(metal, 0.0025, 0.75, x + 0.04, h - 0.39, 0.095);
-    p.cyl(mat('#7a5230', 0.5), 0.013, 0.1, x + 0.04, h - 0.8, 0.095);
-  },
-  /** Hung from the wall, with its cistern inside it */
-  hung(p, _m, h) {
-    hung(p, 0, true, h);
+  /** On the floor and against the wall, with its cistern inside it */
+  'back-to-wall'(p, m, h) {
+    pan(p, m, standing(p, 0, h - SEATS.plain), true);
     plate(p, 1, 0);
   },
-  /** The same, on a low wall built in front of the one there is */
+  /** Hung from the wall, with its cistern inside it */
+  hung(p, m, h) {
+    pan(p, m, hanging(p, 0, h - SEATS.plain), true);
+    plate(p, 1, 0);
+  },
+  /** The same, on a low wall built in front of the one there is, with its own colour or the finish of that wall */
   panel(p, m, h) {
     const c = mat(m.color!, 0.45);
-    p.box(c, 0, p.w, 0, h - 0.025, 0, 0.15);
-    p.box(mat((m.top as string | undefined) ?? m.color!, 0.4), -0.005, p.w + 0.005, h - 0.025, h, 0, 0.16, 0.003);
-    hung(p, 0.15, true);
+    if (m.likeWall) p.box(c, 0, p.w, 0, h, 0, 0.15).userData.wall = true;
+    else {
+      p.box(c, 0, p.w, 0, h - 0.02, 0, 0.15);
+      p.box(c, -0.004, p.w + 0.004, h - 0.018, h, 0, 0.156, 0.002);
+    }
+    pan(p, m, hanging(p, 0.15, PAN), true);
     plate(p, h - 0.17, 0.15);
   },
 };
+/** Whether it has a part that can be finished like the wall behind it */
+export const canBeLikeWall = (m: Pick<Furniture, 'type'> & { design?: unknown }) => m.type === 'toilet' && m.design === 'panel';
+
+/** What a wall is finished with, and the skirting board of its room if it has one */
+export interface WallFinish {
+  wall: THREE.Material;
+  skirting?: THREE.Material;
+}
+/** Puts the finish of the wall, with its pattern where it would be on it, on the parts of a piece that go like it. `g` is the piece, already in its place. */
+export function dressAsWall(g: THREE.Object3D, { wall, skirting }: WallFinish) {
+  g.updateMatrixWorld(true);
+  const parts: THREE.Mesh[] = [];
+  g.traverse((o) => void (o instanceof THREE.Mesh && o.userData.wall && parts.push(o)));
+  for (const o of parts) {
+    o.material = wall;
+    const [at, n] = [o.geometry.getAttribute('position'), o.geometry.getAttribute('normal')];
+    const uv = new Float32Array(at.count * 2);
+    const [q, k] = [new THREE.Vector3(), new THREE.Vector3()];
+    const turned = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
+    for (let i = 0; i < at.count; i++) {
+      q.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+      k.fromBufferAttribute(n, i).applyMatrix3(turned);
+      const up = Math.abs(k.y) > 0.7;
+      uv.set([up || Math.abs(k.z) > Math.abs(k.x) ? q.x : q.z, up ? q.z : q.y], 2 * i);
+    }
+    o.geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    if (!skirting) continue;
+    // As the one of the wall: 8 cm high, and in front of it and on its sides
+    o.geometry.computeBoundingBox();
+    const { min, max } = o.geometry.boundingBox!.clone().translate(o.position);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(max.x - min.x + 0.024, 0.08, max.z - min.z + 0.012), skirting);
+    board.position.set((min.x + max.x) / 2, min.y + 0.04, (min.z + max.z + 0.012) / 2);
+    board.castShadow = board.receiveShadow = true;
+    o.parent!.add(board);
+  }
+}
 
 /** Bidets by design */
 export const BIDETS: Record<string, Constructor> = {
-  floor(p, _m, h) {
-    pan(p, wide(p, 0.12, 0, 0.02, p.d - 0.13), wide(p, 0.18, h, 0, p.d), false);
+  floor(p, m, h) {
+    pan(p, m, standing(p, 0, h), false);
     tap(p, M.steel, p.w / 2, h, 0.07, 0.09, 0.11);
   },
-  hung(p, _m, h) {
-    hung(p, 0, false, h);
+  hung(p, m, h) {
+    pan(p, m, hanging(p, 0, h), false);
     tap(p, M.steel, p.w / 2, h, 0.07, 0.09, 0.11);
   },
 };

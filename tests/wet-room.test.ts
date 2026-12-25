@@ -12,6 +12,7 @@ import { measuresOf, resize } from '../src/resize';
 import { BATHTUBS, BIDETS, TOILETS } from '../src/sanitary';
 import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS } from '../src/showers';
 import { swapped } from '../src/sides';
+import { sanitize } from '../src/variant';
 import { SPACES } from '../src/spaces';
 import type { Fixture, Furniture, Home, Layout, Point } from '../src/types';
 import { obstacles } from '../src/walk';
@@ -35,7 +36,7 @@ const sized = (m: Furniture, which: 0 | 1): Furniture => {
 const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout, () => 0).furniture.children[0];
 /** What opens in each one, for the ones that have something */
 const FRONTS: Record<string, number> = {
-  'close-coupled-toilet': 1, 'compact-toilet': 1, 'high-cistern-toilet': 1, 'wall-hung-toilet': 1, 'panel-toilet': 1,
+  'close-coupled-toilet': 1, 'one-piece-toilet': 1, 'back-to-wall-toilet': 1, 'wall-hung-toilet': 1, 'panel-toilet': 1,
   'hinged-screen': 1, 'sliding-screen': 1, 'corner-screen': 2, 'three-sided-screen': 1, 'quadrant-screen': 2, 'bath-screen': 1, 'shower-curtain': 1, 'corner-shower-curtain': 2,
 };
 /** Each screen and curtain, with what it goes on */
@@ -67,7 +68,7 @@ describe('toilets, showers and baths', () => {
         expect(box.min.y, label).toBeGreaterThan(p.type === 'shower-fitting' ? -0.3 : -0.005);
         expect(box.max.y, label).toBeGreaterThan(h - 0.03);
         // The plate of a wall-hung toilet and the tap of a bidet are above them
-        if (p.type !== 'bidet' && p.id !== 'wall-hung-toilet') expect(box.max.y, label).toBeLessThan(h + 0.03);
+        if (p.type !== 'bidet' && !/^(wall-hung|back-to-wall)-toilet$/.test(p.id)) expect(box.max.y, label).toBeLessThan(h + 0.03);
         else expect(box.max.y, label).toBeLessThan(1.1);
         q.g.traverse((o) => {
           const at = (o as THREE.Mesh).geometry?.getAttribute('position');
@@ -107,6 +108,43 @@ describe('toilets, showers and baths', () => {
         expect(walls.length, p.id).toBe(1);
       }
     }
+  });
+});
+
+describe('toilets', () => {
+  it('any of them can have a Japanese seat, whose lid opens too', () => {
+    for (const p of pieces.filter((q) => q.type === 'toilet')) {
+      const [plain, washes] = [p, { ...p, washes: true }].map(drawn);
+      expect(leavesIn(washes), p.id).toHaveLength(1);
+      const count = (g: THREE.Object3D) => {
+        let n = 0;
+        g.traverse((o) => void (o instanceof THREE.Mesh && n++));
+        return n;
+      };
+      expect(count(washes), p.id).toBeGreaterThan(count(plain));
+    }
+  });
+  it('the low wall takes the finish of the wall of its room, with its pattern where it goes on it', () => {
+    const wall = new THREE.MeshStandardMaterial();
+    const walls = (m: Furniture) => {
+      const all: THREE.Mesh[] = [];
+      furnish({ furniture: [m] } as unknown as Layout, () => 0, () => ({ wall })).furniture.traverse((o) => void (o instanceof THREE.Mesh && o.material === wall && all.push(o)));
+      return all;
+    };
+    const m = { ...get('panel-toilet'), center: [3, 5] as Point };
+    const [one] = walls(m);
+    const uv = one.geometry.getAttribute('uv');
+    const us = Array.from({ length: uv.count }, (_, i) => uv.getX(i));
+    expect(Math.min(...us)).toBeCloseTo(2.7);
+    expect(walls({ ...m, likeWall: false })).toHaveLength(0);
+    expect(walls({ ...get('wall-hung-toilet'), likeWall: true })).toHaveLength(0);
+  });
+  it('both choices are kept in a design, only where they mean something', () => {
+    const at = (id: string, from: string) => ({ id, from, room: room.id, center: [3, 5], turn: 0 });
+    const both = { washes: true, likeWall: false };
+    const saved = sanitize({ id: 'x', name: 'x', style: 'current', rooms: {}, added: [at('n-1', 'panel-toilet'), at('n-2', 'floor-bidet')], furniture: { 'n-1': both, 'n-2': both } }, home, SPACES.home.layout)!;
+    expect(saved.furniture['n-1']).toMatchObject(both);
+    expect(saved.furniture['n-2']).toEqual({});
   });
 });
 

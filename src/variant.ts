@@ -9,6 +9,7 @@ import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
 import { isBuiltIn } from './built-in';
 import { isExtendable } from './extendable';
+import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
@@ -358,6 +359,8 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     const q: Partial<Furniture> = {};
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
     if (c.integrated === true && canIntegrate(m)) q.integrated = true;
+    if (typeof c.washes === 'boolean' && canWash(m)) q.washes = c.washes;
+    if (typeof c.likeWall === 'boolean' && canBeLikeWall(m)) q.likeWall = c.likeWall;
     const kind = finishOf({ ...m, ...q });
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];

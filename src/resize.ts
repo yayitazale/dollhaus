@@ -65,7 +65,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'bathroom-mirror:round': [[0.4, 1.2], null, [0.4, 1.2]], 'bathroom-mirror:rectangular': [[0.4, 1.8], null, [0.4, 1.2]], 'mirror-cabinet': [[0.35, 1.6], [0.11, 0.2], [0.45, 0.9]],
   'bathroom-cabinet:tall': [[0.3, 0.8], [0.25, 0.45], [1.3, 2.1]], 'bathroom-cabinet:laundry': [[0.35, 0.7], [0.3, 0.45], [0.75, 0.95]], 'wall-bathroom-cabinet': [[0.25, 0.8], [0.18, 0.4], [0.4, 1.7]],
   'towel-ladder': [[0.4, 0.7], null, [1.4, 2]],
-  'toilet:panel': [[0.45, 1.2], null, [1, 1.3]],
+  'toilet:panel': [[0.45, 2.4], null, [1, 1.3]],
   'shower-tray:smooth': [[0.7, 2], [0.7, 1.2], null], 'shower-tray:stone': [[0.7, 2.2], [0.7, 1.4], null], 'shower-tray:slats': [[0.7, 2.2], [0.7, 1.4], null], 'shower-tray:quadrant': [[0.75, 1.3], [0.75, 1.1], null],
   'shower-screen:fixed': [[0.4, 1.6], null, [1.7, 2.2]], 'shower-screen:grid': [[0.4, 1.6], null, [1.7, 2.2]], 'shower-screen:hinged': [[0.6, 1.4], null, [1.7, 2.2]], 'shower-screen:sliding': [[0.95, 2.2], null, [1.3, 2.2]],
   'shower-screen:corner': [[0.7, 2], [0.7, 1.4], [1.7, 2.2]], 'shower-screen:sides': [[0.95, 2.2], [0.7, 1.4], [1.7, 2.2]], 'shower-screen:quadrant': [[0.75, 1.3], [0.75, 1.1], [1.7, 2.2]], 'shower-screen:bath': [[0.6, 1.2], null, [1.3, 1.5]],

@@ -34,6 +34,7 @@ import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './do
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
 import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
+import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
@@ -989,6 +990,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
     });
   });
+  const toggles = { 'card-washes': 'washes', 'card-like-wall': 'likeWall' };
+  for (const [id, k] of Object.entries(toggles))
+    $(id).addEventListener('click', () => {
+      const m = chosen!;
+      change('', (v) => {
+        v.furniture[m.id] = { ...v.furniture[m.id], [k]: !m[k] };
+      });
+    });
   /** Behind fronts like those of the kitchen in its room, or on its own again with its colours */
   $('card-integrate').addEventListener('click', () => {
     const m = chosen!;
@@ -1590,7 +1599,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const { k, l, i, name, text } of colors) {
         // What covers a changing table is not bedding
         name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
-        l.hidden = !/^#/.test(String(m[k] ?? '')) || (isPart(m) && isLocked(m));
+        l.hidden = !/^#/.test(String(m[k] ?? '')) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
       const lamp = isCeilingLamp(m);
@@ -1628,6 +1637,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);
       $('card-integrate').hidden = locked || !canIntegrate(m);
       $('card-integrate').textContent = m.integrated ? t('Make free-standing') : t('Build in');
+      $('card-washes').hidden = locked || !canWash(m);
+      $('card-washes').textContent = m.washes ? t('Plain seat') : t('Japanese seat');
+      $('card-like-wall').hidden = locked || !canBeLikeWall(m);
+      $('card-like-wall').textContent = m.likeWall ? t('Another colour than the wall') : t('Same finish as the wall');
       $('card-raise').hidden = !m.liftable || locked;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');
