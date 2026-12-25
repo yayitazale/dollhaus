@@ -11,6 +11,7 @@ import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { attracted, sofaOf } from './modules';
+import { isEnclosure, seated } from './wet-room';
 import { inRow, snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
@@ -510,7 +511,7 @@ export class Viewer {
     this.listBlinds();
     if ([...this.blinds.keys()].join() !== before) this.onBlindsMove();
     if (same) {
-      putFurniture(this.house, this.home, layout, this.cut());
+      putFurniture(this.house, this.home, layout, this.cut(), style);
       this.listFronts();
       this.recomputePassage();
       this.measureTurns();
@@ -665,6 +666,9 @@ export class Viewer {
     if (isPart(m)) return this.locatePart(m, g);
     g.position.set(m.center[0], this.level(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
+    // A screen takes the measure of its tray. It is made again when it is released.
+    const now = isEnclosure(m) && this.item(m.id);
+    if (now) g.scale.set((m.size[0] / now.size[0]) * (!!m.mirror === !!now.mirror ? 1 : -1), m.size[2] / now.size[2], m.size[1] / now.size[1]);
   }
 
   /** Shows a part of the plan where it is being tried. The wall is made again when it is released. */
@@ -951,7 +955,7 @@ export class Viewer {
     }
     // Away from it, it faces the front again
     const s = to(p, { ...last, turn: spun ?? m.turn })!;
-    const joined = attracted(s, this.layout.furniture, this.home);
+    const joined = seated(m, s, this.layout.furniture, this.home) ?? attracted(s, this.layout.furniture, this.home);
     return joined === s || (spun !== null && joined.turn !== spun) ? snapped(m, s, this.layout.furniture, this.home) : joined;
   }
   private isFurniture = (o: THREE.Object3D | null): boolean => !!o && (!!this.own(o.name) || this.isFurniture(o.parent));
@@ -2416,7 +2420,7 @@ export class Viewer {
           const center = [p.x - tap.x, p.z - tap.z].map((n, i) => Math.round((m.center[i] + Math.round(n * 100) / 100) * 1000) / 1000) as Point;
           const s = asSpun({ ...m, center, room: zoneAt(center, this.home)?.id ?? m.room });
           // A module goes to its sofa rather than to the wall or to other furniture
-          const joined = this.wholeSofa || m.group ? s : attracted(s, this.layout.furniture, this.home);
+          const joined = this.wholeSofa || m.group ? s : seated(m, s, this.layout.furniture, this.home) ?? attracted(s, this.layout.furniture, this.home);
           const spun = this.spun?.turn ?? null;
           const r = this.tryOut(m, joined === s || (spun !== null && joined.turn !== spun) ? snapped(m, s, this.layout.furniture, this.home, this.wholeSofa) : joined);
           // Turned against a wall it needs some room, as with the ring

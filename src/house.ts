@@ -1010,7 +1010,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   trimTo(fixtures, cutHeight, v);
   root.add(fixtures, ceilings, roof, points);
   const house: House = { root, ceilings, roof, fixtures, furniture: new THREE.Group(), hanging: new THREE.Group(), points, doors, glosses };
-  putFurniture(house, v, layout, cutHeight);
+  putFurniture(house, v, layout, cutHeight, style);
   return house;
 }
 
@@ -1090,12 +1090,16 @@ function trimTo(g: THREE.Object3D, cutHeight: number, v: Home) {
 }
 
 /** Replaces the furniture of a house already built */
-export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number) {
+export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number, style: Style) {
   for (const g of [house.furniture, house.hanging]) {
     g.removeFromParent();
     g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
-  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0));
+  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0), (room) => {
+    const wall = style.materials[style.rooms[room]?.wall ?? ''];
+    const skirting = style.rooms[room]?.skirting ? createMaterial({ name: '', type: 'plain', color: style.joinery.skirting, roughness: 0.5 }, 'piece') : undefined;
+    return wall && { wall: createMaterial(wall, 'piece'), skirting };
+  });
   trimTo(furniture, cutHeight, v);
   for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));
   for (const g of [...furniture.children, ...hanging.children]) mergeItem(g);

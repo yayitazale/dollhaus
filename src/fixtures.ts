@@ -83,7 +83,7 @@ export class Piece {
     this.g = whole;
     g.name = LEAF;
     g.userData.leaf = leafDefinition(move, x1 - x0, y1 - y0, y0, x0, z, reach);
-    g.position.set(move === 'right' ? x1 : x0, move === 'up' ? y1 : y0, z);
+    g.position.set(move === 'right' || move === 'gather-right' ? x1 : x0, move === 'up' ? y1 : y0, z);
     for (const o of g.children) o.position.sub(g.position);
     whole.add(g);
   }

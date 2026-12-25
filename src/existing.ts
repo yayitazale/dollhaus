@@ -1,17 +1,21 @@
 import { onGlass } from './curtains';
 import { t } from './i18n';
 import { PINNED, driving } from './fitting';
+import { isEnclosure } from './wet-room';
 import type { Space, Spaces } from './spaces';
 import { VEHICLE } from './wall';
 import type { Furniture, CatalogPiece } from './types';
 
 /** What does not go against a wall */
-const LOOSE = /^(blind|island-hood|projection-screen|ceiling-(antenna|camera)|ceiling-fan|standing-fan|air-purifier|ironing-board|clothes-horse|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike|laundry-basket)$|(^|-)(chair|rug)$/;
+const LOOSE = /^(blind|island-hood|projection-screen|ceiling-(antenna|camera)|ceiling-fan|standing-fan|air-purifier|ironing-board|clothes-horse|table|round-table|coffee-table|coat-stand|pouf|lounger|play-set|stool|bar-stool|pendant|curtain|ceiling-fitting|ladder|car|motorbike|laundry-basket|shower-screen|shower-curtain|bath-filler)$|(^|-)(chair|rug)$/;
 /** Designs of tables and seats that are for outside */
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
   [/^kitchen-(base|wall|tall|trolley)$/, t('Kitchen units')],
+  [/^(toilet|bidet)$/, t('Toilets and bidets')],
+  [/^shower-/, t('Showers')],
+  [/^(bathtub|bath-filler)$/, t('Baths')],
   [/vanity$|^(mirror-cabinet|(wall-)?bathroom-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|laundry-basket)$/, t('Bathroom')],
   [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
   [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|canvas-laundry-basket)$/, t('Laundry and cleaning')],
@@ -62,7 +66,7 @@ export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiec
   for (const e of Object.values(spaces) as Space[])
     for (const m of [...e.layout.furniture, ...(e.layout.retired ?? [])]) {
       const key = look(m);
-      if (PINNED.has(m.type) || views.has(key)) continue;
+      if ((PINNED.has(m.type) && !isEnclosure(m)) || views.has(key)) continue;
       views.add(key);
       const { room, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
       const held = driving(m) !== 'floor' && m.type !== 'picture';

@@ -4,6 +4,7 @@ import { envelope, outlines } from './geometry';
 import { heldOnes, driving, withLoad, problems } from './fitting';
 import { inchesOf } from './media';
 import type { Trial } from './move';
+import { encloses, isBase, reseated } from './wet-room';
 import type { Furniture, Home, Point } from './types';
 
 type Limits = [number, number];
@@ -64,6 +65,13 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'bathroom-mirror:round': [[0.4, 1.2], null, [0.4, 1.2]], 'bathroom-mirror:rectangular': [[0.4, 1.8], null, [0.4, 1.2]], 'mirror-cabinet': [[0.35, 1.6], [0.11, 0.2], [0.45, 0.9]],
   'bathroom-cabinet:tall': [[0.3, 0.8], [0.25, 0.45], [1.3, 2.1]], 'bathroom-cabinet:laundry': [[0.35, 0.7], [0.3, 0.45], [0.75, 0.95]], 'wall-bathroom-cabinet': [[0.25, 0.8], [0.18, 0.4], [0.4, 1.7]],
   'towel-ladder': [[0.4, 0.7], null, [1.4, 2]],
+  'toilet:panel': [[0.45, 2.4], null, [1, 1.3]],
+  'shower-tray:smooth': [[0.7, 2], [0.7, 1.2], null], 'shower-tray:stone': [[0.7, 2.2], [0.7, 1.4], null], 'shower-tray:slats': [[0.7, 2.2], [0.7, 1.4], null], 'shower-tray:quadrant': [[0.75, 1.3], [0.75, 1.1], null],
+  'shower-screen:fixed': [[0.4, 1.6], null, [1.7, 2.2]], 'shower-screen:grid': [[0.4, 1.6], null, [1.7, 2.2]], 'shower-screen:hinged': [[0.6, 1.4], null, [1.7, 2.2]], 'shower-screen:sliding': [[0.95, 2.2], null, [1.3, 2.2]],
+  'shower-screen:corner': [[0.7, 2], [0.7, 1.4], [1.7, 2.2]], 'shower-screen:sides': [[0.95, 2.2], [0.7, 1.4], [1.7, 2.2]], 'shower-screen:quadrant': [[0.75, 1.3], [0.75, 1.1], [1.7, 2.2]], 'shower-screen:bath': [[0.6, 1.2], null, [1.3, 1.5]],
+  'shower-curtain:straight': [[0.6, 2.4], null, [1.6, 2.3]], 'shower-curtain:corner': [[0.7, 2.2], [0.7, 1.4], [1.6, 2.3]], 'shower-curtain:hoop': [[0.9, 2.1], [0.6, 1.2], [1.6, 2.3]],
+  'shower-fitting:column': [[0.32, 0.32], [0.35, 0.55], [1, 1.35]], 'shower-fitting:rail': [[0.32, 0.32], null, [0.7, 1.1]],
+  'bathtub:panel': [[1.05, 2], [0.65, 1], [0.45, 0.65]], 'bathtub:oval': [[1.4, 2], [0.65, 1], [0.5, 0.7]], 'bathtub:clawfoot': [[1.4, 1.9], [0.65, 0.9], [0.65, 0.85]], 'bathtub:corner': [[1.2, 1.6], [1.2, 1.6], [0.48, 0.65]],
   'coffee-table:outdoor': [[0.6, 1.5], [0.4, 0.9], [0.28, 0.5]], 'cot:bars': [[1, 1.5], [0.56, 0.85], null], 'changing-unit': [[0.7, 1.3], [0.45, 0.8], [0.8, 1.05]], 'toy-chest': [[0.5, 1.2], [0.32, 0.6], [0.32, 0.6]],
 };
 
@@ -168,6 +176,9 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
       { ...(middle ? at({ ...m, y: mm(Math.max(0.05, (m.y ?? 0) - tall / 2)) }, s, 0) : hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
       ...load.map((q) => {
         const [x, z] = local(q);
+        // A screen is made again to the measure of its tray
+        const screen = isBase(m) && encloses(q, m) && reseated(q, m, { ...at(m, s, deep / 2), size }, v);
+        if (screen) return screen;
         return at(q, s + x * (size[0] / m.size[0] - 1), deep / 2 + z * (size[1] / m.size[1] - 1), Math.abs((q.y ?? 0) - top) < 0.03 ? tall : 0);
       }),
       ...(aside ? beside.flatMap((n) => n.with.map((q) => at(q, s + (n.side * wide) / 2, 0))) : []),
