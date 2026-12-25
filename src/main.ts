@@ -185,6 +185,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       loaded();
     };
     viewer.onPaint = () => {
+      plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
