@@ -1,5 +1,6 @@
 import { actionOf } from './doors';
-import { heights, fixedHeights, isOutlet } from './fitting';
+import { heights, isOutlet } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { outlines, inside, fromRect, axisOf, outlinesOverlap, stretches, type Outline } from './geometry';
 import type { Layout, LeafWay, Opening, Wall, Point, Home } from './types';
 

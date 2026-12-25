@@ -4,6 +4,7 @@ import { equip } from './fixtures';
 import { mergeMeshes } from './merge';
 import { cellsOf, inside, verticalFaces, axisOf, stretches } from './geometry';
 import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
+import { drawRailing, railingColor, railingDesign, terraceOf } from './railings';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
 import { isLamp } from './lights';
 import { createMaterial, floorOf } from './materials';
@@ -856,16 +857,13 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     l.box(material, x0 - h, y0, z0 - h, x1 + h, y1, z1 + h);
   };
   for (const line of v.railings)
-    for (let i = 0; i < line.length - 1; i++) {
-      const [a, b] = [line[i], line[i + 1]];
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const n = Math.max(1, Math.round(l / 1.25));
-      const at = (k: number): Point => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-      bar(outside, m.panel, a, b, 0.06, 0.88, 0.012);
-      bar(outside, m.metal, a, b, RAILING_HEIGHT - 0.05, RAILING_HEIGHT, 0.05);
-      bar(outside, m.metal, a, b, RAILING_HEIGHT - 0.16, RAILING_HEIGHT - 0.135, 0.025);
-      for (let k = 0; k <= n; k++) bar(outside, m.metal, at(k), at(k), TERRACE_LEVEL, RAILING_HEIGHT - 0.05, 0.04);
-    }
+    line.slice(1).forEach((b, i) => {
+      const look = terraceOf(v, [line[i], b])?.railing;
+      const painted = look?.color ? plain(look.color, 0.45) : undefined;
+      const design = railingDesign(look, false);
+      const main = painted ?? (design === 'balusters' || design === 'parapet' ? plain(railingColor(look, false), 0.8) : m.metal);
+      drawRailing(design, [{ a: line[i], b, ya: 0, yb: 0 }], RAILING_HEIGHT, { main, rail: main, panel: painted ?? m.panel, glass: m.glazing, steel: m.metal }, (g, mat) => outside.add(mat, g), { foot: TERRACE_LEVEL });
+    });
   // The foot of a divider is made of the same as the terrace floor
   const dividerMat = v.terraces[0] ? createMaterial(floorOf(style, v.terraces[0].id)) : m.concrete;
   for (const [a, b] of v.dividers) {

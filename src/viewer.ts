@@ -665,6 +665,9 @@ export class Viewer {
       const [w, d] = [m.size[0] / 2, m.size[1] / 2];
       g.position.set(m.center[0] - w * Math.cos(a) - d * Math.sin(a), g.position.y, m.center[1] + w * Math.sin(a) - d * Math.cos(a));
       g.rotation.y = a;
+      // One that grows is made again when it is released
+      const now = this.parts.get(m.id)!;
+      g.scale.set(m.size[0] / now.size[0], (m.y! + m.size[2]) / (now.y! + now.size[2]), 1);
       return;
     }
     const start = (g.userData.start ??= g.position.clone()) as THREE.Vector3;
@@ -728,7 +731,7 @@ export class Viewer {
   }
   private tryOut = (m: Furniture, a: Furniture) => (isPart(m) ? tryPart(m, a, this.layout.furniture, this.home, this.name) : tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa));
 
-  /** Tries an opening with another width and height. It grows from its middle and its sill. */
+  /** Tries an opening or a radiator with another width and height. It grows from its middle and its sill. */
   probeSize(width: number, height: number) {
     const m = this.item(this.chosen!)!;
     this.probe(this.tryOut(m, { ...m, size: [width, m.size[1], height] }));

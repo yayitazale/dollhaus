@@ -1,9 +1,12 @@
-import { driving, fixedHeights, fixtureName, heights, heldOnes, problems, stepsOnLeaf, withLoad } from './fitting';
+import { driving, fixtureName, heights, heldOnes, problems, stepsOnLeaf, withLoad } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
 import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope, fromRect } from './geometry';
 import { t } from './i18n';
 import { covers } from './lights';
 import { carry, turning, type Trial } from './move';
+import { cleanRadiator, isRadiator, RADIATOR_WHITE, radiatorDesign, radiatorLimits, type RadiatorLook } from './radiators';
+import { cleanRailing, withRailing } from './railings';
 import { roofAt } from './roofs';
 import type { Fixture, FixedLight, Furniture, Home, Opening, OpeningChange, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { onNearbyWall } from './wall';
@@ -56,6 +59,7 @@ function fixturePart(v: Home, q: Fixture): Part {
     id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: ON_WALL.has(q.type) ? 'along' : 'floor',
     rooms: [q.room], room: q.room, center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)],
     size: across ? [mm(z1 - z0), mm(x1 - x0), mm(y1 - y0)] : [mm(x1 - x0), mm(z1 - z0), mm(y1 - y0)], turn: SIDES.indexOf(q.front) * 90, y: y0,
+    ...(isRadiator(q) && { design: radiatorDesign(q), color: (q.color as string | undefined) ?? RADIATOR_WHITE }),
   };
 }
 
@@ -80,7 +84,10 @@ export const partsOf = (v: Home): Part[] => [
 export function changeOf(m: Part): PlanChanges {
   if (m.part === 'light') return pointChange(m.id, m.center);
   const [x0, z0, x1, z1] = envelope(outlines(m)[0]).map(mm);
-  if (m.part === 'fixture') return { fixtures: { [m.id]: { rect: [x0, z0, x1, z1], front: SIDES[turning(m.turn) / 90], room: m.room } } };
+  if (m.part === 'fixture') {
+    const look: RadiatorLook = isRadiator(m) ? { design: m.design as RadiatorLook['design'], color: m.color, height: mm(m.y! + m.size[2]) } : {};
+    return { fixtures: { [m.id]: { rect: [x0, z0, x1, z1], front: SIDES[turning(m.turn) / 90], room: m.room, ...look } } };
+  }
   const [from, to] = m.turn ? [z0, z1] : [x0, x1];
   return { openings: { [m.id]: { from, to, sill: m.y!, lintel: mm(m.y! + m.size[2]) } } };
 }
@@ -113,6 +120,7 @@ function slidOnWall(v: Home, m: Part, to: Point): Part | null {
 
 /** The nearest place to `a` a part can take: an opening stays in its wall, and what hangs, on one */
 function settled(v: Home, m: Part, a: Part): Part {
+  if (isRadiator(m)) m = { ...m, size: [mm(a.size[0]), m.size[1], mm(a.size[2])] };
   if (m.part === 'opening') {
     const { wall } = wallOf(v, m.id);
     const [start, end] = ends(wall);
@@ -245,8 +253,12 @@ export const tryDoor = (m: Part, change: OpeningChange, all: Furniture[], v: Hom
 
 /** Between which heights the bottom of a window can be */
 export const sillMargin = (m: Part, v: Home): [number, number] => (m.moves === 'wall' ? [0, Math.max(0, mm(v.clearHeight - m.size[2]))] : [m.y ?? 0, m.y ?? 0]);
-/** Between which measurements an opening can change: width and height */
-export function openingLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
+/** Between which measurements an opening or a radiator can change: width and height */
+export function partLimits(m: Part, v: Home): [[number, number], [number, number]] | null {
+  if (isRadiator(m)) {
+    const [width, height] = radiatorLimits(m);
+    return [width, [height[0], Math.min(height[1], mm(v.clearHeight - m.y! - 0.05))]];
+  }
   if (m.part !== 'opening') return null;
   const [start, end] = ends(wallOf(v, m.id).wall);
   return [[MIN_OPENING, Math.min(5, end - start)], [m.type === 'window' ? MIN_OPENING : 1.8, mm(v.clearHeight - m.y!)]];
@@ -261,9 +273,9 @@ export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =
 
 /** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
 export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
-  const { openings, fixtures, lights } = (x ?? {}) as PlanChanges;
+  const { openings, fixtures, lights, railings } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {} };
+  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {} };
   for (const m of partsOf(v)) {
     if (m.part === 'opening') {
       const c = openings?.[m.id];
@@ -285,15 +297,26 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       const [x0, z0, x1, z1] = c.rect;
       const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
       const zone = [...v.rooms, ...v.terraces].find((e) => e.id === c.room && !e.shared);
-      if (!zone || Math.abs(w - m.size[0]) > 0.01 || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
-      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room };
+      const look = isRadiator(m) ? cleanRadiator(m, c) : {};
+      if (look.height !== undefined) {
+        const [[w0, w1], [h0, h1]] = partLimits(m, v)!;
+        const [now, tall] = [m.size[0], look.height - m.y!];
+        // Beyond the limits only as the home has it
+        if (w < Math.min(w0, now) - 0.001 || w > Math.max(w1, now) + 0.001 || tall < Math.min(h0, m.size[2]) - 0.001 || tall > Math.max(h1, m.size[2]) + 0.001) continue;
+      }
+      if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
+      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room, ...look };
     }
+  }
+  for (const { id } of withRailing(v)) {
+    const look = cleanRailing(railings?.[id]);
+    if (look) r.railings[id] = look;
   }
   // Two openings that overlap would leave a wall with no sense
   for (const m of v.walls) {
     const list = (m.openings ?? []).map((h) => ({ ...h, ...r.openings[h.id] })).sort((a, b) => a.from - b.from);
     if (list.some((h, i) => i && h.from < list[i - 1].to - 0.001)) for (const h of list) delete r.openings[h.id];
   }
-  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }) };
+  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }), ...(Object.keys(r.railings).length && { railings: r.railings }) };
   return Object.keys(plan).length ? plan : undefined;
 }

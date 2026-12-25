@@ -1,3 +1,5 @@
+import type { RadiatorLook } from './radiators';
+
 export type Point = [number, number];
 /** [x0, z0, x1, z1] in metres */
 export type Rect = [number, number, number, number];
@@ -32,6 +34,13 @@ export type LeafWay = 'from' | 'to' | 'tilt-from' | 'tilt-to' | 'slide-from' | '
 export type DoorAction = 'swing' | 'double' | 'pocket' | 'barn' | 'folding' | 'none';
 /** What the leaf of a door looks like. `glazed` is the one with `stainedGlass`. */
 export type DoorDesign = 'flush' | 'panels' | 'grooved' | 'louvred' | 'glazed' | 'half-glazed' | 'panes' | 'steel' | 'glass';
+
+/** What a railing looks like. `bars` are upright, `rails` horizontal; `cables`, thin steel ones; `glass` goes between posts and `frameless` has none; `parapet` is a low wall. */
+export type RailingDesign = 'bars' | 'rails' | 'cables' | 'crossed' | 'glass' | 'frameless' | 'panel' | 'balusters' | 'parapet';
+export interface RailingLook {
+  design?: RailingDesign;
+  color?: string;
+}
 
 export interface Opening {
   id: string;
@@ -89,6 +98,8 @@ export interface Zone {
   label?: Point;
   /** Shared area of the whole building: it can be walked but not furnished */
   shared?: boolean;
+  /** On a terrace, what its railing looks like */
+  railing?: RailingLook;
 }
 export interface Room extends Zone {
   ceiling: number;
@@ -336,11 +347,13 @@ export interface DerivedLayout {
 
 /** What can change in a window, a door or any other opening: its place along the wall, its height, its type and the way it opens */
 export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars' | 'action' | 'design' | 'hinge' | 'opens'>>;
-/** Parts of the plan moved in a design: openings, fixtures and the points of the fixed lights, by id. A point that is `null` has been taken away. */
+/** Parts of the plan changed in a design: openings, fixtures, railings and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
   openings?: Record<string, OpeningChange>;
-  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>>>;
+  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
   lights?: Record<string, Record<string, Point | null>>;
+  /** What the railing of each terrace, and of the stairs, looks like */
+  railings?: Record<string, RailingLook>;
 }
 
 /** What a proposal or a design changes in the plan. The data of the home is not touched. */
@@ -351,6 +364,7 @@ export interface FixtureChanges {
   added?: Fixture[];
   openings?: Record<string, OpeningChange>;
   lights?: PlanChanges['lights'];
+  railings?: PlanChanges['railings'];
 }
 
 /** Piece that can be added from the web */
