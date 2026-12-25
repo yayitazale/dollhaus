@@ -89,7 +89,7 @@ export function doors(p: Piece, m: THREE.Material, x0: number, x1: number, y0: n
 }
 
 /** Drawer behind a front: `draw` paints the front, and its box and what it keeps come out with it */
-export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05, what: 'crockery' | 'clothes' = 'crockery') {
+export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05, what: 'crockery' | 'clothes' | 'bathroom' = 'crockery') {
   p.leaf('out', [x0, x1, y0, y1], z1, () => {
     draw();
     const [a, b] = [x0 + 0.028, x1 - 0.028];
@@ -103,7 +103,8 @@ export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: 
       if (what === 'clothes') {
         const n = Math.max(1, Math.floor((b - a) / 0.27));
         for (let i = 0; i < n; i++) for (const k of [0, 1]) folded(p, a + ((i + 0.5) * (b - a)) / n, y, back + deep * (0.27 + k * 0.46), Math.min(0.24, (b - a) / n - 0.02), deep * 0.4, room * 0.8, i * 2 + k);
-      } else if (room < 0.15) {
+      } else if (what === 'bathroom') bathroom(p, a + 0.02, b - 0.02, y, back + 0.03, z0 - 0.03, room, Math.round(y0 * 10));
+      else if (room < 0.15) {
         // Cutlery in its tray
         const n = Math.max(3, Math.floor((b - a - 0.06) / 0.085));
         const each = (b - a - 0.06) / n;
@@ -125,6 +126,26 @@ function folded(p: Piece, x: number, y: number, z: number, w: number, d: number,
   const n = Math.max(1, Math.min(3 + (seed % 3), Math.floor(room / each)));
   for (let i = 0; i < n; i++) p.box(CLOTH[(seed * 3 + i * 5) % CLOTH.length], x - w / 2, x + w / 2 - (i % 2) * 0.012, y + i * each, y + (i + 1) * each - 0.002, z - d / 2, z + d / 2 - (i % 3) * 0.01, 0.014);
 }
+const TOWELS = ['#f2efe8', '#a9bdb9', '#d9c7ad', '#6f8a93'].map((c) => mat(c, 1));
+const BOTTLES = ['#f1efe9', '#c98f5a', '#7d9a8c', '#3f4a52'].map((c) => mat(c, 0.3));
+/** Folded towels on one side and bottles on the other, no taller than `room`. Same arguments as `crockery`. */
+export const bathroom: typeof crockery = (p, x0, x1, y, z0, z1, room, seed) => {
+  const [w, d] = [x1 - x0, z1 - z0];
+  const n = Math.max(1, Math.floor((w * 0.55) / 0.24));
+  const a = (w * 0.55) / n;
+  p.kept(() => {
+    for (let i = 0; i < n; i++) for (let k = 0; k < Math.max(1, Math.min(4, Math.floor((room * 0.85) / 0.04))); k++)
+      p.box(TOWELS[(i + k + seed) % 4], x0 + i * a + 0.01, x0 + (i + 1) * a - 0.01, y + k * 0.04, y + k * 0.04 + 0.037, z0 + d * 0.08, z1 - d * 0.08, 0.015);
+    const m = Math.max(2, Math.floor((w * 0.42) / 0.075));
+    const rows = Math.max(1, Math.floor(d / 0.11));
+    for (let i = 0; i < m; i++) for (let k = 0; k < rows; k++) if ((i * 2 + k + seed) % 4) {
+      const [x, z] = [x1 - ((i + 0.5) * w * 0.42) / m, z0 + ((k + 0.5) * d) / rows];
+      const h = Math.min(room * 0.7, 0.1 + ((i * 3 + k + seed) % 3) * 0.03);
+      p.cyl(BOTTLES[(i + k * 3 + seed) % 4], 0.025, h, x, y + h / 2, z);
+      p.cyl(WIRE, 0.012, 0.018, x, y + h + 0.009, z);
+    }
+  });
+};
 /** Something on a hanger: its shoulders go from front to back of the wardrobe */
 function hung(p: Piece, m: THREE.Material, x: number, rail: number, z: number, half: number, long: number) {
   const s = new THREE.Shape(([[-0.03, 0], [-half, -0.075], [-half * 0.9, -long], [half * 0.9, -long], [half, -0.075], [0.03, 0]] as const).map(([a, b]) => new THREE.Vector2(a, b)));
