@@ -54,7 +54,7 @@ export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'o
 /** What is fixed to the wall: it slides along it and goes up and down */
 const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar)$/;
 
@@ -79,6 +79,8 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
+  // Built in, it hangs like the wall units of a kitchen
+  if (m.type === 'microwave' && m.integrated) return 'wall';
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
   if (m.type === 'floor-mirror') return 'floor';

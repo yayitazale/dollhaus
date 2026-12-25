@@ -203,7 +203,18 @@
     { "id": "stick-vacuum", "name": "Upright vacuum cleaner", "category": "Laundry and cleaning", "type": "stick-vacuum", "size": [0.25, 0.27, 1.18], "color": "#c4452f", "againstWall": true },
     { "id": "ironing-board", "name": "Ironing board", "category": "Laundry and cleaning", "type": "ironing-board", "size": [1.45, 0.38, 1.02], "color": "#8fa6a3", "legs": "#c9cbcc" },
     { "id": "clothes-horse", "name": "Clothes horse", "category": "Laundry and cleaning", "type": "clothes-horse", "size": [1.75, 0.55, 1.02], "color": "#efeeea" },
-    { "id": "laundry-basket", "name": "Laundry basket", "category": "Laundry and cleaning", "type": "laundry-basket", "size": [0.45, 0.35, 0.56], "color": "#e4dccb", "legs": "#a9845a", "againstWall": true }
+    { "id": "laundry-basket", "name": "Laundry basket", "category": "Laundry and cleaning", "type": "laundry-basket", "size": [0.45, 0.35, 0.56], "color": "#e4dccb", "legs": "#a9845a", "againstWall": true },
+    { "id": "microwave", "name": "Microwave", "category": "Small appliances", "type": "microwave", "size": [0.5, 0.38, 0.29], "color": "#c6c9ca", "steel": true, "y": 0.89, "againstWall": true },
+    { "id": "mini-oven", "name": "Tabletop oven", "category": "Small appliances", "type": "mini-oven", "size": [0.46, 0.36, 0.28], "color": "#c6c9ca", "steel": true, "y": 0.89, "againstWall": true },
+    { "id": "air-fryer", "name": "Air fryer", "category": "Small appliances", "type": "air-fryer", "size": [0.28, 0.37, 0.33], "color": "#2f3336", "y": 0.89, "againstWall": true },
+    { "id": "portable-hob", "name": "Portable hob", "category": "Small appliances", "type": "portable-hob", "size": [0.3, 0.37, 0.065], "color": "#2f3336", "y": 0.89, "againstWall": true },
+    { "id": "espresso-machine", "name": "Espresso machine", "category": "Small appliances", "type": "espresso-machine", "size": [0.29, 0.36, 0.36], "color": "#c6c9ca", "steel": true, "y": 0.89, "againstWall": true },
+    { "id": "filter-coffee", "name": "Filter coffee machine", "category": "Small appliances", "type": "filter-coffee", "size": [0.2, 0.28, 0.34], "color": "#2f3336", "y": 0.89, "againstWall": true },
+    { "id": "toaster", "name": "Toaster", "category": "Small appliances", "type": "toaster", "design": "slots", "size": [0.31, 0.18, 0.21], "color": "#8fa6a3", "y": 0.89, "againstWall": true },
+    { "id": "kettle", "name": "Kettle", "category": "Small appliances", "type": "kettle", "size": [0.24, 0.165, 0.25], "color": "#e9e2d0", "y": 0.89, "againstWall": true },
+    { "id": "blender", "name": "Blender", "category": "Small appliances", "type": "blender", "size": [0.17, 0.2, 0.41], "color": "#b0483a", "y": 0.89, "againstWall": true },
+    { "id": "stand-mixer", "name": "Stand mixer", "category": "Small appliances", "type": "stand-mixer", "size": [0.36, 0.23, 0.36], "color": "#8fa6a3", "y": 0.89, "againstWall": true },
+    { "id": "juicer", "name": "Citrus squeezer", "category": "Small appliances", "type": "juicer", "size": [0.17, 0.21, 0.25], "color": "#d9a441", "y": 0.89, "againstWall": true }
   ],
   "pictures": [
     { "id": "great-wave", "name": "The Great Wave", "type": "picture", "image": "hokusai-great-wave.jpg", "size": [0.412, 0.03, 0.29], "frame": "#1b1b1b", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },

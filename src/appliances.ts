@@ -258,7 +258,7 @@ export const COOKERS: Record<string, Constructor> = {
 };
 
 /** Appliances that can also go behind the fronts of a kitchen: they say so with `integrated`, and `top` is the colour of their worktop */
-const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher', 'washing-machine', 'dryer']);
+const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher', 'washing-machine', 'dryer', 'microwave']);
 export const canIntegrate = (m: Furniture) => INTEGRABLE.has(m.design ? `${m.type}:${m.design}` : m.type);
 
 /** Plinth and, if it has one, worktop of a kitchen unit of the same make as the fixed ones. Returns where its body and its fronts end. */
