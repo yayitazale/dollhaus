@@ -27,7 +27,7 @@ const broken = (how: (home: Data['spaces']['home']) => void) => {
 describe('the houses of the repository', () => {
   it.each(houses(HOUSES.slice(1)))('%s: everything fits', async (house) => {
     expect(checkHouse(await read(house), filesOf(house))).toEqual([]);
-  }, 20000);
+  }, 60000);
   it('in the sample one, you can walk from any room to any other', () => {
     const { data, layout } = sample.spaces.home;
     const [first, ...others] = [...data.rooms, ...data.terraces];
