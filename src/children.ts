@@ -82,15 +82,17 @@ export const toyCupboard: Constructor = (p, m, h) => {
   // The door, around the opening of the theatre
   const front = p.d - 0.02;
   const [ox0, ox1, oy0, oy1] = [0.075, tall - 0.075, h * 0.57, h * 0.87];
-  p.box(paint(BLUE), 0.002, tall - 0.002, 0.03, oy0, front, p.d);
-  p.box(paint(BLUE), 0.002, tall - 0.002, oy1, h - 0.002, front, p.d);
-  p.box(paint(BLUE), 0.002, ox0, oy0, oy1, front, p.d);
-  p.box(paint(BLUE), ox1, tall - 0.002, oy0, oy1, front, p.d);
-  // Curtains gathered to the sides
-  bar(p, M.steel, [ox0 - 0.02, oy1 - 0.012, front - 0.03], [ox1 + 0.02, oy1 - 0.012, front - 0.03], 0.005);
-  for (let i = 0; i < 4; i++) for (const x of [ox0 + 0.006 + i * 0.024, ox1 - 0.006 - i * 0.024]) p.cyl(paint(RED), 0.014, oy1 - oy0 - 0.01, x, (oy0 + oy1) / 2, front - 0.03);
-  p.box(paint(YELLOW), ox0 - 0.02, ox1 + 0.02, oy0 - 0.018, oy0, front, p.d + 0.012, 0.003);
-  p.cyl(M.black, 0.013, 0.02, tall - 0.04, h * 0.4, p.d + 0.008, true);
+  p.leaf('left', [0.002, tall - 0.002, 0.03, h - 0.002], p.d, () => {
+    p.box(paint(BLUE), 0.002, tall - 0.002, 0.03, oy0, front, p.d);
+    p.box(paint(BLUE), 0.002, tall - 0.002, oy1, h - 0.002, front, p.d);
+    p.box(paint(BLUE), 0.002, ox0, oy0, oy1, front, p.d);
+    p.box(paint(BLUE), ox1, tall - 0.002, oy0, oy1, front, p.d);
+    // Curtains gathered to the sides
+    bar(p, M.steel, [ox0 - 0.02, oy1 - 0.012, front - 0.03], [ox1 + 0.02, oy1 - 0.012, front - 0.03], 0.005);
+    for (let i = 0; i < 4; i++) for (const x of [ox0 + 0.006 + i * 0.024, ox1 - 0.006 - i * 0.024]) p.cyl(paint(RED), 0.014, oy1 - oy0 - 0.01, x, (oy0 + oy1) / 2, front - 0.03);
+    p.box(paint(YELLOW), ox0 - 0.02, ox1 + 0.02, oy0 - 0.018, oy0, front, p.d + 0.012, 0.003);
+    p.cyl(M.black, 0.013, 0.02, tall - 0.04, h * 0.4, p.d + 0.008, true);
+  });
 
   // Open shelves, lower
   const top = h * 0.72;

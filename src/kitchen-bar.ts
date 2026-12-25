@@ -1,4 +1,5 @@
-import { M } from './fixtures';
+import { M, Piece } from './fixtures';
+import { doors, shelved } from './inside';
 import { mat } from './paint';
 import type { Constructor } from './furniture';
 import type { Rect } from './types';
@@ -23,10 +24,19 @@ export const BARS: Record<string, Constructor> = {
     const c = mat(m.color!, 0.55);
     const [[x0, z0, x1, z1]] = BAR_FEET.island(p.w, p.d);
     p.box(M.plinthOf, x0 + 0.03, x1 - 0.03, 0, 0.1, z0 + 0.05, z1 - 0.02);
-    p.box(c, x0, x1, 0.1, h - TOP, z0 + 0.02, z1);
-    const n = Math.max(2, Math.round((x1 - x0) / 0.5));
-    const a = (x1 - x0) / n;
-    for (let i = 0; i < n; i++) p.box(c, x0 + i * a + 0.002, x0 + (i + 1) * a - 0.002, 0.1, h - TOP - 0.03, z0, z0 + 0.018);
+    // The units look the other way, at whoever cooks
+    const units = new Piece(x1 - x0, z1 - z0);
+    units.g.rotation.y = Math.PI;
+    units.g.position.set(x1, 0, z1);
+    const n = Math.max(2, Math.round(units.w / 0.5));
+    const a = units.w / n;
+    const f = units.d - 0.02;
+    for (let i = 0; i < n; i++) {
+      shelved(units, c, i * a, (i + 1) * a, 0.1, h - TOP, f, i);
+      units.box(c, i * a + 0.018, (i + 1) * a - 0.018, h - TOP - 0.035, h - TOP - 0.018, f - 0.018, f);
+      doors(units, c, i * a + 0.002, (i + 1) * a - 0.002, 0.1, h - TOP - 0.03, f + 0.002, units.d, i % 2 ? 'right' : 'left', 0.004);
+    }
+    p.g.add(units.g);
     p.box(mat(m.top as string, 0.35), 0, p.w, h - TOP, h, 0, p.d, 0.006);
   },
   /** High bar in an L, on two panels, with stools on its two outer sides */
