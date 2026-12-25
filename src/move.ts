@@ -112,7 +112,7 @@ interface Gap {
   id?: string;
 }
 /** What the item has in front of its sides moving in x (0) or in z (1): the walls of its room and what stands there, except `moving`, which goes with it */
-function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<string>, v: Home): Gap[] {
+export function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<string>, v: Home): Gap[] {
   if (!isStraight(m.turn)) return [];
   const isRoom = (id: string) => v.rooms.some((e) => e.id === id);
   const j = 1 - i;
