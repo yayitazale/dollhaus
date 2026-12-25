@@ -94,7 +94,7 @@ Each floor is one more space, with its own plan and its own furniture:
 | `walls` | [Below](#walls) |
 | `rooms`, `terraces` | [Below](#rooms-and-terraces) |
 | `fixtures`, `lights` | [Below](#fixtures) |
-| `railings` | Lines of points around terraces: `[[[0, 8], [0, 10.4], [5.7, 10.4]]]` |
+| `railings` | Lines of points around terraces: `[[[0, 8], [0, 10.4], [5.7, 10.4]]]`. What they look like goes in the [`railing`](#railings) of each terrace |
 | `dividers` | Pairs of points: screens between neighbouring terraces |
 | `bulkheads` | Lowered ceilings: `{ "id", "room", "rect", "elevation" }` |
 | `neighbours` | Nearby buildings that cast a shadow or are seen from inside: `{ "rect", "height", "start"?, "color"? }` |
@@ -132,14 +132,48 @@ They go inside their wall:
 | `name` | Shown in the list of doors and windows |
 | `hinge` | In doors: the hinges are at `from` or at `to` |
 | `opens` | In doors: `1` if it opens towards greater coordinates (right or down), `-1` towards smaller ones. In a window, only if it has a room on each side |
-| `sliding` | Door that hides in the wall, towards the side of `hinge` |
-| `leaves`, `hinges` | In windows and balcony doors: how many leaves, and for each, `from`, `to` or `fixed` |
+| `action` | In doors: [how it opens](#doors), if it is not one leaf that turns |
+| `design` | In doors: [what its leaf looks like](#doors) |
+| `sliding` | The same as `"action": "pocket"` |
+| `leaves`, `hinges` | In windows and balcony doors: how many leaves and [how each one opens](#how-a-window-opens) |
+| `slim` | Fixed panes with only a thin profile around them, as in a wall of glass, and no shutter box over it |
+| `bars` | Glazing bars, `[panes across, panes up]` in each leaf |
 | `paneRatios` | Relative width of each leaf, if they are not equal |
 | `doorHandle` | Leaf that has the handle, from 0, or `all` |
 | `fixedBottom` | Height of a fixed pane at the bottom |
 | `translucent` | Frosted glass |
-| `stainedGlass`, `panes` | Door with glass, and how many panes it is split into |
+| `stainedGlass`, `panes` | The same as `"design": "glazed"`, and how many panes it is split into |
 | `color`, `architrave` | If different from the joinery of the style |
+
+#### How a window opens
+
+`hinges` has one word for each leaf, in the order of the coordinates:
+
+| | |
+|---|---|
+| `fixed` | It does not open |
+| `from`, `to` | It turns inwards, with its hinges on that side |
+| `tilt-from`, `tilt-to` | Tilt and turn: it turns like the ones above and also tilts |
+| `slide-from`, `slide-to` | It slides that way, over the leaf beside it, which has to be `fixed` |
+| `top` | Hung from the top, it opens outwards |
+| `bottom` | It tilts inwards from the bottom |
+| `sash` | Two halves, and the lower one goes up |
+
+- Two sliding leaves: `["slide-to", "fixed"]`. Four that open in the middle: `["fixed", "slide-from", "slide-to", "fixed"]`.
+- A large window: `"sill": 0`, `"hinges": ["fixed", "fixed"]` and `"slim": true`. If it is a way out to a terrace, it is a `balcony-door` with a leaf that turns or slides: nobody walks through a `window`.
+
+#### Doors
+
+| `action` | |
+|---|---|
+| `swing` | One leaf that turns. Without `action`, this one |
+| `double` | Two leaves, one at each side |
+| `pocket` | It slides into the wall, towards the side of `hinge` |
+| `barn` | It hangs from a rail and slides along the face of the wall, on the side of `opens` and towards that of `hinge` |
+| `folding` | Two halves that fold against the side of `hinge` |
+| `none` | Only the frame, with no door |
+
+`design` is `flush` (without it, this one), `panels`, `grooved`, `louvred`, `glazed` (frosted), `half-glazed`, `panes` (small and clear), `steel` (black, with clear glass) or `glass` (nothing but glass). Light goes through the last five when they are closed. An `entrance` only turns, and can have any `design`.
 
 ### Rooms and terraces
 
@@ -174,12 +208,23 @@ What is built in: kitchen, bathrooms, wardrobes, radiators.
 | `fridge`, `built-in-fridge`, `oven-tower`, `pantry`, `pantry-cupboard` | `fridge`: `white` |
 | `wardrobe`, `modular-wardrobe`, `door-wardrobe` | `modular-wardrobe`: `modules`, `widths`, `height`, `color`. `door-wardrobe`: `leaves`, `plain`, `topCupboard` |
 | `washbasin`, `wall-basin`, `wall-hung-basin` | `washbasin`: `item` (`oak`, `terracotta`), `basin`, `mirror`, `sideShelf` |
-| `toilet`, `bathtub`, `shower`, `towel-rail` | `shower`: `glass` |
-| `radiator`, `vertical-radiator`, `boiler`, `washer` | `radiator`: `height` |
+| `toilet`, `bathtub`, `shower` | `shower`: `glass` |
+| `radiator`, `vertical-radiator`, `towel-rail` | [Below](#radiators) |
+| `boiler`, `washer` | |
 | `fireplace` | `color` of the chimneypiece, `tiles`: colour of the surround and the hearth. The hearth is part of `rect` |
 | `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets`. `lattice`: `vertical`, upright slats up to `end`, in `color` |
 | `stairs` | [Below](#stairs) |
 | `light-tube`, `duct`, `downpipe`, `gate-motor`, `sensor`, `alarm`, `stripes`, `charging-cable`, `car-charger` | For the garage |
+
+### Radiators
+
+```json
+{ "id": "radiator-study", "type": "radiator", "room": "study", "rect": [7.8, 0.3, 8.6, 0.4], "front": "S", "design": "columns", "color": "#26292c", "height": 0.75 }
+```
+
+- `design`: `sections` (aluminium ones side by side; without it, this one), `panel` (ribbed steel with a grille on top), `flat` (a smooth plate), `columns` (rows of tubes), `cast-iron` (the old ones, on feet), `slats` (upright bars), `horizontal` (lying ones) or `convector` (a low box with a grille). A `towel-rail` has its own: `rungs` (narrow bars; without it, this one), `flat-rungs` or `bent` (one tube back and forth).
+- `height`: how high its top is above the floor. Without it, 0.75 m, or 2.1 m in a `vertical-radiator`.
+- `color`: without it, white.
 
 ### Stairs
 
@@ -196,6 +241,7 @@ They are written once, on the floor they start from. The hole in the floor above
 | `shape` | `straight` (without it, this one), `l` (a landing in the corner), `u` (there and back, with a landing) or `spiral` |
 | `toward` | In the ones that turn: `right` (without it, this one) or `left`, as seen going up |
 | `steps` | How many risers, counting the last one, onto the floor above. Without it, one every 18 cm |
+| `railing` | What its [railing](#railings) looks like, also around the hole above |
 | `width` | In `l` and `u`: width of the flights |
 | `angle` | In `spiral`: how much they turn, in degrees. Without it, 270 |
 | `color` | Of everything but the treads, which are like the floor of the room |
@@ -342,7 +388,7 @@ A proposal says only what changes:
 }
 ```
 
-`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel`). The web groups proposals by room and lets people combine them, so make one per room.
+`reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `railings` for the look of the railing of a terrace or of the stairs, by `id`, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`, or in doors, `action`, `design`, `hinge`, `opens`). The web groups proposals by room and lets people combine them, so make one per room.
 
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 

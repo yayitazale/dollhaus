@@ -17,6 +17,8 @@ export interface Kept {
   night: boolean;
   lit: string[];
   doors: Map<string, number>;
+  /** Tilt-and-turn windows that are only tilted */
+  tilted: Set<string>;
   blinds: Map<string, number>;
 }
 /** One of the floors of the house, for those who are on another one */
@@ -55,7 +57,7 @@ export class Storey {
     for (const m of home.walls) for (const h of m.openings ?? []) {
       const open = kept?.doors.get(h.id) ?? Number(h.type === 'door' || h.type === 'gate');
       const leaf = doors.get(h.id);
-      leaf?.set(open);
+      leaf?.set(open, undefined, kept?.tilted.has(h.id));
       if (leaf?.blocks) leaf.group.visible = open < 0.5;
       if (!open) closed.add(h.id);
     }

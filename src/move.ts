@@ -1,5 +1,6 @@
 import { onGlass, onWindow } from './curtains';
-import { driving, fixedHeights, flatShape, heights, heldOnes, isChair, isLow, lids, problems, underCeiling } from './fitting';
+import { driving, flatShape, heights, heldOnes, isChair, isLow, lids, problems, underCeiling } from './fitting';
+import { fixedHeights } from './fixture-heights';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
 import { goesWith, unitOf } from './modules';
