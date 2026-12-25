@@ -3,6 +3,7 @@ import { fixtureRects } from './stairs';
 import { lowParts } from './roofs';
 import { isOutlet } from './fitting';
 import { openLeaves } from './doors';
+import { wetBarrier } from './wet-shapes';
 import { panels } from './windows';
 import type { Layout, Point, Rect, Home } from './types';
 
@@ -38,7 +39,9 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
   for (const m of d?.furniture ?? []) {
     const y = m.y ?? 0;
     if (m.type === 'blind' || m.type === 'curtain' || isOutlet(m) || y > STEP_HEIGHT || y + m.size[2] < 0.1) continue;
-    if (m.type !== 'pergola') r.push(...planRects(m));
+    // One goes into a shower through its door, open or not
+    const barrier = m.design ? wetBarrier(m) : undefined;
+    if (m.type !== 'pergola') r.push(...planRects(barrier ? { ...m, footprint: barrier } : m));
     else for (const [x0, z0, x1, z1] of planRects(m)) for (const x of [x0, x1 - 0.1]) for (const z of [z0, z1 - 0.1]) r.push([x, z, x + 0.1, z + 0.1]);
   }
   return r;

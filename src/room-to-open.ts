@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { heights, isOutlet } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { fromRect, outlines, outlinesOverlap, stretches, type Outline } from './geometry';
-import { leafOf, QUARTER, slides } from './leaves';
+import { leafOf, QUARTER, staysIn } from './leaves';
 import type { Home, Layout, Point } from './types';
 
 /** What takes up room in plan, between two heights */
@@ -39,8 +39,8 @@ export function sweptBy(o: THREE.Object3D, by: number): Obstacle {
     return [p.x, p.z];
   };
   // A sliding door stays within its own item
-  if (slides(move)) {
-    const [x, z] = [o.position.x, o.position.z];
+  if (staysIn(move)) {
+    const [x, z] = [o.position.x - (move === 'gather-right' ? w : 0), o.position.z];
     return { outline: [at(x, z - THICK), at(x + w, z - THICK), at(x + w, z), at(x, z)], y0: base + y0, y1: base + y0 + h };
   }
   const hinged = move === 'left' || move === 'right';
@@ -59,7 +59,7 @@ export function sweptBy(o: THREE.Object3D, by: number): Obstacle {
 /** How far a front opens before it bumps into something; 0 if it is not worth it */
 export function freeOpening(o: THREE.Object3D, things: Obstacle[]): number {
   const { full, move } = leafOf(o)!;
-  if (slides(move)) return full;
+  if (staysIn(move)) return full;
   const steps = 18;
   let free = 0;
   for (let i = 1; i <= steps; i++) {

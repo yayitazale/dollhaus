@@ -35,6 +35,8 @@ import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './do
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
 import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
+import { canBeLikeWall, canWash } from './sanitary';
+import { isEnclosure } from './wet-room';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -56,6 +58,12 @@ function option(f: () => void, ...inside: (Node | string)[]) {
 const text = (type: string, t: string) => Object.assign(document.createElement(type), { textContent: t });
 /** Sample tone for what has no colour to change */
 const TONE: Record<string, string> = { 'block-rug': '#3a141b', television: '#17181a', spotlights: '#17181a', 'linear-lamp': '#17181a', 'floor-lamp': '#17181a', 'floor-mirror': '#cfd8da', 'table-lamp': '#f2f2ef', 'shower-curtain': '#f2f2ef', pergola: '#4a4d50' };
+/** Button that opens what a piece has to open */
+function frontsLabel(m: Furniture, open: boolean) {
+  if (m.type === 'toilet') return open ? t('Close the lid') : t('Lift the lid');
+  if (m.type === 'shower-curtain') return open ? t('Draw the curtain') : t('Open the curtain');
+  return open ? t('Close doors') : t('Open the doors');
+}
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
 
@@ -729,7 +737,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s) || isEnclosure(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      if (isEnclosure(s) && s.mirror) v.furniture[base.id] = { mirror: true };
       if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
@@ -963,7 +972,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const put = (v: Variant, movedOnes: Furniture[]) => {
     for (const q of movedOnes) {
       if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
-      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }) };
+      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }), ...(isEnclosure(q) && { size: q.size, mirror: !!q.mirror }) };
     }
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
@@ -1013,6 +1022,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
     });
   });
+  const toggles = { 'card-washes': 'washes', 'card-like-wall': 'likeWall' };
+  for (const [id, k] of Object.entries(toggles))
+    $(id).addEventListener('click', () => {
+      const m = chosen!;
+      change('', (v) => {
+        v.furniture[m.id] = { ...v.furniture[m.id], [k]: !m[k] };
+      });
+    });
   /** Behind fronts like those of the kitchen in its room, or on its own again with its colours */
   $('card-integrate').addEventListener('click', () => {
     const m = chosen!;
@@ -1214,7 +1231,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (r.problems.length) return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
     notify('');
     change(`${m.id}|size`, (v) => {
-      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...((q.id === m.id || isEnclosure(q)) && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
     });
   };
   SIDES.forEach((k, i) => {
@@ -1614,7 +1631,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       for (const { k, l, i, name, text } of colors) {
         // What covers a changing table is not bedding
         name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
-        l.hidden = !/^#/.test(String(m[k] ?? '')) || (isPart(m) && isLocked(m));
+        l.hidden = !/^#/.test(String(m[k] ?? '')) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
         if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
       }
       const lamp = isCeilingLamp(m);
@@ -1631,7 +1648,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
       const fronts = viewer.frontsIn(m.id);
       $('card-fronts').hidden = !fronts.length;
-      $('card-fronts').textContent = fronts.some(viewer.isFrontOpen) ? t('Close doors') : t('Open the doors');
+      $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
@@ -1652,6 +1669,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);
       $('card-integrate').hidden = locked || !canIntegrate(m);
       $('card-integrate').textContent = m.integrated ? t('Make free-standing') : t('Build in');
+      $('card-washes').hidden = locked || !canWash(m);
+      $('card-washes').textContent = m.washes ? t('Plain seat') : t('Japanese seat');
+      $('card-like-wall').hidden = locked || !canBeLikeWall(m);
+      $('card-like-wall').textContent = m.likeWall ? t('Another colour than the wall') : t('Same finish as the wall');
       $('card-raise').hidden = !m.liftable || locked;
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');

@@ -7,6 +7,7 @@ import { goesWith, unitOf } from './modules';
 import type { Furniture, Point, Home } from './types';
 import { heightMargin, panePieces, VEHICLE } from './wall';
 import { zoneAt } from './walk';
+import { isEnclosure, isOnBase, sharePlace } from './wet-room';
 
 export interface Trial {
   /** The item and what goes with it, already in its new place */
@@ -44,6 +45,8 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 
 /** Tries an item in another place, turn or height */
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
+  // Taken off its tray or its bath, a screen stands on the floor
+  if (a.y && isEnclosure(a) && !isOnBase(a, all, v)) a = { ...a, y: 0 };
   const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole).map((q) => (q.id === m.id ? q : underCeiling(q, v)));
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
@@ -121,7 +124,7 @@ export function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<str
   const isTable = (q: Furniture) => q.type === 'desk' || q.type === 'table' || q.type === 'round-table';
   const goesUnder = (q: Furniture) => (isLow(m) && isTable(q)) || (isLow(q) && isTable(m));
   // A chair goes under the table, low drawers under the desk, and anything goes on a rug
-  const free = (q: Furniture) => goesUnder(q) || moving.has(q.id) || q.room !== m.room || flatShape(q) || isChair(q) || !isStraight(q.turn) || !sameHeight(heights(q));
+  const free = (q: Furniture) => goesUnder(q) || sharePlace(m, q) || moving.has(q.id) || q.room !== m.room || flatShape(q) || isChair(q) || !isStraight(q.turn) || !sameHeight(heights(q));
   const others = flatShape(m) || isChair(m) ? [] : [
     ...all.filter((q) => !free(q)).flatMap((q) => outlines(q).map((o) => ({ id: q.id, rect: envelope(o) }))),
     ...v.fixtures.filter((q) => sameHeight(fixedHeights(q))).map(({ id, rect }) => ({ id, rect })),
@@ -143,7 +146,7 @@ export function gapsOf(m: Furniture, i: 0 | 1, all: Furniture[], moving: Set<str
 
 /** Whether what stands on something still has it under its centre */
 const isHeld = (m: Furniture, all: Furniture[], v: Home) =>
-  !m.y || driving(m) === 'wall' || lids(all.filter((q) => q.id !== m.id), v).some((l) => Math.abs(l.height - m.y!) < 0.03 && l.outlines.some((c) => inside(m.center, c)));
+  !m.y || isEnclosure(m) || driving(m) === 'wall' || lids(all.filter((q) => q.id !== m.id), v).some((l) => Math.abs(l.height - m.y!) < 0.03 && l.outlines.some((c) => inside(m.center, c)));
 
 /** All the furniture with what goes with a grouped item already in its new place, since it may stand on something of its group */
 const after = (m: Furniture, a: Furniture, all: Furniture[], whole: boolean) => {
@@ -159,7 +162,7 @@ const BEHIND = 0.002;
 /** An item on its way to `a`, against the walls and the furniture it is near. `a` itself if there is nothing near or it does not fit there. */
 export function snapped(m: Furniture, a: Furniture, all: Furniture[], v: Home, whole = false): Furniture {
   if (driving(m) === 'wall' || VEHICLE.has(m.type)) return a;
-  const pull = a.y ? PULL.on : PULL.floor;
+  const pull = a.y && !isEnclosure(a) ? PULL.on : PULL.floor;
   const unit = new Set(unitOf(m, all, whole).map((q) => q.id));
   const moving = new Set(goesWith(m, all, whole).map((q) => q.id));
   /** Shorter ones first, and staying as it is at the end */

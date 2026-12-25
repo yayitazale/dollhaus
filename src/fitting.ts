@@ -8,6 +8,7 @@ import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, openingRect, outlinesOverlap } from './geometry';
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
+import { encloses, isEnclosure, sharePlace } from './wet-room';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
@@ -46,7 +47,7 @@ export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet', 'wall-speaker']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet', 'wall-speaker', 'shower-fitting']);
 /** Small enough to go on a table, even if it is on the floor now */
 const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera', 'turntable', 'projector', 'console']);
 /** Furniture and fixtures with a flat top, on which something can be left */
@@ -68,6 +69,8 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
 /** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all. A part of the plan says so itself: `along` is on a wall and always at the same height. */
 export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
   if (isLocked(m)) return null;
+  // On its tray or its bath, which may be high
+  if (isEnclosure(m)) return 'floor';
   if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
@@ -106,7 +109,7 @@ export function withLoad(m: Furniture, all: Furniture[]): Furniture[] {
   const height = heights(m)[1];
   const chairs = new Set(setOf(m, all));
   return all.filter((q) => {
-    if (q.id === m.id || chairs.has(q)) return true;
+    if (q.id === m.id || chairs.has(q) || encloses(q, m)) return true;
     return Math.abs((q.y ?? 0) - height) < 0.03 && outlines(m).some((c) => inside(q.center, c));
   });
 }
@@ -166,7 +169,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   const r: string[] = [];
   const mine = outlines(m);
   // What reaches out in the air from a small base does not go through walls either
-  const whole = m.overhang ? outlines({ ...m, footprint: undefined }) : mine;
+  const whole = m.overhang ? outlines({ ...m, footprint: [[0, 0, m.size[0], m.size[1]]] }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
   if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
@@ -178,7 +181,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     if (outlet !== isOutlet(q)) continue;
     // The blind stays between the curtain and the window
     if ((m.type === 'curtain' && q.type === 'blind') || (m.type === 'blind' && q.type === 'curtain')) continue;
-    if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster)) continue;
+    if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster) || sharePlace(m, q)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
     else if (onBasin(m, q) || onBasin(q, m)) r.push([m, q].some((u) => u.type === 'kitchen-base' && u.design === 'sink') ? t('it would be on top of the sink') : t('it would be on top of the washbasin'));
   }
@@ -199,7 +202,8 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   };
   // What hangs on the window behind the tap does not get in its way
   if (m.type !== 'blind' && m.type !== 'curtain' && matchAll(heights(m), SINK) && v.fixtures.map(sinkRect).some((q) => q && overlaps(q))) r.push(t('it would be on top of the sink'));
-  if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (isStairs(q)) {
+  if (m.type !== 'shower-curtain' || m.design) for (const q of v.fixtures) if (isEnclosure(m) && q.type === 'bathtub') continue;
+  else if (isStairs(q)) {
     if (q.type === 'stairs' ? !underStairs(q) : matchAll(heights(m), fixedHeights(q)) && fixtureRects(q).some(overlaps)) r.push(t('it bumps into: {0}', name(q.id)));
   } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
   for (const wall of v.walls)

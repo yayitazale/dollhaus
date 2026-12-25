@@ -1,7 +1,10 @@
 import * as THREE from 'three';
 
-/** How the front of a cupboard or an appliance moves: hinged on a side (as seen from the front), on its lower or upper edge, pulled out, or sliding along its rail */
-export type Motion = 'left' | 'right' | 'down' | 'up' | 'out' | 'slide-left' | 'slide-right';
+/**
+ * How the front of a cupboard or an appliance moves: hinged on a side (as seen from the front), on its lower or upper edge, pulled out, or sliding
+ * along its rail. Of a shower, also along a curved rail, around its middle, or gathered at one end, as a curtain.
+ */
+export type Motion = 'left' | 'right' | 'down' | 'up' | 'out' | 'slide-left' | 'slide-right' | 'round-left' | 'round-right' | 'gather-left' | 'gather-right';
 /** What a front that opens keeps in `userData.leaf`. Its group is at its hinge, on the front plane. */
 export interface Leaf {
   move: Motion;
@@ -10,7 +13,7 @@ export interface Leaf {
   h: number;
   /** Lower edge, from the origin of its item */
   y0: number;
-  /** All the way open: a quarter of a turn or, if it is pulled out or slides, metres */
+  /** All the way open: a quarter of a turn or, if it is pulled out or slides, metres. Along a curve, its angle; of a curtain, how much of it is gathered, up to 1. */
   full: number;
   /** Where it is when closed: its front plane or, if it slides, its left edge */
   rest: number;
@@ -38,6 +41,8 @@ export function frontsOf(house: { fixtures: THREE.Object3D; furniture: THREE.Obj
 export const ownerOf = (key: string) => key.slice(0, key.lastIndexOf('/'));
 
 export const slides = (move: Motion) => move === 'slide-left' || move === 'slide-right';
+/** Whether it opens without leaving its place, so that nothing gets in its way */
+export const staysIn = (move: Motion) => slides(move) || /^(round|gather)/.test(move);
 /** Whether two sliding doors of an item cannot be open at once: they would swap places or end up in the same one */
 export function crossed(a: THREE.Object3D, b: THREE.Object3D) {
   const [p, q] = [leafOf(a)!, leafOf(b)!];
@@ -52,8 +57,9 @@ export function setLeaf(o: THREE.Object3D, by: number) {
   const { move, rest } = leafOf(o)!;
   if (slides(move)) o.position.x = rest + (move === 'slide-left' ? -by : by);
   else if (move === 'out') o.position.z = rest + by;
-  else if (move === 'left') o.rotation.y = -by;
-  else if (move === 'right') o.rotation.y = by;
+  else if (move === 'gather-left' || move === 'gather-right') o.scale.x = 1 - by;
+  else if (move === 'left' || move === 'round-left') o.rotation.y = -by;
+  else if (move === 'right' || move === 'round-right') o.rotation.y = by;
   else o.rotation.x = move === 'down' ? by : -by;
   o.userData.open = by > 0;
   showKept(o, by > 0);
@@ -65,5 +71,5 @@ const showKept = (o: THREE.Object3D, yes: boolean) => {
 };
 
 export const leafDefinition = (move: Motion, w: number, h: number, y0: number, x: number, z: number, reach: number): Leaf => ({
-  move, w, h, y0, full: move === 'out' || slides(move) ? reach : QUARTER, rest: slides(move) ? x : z,
+  move, w, h, y0, full: move === 'out' || staysIn(move) ? reach : QUARTER, rest: slides(move) ? x : z,
 });

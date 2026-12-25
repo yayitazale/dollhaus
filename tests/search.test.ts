@@ -27,6 +27,7 @@ describe('searching the catalogue', () => {
     ['with a figure', 'sofá 3 plazas', 'three-seat-sofa'],
     ['by what it is for', 'algo para secar la ropa', 'dryer'],
     ['in English, with the web in Spanish', 'dishwasher', 'dishwasher'],
+    ['with another name and a slip', 'bater', 'close-coupled-toilet'],
     ['by the author of a picture', 'hokusai', 'great-wave'],
   ])('%s', (_, text, id) => {
     const r = inSpanish(text);
@@ -55,6 +56,11 @@ describe('searching the catalogue', () => {
     const bare = searcher(pieces, { skip: [], words: {} });
     expect(ids(bare('washing machines'))[0]).toBe('washing-machine');
     expect(ids(bare('couch'))).toEqual([]);
+  });
+  it.each([['English', pieces, ENGLISH], ['Spanish', translateData(structuredClone(pieces), translator(es.texts)), es.search]] as const)('every other name leads somewhere, in %s', (_, all, { skip, words }) => {
+    const bare = searcher(all as CatalogPiece[], { skip, words: {} });
+    const lost = Object.entries(words).filter(([, means]) => !means.split(',').some((x) => bare(x).pieces.length && !bare(x).closest));
+    expect(lost).toEqual([]);
   });
   it('every piece is found by its whole name', () => {
     for (const p of pieces) expect(ids(inEnglish(p.name)), p.name).toContain(p.id);

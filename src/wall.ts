@@ -4,6 +4,8 @@ import { inside as inPolygon, fitsIn, verticalFaces, outlines, envelope, planRec
 import { ceilingOver } from './roofs';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
+import { freeSeat, isBase, isEnclosure, showerWalls } from './wet-room';
+import { wetFootprint } from './wet-shapes';
 
 const inside = new WeakMap<Home, Face[]>();
 /** The outer walls as a terrace sees them: only the stretch that is in front of it */
@@ -48,8 +50,8 @@ export function runsAt(v: Home, y0: number, y1: number): Face[] {
   known.set(key, r);
   return r;
 }
-/** Where something can go on the wall: the parts of the plan and the outlets also fit under a window */
-const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) ? runsAt(v, ...heights(m)) : panePieces(v));
+/** Where something can go on the wall: the parts of the plan, the outlets, the trays and the baths also fit under a window */
+const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) || isBase(m) ? runsAt(v, ...heights(m)) : panePieces(v));
 
 const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' | 'z', Record<number, number>>;
 /** What makes no sense in the middle of a room */
@@ -100,11 +102,19 @@ export function pictureHeight(m: Furniture, v: Home, room: string, center = 1.5)
 /** First free place in a room for something new, as near as possible to a point and without landing on whoever is looking */
 export function findSpot(m: Furniture, room: string, nearby: Point, all: Furniture[], v: Home, person?: Point): Furniture | null {
   if (onGlass(m)) return freeWindow(m, room, nearby, all, v);
+  if (isEnclosure(m)) {
+    const s = freeSeat(m, room, nearby, all, v);
+    if (s) return s;
+  }
   const farOff = (q: Furniture) => Math.hypot(q.center[0] - nearby[0], q.center[1] - nearby[1]);
   const on = (q: Furniture) => !!person && planRects(q).some(([x0, z0, x1, z1]) => Math.hypot(Math.max(x0 - person[0], 0, person[0] - x1), Math.max(z0 - person[1], 0, person[1] - z1)) < 0.5);
   const first = (spots: Furniture[]) => spots.sort((a, b) => farOff(a) - farOff(b)).find((q) => !on(q) && !problems(q, all, v).length) ?? null;
   const picture = m.type === 'picture';
   const hung = driving(m) === 'wall';
+  if (m.type === 'shower-fitting') for (const p of showerWalls(m, room, all, v)) {
+    const q = onNearbyWall(m, p, v, 0.1);
+    if (q && q.room === room && !problems(q, all, v).length) return q;
+  }
   if (m.y && !hung) {
     // What stands on furniture at home is left on another piece with room for it or, failing that, on the floor
     const spots: Furniture[] = [];
@@ -122,14 +132,19 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
     if (s) return s;
     m = { ...m, y: 0 };
   }
-  if (m.type === 'kitchen-base' && m.design === 'corner') {
+  if ((m.type === 'kitchen-base' && m.design === 'corner') || (isBase(m) && m.againstWall)) {
     // Its two backs, against two walls that meet: the end of one that has another across, on its left
-    const panes = panePieces(v).filter((q) => q.finish === room);
+    const panes = spotsOf(m, v).filter((q) => q.finish === room);
     const corners = panes.flatMap((c) => {
-      const end = direction(c) > 0 ? c.u0 : c.u1;
-      const meets = panes.some((q) => q.axis !== c.axis && Math.abs(q.pos - end) < 0.01 && q.u0 < c.pos + 0.01 && q.u1 > c.pos - 0.01);
-      const q = meets ? onPane(m, c, end) : null;
-      return q ? [q] : [];
+      // The other wall comes towards the room: a corner that sticks out holds nothing
+      const inFront = c.pos + c.normal * 0.1;
+      // What is a rectangle fits in either end
+      const ends = direction(c) > 0 ? [c.u0, c.u1] : [c.u1, c.u0];
+      return ends.slice(0, m.footprint ?? wetFootprint(m) ? 1 : 2).flatMap((end) => {
+        const meets = panes.some((q) => q.axis !== c.axis && Math.abs(q.pos - end) < 0.01 && q.u0 < inFront && q.u1 > inFront);
+        const q = meets ? onPane(m, c, end) : null;
+        return q ? [q] : [];
+      });
     });
     const s = first(corners);
     if (s) return s;
@@ -163,5 +178,10 @@ export function findSpot(m: Furniture, room: string, nearby: Point, all: Furnitu
   for (let x = Math.min(...xs); x < Math.max(...xs); x += 0.1)
     for (let z = Math.min(...zs); z < Math.max(...zs); z += 0.1)
       if (zoneAt([x, z], v)?.id === room) for (const turn of m.size[0] === m.size[1] || VEHICLE.has(m.type) ? [0] : [0, 90]) spots.push({ ...m, room, center: [mm(x), mm(z)], turn });
+  if (isBase(m) && !m.againstWall) {
+    // Away from the walls, with room for a curtain around it
+    const roomy = first(spots.map((q) => ({ ...q, size: [m.size[0] + 0.24, m.size[1] + 0.24, m.size[2]] })));
+    if (roomy) return { ...roomy, size: m.size };
+  }
   return first(spots);
 }
