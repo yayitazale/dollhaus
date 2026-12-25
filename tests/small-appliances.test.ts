@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from '../library/catalog.json';
 import { canIntegrate } from '../src/appliances';
-import { driving, problems } from '../src/fitting';
+import { driving, problems, sinkRect } from '../src/fitting';
+import { equip } from '../src/fixtures';
 import { furnish } from '../src/furniture';
 import { leafOf, leavesIn, setLeaf } from '../src/leaves';
 import { measuresOf } from '../src/resize';
@@ -39,6 +40,30 @@ describe('small appliances', () => {
       const q = findSpot(p, room.id, [3, 6], [table], v)!;
       expect(q.y, p.id).toBeCloseTo(0.75);
       expect(problems(q, [table, q], v), p.id).toEqual([]);
+    }
+  });
+  it('nothing is left on the sink of a worktop, whichever way it faces', () => {
+    const kettle = piece('kettle');
+    for (const front of ['N', 'S', 'E', 'W'] as const) for (const sink of [true, 0.7]) {
+      const long = front === 'N' || front === 'S';
+      const unit = { id: 'worktop', type: 'base-units', room: room.id, rect: long ? [1, 6, 3.4, 6.6] : [1, 5.4, 1.6, 7.8], front, modules: ['plain', 'plain'], sink } as unknown as Home['fixtures'][number];
+      const with_ = { ...v, fixtures: [unit] } as Home;
+      // Where it is drawn
+      const steel = equip([unit]).children[0];
+      steel.updateMatrixWorld(true);
+      const [x0, z0, x1, z1] = sinkRect(unit)!;
+      const drawnOne = steel.children.map(boxOf).find((b) => Math.abs(b.max.y - 0.893) < 0.0005)!;
+      const center = drawnOne.getCenter(new THREE.Vector3());
+      expect(center.x > x0 && center.x < x1 && center.z > z0 && center.z < z1).toBe(true);
+      expect(long ? drawnOne.max.x : drawnOne.max.z).toBeCloseTo(long ? x1 : z1);
+      const at = (c: Point) => problems({ ...kettle, center: c, y: 0.89 }, [], with_);
+      expect(at([center.x, center.z])).toEqual(['it would be on top of the sink']);
+      const beside: Point = long ? [x0 - 0.15, center.z] : [center.x, z0 - 0.15];
+      expect(at(beside)).toEqual([]);
+      // Added from the catalogue, it goes beside it
+      const q = findSpot(kettle, room.id, [center.x, center.z], [], with_)!;
+      expect(q.y).toBeCloseTo(0.89);
+      expect(problems(q, [q], with_)).toEqual([]);
     }
   });
   it('a built-in microwave hangs from the wall in its cupboard', () => {
