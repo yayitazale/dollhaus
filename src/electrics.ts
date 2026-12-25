@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { M, type Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { gloss, mat } from './paint';
+import { turnedShape } from './shapes';
 import type { Furniture } from './types';
 
 /** Width of each mechanism in its frame */
@@ -52,12 +53,29 @@ export const ELECTRICS: Record<string, Constructor> = {
       key.rotation.x = 0.05;
     }
   },
+  /** Strip of light set into a wall, lying or upright */
+  'wall-strip'(p, m, h) {
+    const e = Math.min(p.w, h) * 0.2;
+    p.box(mat(m.color!, 0.45), 0, p.w, 0, h, 0, p.d - 0.002);
+    p.box(gloss(LIT, 1.4), e, p.w - e, e, h - e, 0, p.d);
+  },
   /** Light on the ceiling, by `design` */
   'ceiling-fitting'(p, m, h) {
     const c = mat(m.color!, 0.45);
     const [x, z] = [p.w / 2, p.d / 2];
     const lit = gloss(LIT, 1.4);
-    if (m.design === 'recessed') {
+    if (m.design === 'downlight') {
+      // A thin ring, and the light at the bottom of a deep reflector
+      turnedShape(p, c, x, z, [[x * 0.8, h - 0.001], [x * 0.84, 0], [x * 0.96, 0], [x, 0.004], [x, h]]);
+      p.cyl(lit, x * 0.81, 0.002, x, h - 0.002, z);
+    } else if (m.design === 'square') {
+      const rim = p.w * 0.09;
+      for (const [x0, x1, z0, z1] of [[0, p.w, 0, rim], [0, p.w, p.d - rim, p.d], [0, rim, rim, p.d - rim], [p.w - rim, p.w, rim, p.d - rim]]) p.box(c, x0, x1, 0, h, z0, z1);
+      p.box(lit, rim, p.w - rim, h - 0.003, h - 0.001, rim, p.d - rim);
+    } else if (m.design === 'strip') {
+      p.box(c, 0, p.w, 0.002, h, 0, p.d);
+      p.box(lit, 0.004, p.w - 0.004, 0, h, p.d * 0.2, p.d * 0.8);
+    } else if (m.design === 'recessed') {
       p.cyl(c, x, 0.006, x, h - 0.003, z);
       p.cyl(lit, x * 0.72, 0.004, x, h - 0.007, z);
     } else if (m.design === 'surface') {

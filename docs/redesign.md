@@ -48,7 +48,13 @@ These are part of the plan, so they come **locked**. Tap one, or find it in **Fu
 
 **Put back** returns each one to where the home has it. The padlocks close again when you open another design.
 
-**Add** also has ceiling lights, and **sockets and switches** to put on the walls. While you walk around, tapping a switch turns on the ceiling lights of its room.
+**Add** also has downlights, and LED strips set into the ceiling or into a wall, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall.
+
+### Colour and brightness of a light
+
+The card of any lamp, spotlight, strip or lit mirror has **Its light**: four whites, from candle light to cool, any other colour and the **Brightness**. **Same light in the whole room** gives it to the others in its room. It can be changed with the padlock closed, and it is saved with the design.
+
+**Add** has other ceiling lights too, and **sockets and switches** to put on the walls. While you walk around, tapping a switch turns on the ceiling lights of its room.
 
 ## Materials
 

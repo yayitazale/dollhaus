@@ -273,6 +273,11 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 #of-railings .link { justify-self: start; }
 #card-window, #card-door, #card-door-look, #card-radiator { flex-direction: column; align-items: stretch; gap: 4px; }
 #card-window select, #card-door select, #card-door-look select, #card-radiator select { width: 100%; min-height: 34px; padding: 2px 8px; }
+#card-glow .label { margin-top: 12px; }
+#card-glow .link { display: block; }
+#card-glow .link[hidden] { display: none; }
+#card-whites { grid-template-columns: repeat(auto-fill, 34px); }
+#card .swatches > * { width: 34px; height: 34px; border-radius: 50%; }
 #palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 #palettes button { padding: 7px; border: 1px solid transparent; border-radius: 13px; text-align: start; font-size: 13.5px; font-weight: 500; }
 #palettes button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }

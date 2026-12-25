@@ -131,6 +131,13 @@
     <label id="card-window"><span>Type of window</span><select id="card-window-type"></select></label>
     <label id="card-glazing"><span>Glazing bars</span><select id="card-bars"></select></label>
     <div id="card-colors"></div>
+    <div id="card-glow" hidden>
+      <p class="label">Its light</p>
+      <div class="swatches" id="card-whites"><input type="color" id="card-glow-color" title="Another colour" aria-label="Another colour"></div>
+      <label class="rule"><span>Brightness <output id="card-glow-percent" for="card-glow-level"></output></span><input type="range" id="card-glow-level" step="5"></label>
+      <button type="button" class="link" id="card-glow-room">Same light in the whole room</button>
+      <button type="button" class="link" id="card-glow-back">Back to its own light</button>
+    </div>
     <label id="card-raise"><span>Height <output id="card-cm" for="card-height"></output></span><input type="range" id="card-height"></label>
     <div id="card-measures" hidden>
       <p class="note" id="card-mattress">Mattress size</p>
@@ -232,6 +239,7 @@
     <div class="buttons"><button type="button" id="all-on">Turn all on</button><button type="button" id="all-off">Turn all off</button></div>
     <label id="row-auto"><input type="checkbox" id="auto-lights" checked>Turn on by themselves at dusk</label>
     <div id="lamps"></div>
+    <p class="note" id="lamps-note">To change the colour or the brightness of a light, choose it while you redesign.</p>
   </section>
   <section class="tile popover" id="p-doors" aria-label="Doors and windows" hidden>
     <h2>Open doors</h2>

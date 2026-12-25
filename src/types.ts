@@ -152,6 +152,14 @@ export interface FixedLight {
   keys?: number[];
   /** Fixture that already draws the light */
   fixture?: string;
+  glow?: LightLook;
+}
+
+/** What the light of a lamp is like. What is missing is as it comes. */
+export interface LightLook {
+  color?: string;
+  /** Brightness: 1 is how it comes, 0.5 half */
+  level?: number;
 }
 
 /** A space with its own model: the home or the garage */
@@ -343,6 +351,8 @@ export interface Furniture {
   group?: string;
   /** Real plan when it is not a rectangle, in local coordinates */
   footprint?: Rect[];
+  /** The light it gives, if it is a lamp */
+  glow?: LightLook;
   [option: string]: unknown;
 }
 
@@ -402,4 +412,6 @@ export interface Layout {
   /** What is no longer in the house but stays in the catalogue, so that saved designs that use it do not lose it */
   retired?: Furniture[];
   fixtures?: FixtureChanges;
+  /** Colour and brightness given to the lights in a design, by id: a lamp or a fixed light of the home */
+  glow?: Record<string, LightLook>;
 }

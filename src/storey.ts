@@ -6,6 +6,7 @@ import { arcBlocks, minus, trimmed } from './curves';
 import { cellsOf, fromRect, inside, tilesOf } from './geometry';
 import { buildHouse, CEILING_GLOW, outsideLevel, prism, type House } from './house';
 import { frontsOf, setLeaf } from './leaves';
+import { shine } from './glow';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
 import { skylightsOf } from './roofs';
@@ -176,7 +177,7 @@ export class Storey {
         if (yes) list.push({ spotlight, row, zone: zone(l.room) });
         row++;
       }
-      for (const m of this.house.glosses.get(l.id) ?? []) m.emissiveIntensity = yes ? ((m.userData.brightness as number | undefined) ?? 1.5) : 0;
+      shine(this.house.glosses.get(l.id) ?? [], yes, l.look);
     }
     putSpotlights(list, this.light);
   }
