@@ -719,7 +719,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         e.preventDefault();
         return VIEW_ONLY ? undefined : save();
       }
-      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && e.target.type === 'text');
+      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search'].includes(e.target.type));
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();

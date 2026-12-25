@@ -22,6 +22,8 @@ The code is written in English. Each other language is a file in `locales/`, wit
 4. Keep `{0}`, `{1}`… They are replaced by a name or a number, and can go in another order.
 5. Run `npm test`. It lists the texts that are missing and those that have lost a `{0}`.
 
+`search` helps the search of the catalogue, and can be left out: without it, it still finds what the names say. `skip` has the words that say nothing about what is wanted, such as “for” and “with”. `words` goes from what people say to words that are in the names or categories of the catalogue, separated by commas; two words without a comma ask for both in the same piece. Do not translate these one by one: write what is said in your language. Those of English are in `src/search.ts`.
+
 There is nothing else to register: the selector shows every file in the folder. A text without translation is shown in English, so a half-done file works too.
 
 An AI assistant does this well: *"Translate `locales/es.json` to Basque in `locales/eu.json`, from the English keys, following `docs/languages.md`"*. Have someone who speaks it read it afterwards.

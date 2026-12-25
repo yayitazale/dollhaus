@@ -1,7 +1,8 @@
 import { canIntegrate } from './appliances';
 import { bringable, type Bringing } from './bring';
 import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
-import { LANG, t } from './i18n';
+import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
+import { searcher } from './search';
 import { finishOf } from './finish';
 import { openStore, type Store, Locked, NotAllowed, withLock } from './storage';
 import { thumbnail } from './drawings';
@@ -790,6 +791,33 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const first = space.id === 'garage' ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
   category.value = first;
+  const search = $<HTMLInputElement>('search');
+  const found = searcher([...FURNITURE_CATALOG, ...PICTURE_CATALOG.map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
+  /** What is written, in the whole catalogue. With nothing written, the category. */
+  const viewFound = () => {
+    const wanted = search.value.trim();
+    category.hidden = !!wanted;
+    $('search-note').textContent = '';
+    if (!wanted) return viewCategory();
+    const { pieces, closest } = found(wanted);
+    $('own-print').hidden = true;
+    $('search-note').textContent = !pieces.length ? t('There is nothing like “{0}” in the catalogue.', wanted) : closest ? t('Nothing has all of that. These are the closest:') : t('Found: {0}', pieces.length);
+    $('catalog').replaceChildren(...pieces.map((p) => {
+      const b = tile(p);
+      b.append(text('small', p.category!));
+      return b;
+    }));
+  };
+  search.addEventListener('input', viewFound);
+  search.addEventListener('keydown', (e) => {
+    // On a phone, the keyboard covers what was found
+    if (e.key === 'Enter') search.blur();
+    if (e.key !== 'Escape' || !search.value) return;
+    e.preventDefault();
+    e.stopPropagation();
+    search.value = '';
+    viewFound();
+  });
   const viewCategory = () => {
     const pictures = category.value === PICTURES;
     $('own-print').hidden = !pictures;
@@ -797,6 +825,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
   const offer = (what: 'furniture' | 'pictures') => {
+    if (search.value) {
+      search.value = '';
+      viewFound();
+    }
     if ((what === 'pictures') === (category.value === PICTURES)) return;
     category.value = what === 'pictures' ? PICTURES : first;
     viewCategory();

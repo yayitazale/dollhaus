@@ -1,5 +1,6 @@
 import { DATA } from './i18n';
 import type { SpaceId, Spaces } from './spaces';
+import type { SearchWords } from './search';
 import type { Material, Palette, CatalogPiece } from './types';
 
 /** `admin` also decides who enters the house */
@@ -18,7 +19,7 @@ export interface Data {
   /** By type of furniture. Only those the house uses. */
   models: Record<string, MeshData>;
   /** By language code, those in `locales/` */
-  locales?: Record<string, { name: string; texts: Record<string, string> }>;
+  locales?: Record<string, { name: string; texts: Record<string, string>; search?: Partial<SearchWords> }>;
   /**
    * Only when served by `server/server.mjs`: the name of the house and what the visitor may do in it. Whoever comes with a link has no
    * user: `shared` says which designs they see, the first one on opening it, and brings those that are saved.
