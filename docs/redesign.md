@@ -58,6 +58,8 @@ These are the proposals that come with the home, each with what is gained and wh
 
 ![The proposals of the sample house](images/proposals.jpg)
 
+In a home with several floors, **Whole house** comes first, with the designs that change more than one, such as other stairs. Choosing one changes all its floors, and **Undo** takes it off all of them.
+
 To have more, ask your AI for them: see [Other things people ask for](ai-guide.md#other-things-people-ask-for).
 
 ## Styles

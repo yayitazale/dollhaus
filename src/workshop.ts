@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { M, type Piece } from './fixtures';
+import { boxes, shelved } from './inside';
 import type { Constructor } from './furniture';
 import { mat } from './paint';
 
@@ -112,27 +113,28 @@ export const WORKSHOP: Record<string, Constructor> = {
         }
         const lattice = mat('#cdb083', 0.95);
         const weave = mat('#9b7f56', 0.95);
-        for (const [x0, x1] of [[p.w / 2 - 0.42, p.w / 2 - 0.002], [p.w / 2 + 0.002, p.w / 2 + 0.42]]) {
-          const [y1, z, z2] = [SHELVES[4] - 0.005, p.d - 0.002, p.d + 0.018];
-          const y0 = y1 - 0.83;
+        const [y1, z, z2] = [SHELVES[4] - 0.005, p.d - 0.002, p.d + 0.018];
+        const y0 = y1 - 0.83;
+        for (const i of [2, 3]) boxes(p, a, b, SHELVES[i], 0.03, p.d - 0.03, 0.34, i);
+        for (const [x0, x1, hinge] of [[p.w / 2 - 0.42, p.w / 2 - 0.002, 'left'], [p.w / 2 + 0.002, p.w / 2 + 0.42, 'right']] as const) p.leaf(hinge, [x0, x1, y0, y1], z2, () => {
           for (const x of [x0, x1 - 0.045]) p.box(pine, x, x + 0.045, y0, y1, z, z2);
           for (const y of [y0, (y0 + y1) / 2 - 0.022, y1 - 0.045]) p.box(pine, x0 + 0.045, x1 - 0.045, y, y + 0.045, z, z2);
           p.box(lattice, x0 + 0.045, x1 - 0.045, y0 + 0.045, y1 - 0.045, z + 0.004, z + 0.008);
           for (let x = x0 + 0.07; x < x1 - 0.05; x += 0.028) p.box(weave, x, x + 0.005, y0 + 0.045, y1 - 0.045, z + 0.008, z + 0.0095);
           for (let y = y0 + 0.07; y < y1 - 0.05; y += 0.028) p.box(weave, x0 + 0.045, x1 - 0.045, y, y + 0.005, z + 0.008, z + 0.0095);
-        }
+        });
       }
     }
   },
   /** Pine IVAR cabinet with two boarded doors */
   'pine-cabinet'(p, m, h) {
     const c = mat(m.color!, 0.65);
-    p.box(c, 0, p.w, 0, h, 0, p.d - 0.02);
-    for (const [x0, x1] of [[0.002, p.w / 2 - 0.002], [p.w / 2 + 0.002, p.w - 0.002]]) {
+    shelved(p, c, 0, p.w, 0, h, p.d - 0.02, 0, undefined, boxes);
+    for (const [x0, x1, hinge, s] of [[0.002, p.w / 2 - 0.002, 'left', -1], [p.w / 2 + 0.002, p.w - 0.002, 'right', 1]] as const) p.leaf(hinge, [x0, x1, 0.003, h - 0.02], p.d, () => {
       const n = 4;
       for (let i = 0; i < n; i++) p.box(c, x0 + (i * (x1 - x0)) / n + 0.001, x0 + ((i + 1) * (x1 - x0)) / n - 0.001, 0.003, h - 0.02, p.d - 0.018, p.d);
-    }
-    for (const s of [-1, 1]) p.cyl(c, 0.015, 0.02, p.w / 2 + s * 0.04, h * 0.6, p.d + 0.008).rotation.x = Math.PI / 2;
+      p.cyl(c, 0.015, 0.02, p.w / 2 + s * 0.04, h * 0.6, p.d + 0.008).rotation.x = Math.PI / 2;
+    });
   },
   'cardboard-box'(p, m, h) {
     p.box(mat(m.color!, 0.95), 0, p.w, 0, h, 0, p.d);

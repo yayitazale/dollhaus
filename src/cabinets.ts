@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bar } from './fitted-furniture';
 import { M, type Piece } from './fixtures';
+import { crockery as tableware, drawer, hollow, shelved, wardrobeInside } from './inside';
 import { fronts } from './office';
 import { mat } from './paint';
 import { rod, turnedShape, tube } from './shapes';
@@ -14,8 +15,21 @@ const legsOf = (m: Furniture) => mat((m.legs as string | undefined) ?? m.color!,
 const BRASS = mat('#b08d57', 0.35, 0.6);
 const DARK = mat('#2b2724', 0.9);
 
-/** Box with its front set back, for drawers and doors to go on. Closed all round. */
-const body = (p: Piece, c: THREE.Material, y0: number, h: number) => p.box(c, 0, p.w, y0, h, 0, p.d - 0.019, 0.003);
+/** Hollow body for drawers to go in, with its front set back and an upright at each of `posts` */
+function chest(p: Piece, c: THREE.Material, y0: number, h: number, posts: number[] = []) {
+  hollow(p, c, 0, p.w, y0, h, 0, p.d - 0.019, G);
+  for (const x of posts) p.box(c, x - G / 2, x + G / 2, y0 + G, h - G, G, p.d - 0.019);
+}
+/** A column of drawers that open, as many as `shares`, from top to bottom */
+function drawers(p: Piece, c: THREE.Material, x0: number, x1: number, y0: number, y1: number, shares: number[], what: 'crockery' | 'clothes' = 'clothes') {
+  const whole = shares.reduce((a, b) => a + b, 0);
+  let top = y1;
+  for (const s of shares) {
+    const [low, high] = [top - ((y1 - y0) * s) / whole, top];
+    drawer(p, c, x0 + 0.002, x1 - 0.002, low + 0.002, high - 0.002, p.d - 0.018, p.d, () => fronts(p, c, x0, x1, low, high, p.d, [1]), p.d - 0.06, what);
+    top = low;
+  }
+}
 const plinth = (p: Piece, height = 0.05) => p.box(DARK, 0.02, p.w - 0.02, 0, height, 0.01, p.d - 0.05);
 /** Four tapered legs that open outwards */
 function legs(p: Piece, c: THREE.Material, height: number) {
@@ -63,34 +77,35 @@ export const DRESSERS: Record<string, Constructor> = {
   three(p, m, h) {
     const c = mat(m.color!, 0.5);
     plinth(p);
-    body(p, c, 0.05, h);
-    fronts(p, c, 0, p.w, 0.052, h - 0.012, p.d, [1, 1.25, 1.25]);
+    chest(p, c, 0.05, h);
+    drawers(p, c, 0, p.w, 0.052, h - 0.012, [1, 1.25, 1.25]);
   },
   /** Two columns of three */
   six(p, m, h) {
     const c = mat(m.color!, 0.5);
     plinth(p);
-    body(p, c, 0.05, h);
-    for (const x of [0, p.w / 2]) fronts(p, c, x, x + p.w / 2, 0.052, h - 0.012, p.d, [1, 1.25, 1.25]);
+    chest(p, c, 0.05, h, [p.w / 2]);
+    for (const x of [0, p.w / 2]) drawers(p, c, x, x + p.w / 2, 0.052, h - 0.012, [1, 1.25, 1.25]);
   },
   /** Narrow, with one drawer for every 20 cm */
   tall(p, m, h) {
     const c = mat(m.color!, 0.5);
     plinth(p);
-    body(p, c, 0.05, h);
-    fronts(p, c, 0, p.w, 0.052, h - 0.012, p.d, Array(Math.max(4, Math.round((h - 0.06) / 0.2))).fill(1));
+    chest(p, c, 0.05, h);
+    drawers(p, c, 0, p.w, 0.052, h - 0.012, Array(Math.max(4, Math.round((h - 0.06) / 0.2))).fill(1));
   },
   /** Two small drawers over two wide ones, on legs */
   legs(p, m, h) {
     const c = mat(m.color!, 0.5);
     const y = 0.2;
     legs(p, legsOf(m), y);
-    body(p, c, y, h);
+    chest(p, c, y, h);
     const split = h - 0.012 - (h - y) * 0.27;
-    const knobs = (x0: number, x1: number, y0: number, y1: number, at: number[]) => {
+    p.box(c, p.w / 2 - G / 2, p.w / 2 + G / 2, split, h - G, G, p.d - 0.02);
+    const knobs = (x0: number, x1: number, y0: number, y1: number, at: number[]) => drawer(p, c, x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.002, p.d - 0.018, p.d, () => {
       p.box(c, x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.002, p.d - 0.018, p.d, 0.002);
       for (const x of at) p.cyl(BRASS, 0.012, 0.022, x, (y0 + y1) / 2, p.d + 0.009, true);
-    };
+    }, p.d - 0.06, 'clothes');
     for (const x of [0, p.w / 2]) knobs(x, x + p.w / 2, split, h - 0.012, [x + p.w / 4]);
     const middle = (y + split) / 2;
     for (const [a, b] of [[y, middle], [middle, split]]) knobs(0, p.w, a, b, [p.w * 0.25, p.w * 0.75]);
@@ -104,14 +119,16 @@ export const SIDEBOARDS: Record<string, Constructor> = {
     const c = mat(m.color!, 0.5);
     const y = 0.14;
     legs(p, legsOf(m), y);
-    body(p, c, y, h);
     // In pairs, so that they always open from the middle
     const n = 2 * Math.max(1, Math.round(p.w / 0.95));
     const a = p.w / n;
-    for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i += 2) shelved(p, c, i * a, (i + 2) * a, y, h, p.d - 0.019, i);
+    for (let i = 0; i < n; i++) p.leaf(i % 2 ? 'right' : 'left', [i * a + 0.002, (i + 1) * a - 0.002, y + 0.002, h - 0.012], p.d, () => {
       p.box(c, i * a + 0.002, (i + 1) * a - 0.002, y + 0.002, h - 0.012, p.d - 0.018, p.d, 0.002);
-      if (i % 2) p.box(M.black, i * a - 0.011, i * a + 0.011, h - 0.17, h - 0.05, p.d - 0.004, p.d + 0.001);
-    }
+      // Each door has half of the grip
+      const x = i % 2 ? i * a : (i + 1) * a;
+      p.box(M.black, i % 2 ? x : x - 0.011, i % 2 ? x + 0.011 : x, h - 0.17, h - 0.05, p.d - 0.004, p.d + 0.001);
+    });
   },
   /** Two slatted doors that slide one behind the other, on a steel frame */
   sliding(p, m, h) {
@@ -120,27 +137,36 @@ export const SIDEBOARDS: Record<string, Constructor> = {
     const y = 0.16;
     for (const x of [0.03, p.w - 0.03]) tube(p, leg, [[x, y, 0.03], [x, 0.01, 0.03], [x, 0.01, p.d - 0.03], [x, y, p.d - 0.03]], 0.01, 0.02);
     shell(p, c, 0, p.w, y, h);
-    p.box(c, G, p.w - G, y + G, h - G, 0.008, p.d - 0.06);
-    const slats = (x0: number, x1: number, z: number) => {
+    // A shelf on each side of an upright
+    const [inside, half, middle] = [p.d - 0.065, p.w / 2, (y + h) / 2];
+    p.box(c, half - G / 2, half + G / 2, y + G, h - G, 0.008, inside);
+    for (const [k, [x0, x1]] of [[G, half - G / 2], [half + G / 2, p.w - G]].entries()) {
+      p.box(c, x0, x1, middle - G / 2, middle + G / 2, 0.008, inside);
+      for (const [i, z] of [y + G, middle + G / 2].entries()) tableware(p, x0 + 0.02, x1 - 0.02, z, 0.03, inside, (h - y) / 2 - 1.5 * G, k * 2 + i);
+    }
+    const reach = half - G - 0.022;
+    const slats = (move: 'slide-left' | 'slide-right', x0: number, x1: number, z: number) => p.leaf(move, [x0, x1, y + G + 0.002, h - G - 0.002], z, () => {
       p.box(c, x0, x1, y + G + 0.002, h - G - 0.002, z - 0.016, z);
       const n = Math.round((x1 - x0) / 0.032);
       const a = (x1 - x0) / n;
       const parts = Array.from({ length: n }, (_, i) => new THREE.BoxGeometry(a - 0.01, h - y - 2 * G - 0.01, 0.008).translate(x0 + (i + 0.5) * a, (y + h) / 2, z + 0.003));
       p.add(mergeGeometries(parts)!, c);
-    };
-    slats(p.w / 2 - 0.02, p.w - G - 0.002, p.d - 0.034);
-    slats(G + 0.002, p.w / 2 + 0.02, p.d - 0.008);
+    }, reach);
+    slats('slide-left', p.w / 2 - 0.02, p.w - G - 0.002, p.d - 0.034);
+    slats('slide-right', G + 0.002, p.w / 2 + 0.02, p.d - 0.008);
   },
   /** Four drawers in the middle and a door on each side */
   middle(p, m, h) {
     const c = mat(m.color!, 0.5);
     const y = 0.14;
     legs(p, legsOf(m), y);
-    body(p, c, y, h);
     const a = p.w / 3;
-    door(p, c, 0, a, y, h - 0.01, 1);
-    fronts(p, c, a, 2 * a, y, h - 0.01, p.d, [1, 1, 1.3]);
-    door(p, c, 2 * a, p.w, y, h - 0.01, -1);
+    hollow(p, c, a, 2 * a, y, h, 0, p.d - 0.019, G);
+    for (const [x, hinge, knob] of [[0, 'left', 1], [2 * a, 'right', -1]] as const) {
+      shelved(p, c, x, x + a, y, h, p.d - 0.019, knob + 1);
+      p.leaf(hinge, [x + 0.002, x + a - 0.002, y + 0.002, h - 0.012], p.d, () => door(p, c, x, x + a, y, h - 0.01, knob));
+    }
+    drawers(p, c, a, 2 * a, y, h - 0.01, [1, 1, 1.3], 'crockery');
   },
 };
 
@@ -342,7 +368,7 @@ export const WARDROBES: Record<string, Constructor> = {
   two(p, m, h) {
     wardrobe(p, m, h, [1, -1], 0.42);
     const c = mat(m.color!, 0.5);
-    for (const x of [0, p.w / 2]) fronts(p, c, x, x + p.w / 2, 0.06, 0.42, p.d, [1]);
+    for (const x of [0, p.w / 2]) drawer(p, c, x + 0.002, x + p.w / 2 - 0.002, 0.062, 0.418, p.d - 0.018, p.d, () => fronts(p, c, x, x + p.w / 2, 0.06, 0.42, p.d, [1]), p.d - 0.08, 'clothes');
   },
   /** A pair and one on its own */
   three: (p, m, h) => wardrobe(p, m, h, [1, -1, -1]),
@@ -351,13 +377,25 @@ export const WARDROBES: Record<string, Constructor> = {
 function wardrobe(p: Piece, m: Furniture, h: number, knobs: (1 | -1)[], y0 = 0.06) {
   const c = mat(m.color!, 0.5);
   plinth(p, 0.06);
-  body(p, c, 0.06, h - 0.02);
+  const back = p.d - 0.019;
+  hollow(p, c, 0, p.w, 0.06, h - 0.02, 0, back, G);
   p.box(c, 0, p.w, h - 0.02, h, 0, p.d, 0.003);
   const a = p.w / knobs.length;
-  knobs.forEach((s, i) => {
+  // With drawers below, the clothes start above them
+  const floor = y0 > 0.06 ? y0 : 0.06 + G;
+  if (y0 > 0.06) p.box(c, G, p.w - G, y0 - G, y0, G, back);
+  // A pair of doors that open from the middle share a compartment
+  for (let i = 0, k = 0; i < knobs.length; k++) {
+    const n = knobs[i] > 0 && knobs[i + 1] < 0 ? 2 : 1;
+    const [x0, x1] = [i ? i * a + G / 2 : G, i + n < knobs.length ? (i + n) * a - G / 2 : p.w - G];
+    if (i) p.box(c, x0 - G, x0, floor, h - 0.02 - G, G, back);
+    wardrobeInside(p, c, x0, x1, floor, h - 0.02 - G, back - 0.012, y0 > 0.06 ? 1 : k);
+    i += n;
+  }
+  knobs.forEach((s, i) => p.leaf(s > 0 ? 'left' : 'right', [i * a + 0.002, (i + 1) * a - 0.002, y0 + 0.002, h - 0.024], p.d, () => {
     p.box(c, i * a + 0.002, (i + 1) * a - 0.002, y0 + 0.002, h - 0.024, p.d - 0.018, p.d, 0.002);
     const x = s > 0 ? (i + 1) * a - 0.045 : i * a + 0.045;
     p.box(M.steel, x - 0.006, x + 0.006, 0.95, 1.2, p.d + 0.012, p.d + 0.022, 0.003);
     for (const y of [0.97, 1.18]) p.box(M.steel, x - 0.005, x + 0.005, y - 0.005, y + 0.005, p.d, p.d + 0.014);
-  });
+  }));
 }

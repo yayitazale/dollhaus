@@ -18,7 +18,7 @@ If the home has more than one floor, their numbers are next to its name: 0 is th
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
 - **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right, separates them to look inside.
 
-Designs, layouts and the 3D model are of the floor you are on. Those of the other floors are in the same lists, greyed out: go to their floor to use them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
+Designs, layouts and the 3D model are of the floor you are on. Those of the other floors are in the same lists, greyed out: go to their floor to use them. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
 
 ![The two-floor example, whole and with its floors apart](images/floors.jpg)
 
@@ -40,7 +40,7 @@ The box at the bottom left has the plan and, under it, the rooms with their surf
 | Look around or turn | Drag, or `Q` `E` | Drag |
 | Go faster | `Shift` | |
 | Zoom | Wheel | Pinch |
-| Open a door or window, turn on a lamp | Click on it | Tap it |
+| Open a door, a window, a kitchen unit, a wardrobe or an appliance, turn on a lamp | Click on it | Tap it |
 | First or third person | `V` | Buttons at the top |
 | Dollhouse, floor plan | `T`, `P` | Buttons at the top |
 | Move the chosen item 1 cm, or 10 cm with `Shift` | Arrow keys | |
@@ -60,6 +60,7 @@ The buttons on the right change what is around you:
 - **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
 - **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off.
 - **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you. A tilt and turn window first tilts, with another tap it opens and with one more it closes. Fixed windows are not in the list.
+- **Cupboards and appliances.** Tap a kitchen unit, a drawer, a wardrobe, a sideboard, a washbasin unit, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. They stop before hitting what is in front. Sliding doors go over their neighbour, so opening one closes the one it crosses. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
 
 ## If it runs slowly
 

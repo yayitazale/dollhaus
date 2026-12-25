@@ -823,7 +823,7 @@ async function newLink(c) {
     paint();
     showViewLink(i.value.trim(), r.token);
     return true;
-  }, { before: el('div', { className: 'fields' }, name, until), placedSet: options.length === 1 ? [options[0].x] : [], valid: (l) => l.some((o) => o.x.space === 'home'), what: t('Search designs'), hint: t('They see only the designs you choose, as they are saved at each moment. It opens on the first one you choose.') });
+  }, { before: el('div', { className: 'fields' }, name, until), placedSet: options.length === 1 ? [options[0].x] : [], valid: (l) => l.some((o) => ['home', 'whole'].includes(o.x.space)), what: t('Search designs'), hint: t('They see only the designs you choose, as they are saved at each moment. It opens on the first one you choose.') });
 }
 /** If the browser does not allow copying, as without HTTPS, the link is shown */
 async function copyLink(l) {
