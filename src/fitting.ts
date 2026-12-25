@@ -48,7 +48,7 @@ export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'split', 'o
 /** What is fixed to the wall: it slides along it and goes up and down */
 const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar|kitchen-base|kitchen-trolley|(wall-)?vanity)$/;
 
@@ -73,6 +73,8 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
   if (PINNED.has(m.type)) return null;
+  // Built in, it hangs like the wall units of a kitchen
+  if (m.type === 'microwave' && m.integrated) return 'wall';
   // A television with feet stands on something
   if (WALL_TYPES.has(m.type)) return m.feet ? 'on' : 'wall';
   if (m.type === 'floor-mirror') return 'floor';
@@ -133,6 +135,21 @@ function planOverlap(a: Furniture, b: Furniture): boolean {
   return (isChair(chair) && overlap(backrest(chair), outlines(table))) || overlap(outlines(chair), outlines({ ...table, footprint: legs(table.size[0], table.size[1]) }));
 }
 
+/** From the worktop to the top of the tap */
+const SINK: [number, number] = [0.885, 1.174];
+/** What the sink of a worktop takes up on it, with its tap, as it is drawn in `fixtures.ts` */
+export function sinkRect(q: Fixture): Rect | null {
+  if (q.type !== 'base-units' || !q.sink) return null;
+  const [x0, z0, x1, z1] = q.rect;
+  const u = q.sink === true ? (q.front === 'E' || q.front === 'W' ? z1 - z0 : x1 - x0) / 2 : (q.sink as number);
+  const [a, b, near, far] = [u - 0.25, u + 0.25, 0.046, 0.5];
+  return {
+    S: [x0 + a, z0 + near, x0 + b, z0 + far] as Rect,
+    N: [x1 - b, z1 - far, x1 - a, z1 - near] as Rect,
+    E: [x0 + near, z1 - b, x0 + far, z1 - a] as Rect,
+    W: [x1 - far, z0 + a, x1 - near, z0 + b] as Rect,
+  }[q.front];
+}
 /** Whether something is on the basin of a unit, or in the way of its tap. What hangs on the window behind does not count. */
 function onBasin(m: Furniture, unit: Furniture): boolean {
   if (m.type === 'blind' || m.type === 'curtain') return false;
@@ -177,6 +194,8 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     const s = stairsOf(q);
     return s.treads.every((step) => heights(m)[1] <= step.y - FLIGHT + 0.005 || heights(m)[0] >= step.y + 1.9 || !overlap(mine, [step.outline]));
   };
+  // What hangs on the window behind the tap does not get in its way
+  if (m.type !== 'blind' && m.type !== 'curtain' && matchAll(heights(m), SINK) && v.fixtures.map(sinkRect).some((q) => q && overlaps(q))) r.push(t('it would be on top of the sink'));
   if (m.type !== 'shower-curtain') for (const q of v.fixtures) if (isStairs(q)) {
     if (q.type === 'stairs' ? !underStairs(q) : matchAll(heights(m), fixedHeights(q)) && fixtureRects(q).some(overlaps)) r.push(t('it bumps into: {0}', name(q.id)));
   } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));

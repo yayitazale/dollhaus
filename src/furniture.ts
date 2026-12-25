@@ -11,6 +11,7 @@ import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { canvasBasket, clothesHorse, dryer, ironingBoard, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
+import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, microwave, microwaveUnit, miniOven, portableHob, slotToaster, standMixer } from './small-appliances';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { ON_CEILING } from './fitting';
@@ -463,6 +464,16 @@ export const FURNITURE: Record<string, Constructor> = {
   'stick-vacuum': stickVacuum,
   'ironing-board': ironingBoard,
   'clothes-horse': clothesHorse,
+  microwave: (p, m, h) => (m.integrated ? microwaveUnit : microwave)(p, m, h),
+  'mini-oven': miniOven,
+  'air-fryer': airFryer,
+  'portable-hob': portableHob,
+  'espresso-machine': espressoMachine,
+  'filter-coffee': filterCoffee,
+  kettle,
+  blender,
+  'stand-mixer': standMixer,
+  juicer,
   'canvas-laundry-basket': canvasBasket,
   hob(p, m, h) {
     (HOBS[m.design as string] ?? HOBS.glass)(p, m, h);
@@ -808,6 +819,7 @@ export const FURNITURE: Record<string, Constructor> = {
     for (const x of [0.04, p.w - 0.04]) for (const z of [0.03, p.d - 0.04]) p.cyl(mad, 0.014, 0.14, x, 0.07, z);
   },
   toaster(p, m, h) {
+    if (m.design === 'slots') return slotToaster(p, m, h);
     p.box(mat(m.color!, 0.25), 0, p.w, 0.01, h, 0, p.d, 0.05);
     p.box(M.black, 0.05, p.w - 0.05, h - 0.002, h + 0.002, p.d / 2 - 0.04, p.d / 2 + 0.04);
   },
@@ -938,7 +950,7 @@ export function furnish(d: Layout, base: (room: string) => number): { furniture:
     if (!create) throw new Error(`Unknown type of furniture: ${m.type}`);
     const [w, f, h] = m.size;
     const p = new Piece(w, f);
-    (m.integrated && canIntegrate(m) ? integrated : create)(p, m, h);
+    (m.integrated && canIntegrate(m) && m.type !== 'microwave' ? integrated : create)(p, m, h);
     reface(p.g, m);
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;

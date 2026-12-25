@@ -15,6 +15,7 @@ const CATEGORIES: [RegExp, string][] = [
   [/vanity$|^(mirror-cabinet|(wall-)?bathroom-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|laundry-basket)$/, t('Bathroom')],
   [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
   [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|canvas-laundry-basket)$/, t('Laundry and cleaning')],
+  [/^(microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer)$/, t('Small appliances')],
   [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
