@@ -8,7 +8,7 @@ import { holes, openSides, toLocal, wellRailings } from './stairs';
 import { isLamp } from './lights';
 import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
-import { EDGE } from './walk';
+import { actionOf, BARN_DEPTH, designOf, EDGE, SURROUND } from './doors';
 import { leafHeights, isGlazed, innerSide, FRAME, panels, HIGHLIGHT } from './windows';
 import type { Fixture, Layout, MaterialDef, Style, Opening, Wall, Point, Rect, Home } from './types';
 
@@ -209,6 +209,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     glazing: new THREE.MeshStandardMaterial({ color: '#cfe0e6', roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }),
     matte: new THREE.MeshStandardMaterial({ color: '#dfe7e8', roughness: 0.7, transparent: true, opacity: 0.72, depthWrite: false }),
     panel: plain('#98a0ab', 0.6),
+    steel: plain('#26292c', 0.45),
     concrete: plain('#b9b6af', 1),
     contact: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
   };
@@ -431,7 +432,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     }
 
     // Doors: frame, architraves and open leaf
-    const surround = 0.03;
+    const surround = SURROUND;
     const tj = 0.07;
     for (const [a, b, ya, yb] of [
       [h.from, h.from + surround, 0, h.lintel],
@@ -444,27 +445,187 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       box(m.door, h.to, h.to + tj, 0, h.lintel + tj, ta, tb);
       box(m.door, h.from, h.to, h.lintel, h.lintel + tj, ta, tb);
     }
+    const action = h.type === 'entrance' ? 'swing' : actionOf(h);
     const g = new THREE.Group();
-    const leaf = new Batch();
+    g.name = h.id;
+    if (action === 'none') {
+      root.add(g);
+      doors.set(h.id, { group: g, set: () => {} });
+      return;
+    }
     const w = h.to - h.from - 2 * surround;
-    const height = Math.min(h.lintel - surround - 0.005, cutHeight);
+    const whole = action === 'barn' ? h.lintel + 0.03 : h.lintel - surround - 0.005;
+    const height = Math.min(whole, cutHeight);
     const e = 0.04;
-    if (h.stainedGlass) {
-      const sea = 0.12;
-      const plinth = 0.35;
-      leaf.box(m.door, 0, 0.005, 0, sea, height, e);
-      leaf.box(m.door, w - sea, 0.005, 0, w, height, e);
-      leaf.box(m.door, sea, 0.005, 0, w - sea, plinth, e);
-      const glass = Math.min(height, h.lintel - 0.17);
-      if (height > glass) leaf.box(m.door, sea, glass, 0, w - sea, height, e);
-      const n = h.panes ?? 1;
-      for (let i = 1; i < n; i++) {
-        const y = plinth + ((h.lintel - 0.17 - plinth) * i) / n;
-        if (y + sea / 2 < glass) leaf.box(m.door, sea, y - sea / 2, 0, w - sea, y + sea / 2, e);
+    /** A leaf `w` wide, from its hinge (x = 0) and `e` thick */
+    const drawLeaf = (leaf: Batch, w: number) => {
+      const part = (material: THREE.Material, x0: number, y0: number, x1: number, y1: number, inset = 0) => {
+        if (Math.min(y1, height) > y0 && x1 > x0) leaf.box(material, x0, y0, inset, x1, Math.min(y1, height), e - inset);
+      };
+      const design = designOf(h);
+      /** Upright at each side, and a rail at the bottom and at the top */
+      const outline = (material: THREE.Material, side: number, low: number, top: number) => {
+        part(material, 0, 0.005, side, whole);
+        part(material, w - side, 0.005, w, whole);
+        part(material, side, 0.005, w - side, low);
+        part(material, side, top, w - side, whole);
+      };
+      /** Bars that split the glass in so many across and up */
+      const grid = (material: THREE.Material, x0: number, y0: number, x1: number, y1: number, across: number, up: number, thick: number) => {
+        for (let i = 1; i < across; i++) part(material, x0 + ((x1 - x0) * i) / across - thick / 2, y0, x0 + ((x1 - x0) * i) / across + thick / 2, y1, 0.006);
+        for (let i = 1; i < up; i++) part(material, x0, y0 + ((y1 - y0) * i) / up - thick / 2, x1, y0 + ((y1 - y0) * i) / up + thick / 2, 0.006);
+      };
+      const narrow = w < 0.55;
+      const side = narrow ? 0.08 : 0.12;
+      if (design === 'glazed') {
+        const [plinth, top] = [0.35, h.lintel - 0.17];
+        outline(m.door, side, plinth, top);
+        const n = h.panes ?? 1;
+        for (let i = 1; i < n; i++) {
+          const y = plinth + ((top - plinth) * i) / n;
+          part(m.door, side, y - side / 2, w - side, y + side / 2);
+        }
+        part(m.matte, side, plinth, w - side, top, e / 2 - 0.004);
+      } else if (design === 'half-glazed') {
+        const [middle, top] = [1, whole - side];
+        outline(m.door, side, 0.2, top);
+        part(m.door, side, middle - side, w - side, middle);
+        part(m.door, side, 0.2, w - side, middle - side, 0.01);
+        part(m.door, side + 0.05, 0.25, w - side - 0.05, middle - side - 0.05, 0.004);
+        part(m.matte, side, middle, w - side, top, e / 2 - 0.004);
+      } else if (design === 'panes') {
+        const top = whole - side;
+        outline(m.door, side, 0.22, top);
+        grid(m.door, side, 0.22, w - side, top, narrow ? 1 : 2, 5, 0.025);
+        part(m.glazing, side, 0.22, w - side, top, e / 2 - 0.004);
+      } else if (design === 'steel') {
+        const top = whole - 0.035;
+        outline(m.steel, 0.035, 0.3, top);
+        grid(m.steel, 0.035, 0.3, w - 0.035, top, narrow ? 1 : 2, 4, 0.022);
+        part(m.glazing, 0.035, 0.3, w - 0.035, top, e / 2 - 0.004);
+      } else if (design === 'glass') {
+        part(m.glazing, 0, 0.005, w, whole, e / 2 - 0.005);
+        // Its hinges, or what holds it, and a strip that shows its edge
+        for (const y of [0.2, whole - 0.28]) part(m.metal, 0, y, 0.06, y + 0.08, 0.004);
+        for (const x of [0, w - 0.004]) part(m.matte, x, 0.005, x + 0.004, whole, e / 2 - 0.005);
+      } else if (design === 'panels') {
+        const top = whole - side;
+        outline(m.door, side, 0.2, top);
+        part(m.door, side, 0.9, w - side, 1.04);
+        if (!narrow) part(m.door, w / 2 - 0.045, 0.2, w / 2 + 0.045, top);
+        for (const [x0, x1] of narrow ? [[side, w - side]] : [[side, w / 2 - 0.045], [w / 2 + 0.045, w - side]])
+          for (const [y0, y1] of [[0.2, 0.9], [1.04, top]]) {
+            part(m.door, x0, y0, x1, y1, 0.013);
+            part(m.door, x0 + 0.035, y0 + 0.035, x1 - 0.035, y1 - 0.035, 0.005);
+          }
+      } else if (design === 'louvred') {
+        const top = whole - 0.1;
+        outline(m.door, 0.07, 0.16, top);
+        part(m.door, 0.07, 0.94, w - 0.07, 1.1);
+        for (let y = 0.17; y < Math.min(top, height) - 0.03; y += 0.045) {
+          if (y > 0.92 && y < 1.08) continue;
+          leaf.add(m.door, new THREE.BoxGeometry(w - 0.14, 0.008, 0.045).rotateX(0.75).translate(w / 2, y + 0.022, e / 2));
+        }
+      } else if (design === 'grooved') {
+        const n = Math.max(2, Math.round(w / 0.13));
+        part(m.door, 0.002, 0.005, w - 0.002, whole, 0.006);
+        for (let i = 0; i < n; i++) part(m.door, (w * i) / n + (i ? 0.004 : 0), 0.005, (w * (i + 1)) / n - (i < n - 1 ? 0.004 : 0), whole);
+      } else part(m.door, 0, 0.005, w, whole);
+    };
+    /** Lever on both faces, near the free edge */
+    const handle = (leaf: Batch, w: number) => {
+      for (const z of [-0.05, e + 0.035]) leaf.box(m.metal, w - 0.18, 1.02, z, w - 0.05, 1.04, z + 0.015);
+      leaf.box(m.metal, w - 0.065, 1.02, -0.05, w - 0.05, 1.04, e + 0.05);
+    };
+    /** Hangs a leaf from its hinge, open to `angle` degrees, and gives how to turn it between closed (0) and open (1) */
+    const hang = (g: THREE.Group, facingA: boolean, angle: number) => {
+      const opens = h.opens ?? 1;
+      const u = facingA ? h.from + surround : h.to - surround;
+      const t = opens === 1 ? t1 : t0;
+      const s = facingA ? 1 : -1;
+      const ang = THREE.MathUtils.degToRad(angle);
+      const [du, dt] = [s * Math.cos(ang), opens * Math.sin(ang)];
+      const [dx, dz] = axis === 'x' ? [du, dt] : [dt, du];
+      g.position.set(axis === 'x' ? u : t, 0, axis === 'x' ? t : u);
+      const open = Math.atan2(-dz, dx);
+      const straight = axis === 'x' ? Math.atan2(0, s) : Math.atan2(-s, 0);
+      const closed = open + Math.atan2(Math.sin(straight - open), Math.cos(straight - open));
+      // The thickness of the leaf (local z) goes into the wall when it is closed
+      const into = axis === 'x' ? Math.cos(closed) * -opens : Math.sin(closed) * -opens;
+      g.userData.back = into < 0;
+      return { closed, open };
+    };
+    if (action === 'double' || action === 'folding') {
+      const half = w / 2;
+      const moves: ((k: number) => void)[] = [];
+      if (action === 'double') {
+        for (const facingA of [true, false]) {
+          const [side, leaf, body] = [new THREE.Group(), new Batch(), new THREE.Group()];
+          drawLeaf(leaf, half - 0.002);
+          if (!facingA || h.hinge === 'to') handle(leaf, half);
+          leaf.dump(body);
+          side.add(body);
+          const { closed, open } = hang(side, facingA, 86);
+          if (side.userData.back) body.position.z = -e;
+          moves.push((k) => (side.rotation.y = THREE.MathUtils.lerp(closed, open, k)));
+          g.add(side);
+        }
+      } else {
+        // Two halves: the second one folds back against the first, and its end follows the wall
+        const [first, second] = [new THREE.Group(), new THREE.Group()];
+        const bodies = [first, second].map((where) => {
+          const [leaf, body] = [new Batch(), new THREE.Group()];
+          drawLeaf(leaf, half - 0.002);
+          if (where === second) leaf.box(m.metal, half - 0.05, 0.98, -0.012, half - 0.035, 1.12, e + 0.012);
+          leaf.dump(body);
+          where.add(body);
+          return body;
+        });
+        const { closed, open } = hang(first, h.hinge !== 'to', 80);
+        if (first.userData.back) for (const b of bodies) b.position.z = -e;
+        second.position.x = half;
+        first.add(second);
+        moves.push((k) => {
+          first.rotation.y = THREE.MathUtils.lerp(closed, open, k);
+          second.rotation.y = -2 * (open - closed) * k;
+        });
+        g.add(first);
       }
-      leaf.box(m.matte, sea, plinth, e / 2 - 0.004, w - sea, glass, e / 2 + 0.004);
-    } else leaf.box(m.door, 0, 0.005, 0, w, height, e);
-    if (h.sliding) {
+      root.add(g);
+      doors.set(h.id, { group: g, set: (k) => moves.forEach((move) => move(k)) });
+      return;
+    }
+    const leaf = new Batch();
+    if (action === 'barn') {
+      // It hangs from a rail over the opening, on the side it opens to
+      const wide = h.to - h.from + 0.06;
+      drawLeaf(leaf, wide);
+      const [atEnd, opens] = [h.hinge === 'to', h.opens ?? 1];
+      // Seen from some sides, its local x runs against that of the wall
+      const mirrored = (axis === 'x') !== (opens === 1);
+      const pull = atEnd !== mirrored ? 0.07 : wide - 0.07;
+      leaf.box(m.steel, pull - 0.012, 0.95, e, pull + 0.012, 1.2, e + 0.02);
+      const face = opens === 1 ? t1 : t0;
+      const off = BARN_DEPTH - e - 0.02;
+      const y = h.lintel + 0.1;
+      const [r0, r1] = atEnd ? [h.from - 0.03, h.to + wide] : [h.from - wide, h.to + 0.03];
+      box(m.steel, r0, r1, y, y + 0.035, face + opens * (off + 0.01), face + opens * (off + 0.022));
+      for (const x of [0.12, wide - 0.12]) if (y < cutHeight) leaf.box(m.steel, x - 0.018, whole - 0.1, e, x + 0.018, Math.min(y + 0.05, cutHeight), e + 0.008);
+      leaf.dump(g);
+      root.add(g);
+      const [closed, open] = [h.from - 0.03, h.from - 0.03 + (atEnd ? wide : -wide)];
+      // The front of the leaf looks away from the wall
+      const at = (u: number) => {
+        const start = mirrored ? u + wide : u;
+        if (axis === 'x') g.position.set(start, 0, face + opens * off);
+        else g.position.set(face + opens * off, 0, start);
+      };
+      g.rotation.y = axis === 'x' ? (opens === 1 ? 0 : Math.PI) : opens === 1 ? Math.PI / 2 : -Math.PI / 2;
+      doors.set(h.id, { group: g, set: (k) => at(THREE.MathUtils.lerp(closed, open, k)) });
+      return;
+    }
+    drawLeaf(leaf, w);
+    if (action === 'pocket') {
       // It hides in the wall, along the middle of its thickness. The edge shows, with the round recessed pull
       const atEnd = h.hinge === 'to';
       for (const z of [0, e]) leaf.add(m.metal, new THREE.CylinderGeometry(0.022, 0.022, 0.004, 24).rotateX(Math.PI / 2).translate(atEnd ? 0.032 : w - 0.032, 1.02, z));
@@ -493,8 +654,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
       });
       return;
     }
-    for (const z of [-0.05, e + 0.035]) leaf.box(m.metal, w - 0.18, 1.02, z, w - 0.05, 1.04, z + 0.015);
-    leaf.box(m.metal, w - 0.065, 1.02, -0.05, w - 0.05, 1.04, e + 0.05);
+    handle(leaf, w);
     leaf.dump(g);
     // Local x axis = leaf. Closed, it points to the other end of the opening; open, it turns towards `opens`.
     const opens = h.opens ?? 1;

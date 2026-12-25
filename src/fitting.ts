@@ -1,3 +1,4 @@
+import { actionOf, slideOf, sweepsOf } from './doors';
 import { BAR_FEET } from './kitchen-bar';
 import { STOOL_SEAT, TABLE_FEET } from './dining';
 import { DESK_FEET } from './office';
@@ -179,19 +180,14 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   } else if (matchAll(heights(m), fixedHeights(q)) && (q.type === 'folding-table' && isChair(m) ? overlap(backrest(m), [fromRect(q.rect)]) : overlaps(q.rect))) r.push(t('it bumps into: {0}', name(q.id)));
   for (const wall of v.walls)
     for (const h of wall.openings ?? []) {
-      if ((h.type !== 'door' && h.type !== 'entrance') || h.sliding || (m.y ?? 0) > h.lintel) continue;
-      const [x0, z0, x1, z1] = wall.rect;
-      const l = h.to - h.from;
-      const s = h.opens ?? 1;
-      const alongX = axisOf(wall) === 'x';
-      const b: Rect = alongX ? (s === 1 ? [h.from, z1, h.to, z1 + l] : [h.from, z0 - l, h.to, z0]) : s === 1 ? [x1, h.from, x1 + l, h.to] : [x0 - l, h.from, x0, h.to];
-      const axis: Point = alongX ? [h[h.hinge ?? 'from'], s === 1 ? z1 : z0] : [s === 1 ? x1 : x0, h[h.hinge ?? 'from']];
-      const blocks = mine.some((q) => {
-        const c = trimTo(q, b);
+      if ((m.y ?? 0) > h.lintel) continue;
+      const slide = actionOf(h) === 'barn' && slideOf(wall, h);
+      const blocks = (slide && overlaps(slide)) || sweepsOf(wall, h).some(({ axis, radius, sweeps }) => mine.some((q) => {
+        const c = trimTo(q, sweeps);
         if (!c.length) return false;
         const [cx0, cz0, cx1, cz1] = envelope(c);
-        return cx1 - cx0 >= 0.01 && cz1 - cz0 >= 0.01 && distanceOf(axis, c) < l - 0.03;
-      });
+        return cx1 - cx0 >= 0.01 && cz1 - cz0 >= 0.01 && distanceOf(axis, c) < radius - 0.03;
+      }));
       if (blocks) r.push(t('it does not let the door open'));
     }
   return r;

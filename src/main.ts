@@ -537,7 +537,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     // --- Doors ---
     const isWindow = (p: { h: Opening }) => p.h.type === 'window' || p.h.type === 'balcony-door' || p.h.type === 'skylight';
     // A design can change a window for one that does not open, so it is asked every time
-    const groups = () => [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p))], ['windows', [...viewer.doors.values()].filter((p) => isWindow(p) && canOpen(p.h))]] as const;
+    const groups = () => [['doors', [...viewer.doors.values()].filter((p) => !isWindow(p) && canOpen(p.h))], ['windows', [...viewer.doors.values()].filter((p) => isWindow(p) && canOpen(p.h))]] as const;
     function leaves() {
       const spotlight = (document.activeElement as HTMLElement | null)?.dataset.door;
       for (const [box, list] of groups()) $(box).replaceChildren(...list.map((p) => {
