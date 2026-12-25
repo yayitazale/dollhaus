@@ -49,9 +49,9 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | | |
 |---|---|
 | The home in 3D | `house.ts` (walls, floors, ceilings), `storey.ts` (the other floors, seen from one), `windows.ts`, `window-types.ts` (those offered in the web), `doors.ts` (how each door opens and what it needs), `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
-| Furniture | `furniture.ts`, `fitted-furniture.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `inside.ts` (what is behind them) |
+| Furniture | `furniture.ts`, `fitted-furniture.ts`, `fitted-wardrobes.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `inside.ts` (what is behind them) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
-| Rules | `geometry.ts` (without Three.js), `stairs.ts`, `fitting.ts` (what fits), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
+| Rules | `geometry.ts` (without Three.js), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `finish.ts`, `project-uv.ts`, `existing.ts` |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
 | Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |

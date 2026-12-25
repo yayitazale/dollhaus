@@ -30,6 +30,7 @@ import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor,
 import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
 import { isGlazed } from './windows';
 import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
+import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
 import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
 
@@ -689,6 +690,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     where.value = mainOne;
     paint();
   };
+  /** What is built in, low enough for all these rooms. Once in its place it grows up to the ceiling. */
+  const underLow = (m: Furniture, rooms: string[]): Furniture => {
+    if (!isBuiltIn(m)) return m;
+    const lowest = Math.min(m.size[2], ...home.rooms.filter((e) => rooms.includes(e.id)).map((e) => e.ceiling));
+    return { ...m, size: [m.size[0], m.size[1], Math.max(lowest, builtInLimits(m)[2][0])] };
+  };
   function add(p: CatalogPiece, extra: Partial<New> = {}) {
     const id = `n-${newId().slice(0, 13)}`;
     const made = (room: string): New => ({ id, from: p.id, room, center: [0, 0], turn: 0, ...extra });
@@ -699,7 +706,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     } else chooseRoom();
     const zone = pane?.room ?? where.value;
     const base = made(zone);
-    const piece = mount(base);
+    const piece = underLow(mount(base), [zone]);
     const hung = driving(piece) === 'wall';
     if (hung && home.terraces.some((t) => t.id === zone)) return say(p.type === 'picture' ? t('Pictures cannot be hung on terraces.') : t('Nothing can be hung on terrace walls.'));
     if (driving(piece) === 'ceiling' && home.terraces.some((t) => t.id === zone)) return say(t('There is no ceiling there to hang it from.'));
@@ -711,7 +718,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (pane && isTaken(pane, piece, furniture, viewer.home)) return say(t(piece.type === 'blind' ? 'That window already has a blind.' : 'That window already has a curtain.'));
     const onIt = pane && hungOn(piece, pane, furniture, viewer.home);
     if (onIt && viewer.issuesOf(onIt).length) return say(reasonText(viewer.issuesOf(onIt)));
-    const s = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
+    const found = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
+    const s = found && isBuiltIn(found) ? toCeiling(found, furniture, viewer.home) : found;
     if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     settle(base, s, beside);
@@ -720,7 +728,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...(onGlass(s) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
       if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
@@ -741,14 +749,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const rooms = [...home.rooms, ...home.terraces].filter((z) => !z.shared);
     const made: New = { id, from: p.id, room: where.value || rooms[0].id, center: [0, 0], turn: 0 };
     return {
-      over: (at) => void (at ? viewer.bring(mount(made), ...at) : viewer.leave()),
+      over: (at) => void (at ? viewer.bring(underLow(mount(made), rooms.map((z) => z.id)), ...at) : viewer.leave()),
       cancel: () => void viewer.leave(),
       drop() {
         const r = viewer.leave();
         if (!r) return;
         if (r.problems.length) return say(reasonText(r.problems));
-        const { m } = r;
         const { furniture } = shown().layout;
+        const m = isBuiltIn(r.m) ? toCeiling(r.m, furniture, viewer.home) : r.m;
         // A module left by a sofa takes its fabric
         const beside = isModule(m) ? furniture.filter((q) => isModule(q) && sofaOf(m, [...furniture, m]).some((o) => o.id === q.id)).at(-1) : undefined;
         if (where.value) where.value = m.room;
@@ -1208,6 +1216,28 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     }));
   }
 
+  // Made to measure for the gap it is in
+  $('card-fill').addEventListener('click', () => {
+    const m = chosen!;
+    const { furniture } = shown().layout;
+    const r = fillGap(m, furniture, viewer.home, viewer.name);
+    const why = [...r.problems, ...heldOnes(r.movedOnes, furniture, m.id, viewer.name)];
+    if (why.length) return notify(reasonText(why));
+    const a = r.movedOnes.find((q) => q.id === m.id);
+    if (!a) return notify(t('Leave it parallel to a wall first.'));
+    notify('');
+    if (a.size.every((n, i) => n === m.size[i]) && a.center.every((n, i) => n === m.center[i])) return say(t('It already fills the gap.'));
+    change('', (v) => {
+      for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
+    });
+    say(t('Made to measure: {0} cm wide and {1} cm tall.', Math.round(a.size[0] * 100), Math.round(a.size[2] * 100)));
+  });
+  $('card-doors-range').addEventListener('input', (e) => {
+    const { id } = chosen!;
+    const doors = Number((e.target as HTMLInputElement).value);
+    change(`${id}|doors`, (v) => (v.furniture[id] = { ...v.furniture[id], doors }));
+  });
+
   $('card-extend').addEventListener('click', () => {
     const m = chosen!;
     if (!isExtendable(m)) return;
@@ -1562,6 +1592,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
+      $('card-fill').hidden = !isBuiltIn(m) || locked;
+      const [least, most] = isBuiltIn(m) ? doorLimits(m) : [0, 0];
+      $('card-doors').hidden = least === most || locked;
+      if (least !== most) {
+        const r = $<HTMLInputElement>('card-doors-range');
+        [r.min, r.max] = [String(least), String(most)];
+        r.value = String(doorsOf(m));
+        $('card-doors-n').textContent = r.value;
+      }
       paintWindow(m);
       paintDoor(m);
       paintRadiator(m);
