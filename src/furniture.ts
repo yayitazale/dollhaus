@@ -11,6 +11,7 @@ import { M, Piece } from './fixtures';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { clothesHorse, dryer, ironingBoard, laundryBasket, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
 import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, microwave, microwaveUnit, miniOven, portableHob, slotToaster, standMixer } from './small-appliances';
+import { airPurifier, ceilingFan, dehumidifier, electricRadiator, portableAc, standingFan, tableFan } from './climate';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { MOTORBIKES } from './motorbikes';
@@ -457,6 +458,13 @@ export const FURNITURE: Record<string, Constructor> = {
   blender,
   'stand-mixer': standMixer,
   juicer,
+  'standing-fan': standingFan,
+  'table-fan': tableFan,
+  'ceiling-fan': ceilingFan,
+  'portable-ac': portableAc,
+  'air-purifier': airPurifier,
+  dehumidifier,
+  'electric-radiator': electricRadiator,
   hob(p, m, h) {
     (HOBS[m.design as string] ?? HOBS.glass)(p, m, h);
   },

@@ -46,6 +46,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'wardrobe:one': [[0.4, 0.65], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:two': [[0.75, 1.3], [0.4, 0.7], [1.6, 2.4]], 'wardrobe:three': [[1.2, 2], [0.4, 0.7], [1.6, 2.4]],
   'refrigerator:combi': [[0.54, 0.75], [0.55, 0.75], [1.6, 2.1]], 'refrigerator:american': [[0.8, 1], [0.65, 0.8], [1.7, 1.95]], 'refrigerator:retro': [[0.54, 0.75], [0.6, 0.75], [1.2, 1.9]],
   'refrigerator:low': [[0.45, 0.6], [0.5, 0.65], [0.8, 0.9]], 'refrigerator:wine': [[0.3, 0.7], [0.5, 0.7], [0.8, 1.95]], dishwasher: [[0.45, 0.6], [0.55, 0.65], [0.8, 0.9]],
+  'electric-radiator': [[0.35, 0.75], null, [0.45, 0.7]],
   microwave: [[0.44, 0.6], [0.32, 0.5], [0.25, 0.4]], 'microwave:unit': [[0.5, 0.7], [0.35, 0.45], [0.6, 1]], 'mini-oven': [[0.38, 0.6], [0.3, 0.45], [0.22, 0.38]],
   'washing-machine': [[0.55, 0.62], [0.45, 0.66], [0.82, 0.9]], dryer: [[0.55, 0.62], [0.45, 0.68], [0.82, 0.9]], 'laundry-tower': [[0.55, 0.62], [0.5, 0.68], [1.65, 1.8]],
   'clothes-horse': [[1.4, 2], [0.45, 0.65], null], 'laundry-basket': [[0.35, 0.6], [0.28, 0.45], [0.45, 0.7]],
@@ -101,6 +102,8 @@ export function measuresOf(m: Furniture): Measures | null {
   if (m.type === 'blind') return { ...plain, limits: [[0.4, 4.9], null, null] };
   // It grows down, as far as the floor
   if (m.type === 'curtain') return { ...plain, limits: [[0.4, 4.9], null, [0.4, mm((m.y ?? 0) + m.size[2])]] };
+  if (m.type === 'standing-fan') return { ...plain, limits: [null, null, [1, 1.4]] };
+  if (m.type === 'ceiling-fan') return { ...plain, limits: [[0.9, 1.5], null, [0.25, 0.8]], round: true };
   if (m.type === 'bar-stool') return { ...plain, limits: [null, null, [0.8, 1.08]] };
   return null;
 }
