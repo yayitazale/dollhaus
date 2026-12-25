@@ -95,7 +95,7 @@ function satellite(p: Piece, m: Furniture, [x0, x1]: [number, number], y0: numbe
   const wide = Math.min(x1 - x0, z1 - z0);
   // Wider than deep, or the other way round: always rounded on its four edges
   board(p, c, [x0 + 0.004, z0 + 0.004, x1 - 0.004, z1 - 0.004], y0, y0 + 0.014, 3.2, 0.004);
-  board(p, mat(m.color!, 0.97), [x0, z0, x1, z1], y0 + 0.012, y1 - 0.011, 3.2, 0.002);
+  board(p, mat(`#${new THREE.Color(m.color!).multiplyScalar(0.72).getHexString()}`, 0.97), [x0, z0, x1, z1], y0 + 0.012, y1 - 0.011, 3.2, 0.002);
   board(p, c, [x0 + 0.001, z0 + 0.001, x1 - 0.001, z1 - 0.001], y1 - 0.013, y1, 3.2, 0.004);
   const mark = mat('#8b8f92', 0.5);
   p.cyl(mark, wide * 0.07, 0.0008, x, y1 + 0.0002, z);
