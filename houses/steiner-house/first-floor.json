@@ -1,0 +1,466 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for every floor. x to the right, z downwards. The street is on the left and the garden on the right.",
+  "source": "After the plan of the main floor and the section of the Steiner House, Vienna, by Adolf Loos (1870–1933), built in 1910. Measured from the sizes written on them (14.35, 12.60, 6.68, 6.50, 4.00 and 1.70 m; heights of 2.85, 3.00 and 2.10 m), to within 10 cm. The two upper floors have no plan: see docs/credits.md.",
+  "map": [-2.5, -0.5, 17.2, 15.5],
+  "site": {"latitude": 48.19, "longitude": 16.28, "planUpAzimuth": 0, "timeZone": "Europe/Vienna"},
+  "framing": {"center": [7.2, 6.9], "outline": [[-2, 4.8], [0, 0], [14.35, 0], [16.65, 3.7], [16.65, 10.2], [14.35, 13.54], [5.9, 15], [1.95, 15], [0, 13.54]]},
+  "neighbours": [],
+  "terraces": [
+    {
+      "id": "balcony",
+      "name": "Balcony",
+      "surface": 5.77,
+      "polygon": [[1.95, 13.54], [5.9, 13.54], [5.9, 15], [1.95, 15]],
+      "view": {"pos": [5.3, 14.3], "lookAt": [3.6, 13]}
+    }
+  ],
+  "bulkheads": [],
+  "lights": [],
+  "railings": [[[1.95, 13.54], [1.95, 15], [5.9, 15], [5.9, 13.54]]],
+  "dividers": [],
+  "clearHeight": 3.0,
+  "entrance": "landing",
+  "slab": [[0.7, 0.1, 14.25, 3.6], [0.7, 3.8, 12.55, 10.1], [0.7, 10.3, 14.25, 13.44], [0.1, 4.95, 0.5, 8.55]],
+  "roof": [[0.7, 0.1, 14.25, 3.6], [0.7, 3.8, 12.55, 10.1], [0.7, 10.3, 14.25, 13.44], [0.1, 4.95, 0.5, 8.55]],
+  "pitchedRoofs": [
+    {
+      "id": "street-roof-1",
+      "rect": [0.6, 0, 1.3, 13.54],
+      "shape": "shed",
+      "high": "E",
+      "eaves": 3.0,
+      "ridge": 3.95,
+      "overhang": {"N": 0.04, "S": 0.04, "W": 0, "E": 0}
+    },
+    {
+      "id": "street-roof-2",
+      "rect": [1.3, 0, 2.2, 13.54],
+      "shape": "shed",
+      "high": "E",
+      "eaves": 3.95,
+      "ridge": 4.7,
+      "overhang": {"N": 0.04, "S": 0.04, "W": 0, "E": 0}
+    },
+    {"id": "street-front-roof", "rect": [0, 4.85, 2.2, 8.65], "shape": "flat", "eaves": 4.85, "parapet": 0.12}
+  ],
+  "walls": [
+    {
+      "id": "upper-north-side",
+      "type": "facade",
+      "rect": [0.6, 0, 14.35, 0.47],
+      "openings": [
+        {
+          "id": "v-children",
+          "name": "Children’s room window",
+          "type": "window",
+          "from": 2.95,
+          "to": 4.8,
+          "sill": 0.95,
+          "lintel": 2.55,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-toilet-upper",
+          "name": "Upstairs toilet window",
+          "type": "window",
+          "from": 6.32,
+          "to": 6.84,
+          "sill": 0.95,
+          "lintel": 2.4,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {"id": "upper-street-left", "type": "facade", "rect": [0.6, 0.47, 0.9, 4.85]},
+    {"id": "front-left", "type": "facade", "rect": [0, 4.85, 0.9, 5.15]},
+    {
+      "id": "front-street",
+      "type": "facade",
+      "rect": [0, 5.15, 0.3, 8.35],
+      "openings": [
+        {
+          "id": "v-studio",
+          "name": "Studio window",
+          "type": "window",
+          "from": 5.75,
+          "to": 7.75,
+          "sill": 1.05,
+          "lintel": 2.7,
+          "leaves": 3,
+          "hinges": ["from", "fixed", "to"]
+        }
+      ]
+    },
+    {"id": "front-right", "type": "facade", "rect": [0, 8.35, 0.9, 8.65]},
+    {"id": "upper-street-right", "type": "facade", "rect": [0.6, 8.65, 0.9, 13.07]},
+    {
+      "id": "upper-south-side",
+      "type": "facade",
+      "rect": [0.6, 13.07, 14.35, 13.54],
+      "openings": [
+        {
+          "id": "b-balcony",
+          "name": "Balcony door",
+          "type": "balcony-door",
+          "from": 3.3,
+          "to": 4.2,
+          "sill": 0,
+          "lintel": 2.35,
+          "leaves": 1,
+          "hinges": ["to"]
+        },
+        {
+          "id": "v-landing",
+          "name": "Landing window",
+          "type": "window",
+          "from": 6.2,
+          "to": 6.98,
+          "sill": 0.75,
+          "lintel": 2.35,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "upper-garden-left",
+      "type": "facade",
+      "rect": [13.88, 0.47, 14.35, 3.23],
+      "openings": [
+        {
+          "id": "v-bedroom-left",
+          "name": "Bedroom window to the garden, left",
+          "type": "window",
+          "from": 1.05,
+          "to": 2.5,
+          "sill": 0.9,
+          "lintel": 2.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {
+      "id": "upper-garden-right",
+      "type": "facade",
+      "rect": [13.88, 10.67, 14.35, 13.07],
+      "openings": [
+        {
+          "id": "v-bedroom-right",
+          "name": "Bedroom window to the garden, right",
+          "type": "window",
+          "from": 11.0,
+          "to": 12.45,
+          "sill": 0.9,
+          "lintel": 2.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        }
+      ]
+    },
+    {"id": "upper-recess-left", "type": "facade", "rect": [12.65, 3.23, 14.35, 3.7]},
+    {"id": "upper-recess-right", "type": "facade", "rect": [12.65, 10.2, 14.35, 10.67]},
+    {
+      "id": "upper-terrace-side",
+      "type": "facade",
+      "rect": [12.18, 3.23, 12.65, 10.67],
+      "openings": [
+        {
+          "id": "v-small-left",
+          "name": "Small bedroom window, left",
+          "type": "window",
+          "from": 4.25,
+          "to": 5.0,
+          "sill": 1.5,
+          "lintel": 2.5,
+          "leaves": 1,
+          "hinges": ["from"]
+        },
+        {
+          "id": "v-bathroom",
+          "name": "Bathroom window",
+          "type": "window",
+          "from": 6.05,
+          "to": 7.45,
+          "sill": 1.5,
+          "lintel": 2.5,
+          "leaves": 2,
+          "hinges": ["from", "to"]
+        },
+        {
+          "id": "v-small-right",
+          "name": "Small bedroom window, right",
+          "type": "window",
+          "from": 8.5,
+          "to": 9.2,
+          "sill": 1.5,
+          "lintel": 2.5,
+          "leaves": 1,
+          "hinges": ["from"]
+        }
+      ]
+    },
+    {
+      "id": "children-landing",
+      "type": "partition",
+      "rect": [5.97, 0.47, 6.12, 4.1],
+      "openings": [
+        {
+          "id": "p-children",
+          "name": "Children’s room door",
+          "type": "door",
+          "from": 3.1,
+          "to": 3.95,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "toilet-landing",
+      "type": "partition",
+      "rect": [6.12, 2.78, 7.07, 2.9],
+      "openings": [
+        {
+          "id": "p-toilet-upper",
+          "name": "Upstairs toilet door",
+          "type": "door",
+          "from": 6.22,
+          "to": 6.94,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": -1
+        }
+      ]
+    },
+    {"id": "upper-flue-1", "type": "shaft", "rect": [5.49, 4.1, 6.12, 5.49]},
+    {"id": "children-studio", "type": "partition", "rect": [0.9, 4.85, 3.95, 5.15]},
+    {"id": "children-spiral", "type": "partition", "rect": [3.95, 4.85, 5.49, 5.07]},
+    {
+      "id": "studio-landing",
+      "type": "partition",
+      "rect": [3.95, 5.07, 4.07, 8.62],
+      "openings": [{"id": "p-studio", "name": "Studio door", "type": "door", "from": 7.0, "to": 7.85, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": -1}]
+    },
+    {"id": "studio-stairs", "type": "partition", "rect": [0.9, 8.35, 3.95, 8.62]},
+    {"id": "stairs-street", "type": "shaft", "rect": [0.9, 8.62, 1.65, 10.95]},
+    {"id": "stairs-maid", "type": "partition", "rect": [0.9, 10.95, 6.12, 11.07]},
+    {
+      "id": "maid-landing",
+      "type": "partition",
+      "rect": [6.0, 11.07, 6.12, 13.07],
+      "openings": [
+        {
+          "id": "p-maid",
+          "name": "Door of the maid’s room",
+          "type": "door",
+          "from": 11.2,
+          "to": 12.0,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": -1
+        }
+      ]
+    },
+    {"id": "upper-flue-2", "type": "shaft", "rect": [5.49, 8.62, 6.12, 10.07]},
+    {
+      "id": "landing-garden-rooms",
+      "type": "partition",
+      "rect": [7.07, 0.47, 7.2, 13.07],
+      "openings": [
+        {
+          "id": "p-bedroom-left",
+          "name": "Door of the left bedroom",
+          "type": "door",
+          "from": 3.75,
+          "to": 4.6,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        },
+        {"id": "p-bathroom", "name": "Bathroom door", "type": "door", "from": 6.3, "to": 7.1, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": 1},
+        {
+          "id": "p-bedroom-right",
+          "name": "Door of the right bedroom",
+          "type": "door",
+          "from": 8.75,
+          "to": 9.6,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "from",
+          "opens": 1
+        }
+      ]
+    },
+    {
+      "id": "bedroom-bathroom-left",
+      "type": "partition",
+      "rect": [7.2, 5.3, 12.18, 5.42],
+      "openings": [
+        {
+          "id": "p-bath-left",
+          "name": "Door from the left bedroom to the bathroom",
+          "type": "door",
+          "from": 10.3,
+          "to": 11.1,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": -1
+        }
+      ]
+    },
+    {
+      "id": "bedroom-bathroom-right",
+      "type": "partition",
+      "rect": [7.2, 8.1, 12.18, 8.22],
+      "openings": [
+        {
+          "id": "p-bath-right",
+          "name": "Door from the right bedroom to the bathroom",
+          "type": "door",
+          "from": 10.3,
+          "to": 11.1,
+          "sill": 0,
+          "lintel": 2.05,
+          "hinge": "to",
+          "opens": 1
+        }
+      ]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "children-room",
+      "name": "Children’s room",
+      "surface": 21.85,
+      "ceiling": 3.0,
+      "polygon": [[0.9, 0.47], [5.97, 0.47], [5.97, 4.1], [5.49, 4.1], [5.49, 4.85], [0.9, 4.85]],
+      "view": {"pos": [5.2, 3.6], "lookAt": [2, 1.4]}
+    },
+    {
+      "id": "studio",
+      "name": "Painting studio",
+      "surface": 11.68,
+      "ceiling": 3.0,
+      "polygon": [[0.3, 5.15], [3.95, 5.15], [3.95, 8.35], [0.3, 8.35]],
+      "view": {"pos": [3.5, 7.5], "lookAt": [0.4, 6.2]}
+    },
+    {
+      "id": "toilet-upper",
+      "name": "Upstairs toilet",
+      "surface": 2.19,
+      "ceiling": 3.0,
+      "polygon": [[6.12, 0.47], [7.07, 0.47], [7.07, 2.78], [6.12, 2.78]],
+      "view": {"pos": [6.6, 2.4], "lookAt": [6.6, 0.6]}
+    },
+    {
+      "id": "landing",
+      "name": "Landing",
+      "surface": 16.51,
+      "ceiling": 3.0,
+      "polygon": [
+        [1.65, 8.62],
+        [4.07, 8.62],
+        [4.07, 5.07],
+        [5.49, 5.07],
+        [5.49, 5.49],
+        [6.12, 5.49],
+        [6.12, 8.62],
+        [5.49, 8.62],
+        [5.49, 10.07],
+        [6.12, 10.07],
+        [6.12, 10.95],
+        [1.65, 10.95]
+      ],
+      "view": {"pos": [5.8, 7.4], "lookAt": [2.5, 10.4]},
+      "label": [5.1, 7.8],
+      "lightsWith": "upper-passage"
+    },
+    {
+      "id": "upper-passage",
+      "name": "Upstairs passage",
+      "surface": 9.66,
+      "ceiling": 3.0,
+      "polygon": [[6.12, 2.9], [7.07, 2.9], [7.07, 13.07], [6.12, 13.07]],
+      "view": {"pos": [6.6, 8], "lookAt": [6.55, 12.8]}
+    },
+    {
+      "id": "maid-room",
+      "name": "Maid’s room",
+      "surface": 10.2,
+      "ceiling": 3.0,
+      "polygon": [[0.9, 11.07], [6.0, 11.07], [6.0, 13.07], [0.9, 13.07]],
+      "view": {"pos": [5.5, 12.4], "lookAt": [1.6, 12]}
+    },
+    {
+      "id": "bedroom-left",
+      "name": "Bedroom of Hugo Steiner",
+      "surface": 28.75,
+      "ceiling": 3.0,
+      "polygon": [[7.2, 0.47], [13.88, 0.47], [13.88, 3.23], [12.18, 3.23], [12.18, 5.3], [7.2, 5.3]],
+      "view": {"pos": [11.6, 4.6], "lookAt": [8.6, 1.2]},
+      "label": [9.8, 3.2]
+    },
+    {
+      "id": "bathroom",
+      "name": "Bathroom",
+      "surface": 13.35,
+      "ceiling": 3.0,
+      "polygon": [[7.2, 5.42], [12.18, 5.42], [12.18, 8.1], [7.2, 8.1]],
+      "view": {"pos": [7.8, 7.6], "lookAt": [11.6, 6]}
+    },
+    {
+      "id": "bedroom-right",
+      "name": "Bedroom of Lilly Steiner",
+      "surface": 28.23,
+      "ceiling": 3.0,
+      "polygon": [[7.2, 8.22], [12.18, 8.22], [12.18, 10.67], [13.88, 10.67], [13.88, 13.07], [7.2, 13.07]],
+      "view": {"pos": [11.6, 9], "lookAt": [8.6, 12.4]},
+      "label": [9.8, 10.2]
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "spiral-stairs-upper",
+      "type": "stairs",
+      "room": "landing",
+      "rect": [4.07, 5.1, 5.49, 6.52],
+      "front": "E",
+      "shape": "spiral",
+      "angle": 360,
+      "steps": 17,
+      "color": "#6b4a32"
+    },
+    {"id": "toilet-first", "type": "toilet", "room": "toilet-upper", "rect": [6.41, 0.47, 6.78, 1.15], "front": "S"},
+    {"id": "toilet-upper-basin", "type": "wall-basin", "room": "toilet-upper", "rect": [6.12, 1.5, 6.42, 1.95], "front": "E"},
+    {"id": "bathtub", "type": "bathtub", "room": "bathroom", "rect": [11.46, 5.75, 12.18, 7.45], "front": "W"},
+    {
+      "id": "bathroom-basin",
+      "type": "washbasin",
+      "room": "bathroom",
+      "rect": [8.3, 7.63, 9.5, 8.1],
+      "front": "N",
+      "item": "oak",
+      "basin": "white",
+      "mirror": "round"
+    },
+    {"id": "bathroom-shower", "type": "shower", "room": "bathroom", "rect": [7.2, 5.42, 8.1, 6.22], "front": "S", "glass": true}
+  ],
+  "measure": {
+    "routes": [
+      {"name": "Double bed to the bathroom", "from": {"item": "bed-right"}, "to": {"fixture": "bathtub"}},
+      {"name": "Children’s room to the toilet", "from": {"item": "bed-child-1"}, "to": {"fixture": "toilet-first"}}
+    ],
+    "fronts": [],
+    "floor": ["bedroom-left", "bedroom-right", "children-room", "studio"]
+  }
+}

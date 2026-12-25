@@ -1,0 +1,86 @@
+{
+  "id": "left-bedroom-office",
+  "name": "Left bedroom as an office and guest room",
+  "base": "first-floor",
+  "reason": "A large desk goes in front of the garden window and a daybed takes in guests. In exchange, the house has one bedroom less for every day.",
+  "furniture": {
+    "bed-left": {"removed": true},
+    "night-left-1": {"removed": true},
+    "night-left-2": {"removed": true},
+    "desk-left": {"removed": true},
+    "chair-left": {"removed": true},
+    "wardrobe-left": {"removed": true}
+  },
+  "added": [
+    {
+      "id": "office-desk",
+      "name": "Desk",
+      "type": "desk",
+      "room": "bedroom-left",
+      "center": [13.48, 1.85],
+      "size": [1.8, 0.8, 0.75],
+      "turn": 270,
+      "design": "drawers",
+      "color": "#4a3527",
+      "legs": "#4a3527"
+    },
+    {
+      "id": "office-chair",
+      "name": "Desk chair",
+      "type": "office-chair",
+      "room": "bedroom-left",
+      "center": [12.75, 1.85],
+      "size": [0.58, 0.58, 0.9],
+      "turn": 90,
+      "design": "low",
+      "color": "#5f6b55",
+      "finish": "wool"
+    },
+    {
+      "id": "office-lamp",
+      "name": "Desk lamp",
+      "type": "table-lamp",
+      "room": "bedroom-left",
+      "center": [13.6, 2.45],
+      "size": [0.5, 0.18, 0.5],
+      "turn": 235,
+      "y": 0.75,
+      "design": "articulated",
+      "color": "#2b2523"
+    },
+    {
+      "id": "office-daybed",
+      "name": "Daybed",
+      "type": "bed",
+      "room": "bedroom-left",
+      "center": [7.68, 2.0],
+      "size": [0.95, 2.06, 0.8],
+      "turn": 0,
+      "design": "daybed",
+      "color": "#4a3527",
+      "cover": "#5f6b55"
+    },
+    {
+      "id": "office-books-1",
+      "name": "Bookcase",
+      "type": "bookcase",
+      "room": "bedroom-left",
+      "center": [9.6, 0.63],
+      "size": [1.1, 0.32, 1.95],
+      "turn": 0,
+      "design": "tall",
+      "color": "#4a3527"
+    },
+    {
+      "id": "office-books-2",
+      "name": "Bookcase",
+      "type": "bookcase",
+      "room": "bedroom-left",
+      "center": [10.75, 0.63],
+      "size": [1.1, 0.32, 1.95],
+      "turn": 0,
+      "design": "tall",
+      "color": "#4a3527"
+    }
+  ]
+}
