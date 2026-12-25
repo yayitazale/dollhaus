@@ -167,7 +167,18 @@ export interface DayMap {
   zones: Uint8Array;
   /** What there is with every window covered: 1 where it is open air, and what comes down the stairs from the floor above or through the roof windows, which have no blinds */
   base: Float32Array;
+  /** With curved walls, how the light of each room is carried on into its walls and what is behind them. By zone number. */
+  beyond?: Beyond[];
 }
+/** Cells to fill, one after another, each with the average of the four in `from`. The first ones are those of the room. */
+interface Beyond {
+  zone: number;
+  own: number[];
+  cells: number[];
+  from: number[][];
+}
+/** How many cells the light of a room is carried on. The shading looks at most half a metre away. */
+const REACH = 10;
 
 /** How much skylight reaches each point of the house through each window, counting the bounce in its room. */
 export function dayMap(v: Home): DayMap {
@@ -274,7 +285,34 @@ export function dayMap(v: Home): DayMap {
   }
   const numbers = zoneNumber(v);
   const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
-  return { x0, z0, width, height, windows, zones, base };
+  return { x0, z0, width, height, windows, zones, base, ...(curved && { beyond: beyondRooms(zones, neighbours) }) };
+}
+
+/**
+ * The map has wide cells: on a wall that runs across them, light from the other side would get in by patches.
+ * So each room gets a map of its own, where its light goes on past its walls.
+ */
+function beyondRooms(zones: Uint8Array, neighbours: (i: number) => number[]): Beyond[] {
+  return [...new Set(zones)].filter(Boolean).sort((a, b) => a - b).map((zone) => {
+    const own = [...zones.keys()].filter((i) => zones[i] === zone);
+    const known = new Set(own);
+    const [cells, from]: [number[], number[][]] = [[], []];
+    let edge = own;
+    for (let k = 0; k < REACH; k++) {
+      const next = [...new Set(edge.flatMap(neighbours))].filter((i) => !known.has(i));
+      next.forEach((i) => (cells.push(i), from.push(neighbours(i).filter((j) => known.has(j)))));
+      next.forEach((i) => known.add(i));
+      edge = next;
+    }
+    return { zone, own, cells, from };
+  });
+}
+/** The light of a room, and what it would be past its walls */
+export function lightBeyond({ own, cells, from }: Beyond, values: Float32Array): Float32Array {
+  const r = new Float32Array(values.length);
+  for (const i of own) r[i] = values[i];
+  cells.forEach((i, k) => (r[i] = from[k].reduce((t, j) => t + r[j], 0) / from[k].length));
+  return r;
 }
 
 /** Opening of a window: its plan and the heights where it starts and ends */

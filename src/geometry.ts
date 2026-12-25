@@ -109,8 +109,9 @@ export function verticalFaces(v: Home): Face[] {
           const p: Point = axis === 'x' ? [u, pos + normal * PROBE] : [pos + normal * PROBE, u];
           if (solids.some((s) => inRect(p, s.rect))) continue;
           const off = (d: number): Point => (axis === 'x' ? [u, pos + normal * d] : [pos + normal * d, u]);
-          if (curved.some((q) => inWall(off(FLUSH), q, -2 * FLUSH))) continue;
-          const styleX = v.rooms.find((e) => inside(p, e.polygon)) ?? (curved.length ? v.rooms.find((e) => inside(off(NEARBY), e.polygon)) : undefined);
+          // Where a curve only gets to be flush with it, this is the face that is drawn
+          if (curved.some((q) => inWall(off(FLUSH), q))) continue;
+          const styleX = v.rooms.find((e) => inside(p, e.polygon)) ?? (curved.length ? [NEARBY, FLUSH].map((d) => v.rooms.find((e) => inside(off(d), e.polygon))).find(Boolean) : undefined);
           const finish = styleX?.id ?? (openings.some((h) => inRect(p, h)) ? 'jamb' : m.type === 'facade' ? 'facade' : 'exterior');
           const lastPos = faces[faces.length - 1];
           if (lastPos && lastPos.axis === axis && lastPos.pos === pos && lastPos.normal === normal && lastPos.finish === finish && lastPos.y0 === y0 && lastPos.y1 === y1 && Math.abs(lastPos.u1 - u0) < EPS) lastPos.u1 = u1;

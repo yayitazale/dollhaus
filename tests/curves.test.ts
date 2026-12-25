@@ -6,8 +6,8 @@ import { arcPoint, arcRects, inWall, minus, trimmed } from '../src/curves';
 import type { Data } from '../src/data';
 import { lights, facadeDimensions } from '../src/dimensions';
 import { problems } from '../src/fitting';
-import { area, curvedFaces, fromRect, inRect, inside, tilesOf } from '../src/geometry';
-import { silhouettes } from '../src/lights';
+import { area, curvedFaces, fromRect, inRect, inside, tilesOf, verticalFaces } from '../src/geometry';
+import { blendDay, dayMap, lightBeyond, silhouettes } from '../src/lights';
 import type { Arc, Furniture, Home, Outline, Point } from '../src/types';
 import { obstacles, walk } from '../src/walk';
 
@@ -91,6 +91,31 @@ describe('a curved wall', () => {
   it('has its end inside another wall, which hides that part', () => {
     expect(inWall([8.9, 4.45], wall('bathroom-corner'))).toBe(true);
     expect(curvedFaces(home).filter((c) => c.finish === 'hall').every((c) => c.a[1] > 4.499 && c.b[1] > 4.499)).toBe(true);
+  });
+});
+
+describe('where a curve meets a straight wall', () => {
+  it('the straight one has no gap, on the side the curve only touches', () => {
+    const faces = verticalFaces(home).filter((f) => f.axis === 'x' && f.pos === 4.4 && f.normal === -1 && f.y1 === 2.5 && f.finish === 'bedroom').sort((a, b) => a.u0 - b.u0);
+    expect([faces[0].u0, faces.at(-1)!.u1]).toEqual([6.6, 10.7]);
+    faces.slice(1).forEach((f, i) => expect(f.u0).toBeCloseTo(faces[i].u1, 6));
+  });
+  it('on the other side it is of the room up to the very corner', () => {
+    const faces = verticalFaces(home).filter((f) => f.axis === 'x' && f.pos === 4.5 && f.normal === 1);
+    expect(new Set(faces.map((f) => f.finish))).toEqual(new Set(['hall', 'bathroom']));
+  });
+  it('no light of the other rooms gets into the walls of a room', () => {
+    const map = dayMap(home);
+    const day = blendDay(map, map.windows.map(() => 1));
+    for (const b of map.beyond!) {
+      const own = b.own.map((i) => day[i]);
+      const [low, high] = [Math.min(...own), Math.max(...own)];
+      const light = lightBeyond(b, day);
+      for (const i of b.cells) {
+        expect(light[i]).toBeGreaterThanOrEqual(low - 1e-5);
+        expect(light[i]).toBeLessThanOrEqual(high + 1e-5);
+      }
+    }
   });
 });
 

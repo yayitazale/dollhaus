@@ -7,7 +7,7 @@ import { curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces,
 import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
 import { drawRailing, railingColor, railingDesign, terraceOf } from './railings';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
-import { isLamp } from './lights';
+import { isLamp, zoneNumber } from './lights';
 import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
 import { actionOf, BARN_DEPTH, designOf, EDGE, SURROUND } from './doors';
@@ -54,6 +54,8 @@ const RAILING_HEIGHT = 1.1;
 /** For zones that are tapped but not seen */
 const INVISIBLE = new THREE.MeshBasicMaterial({ visible: false });
 
+const boxOf = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+
 class Batch {
   private byMaterial = new Map<THREE.Material, THREE.BufferGeometry[]>();
   add(mat: THREE.Material, geo: THREE.BufferGeometry) {
@@ -61,7 +63,7 @@ class Batch {
     this.byMaterial.set(mat, [...(this.byMaterial.get(mat) ?? []), g]);
   }
   box(mat: THREE.Material, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) {
-    this.add(mat, new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+    this.add(mat, boxOf(x0, y0, z0, x1, y1, z1));
   }
   dump(destination: THREE.Group, shadow = true) {
     for (const [mat, geos] of this.byMaterial) {
@@ -263,6 +265,21 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   // --- Walls ---
   const walls = new Batch();
   const above = new Batch();
+  // With curved walls, each face says which room it is seen from, so that it only gets the light of that room
+  const bent = v.walls.some((q) => q.arc);
+  const zone = zoneNumber(v);
+  const ownLight = new Map<THREE.MeshStandardMaterial, THREE.MeshStandardMaterial>();
+  const face = (material: THREE.MeshStandardMaterial, finish: string, g: THREE.BufferGeometry) => {
+    if (!bent) return walls.add(material, g);
+    if (!ownLight.has(material)) {
+      const own = material.clone();
+      own.userData = { ...own.userData, ownLight: true };
+      ownLight.set(material, own);
+    }
+    const number = finish === 'facade' ? -1 : zone(finish);
+    g.setAttribute('room', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(number), 1));
+    walls.add(ownLight.get(material)!, g);
+  };
   const ceilingOf = new Map(v.rooms.map((e) => [e.id, e.ceiling]));
   for (const c of verticalFaces(v)) {
     const y1 = Math.min(c.y1, cutHeight);
@@ -270,10 +287,10 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const styleX = style.rooms[c.finish];
     const material = styleX?.wall ? mat(styleX.wall) : c.finish === 'facade' ? mat(style.facade) : c.finish === 'jamb' ? m.jamb : m.exterior;
     const y0 = c.finish === 'facade' && c.y0 === 0 ? TERRACE_LEVEL : c.y0;
-    if (!sloped) walls.add(material, vertical(c.axis, c.pos, c.normal, c.u0, c.u1, y0, y1));
+    if (!sloped) face(material, c.finish, vertical(c.axis, c.pos, c.normal, c.u0, c.u1, y0, y1));
     else for (const [a, b, ya, yb] of profile(v, c.axis, c.pos, c.u0, c.u1, y1)) {
       const g = gableEnd(c.axis, c.pos, c.normal, a, b, y0, ya, yb);
-      if (g) walls.add(material, g);
+      if (g) face(material, c.finish, g);
     }
     const ceiling = ceilingOf.get(c.finish);
     if (ceiling && c.y0 === 0) walls.add(m.contact, contact(c, 0.003, true));
@@ -283,8 +300,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     }
     if (styleX?.skirting && c.y0 === 0) {
       const [p0, p1] = [c.pos, c.pos + c.normal * 0.012].sort((a, b) => a - b);
-      if (c.axis === 'x') walls.box(m.skirting, c.u0, 0, p0, c.u1, 0.08, p1);
-      else walls.box(m.skirting, p0, 0, c.u0, p1, 0.08, c.u1);
+      if (c.axis === 'x') face(m.skirting, c.finish, boxOf(c.u0, 0, p0, c.u1, 0.08, p1));
+      else face(m.skirting, c.finish, boxOf(p0, 0, c.u0, p1, 0.08, c.u1));
     }
   }
   for (const c of curvedFaces(v)) {
@@ -295,7 +312,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const under = (p: Point, n: Point) => (sloped ? roofAt(v, [p[0] - n[0] * 1e-4, p[1] - n[1] * 1e-4]) : Infinity);
     const [ra, rb] = [under(c.a, c.na), under(c.b, c.nb)];
     const g = facet(c, c.finish === 'facade' ? TERRACE_LEVEL : c.y0, Math.min(y1, ra), Math.min(y1, rb));
-    if (g) walls.add(material, g);
+    if (g) face(material, c.finish, g);
     const ceiling = ceilingOf.get(c.finish);
     if (ceiling) {
       walls.add(m.contact, contactOn(c, 0.003, true));
@@ -303,18 +320,19 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     }
     if (styleX?.skirting) {
       const out = (p: Point, n: Point): Point => [p[0] + n[0] * 0.012, p[1] + n[1] * 0.012];
-      walls.add(m.skirting, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, 0.08, 0.08)!);
-      walls.add(m.skirting, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], 0.08, true));
+      face(m.skirting, c.finish, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, 0.08, 0.08)!);
+      face(m.skirting, c.finish, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], 0.08, true).toNonIndexed());
     }
   }
   for (const wall of v.walls)
     for (const t of wallBlocks(wall, v.clearHeight)) {
       if (t.y0 >= cutHeight) continue;
       const summit = Math.min(t.y1, cutHeight);
+      const [lid, seen] = summit === cutHeight ? [m.cut, 'facade'] : [m.jamb, 'jamb'];
       if (sloped) {
         const top = pieces(v, t.outline, summit).filter((p) => p.outline.some((q) => on(p.slope, q) > t.y0));
-        if (top.length) walls.add(summit === cutHeight ? m.cut : m.jamb, sloping(top, 0, true));
-      } else walls.add(summit === cutHeight ? m.cut : m.jamb, horizontal(t.outline, summit, true));
+        if (top.length) face(lid, seen, sloping(top, 0, true));
+      } else face(lid, seen, horizontal(t.outline, summit, true).toNonIndexed());
       if (t.y0 > 0) walls.add(m.jamb, horizontal(t.outline, t.y0, false));
     }
 
@@ -998,9 +1016,22 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
 /** Slabs of floor or roof, that follow the curved walls of the façade */
 function slabs(v: Home, all: Rect[], batch: Batch, mat: THREE.Material, y0: number, y1: number) {
   const bent = v.walls.some((m) => m.arc);
-  for (const r of all)
-    if (!bent) batch.box(mat, r[0], y0, r[1], r[2], y1, r[3]);
-    else for (const p of trimmed(r, v.walls, (q) => v.rooms.some((e) => inside(q, e.polygon)))) batch.add(mat, prism(p, y0, y1));
+  if (!bent) return all.forEach((r) => batch.box(mat, r[0], y0, r[1], r[2], y1, r[3]));
+  const parts = all.flatMap((r) => trimmed(r, v.walls, (q) => v.rooms.some((e) => inside(q, e.polygon))));
+  for (const p of parts) {
+    const middle: Point = [p.reduce((t, q) => t + q[0], 0) / p.length, p.reduce((t, q) => t + q[1], 0) / p.length];
+    // With no sides where one part goes on into another: they would cast a shadow of their own
+    const open = (a: Point, b: Point) => {
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const n: Point = [(b[1] - a[1]) / l, (a[0] - b[0]) / l];
+      const s = 0.001 * Math.sign((a[0] - middle[0]) * n[0] + (a[1] - middle[1]) * n[1]);
+      return [0.02, 0.25, 0.5, 0.75, 0.98].some((t) => {
+        const q: Point = [a[0] + (b[0] - a[0]) * t + n[0] * s, a[1] + (b[1] - a[1]) * t + n[1] * s];
+        return !parts.some((o) => o !== p && inside(q, o));
+      });
+    };
+    batch.add(mat, prism(p, y0, y1, open));
+  }
 }
 
 /** Where the sloping roofs are: a flat one would go through them */
