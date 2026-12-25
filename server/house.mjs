@@ -14,7 +14,11 @@ const wrong = (file, why) => {
 const SPACES = ['home', 'garage'];
 const FLOOR = /^[a-z][a-z0-9-]{0,31}$/;
 /** Whether a space can have that name. `whole` is how the web calls all of them together. */
-export const isSpace = (id) => typeof id === 'string' && FLOOR.test(id) && id !== 'whole';
+export const isSpace = (id) => typeof id === 'string' && FLOOR.test(id) && id !== WHOLE;
+/** What the variants of the whole house, with a design for each floor, have as their space */
+export const WHOLE = 'whole';
+/** Whether a design is for that space. Those of the whole house are for all its floors, but not for the garage. */
+export const isFor = (design, space) => design.space === space || (design.space === WHOLE && space !== 'garage');
 /** Id today's design of each space is saved with, as `currentId` in `src/variant.ts` */
 const currentId = (space) => (space === 'home' ? 'current' : `current-${space}`);
 /** Path inside the folder of the house, without leaving it */
@@ -54,11 +58,20 @@ function requireId(x, keys, file) {
   const missing = keys.filter((k) => x[k] === undefined);
   return missing.length ? wrong(file, `${missing.map((k) => `“${k}”`).join(', ')} missing`) : x;
 }
-/** Those that start from another, in name order */
+/** Those that start from another, or that change several floors at once, in name order */
 async function derivedFrom(folder) {
   const names = await readdir(folder).catch((err) => (err.code === 'ENOENT' ? [] : wrong(folder, `cannot be read (${err.code})`)));
   const all = await Promise.all(names.filter((n) => n.endsWith('.json')).sort().map(async (n) => requireId(await readJson(join(folder, n)), ['id', 'name'], join(folder, n))));
-  return all.filter((x) => x.base);
+  return all.filter((x) => x.base || x.floors);
+}
+/** The part each floor has in the designs of the whole house, even if nothing changes on it: that way all of them know which one is on */
+function partsOf(designs, { id, elevation }, layout, floors) {
+  if (id !== 'home' && (id === 'garage' || elevation === undefined)) return [];
+  return designs.map(({ floors: parts, id: design, name, reason }) => {
+    const unknown = Object.keys(requireId(parts, [], `layouts, “${design}”, “floors”`)).filter((x) => !floors.includes(x));
+    if (unknown.length) wrong(`layouts, “${design}”`, `“floors” has “${unknown[0]}”, which is not a floor of the house. There are: ${floors.join(', ')}`);
+    return { ...parts[id], id: design, name, reason, base: layout.id, house: true };
+  });
 }
 
 /** The files `house.json` names, with their path inside the folder */
@@ -88,13 +101,13 @@ const bent = (home, file) => {
 };
 
 /** A space as the web wants it. Derived styles and layouts go with the space they start from. */
-async function readSpace(folder, card, derived, proposals) {
+async function readSpace(folder, card, derived, proposals, floors) {
   const e = { ...card };
   for (const [k, keys] of Object.entries(BRINGS)) if (card[k] !== undefined) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
   e.data = bent(e.data, join(folder, card.data));
   e.style ??= bareStyle(e.data.rooms.map((z) => z.id), e.data.terraces.map((z) => z.id));
   if (!e.layout) Object.assign(e, { bare: true, layout: { id: 'current', name: '', furniture: [] } });
-  return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: proposals.filter((x) => x.base === e.layout.id) };
+  return { ...e, derived: derived.filter((x) => x.base === e.style.id), proposals: [...partsOf(proposals.filter((x) => x.floors), e, e.layout, floors), ...proposals.filter((x) => !x.floors && x.base === e.layout.id)] };
 }
 
 /**
@@ -104,7 +117,8 @@ async function readSpace(folder, card, derived, proposals) {
 export async function readData({ house, libraries }) {
   const card = await readCard(house);
   const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
-  const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals)])));
+  const floors = card.spaces.filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).map((e) => e.id);
+  const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)])));
 
   const first = async (name) => {
     for (const b of libraries) {

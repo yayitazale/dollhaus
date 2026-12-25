@@ -122,6 +122,8 @@ HOUSE=<name> npm run evaluate -- <id>
 
 It compares trips, narrow passages, free space in front of wardrobes and free floor. Leave 0.6 m to pass and 0.8 m on the main ways, 0.9 m in front of a wardrobe, and 0.75 m behind a chair. In `reason`, say also what is lost. If it does not improve anything, say so.
 
+**Other stairs, or anything that changes several floors**: a file in `layouts/` with `floors` instead of `base`. See [Designs of the whole house](house-format.md#designs-of-the-whole-house). Say in `reason` what each floor gains and loses.
+
 **A style from photos they like**: a file in `styles/` with `"base": "current"` and only what changes. Take from the photos the proportion of each colour, not only the colours: one for the walls, one for the large pieces, one for the details. Do not change where things are.
 
 **A piece of furniture from a shop**: add it to `library/catalog.json` with its real measurements, and check them with `npm run views -- --pieces <id>`. On a server, that file goes in `data/library/`.

@@ -408,6 +408,23 @@ A proposal says only what changes:
 
 `reason` is read in the web: what is gained and what is lost. `fixtures` is for building work: `changes` for what is built in, and `railings` for the look of the railing of a terrace or of the stairs, by `id`, and `openings` for doors and windows, each with the fields that change (`from`, `to`, `sill`, `lintel` and, in windows, `leaves`, `hinges`, `paneRatios`, `slim`, `bars`, or in doors, `action`, `design`, `hinge`, `opens`). The web groups proposals by room and lets people combine them, so make one per room.
 
+### Designs of the whole house
+
+In a house with [several floors](#several-floors), a design can change several of them at once, such as other stairs, or the same ones in another place. It has `floors` instead of `base`, with what changes on each one written as in a proposal:
+
+```json
+{
+  "id": "spiral-stairs", "name": "Spiral stairs",
+  "reason": "They take half the space, and a desk fits on the landing. In exchange, large furniture does not go up.",
+  "floors": {
+    "home": { "fixtures": { "changes": { "stairs": { "shape": "spiral", "rect": [4.6, 0.3, 6.4, 2.1] } } } },
+    "first-floor": { "added": [{ "id": "landing-desk", "name": "Desk", "type": "desk", "room": "landing", "center": [5.2, 3.2], "size": [1, 0.5, 0.75], "turn": 180 }] }
+  }
+}
+```
+
+Stairs are changed only on the floor they start from: the hole above them moves on its own. The floors that are not named stay as they are. It is chosen from any floor, in **Whole house**, and it is put on, saved and undone on all of them together. `npm run check` looks at every floor: the stairs have to start and come out in a room, go through no wall and have nothing in the way.
+
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 
 ## Kinds of furniture

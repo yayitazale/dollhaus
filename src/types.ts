@@ -359,6 +359,8 @@ export interface DerivedLayout {
   added?: Furniture[];
   /** Kitchen, bathroom or wardrobe work that comes with the proposal */
   fixtures?: FixtureChanges;
+  /** What a design of the whole house changes on this floor. All the floors have their part, with the same `id`, and it is put on or taken off all of them at once. */
+  house?: true;
 }
 
 /** What can change in a window, a door or any other opening: its place along the wall, its height, its type and the way it opens */
