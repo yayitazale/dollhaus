@@ -6,6 +6,7 @@ import { DATA } from './data';
 import { withLoad, driving, problems } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
+import { isBuiltIn } from './built-in';
 import { isExtendable } from './extendable';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
@@ -355,6 +356,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (typeof c.locked === 'boolean') q.locked = c.locked;
     if (typeof c.group === 'string' && /^(g-[a-z0-9-]{1,40})?$/.test(c.group)) q.group = c.group;
     if (size(c.size)) q.size = [c.size[0], c.size[1], c.size[2]];
+    if (isBuiltIn(m) && Number.isInteger(c.doors) && (c.doors as number) > 0 && (c.doors as number) < 20) q.doors = c.doors;
     if (numb(c.turn)) q.turn = turning(c.turn!);
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
     if (typeof c.mirror === 'boolean') q.mirror = c.mirror;

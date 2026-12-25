@@ -24,6 +24,8 @@ An item cannot go through a wall or another item, or keep a door from opening. W
 
 **Curtains and blinds** are made to measure for a window when you add them: the one you have chosen or, if none is, the nearest free one. Drag one to hang it on another window. While you redesign, **Lower** and **Raise** on the card of a blind move it; the rest of the time, tapping it does.
 
+**Built-in wardrobes** are made to measure, with hinged or sliding doors. They come in as tall as the ceiling. Put one in its place and press **Fill the gap** on its card: it goes against the wall and grows on both sides up to the next wall, item, window or door. Its width, depth and height can also be changed one by one. The number of doors follows the width, and **Doors** changes it. Hinged ones that go higher than 2.35 m have cupboards on top.
+
 ### Keep something where it is
 
 The padlock on the card of an item fixes it: it is not moved, turned or removed until you open it, and neither moving a table under it nor choosing a layout takes it away. Its colour can still be changed. The padlock is saved with the design.

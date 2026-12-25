@@ -134,10 +134,12 @@
       <label class="rule"><span>Depth <output id="card-depth-cm" for="card-depth"></output></span><input type="range" id="card-depth"></label>
       <label class="rule"><span><span id="card-tall-name">Height</span> <output id="card-tall-cm" for="card-tall"></output></span><input type="range" id="card-tall"></label>
     </div>
+    <label id="card-doors" class="rule"><span>Doors <output id="card-doors-n" for="card-doors-range"></output></span><input type="range" id="card-doors-range" step="1"></label>
     <label id="card-turn" class="rule"><span>Turn <output id="card-degrees" for="card-angle"></output></span><input type="range" id="card-angle" min="0" max="359" step="1"></label>
     <label id="card-hang" class="rule"><span>Height above the floor <output id="card-floor" for="card-y"></output></span><input type="range" id="card-y" step="1"></label>
     <label id="card-size" class="rule"><span>Size <output id="card-long" for="card-scale"></output></span><input type="range" id="card-scale" min="30" max="140" step="5"></label>
     <div class="buttons">
+      <button type="button" id="card-fill" title="As wide and as tall as it fits, from wall to wall and up to the ceiling">Fill the gap</button>
       <button type="button" id="card-extend">Open</button>
       <button type="button" id="card-fronts">Open the doors</button>
       <button type="button" id="card-light">Turn on</button>
