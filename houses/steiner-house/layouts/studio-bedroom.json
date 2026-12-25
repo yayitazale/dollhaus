@@ -1,0 +1,51 @@
+{
+  "id": "studio-bedroom",
+  "name": "Painting studio as a bedroom",
+  "base": "first-floor",
+  "reason": "The studio turns into a bedroom with the best light on the street side. In exchange, there is nowhere left to paint.",
+  "furniture": {
+    "studio-table": {"removed": true},
+    "studio-chair": {"removed": true},
+    "studio-lamp": {"removed": true},
+    "studio-stool": {"removed": true},
+    "studio-canvases": {"removed": true},
+    "studio-shelves": {"removed": true}
+  },
+  "added": [
+    {
+      "id": "studio-bed",
+      "name": "Bed",
+      "type": "bed",
+      "room": "studio",
+      "center": [1.45, 7.78],
+      "size": [1.0, 2.06, 1.0],
+      "turn": 90,
+      "design": "slats",
+      "color": "#f1efe8",
+      "cover": "#c9d8c0"
+    },
+    {
+      "id": "studio-wardrobe",
+      "name": "Wardrobe",
+      "type": "wardrobe",
+      "room": "studio",
+      "center": [2.3, 5.44],
+      "size": [1.4, 0.58, 2.05],
+      "turn": 0,
+      "design": "two",
+      "color": "#f1efe8"
+    },
+    {
+      "id": "studio-night",
+      "name": "Bedside table",
+      "type": "nightstand",
+      "room": "studio",
+      "center": [0.52, 7.0],
+      "size": [0.42, 0.38, 0.55],
+      "turn": 90,
+      "design": "drawer",
+      "color": "#f1efe8",
+      "legs": "#f1efe8"
+    }
+  ]
+}
