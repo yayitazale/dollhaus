@@ -178,6 +178,26 @@ export function snapped(m: Furniture, a: Furniture, all: Furniture[], v: Home, w
   return [...twice, ...once, ...other].find((q) => isHeld(q, after(m, q, all, whole), v) && !tryOut(m, q, all, v, undefined, whole).problems.length) ?? a;
 }
 
+/** What is hung in a row with others: it goes against the one beside it, level with it */
+const IN_ROW = new Set(['kitchen-wall', 'wall-vanity', 'mirror-cabinet', 'wall-bathroom-cabinet']);
+/** Something hung on its way to `a`, against what is beside it on its wall. `a` itself if there is nothing near or it does not fit there. */
+export function inRow(m: Furniture, a: Furniture, all: Furniture[], v: Home): Furniture {
+  if (!IN_ROW.has(m.type) || !isStraight(a.turn)) return a;
+  const i: 0 | 1 = Math.round(a.turn / 90) % 2 ? 1 : 0;
+  const near = gapsOf(a, i, all, new Set([m.id]), v)
+    .filter((c) => (c.id ? Math.abs(c.gap) < PULL.floor.item : c.gap < PULL.floor.item))
+    .sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap));
+  const spots = near.flatMap((c) => {
+    const beside: Furniture = { ...a, center: a.center.map((n, k) => (k === i ? mm(n + c.normal * (BEHIND - c.gap)) : n)) as Point };
+    const other = all.find((q) => q.id === c.id && IN_ROW.has(q.type));
+    // By its lower edge or by its upper one, whichever is nearer
+    const [low, high] = other ? [other.y! - a.y!, other.y! + other.size[2] - a.y! - a.size[2]] : [0, 0];
+    const up = Math.abs(low) <= Math.abs(high) ? low : high;
+    return other && Math.abs(up) < PULL.floor.item ? [{ ...beside, y: mm(a.y! + up) }, beside] : [beside];
+  });
+  return spots.find((q) => !tryOut(m, q, all, v).problems.length) ?? a;
+}
+
 /** Which way of the plan is the right of something hung, seen from its front */
 export const alongWall = (m: Furniture): Point => {
   const r = (m.turn * Math.PI) / 180;

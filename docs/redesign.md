@@ -24,6 +24,8 @@ An item cannot go through a wall or another item, or keep a door from opening. W
 
 **Curtains and blinds** are made to measure for a window when you add them: the one you have chosen or, if none is, the nearest free one. Drag one to hang it on another window. While you redesign, **Lower** and **Raise** on the card of a blind move it; the rest of the time, tapping it does.
 
+**Kitchen units** go one beside the other: bring one near another and it goes against it, and wall units also line up with the one beside them. The usual widths are one tap away on their card, and the colours of the fronts and the worktop can be changed. The unit with a carousel goes into a corner by itself. The one with one door is for a corner too: the units of the other wall go in front of its blind side. **Bathroom** has vanity units, cabinets and mirrors; those with light are turned on like any other lamp.
+
 **Built-in wardrobes** are made to measure, with hinged or sliding doors. They come in as tall as the ceiling. Put one in its place and press **Fill the gap** on its card: it goes against the wall and grows on both sides up to the next wall, item, window or door. Its width, depth and height can also be changed one by one. The number of doors follows the width, and **Doors** changes it. Hinged ones that go higher than 2.35 m have cupboards on top.
 
 ### Keep something where it is

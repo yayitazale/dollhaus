@@ -6,10 +6,12 @@ import type { Furniture, Home, Point } from './types';
 
 /** Types and designs that are not the same on the left as on the right */
 const TYPES = new Set(['modular-sofa', 'tall-cabinet', 'toy-cupboard']);
-const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'refrigerator:combi', 'refrigerator:american', 'refrigerator:retro', 'refrigerator:low', 'refrigerator:wine', 'cot:bars', 'cot:bedside', 'desk:drawers', 'bar:corner', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading', 'tv-unit:legs', 'rug:blocks', 'sideboard:sliding', 'wardrobe:one', 'wardrobe:three', 'fitted-wardrobe:hinged', 'fitted-wardrobe:sliding', 'fitted-wardrobe:mirror']);
+const DESIGNS = new Set(['bed:daybed', 'bed:bunk', 'refrigerator:combi', 'refrigerator:american', 'refrigerator:retro', 'refrigerator:low', 'refrigerator:wine', 'cot:bars', 'cot:bedside', 'desk:drawers', 'bar:corner', 'table-lamp:articulated', 'floor-lamp:arc', 'floor-lamp:reading', 'tv-unit:legs', 'rug:blocks', 'sideboard:sliding', 'wardrobe:one', 'wardrobe:three', 'fitted-wardrobe:hinged', 'fitted-wardrobe:sliding', 'fitted-wardrobe:mirror', 'kitchen-base:blind', 'kitchen-tall:brooms', 'wall-vanity:small']);
 const MODULES = new Set(['left-arm', 'right-arm', 'chaise']);
+/** With a single door, up to a width of so many metres */
+const ONE_DOOR: Record<string, number> = { 'kitchen-base:doors': 0.66, 'kitchen-base:sink': 0.66, 'kitchen-wall:doors': 0.66, 'kitchen-wall:glass': 0.66, 'kitchen-tall:larder': 0.66, 'kitchen-tall:ovens': 0.66, 'bathroom-cabinet:tall': 0.504, 'wall-bathroom-cabinet': 0.504, 'mirror-cabinet': 0.62 };
 /** Whether a piece can be chosen for the other side */
-export const isSided = (m: Furniture) => !m.model && (TYPES.has(m.type) || DESIGNS.has(`${m.type}:${m.design}`) || (m.type === 'sofa-module' && MODULES.has(m.module as string)));
+export const isSided = (m: Furniture) => !m.model && (TYPES.has(m.type) || m.size[0] <= (ONE_DOOR[m.design ? `${m.type}:${m.design}` : m.type] ?? 0) || DESIGNS.has(`${m.type}:${m.design}`) || (m.type === 'sofa-module' && MODULES.has(m.module as string)));
 /** The same, or a sofa made of modules where some are not symmetrical */
 export const canSwap = (m: Furniture, all: Furniture[]) => sofaOf(m, all).some((q, _, sofa) => isSided(q) || (q.module === 'corner' && sofa.length > 1));
 

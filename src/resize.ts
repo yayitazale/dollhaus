@@ -48,6 +48,16 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'refrigerator:combi': [[0.54, 0.75], [0.55, 0.75], [1.6, 2.1]], 'refrigerator:american': [[0.8, 1], [0.65, 0.8], [1.7, 1.95]], 'refrigerator:retro': [[0.54, 0.75], [0.6, 0.75], [1.2, 1.9]],
   'refrigerator:low': [[0.45, 0.6], [0.5, 0.65], [0.8, 0.9]], 'refrigerator:wine': [[0.3, 0.7], [0.5, 0.7], [0.8, 1.95]], dishwasher: [[0.45, 0.6], [0.55, 0.65], [0.8, 0.9]],
   'cooker:single': [[0.5, 0.6], [0.55, 0.65], [0.85, 0.92]], 'cooker:wide': [[0.8, 1.1], [0.6, 0.7], [0.88, 0.94]], 'wall-hood': [[0.5, 1.2], [0.4, 0.6], [0.5, 1.2]], 'island-hood': [[0.6, 1.2], [0.45, 0.7], [0.5, 1.4]],
+  'kitchen-base:doors': [[0.3, 1.2], [0.35, 0.7], [0.8, 0.96]], 'kitchen-base:drawers': [[0.3, 1.2], [0.4, 0.7], [0.8, 0.96]], 'kitchen-base:sink': [[0.45, 1.2], [0.5, 0.7], [0.8, 0.96]],
+  'kitchen-base:blind': [[0.95, 1.3], [0.5, 0.65], [0.8, 0.96]], 'kitchen-base:open': [[0.2, 1.2], [0.35, 0.7], [0.8, 0.96]], 'kitchen-base:bottles': [[0.15, 0.4], [0.5, 0.7], [0.8, 0.96]],
+  'kitchen-wall:doors': [[0.3, 1.2], [0.25, 0.45], [0.35, 1.1]], 'kitchen-wall:glass': [[0.3, 1.2], [0.25, 0.45], [0.35, 1.1]], 'kitchen-wall:lift': [[0.4, 1.2], [0.25, 0.6], [0.3, 0.6]], 'kitchen-wall:open': [[0.2, 1.2], [0.2, 0.45], [0.3, 1.1]],
+  'kitchen-tall:larder': [[0.3, 1.2], [0.3, 0.7], [1.6, 2.7]], 'kitchen-tall:pull-out': [[0.2, 0.45], [0.5, 0.7], [1.6, 2.7]], 'kitchen-tall:ovens': [[0.56, 0.7], [0.55, 0.7], [1.95, 2.7]], 'kitchen-tall:brooms': [[0.35, 0.65], [0.35, 0.7], [1.8, 2.7]],
+  'kitchen-trolley': [[0.6, 1.2], [0.4, 0.6], [0.8, 0.95]],
+  'vanity:doors': [[0.5, 1.2], [0.4, 0.55], [0.75, 0.92]], 'vanity:open': [[0.6, 1.4], [0.42, 0.55], [0.7, 0.9]],
+  'wall-vanity:drawers': [[0.5, 1.2], [0.38, 0.55], [0.4, 0.6]], 'wall-vanity:double': [[1.1, 1.8], [0.38, 0.55], [0.4, 0.6]], 'wall-vanity:small': [[0.36, 0.55], [0.2, 0.34], [0.35, 0.6]], 'wall-vanity:board': [[0.5, 1.6], [0.38, 0.55], [0.05, 0.12]],
+  'bathroom-mirror:round': [[0.4, 1.2], null, [0.4, 1.2]], 'bathroom-mirror:rectangular': [[0.4, 1.8], null, [0.4, 1.2]], 'mirror-cabinet': [[0.35, 1.6], [0.11, 0.2], [0.45, 0.9]],
+  'bathroom-cabinet:tall': [[0.3, 0.8], [0.25, 0.45], [1.3, 2.1]], 'bathroom-cabinet:laundry': [[0.35, 0.7], [0.3, 0.45], [0.75, 0.95]], 'wall-bathroom-cabinet': [[0.25, 0.8], [0.18, 0.4], [0.4, 1.7]],
+  'towel-ladder': [[0.4, 0.7], null, [1.4, 2]],
   'coffee-table:outdoor': [[0.6, 1.5], [0.4, 0.9], [0.28, 0.5]], 'cot:bars': [[1, 1.5], [0.56, 0.85], null], 'changing-unit': [[0.7, 1.3], [0.45, 0.8], [0.8, 1.05]], 'toy-chest': [[0.5, 1.2], [0.32, 0.6], [0.32, 0.6]],
 };
 
@@ -92,6 +102,9 @@ export function measuresOf(m: Furniture): Measures | null {
   }
   if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
   const storage = m.model ? undefined : STORAGE_LIMITS[m.design ? `${m.type}:${m.design}` : m.type];
+  // Usual widths of a kitchen, to complete a row at a tap
+  const units = storage && m.type.startsWith('kitchen-') && storage[0][1] > 0.6 ? [0.3, 0.4, 0.45, 0.6, 0.8, 0.9, 1.2].filter((n) => n >= storage[0][0] && n <= storage[0][1]) : [];
+  if (storage && units.length > 1) return { ...plain, limits: storage, usual: units };
   if (storage) return { ...plain, limits: storage };
   if (isBuiltIn(m)) return { ...plain, limits: builtInLimits(m) };
   if (m.type === 'drawer-unit') return { ...plain, limits: [[0.3, 0.6], [0.4, 0.7], m.design === 'filing' ? [0.7, 1.5] : [0.45, 0.72]] };
