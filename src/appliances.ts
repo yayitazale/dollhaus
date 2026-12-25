@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { bar } from './fitted-furniture';
-import { coldDoor, coldRoom, dishCavity, drawer, hollow, ovenCavity, SOOT } from './inside';
+import { coldDoor, coldRoom, dishCavity, drawer, drum, hollow, ovenCavity, SOOT } from './inside';
 import { M, type Piece } from './fixtures';
 import { mat } from './paint';
 import type { Constructor } from './furniture';
@@ -258,7 +258,7 @@ export const COOKERS: Record<string, Constructor> = {
 };
 
 /** Appliances that can also go behind the fronts of a kitchen: they say so with `integrated`, and `top` is the colour of their worktop */
-const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher']);
+const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher', 'washing-machine', 'dryer']);
 export const canIntegrate = (m: Furniture) => INTEGRABLE.has(m.design ? `${m.type}:${m.design}` : m.type);
 
 /** Plinth and, if it has one, worktop of a kitchen unit of the same make as the fixed ones. Returns where its body and its fronts end. */
@@ -279,6 +279,14 @@ export const integrated: Constructor = (p, m, h) => {
       p.box(c, x0, x1, 0.1, top, f0, f1);
       p.box(M.steel, x0 + 0.02, x1 - 0.02, 0.12, top - 0.02, f0 - 0.0015, f0);
     });
+  }
+  if (m.type === 'washing-machine' || m.type === 'dryer') {
+    // The machine stands back behind the front
+    hollow(p, c, 0, p.w, 0.1, body, 0, f0 - 0.002);
+    const y = (0.1 + body) / 2;
+    drum(p, M.porcelain, 0.02, p.w - 0.02, 0.12, body - 0.02, f0 - 0.07, f0 - 0.055, [p.w / 2, y], Math.min(0.165, p.w * 0.28));
+    p.box(M.black, p.w * 0.6, p.w - 0.06, body - 0.09, body - 0.05, f0 - 0.055, f0 - 0.053);
+    return p.leaf('left', [x0, x1, 0.1, top], f1, () => p.box(c, x0, x1, 0.1, top, f0, f1));
   }
   const split = 0.1 + (h - 0.1) * 0.35;
   const rooms: [number, number, number, boolean][] = tall ? [[0.1, split, split - 0.003, true], [split, h, h, false]] : [[0.1, body, top, false]];
