@@ -194,7 +194,16 @@
     { "id": "glass-hob", "name": "Glass ceramic hob", "category": "Appliances", "type": "hob", "design": "glass", "size": [0.59, 0.52, 0.01], "color": "#1c1f22", "y": 0.89, "againstWall": true },
     { "id": "gas-hob", "name": "Gas hob", "category": "Appliances", "type": "hob", "design": "gas", "size": [0.59, 0.52, 0.05], "color": "#b9bcbd", "steel": true, "y": 0.89, "againstWall": true },
     { "id": "built-in-oven", "name": "Built-in oven", "category": "Appliances", "type": "oven", "size": [0.6, 0.6, 0.89], "color": "#f2f2ef", "top": "#39332f", "againstWall": true },
-    { "id": "island-hood", "name": "Island hood", "category": "Appliances", "type": "island-hood", "size": [0.9, 0.6, 0.85], "color": "#b9bcbd", "steel": true, "y": 1.65 }
+    { "id": "island-hood", "name": "Island hood", "category": "Appliances", "type": "island-hood", "size": [0.9, 0.6, 0.85], "color": "#b9bcbd", "steel": true, "y": 1.65 },
+    { "id": "washing-machine", "name": "Washing machine", "category": "Laundry and cleaning", "type": "washing-machine", "size": [0.6, 0.6, 0.85], "color": "#f2f2ef", "againstWall": true },
+    { "id": "dryer", "name": "Tumble dryer", "category": "Laundry and cleaning", "type": "dryer", "size": [0.6, 0.62, 0.85], "color": "#f2f2ef", "againstWall": true },
+    { "id": "laundry-tower", "name": "Dryer on a washing machine", "category": "Laundry and cleaning", "type": "laundry-tower", "size": [0.6, 0.62, 1.72], "color": "#f2f2ef", "againstWall": true },
+    { "id": "top-loader", "name": "Top-loading washing machine", "category": "Laundry and cleaning", "type": "top-loader", "size": [0.4, 0.6, 0.89], "color": "#f2f2ef", "againstWall": true },
+    { "id": "robot-vacuum", "name": "Robot vacuum with its dock", "category": "Laundry and cleaning", "type": "robot-vacuum", "size": [0.36, 0.54, 0.42], "color": "#efeeea", "againstWall": true },
+    { "id": "stick-vacuum", "name": "Upright vacuum cleaner", "category": "Laundry and cleaning", "type": "stick-vacuum", "size": [0.25, 0.27, 1.18], "color": "#c4452f", "againstWall": true },
+    { "id": "ironing-board", "name": "Ironing board", "category": "Laundry and cleaning", "type": "ironing-board", "size": [1.45, 0.38, 1.02], "color": "#8fa6a3", "legs": "#c9cbcc" },
+    { "id": "clothes-horse", "name": "Clothes horse", "category": "Laundry and cleaning", "type": "clothes-horse", "size": [1.75, 0.55, 1.02], "color": "#efeeea" },
+    { "id": "laundry-basket", "name": "Laundry basket", "category": "Laundry and cleaning", "type": "laundry-basket", "size": [0.45, 0.35, 0.56], "color": "#e4dccb", "legs": "#a9845a", "againstWall": true }
   ],
   "pictures": [
     { "id": "great-wave", "name": "The Great Wave", "type": "picture", "image": "hokusai-great-wave.jpg", "size": [0.412, 0.03, 0.29], "frame": "#1b1b1b", "credit": "Katsushika Hokusai, 1830–1833. Art Institute of Chicago (CC0)" },
