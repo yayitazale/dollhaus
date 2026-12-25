@@ -33,6 +33,8 @@ const LAMPS: Record<string, { points: [number, number][]; color: string; strengt
   'table-lamp': { points: [[0, 1.1]], color: WARM, strength: 0.9, below: 0 },
   'reading-lamp': { points: [[0.3, 0.86]], color: WARM, strength: 1.1, below: 0 },
   'ceiling-lamp': { points: [[0, 1]], color: WARM, strength: 1.8, below: 0 },
+  // From its lower half, in front of whoever looks at it
+  'bathroom-mirror': { points: [[0, 0.4]], color: NEUTRAL, strength: 0.8, below: 0 },
   'wall-light': { points: [[0, 0]], color: WARM, strength: 0.6, below: 0 },
   spotlights: { points: [[0, -0.2]], color: NEUTRAL, strength: 5, below: 1 },
 };

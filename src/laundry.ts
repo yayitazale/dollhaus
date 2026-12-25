@@ -188,7 +188,7 @@ export const clothesHorse: Constructor = (p, m, h) => {
 };
 
 /** Canvas bag on a wooden frame, half full */
-export const laundryBasket: Constructor = (p, m, h) => {
+export const canvasBasket: Constructor = (p, m, h) => {
   const wood = mat(legs(m, '#a9845a'), 0.6);
   const bag = mat(m.color!, 0.95);
   const [r, rim, low, g] = [0.012, h - 0.012, h * 0.16, 0.012];
