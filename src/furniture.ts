@@ -10,7 +10,7 @@ import { curtain } from './curtains';
 import { reface } from './finish';
 import { M, Piece } from './fixtures';
 import { boxes, drawer, hollow, shelved } from './inside';
-import { clothesHorse, dryer, ironingBoard, laundryBasket, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
+import { canvasBasket, clothesHorse, dryer, ironingBoard, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { ON_CEILING } from './fitting';
@@ -448,7 +448,7 @@ export const FURNITURE: Record<string, Constructor> = {
   'stick-vacuum': stickVacuum,
   'ironing-board': ironingBoard,
   'clothes-horse': clothesHorse,
-  'laundry-basket': laundryBasket,
+  'canvas-laundry-basket': canvasBasket,
   hob(p, m, h) {
     (HOBS[m.design as string] ?? HOBS.glass)(p, m, h);
   },

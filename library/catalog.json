@@ -206,7 +206,7 @@
     { "id": "stick-vacuum", "name": "Upright vacuum cleaner", "category": "Laundry and cleaning", "type": "stick-vacuum", "size": [0.25, 0.27, 1.18], "color": "#c4452f", "againstWall": true },
     { "id": "ironing-board", "name": "Ironing board", "category": "Laundry and cleaning", "type": "ironing-board", "size": [1.45, 0.38, 1.02], "color": "#8fa6a3", "legs": "#c9cbcc" },
     { "id": "clothes-horse", "name": "Clothes horse", "category": "Laundry and cleaning", "type": "clothes-horse", "size": [1.75, 0.55, 1.02], "color": "#efeeea" },
-    { "id": "laundry-basket", "name": "Laundry basket", "category": "Laundry and cleaning", "type": "laundry-basket", "size": [0.45, 0.35, 0.56], "color": "#e4dccb", "legs": "#a9845a", "againstWall": true },
+    { "id": "canvas-laundry-basket", "name": "Canvas laundry basket", "category": "Laundry and cleaning", "type": "canvas-laundry-basket", "size": [0.45, 0.35, 0.56], "color": "#e4dccb", "legs": "#a9845a", "againstWall": true },
     { "id": "tower-computer", "name": "Tower computer", "category": "Computers and security", "type": "computer", "design": "tower", "size": [0.21, 0.45, 0.46], "color": "#2b2d30", "againstWall": true },
     { "id": "all-in-one-computer", "name": "All-in-one computer", "category": "Computers and security", "type": "computer", "design": "all-in-one", "size": [0.55, 0.19, 0.46], "y": 0.74, "color": "#d9dcdd" },
     { "id": "laptop", "name": "Laptop", "category": "Computers and security", "type": "computer", "design": "laptop", "size": [0.33, 0.29, 0.22], "y": 0.74, "color": "#b9bdbf" },

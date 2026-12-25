@@ -41,7 +41,7 @@ describe('laundry and cleaning', () => {
       expect(driving(q), p.id).toBe('floor');
     }
     const machine = findSpot(piece('washing-machine'), room.id, [3, 3], [], v)!;
-    const on = { ...piece('laundry-basket'), center: machine.center, turn: machine.turn, y: machine.size[2], size: [0.4, 0.3, 0.5] } as Furniture;
+    const on = { ...piece('canvas-laundry-basket'), center: machine.center, turn: machine.turn, y: machine.size[2], size: [0.4, 0.3, 0.5] } as Furniture;
     expect(withLoad(machine, [machine, on])).toHaveLength(2);
     expect(resize(machine, [0.6, 0.6, 0.89], [machine, on], v).movedOnes.find((q) => q.id === on.id)!.y).toBeCloseTo(0.89);
   });

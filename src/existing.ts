@@ -12,7 +12,7 @@ const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
   [/^(refrigerator|dishwasher|cooker|oven|hob)$|-hood$/, t('Appliances')],
-  [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|laundry-basket)$/, t('Laundry and cleaning')],
+  [/^(washing-machine|dryer|laundry-tower|top-loader|robot-vacuum|stick-vacuum|ironing-board|clothes-horse|canvas-laundry-basket)$/, t('Laundry and cleaning')],
   [/^(computer|monitor|keyboard|printer|nas|router|wifi-router|network-rack)$|-(antenna|camera)$/, t('Computers and security')],
   [/^(cot|changing-unit|play-set|toy-cupboard|toy-chest)$/, t('Children')],
   [/sofa$/, t('Sofas')],
