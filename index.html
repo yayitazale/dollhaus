@@ -125,6 +125,13 @@
       <p class="note" id="gather-note"></p>
       <div class="buttons"><button type="button" class="primary" id="gather-done">Group pieces</button><button type="button" id="gather-cancel">Cancel</button></div>
     </div>
+    <div class="buttons" id="card-picture">
+      <button type="button" id="card-lean" title="Without a nail: on the floor or on the furniture under it, with its top against the wall">Lean it</button>
+      <button type="button" id="card-image">Change the image</button>
+      <button type="button" id="card-own-image">Its own image</button>
+      <button type="button" id="card-with-frame">Without a frame</button>
+      <button type="button" id="card-with-mount">With a mount</button>
+    </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
     <label id="card-kind"><span>Type of light</span><select id="card-fitting"></select></label>
     <label id="card-door"><span>Type of door</span><select id="card-door-type"></select></label>
@@ -174,11 +181,6 @@
     </div></div>
     <label id="card-turn" class="rule"><span>Turn <output id="card-degrees" for="card-angle"></output></span><input type="range" id="card-angle" min="0" max="359" step="1"></label>
     <div class="buttons">
-      <button type="button" id="card-lean" title="Without a nail: on the floor or on the furniture under it, with its top against the wall">Lean it</button>
-      <button type="button" id="card-image">Change the image</button>
-      <button type="button" id="card-own-image">Its own image</button>
-      <button type="button" id="card-with-frame">Without a frame</button>
-      <button type="button" id="card-with-mount">With a mount</button>
       <button type="button" id="card-fill" title="As wide and as tall as it fits, from wall to wall and up to the ceiling">Fill the gap</button>
       <button type="button" id="card-extend">Open</button>
       <button type="button" id="card-fronts">Open the doors</button>
@@ -195,7 +197,7 @@
       <button type="button" id="card-other-side" title="The leaves open on the other side">Change side</button>
       <button type="button" id="card-other-way" title="It opens towards the other room">Open the other way</button>
       <button type="button" id="card-restore">Put back</button>
-      <button type="button" id="card-remove">Remove</button>
+      <button type="button" class="danger" id="card-remove">Remove</button>
     </div>
     <input type="file" id="card-print" accept="image/*" hidden>
     <p class="note warn" id="card-warn" role="status"></p>
@@ -218,7 +220,7 @@
     <p class="note" id="variant-note"></p>
     <p class="note" id="variant-state" role="status"></p>
     <ul id="variants"></ul>
-    <div class="buttons"><button type="button" id="erase" hidden>Delete</button></div>
+    <div class="buttons"><button type="button" class="danger" id="erase" hidden>Delete</button></div>
   </section>
   <section class="tile popover" id="p-more" aria-label="Menu" hidden>
     <div class="segments three" id="theme" role="group" aria-label="Appearance">
