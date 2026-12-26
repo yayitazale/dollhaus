@@ -173,6 +173,8 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .face { width: 38px; height: 38px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 600; font-size: 15px; color: #fff; background: var(--c); }
 .face.pending { background: transparent; color: var(--muted); box-shadow: inset 0 0 0 1.5px var(--muted); }
 .face.group { border-radius: 8px; background: var(--tint); color: var(--action); }
+.face.logo { background: transparent; }
+.face.logo svg { width: 100%; height: 100%; }
 .part > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
 .part h3 { font-size: 17px; font-weight: 600; }
 .part .row { padding-inline: 0; border-radius: 0; border-top: 1px solid var(--line); }
@@ -188,9 +190,23 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .on-switch[aria-checked='true'] i::after { translate: 16px 0; }
 .state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .shelf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.shelf-tools .search { width: 196px; }
-.shelf-tools select { min-height: 44px; width: 182px; padding: 0 10px; }
-.shelf-tools .strip { width: 180px; margin-left: auto; }
+.shelf-tools .search { flex: 1; min-width: 140px; max-width: 300px; }
+.shelf-tools > select, .chooser { min-height: 44px; width: 158px; padding: 0 8px; font-size: 15px; }
+.chooser { display: flex; align-items: center; gap: 6px; border: var(--border); background: var(--panel); text-align: start; }
+.chooser span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chooser .icon { width: 15px; height: 15px; }
+.chooser.some { background: var(--tint); color: var(--action); font-weight: 600; }
+.shelf-tools > .button { margin-left: auto; padding: 0 12px; font-size: 15px; }
+.shelf-tools .strip { width: 180px; grid-auto-columns: auto; }
+.shelf-tools > select { text-overflow: ellipsis; }
+.options { position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px)); max-height: min(460px, 70dvh); padding: 10px; color: inherit; flex-direction: column; gap: 8px; }
+.options:popover-open { display: flex; }
+.options .list-of { overflow-y: auto; overscroll-behavior: contain; }
+.options label.row { min-height: 40px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
+.options label.row input { width: 18px; height: 18px; }
+.options .button { flex: none; min-height: 40px; }
+.options > .search { flex: none; width: 100%; max-width: none; }
+.options > header { display: none; align-items: center; justify-content: space-between; }
 .button[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
 label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 12px; font-weight: 400; font-size: 16px; resize: vertical; }
@@ -199,8 +215,7 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .marks .button { min-height: 40px; padding: 0 12px; font-size: 15px; }
 .shelf input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--action); }
 .halves { display: grid; gap: 24px; align-items: start; }
-.list .halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.grid.with-piece .halves { grid-template-columns: minmax(0, 1fr) 400px; }
+:is(.list, .with-piece) .halves { grid-template-columns: minmax(0, 1fr) 420px; }
 .grid:not(.with-piece) .side { display: none; }
 .pieces h3 { padding: 16px 8px 8px; font-size: 16px; font-weight: 600; }
 .pieces h3 label { display: flex; align-items: center; gap: 12px; cursor: pointer; }
@@ -223,17 +238,28 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
 .grid .item .see { justify-self: end; }
 .grid .item .on-switch { align-self: center; }
-.side { position: sticky; top: 72px; padding: 16px 4px 4px 0; }
-.piece { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 20px; display: grid; grid-auto-rows: max-content; gap: 14px; }
-.piece header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -18px; padding: 10px 8px 6px 18px; background: var(--panel); }
-.piece h2 { flex: 1; overflow-wrap: anywhere; }
-.piece h3 { font-size: 17px; font-weight: 600; }
-.piece > .photo { height: 240px; background: #efe9e0; }
-.piece > .photo img { object-fit: contain; }
+.side { padding: 12px 4px 16px 0; }
+/* It always fits: the picture gives way first, and the buttons are always there */
+.piece { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 0 18px 14px; overflow: hidden; }
+.piece > *, .piece form > * { flex: none; }
+.piece header { display: flex; align-items: center; gap: 8px; margin: 0 -10px 0 0; padding-top: 6px; }
+.piece h2 { flex: 1; overflow-wrap: anywhere; line-height: 1.15; }
+.piece h3 { font-size: 16px; font-weight: 600; }
+.piece .stand { position: relative; flex: 1 1000 320px; min-height: 110px; max-height: 420px; }
+.stand > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stand .photo { background: #efe9e0; }
+.stand .photo img { object-fit: contain; }
+.stand canvas { border: var(--border); border-radius: 8px; cursor: grab; }
+.stand canvas:active { cursor: grabbing; }
+.piece .pane { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 10px; }
+.piece form { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+.piece form .pane { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px; }
+.piece form .whole { grid-column: 1 / -1; }
+.piece .pane > .veneer { justify-self: start; margin: 0; }
 .piece .told { white-space: pre-wrap; overflow-wrap: anywhere; }
-.piece dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
-.piece dt { color: var(--muted); }
-.piece dd { margin: 0; overflow-wrap: anywhere; }
+.piece dl { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.piece dt { color: var(--muted); font-size: 13px; line-height: 1.2; }
+.piece dd { margin: 0; overflow-wrap: anywhere; font-size: 15px; line-height: 1.3; }
 .uses { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
 .link-text { overflow-wrap: anywhere; }
 dialog h3 { font-size: 17px; font-weight: 600; }
@@ -300,14 +326,43 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
 }
 @media (max-width: 1080px) {
   .list .item .see { padding: 0 8px; }
-  .grid.with-piece .halves { grid-template-columns: minmax(0, 1fr) 320px; }
+  :is(.list, .with-piece) .halves { grid-template-columns: minmax(0, 1fr) 340px; }
 }
+/* The list moves on its own, and the card stays beside it */
+@media (min-width: 821px) and (min-height: 560px) {
+  .leaf:has(.shelf) { overflow: hidden; }
+  .card:has(.shelf) { height: 100%; display: flex; flex-direction: column; padding-block: 14px 0; }
+  .card:has(.shelf) > * { flex: none; }
+  .card:has(.shelf) .head { margin: 4px 0 8px; }
+  .card:has(.shelf) .head .slot { width: 64px; height: 48px; }
+  .card:has(.shelf) .tabs { margin-bottom: 14px; }
+  .card > .shelf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .shelf .halves { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .shelf .half { display: flex; flex-direction: column; }
+  .shelf .pieces { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 20px; }
+}
+@media (max-height: 820px) { .piece:has(form) .stand { display: none; } }
 @media (max-width: 820px) {
-  .halves, .list .halves, .grid.with-piece .halves { grid-template-columns: minmax(0, 1fr); }
-  .shelf-tools > :is(.search, select, .strip) { width: 100%; max-width: none; margin: 0; }
+  .halves, :is(.list, .with-piece) .halves { grid-template-columns: minmax(0, 1fr); }
+  .shelf-tools > .search { flex: none; width: 100%; max-width: none; }
+  .shelf-tools > :is(select, .chooser, .button, .strip) { width: calc(50% - 5px); margin: 0; }
   .shelf:not(.with-piece) .side { display: none; }
-  .side { position: fixed; inset: 0; z-index: 15; padding: 0; }
-  .piece { height: 100%; max-height: none; align-content: start; border: 0; border-radius: 0; box-shadow: none; }
+  /* The card comes up from below, over the list. It is put away with its button, by dragging it down or by touching outside. */
+  .side { position: fixed; inset: 0; z-index: 15; padding: 0; display: flex; align-items: flex-end; background: rgb(20 20 21 / 0.5); }
+  .piece { width: 100%; height: 88dvh; border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; padding-bottom: max(14px, env(safe-area-inset-bottom)); transition: translate 0.2s; }
+  .piece:has(form) { height: auto; max-height: 88dvh; }
+  .piece.held { transition: none; }
+  .piece header { position: relative; padding-top: 18px; touch-action: none; }
+  .piece header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  /* So does what is chosen from a list */
+  .options { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; padding: 26px 16px max(14px, env(safe-area-inset-bottom)); border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; }
+  .options::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .options::backdrop { background: rgb(20 20 21 / 0.5); }
+  .options > header { display: flex; }
+  .options .list-of { height: 46dvh; }
+  .options:popover-open { animation: rise 0.22s ease-out; }
+  .side.rising { animation: veil 0.22s; }
+  .side.rising .piece { animation: rise 0.22s ease-out; }
   .list .item { flex-wrap: wrap; }
   .list .item .text { min-width: 130px; }
   .list .item .on-switch { margin-left: 30px; }
@@ -341,7 +396,9 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .row:has(> .buttons) > .text { min-width: 60%; }
   .row > .buttons { padding-left: 50px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@keyframes rise { from { translate: 0 100%; } }
+@keyframes veil { from { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -466,7 +523,7 @@ const face = (u) => {
   e.style.setProperty('--c', COLORS[[...u.id].reduce((t, c) => t + c.charCodeAt(0), 0) % COLORS.length]);
   return e;
 };
-const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' || type === 'catalogs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house', catalogs: 'box' }[type])) : el('span', { className: 'slot' }, plan(x)));
+const badge = (type, x) => (type === 'catalogs' && x.own === false ? el('span', { className: 'face group logo', innerHTML: LOGO }) : type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' || type === 'catalogs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house', catalogs: 'box' }[type])) : el('span', { className: 'slot' }, plan(x)));
 const plainText = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = (t) => plainText(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '');
 /** Every word searched for has to be somewhere */
@@ -1104,28 +1161,27 @@ function importCatalog(link = '') {
 // The pictures of the pieces are taken by the program of the houses, in a page of its own that is out of sight
 const pictures = new Map();
 let studio = null;
+/** Opens it once. It gives back its window, to use its search and its turntable, and `take`, which takes a picture. */
 function openStudio() {
-  const frame = el('iframe', { src: '/admin/studio', hidden: true, title: '' });
-  const asked = new Map();
-  let [ready, waiting, n] = [false, [], 0];
-  addEventListener('message', (e) => {
-    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
-    if (e.data.ready) {
-      ready = true;
-      for (const x of waiting) frame.contentWindow.postMessage(x, location.origin);
-      waiting = [];
-    } else {
+  return studio ??= new Promise((ready) => {
+    const frame = el('iframe', { src: '/admin/studio', hidden: true, title: '' });
+    const asked = new Map();
+    let n = 0;
+    const take = (piece, scale) => new Promise((done) => {
+      asked.set(++n, done);
+      frame.contentWindow.postMessage({ n, scale, piece: placed(piece) }, location.origin);
+    });
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+      if (e.data.ready) return ready({ window: frame.contentWindow, take });
       asked.get(e.data.n)?.(e.data.url);
       asked.delete(e.data.n);
-    }
-  });
-  document.body.append(frame);
-  return (piece, scale) => new Promise((done) => {
-    const x = { n: ++n, scale, piece: { ...piece, room: '', center: [0, 0], turn: 0 } };
-    asked.set(x.n, done);
-    if (ready) frame.contentWindow.postMessage(x, location.origin); else waiting.push(x);
+    });
+    document.body.append(frame);
   });
 }
+/** What is drawn of a piece of the catalogue, as if it were in a house */
+const placed = ({ off: _o, description: _d, maker: _m, web: _w, ...piece }) => ({ ...piece, room: '', center: [0, 0], turn: 0 });
 /** Only what is being seen is asked for */
 const seen = new IntersectionObserver((l) => {
   for (const { target, isIntersecting } of l) if (isIntersecting) {
@@ -1143,18 +1199,39 @@ function photo(x, scale = 1) {
   const key = `${scale} ${JSON.stringify(looks)}`;
   if (pictures.has(key)) return put(pictures.get(key)), box;
   box.take = async () => {
-    studio ??= openStudio();
-    const url = await studio(x, scale);
+    const url = await (await openStudio()).take(x, scale);
     pictures.set(key, url);
     put(url);
   };
   seen.observe(box);
   return box;
 }
+/** The piece of a card, which is turned by dragging it. Until it is there, or if this version cannot draw it, its picture. */
+let turning = null;
+function stand(x) {
+  const box = el('div', { className: 'stand' }, photo(x));
+  openStudio().then(({ window: w }) => {
+    if (!box.isConnected) return;
+    try {
+      if (!turning) {
+        const canvas = el('canvas', { tabIndex: 0, role: 'img' });
+        turning = { canvas, show: w.turntable(canvas) };
+      }
+      turning.canvas.setAttribute('aria-label', t('{0}. Drag it to turn it, or use the arrow keys.', t(x.name)));
+      turning.canvas.title = t('Drag to turn it');
+      box.append(turning.canvas);
+      turning.show(placed(x));
+    } catch (err) {
+      console.warn(err);
+      turning?.canvas.remove();
+    }
+  });
+  return box;
+}
 
 const SEEN_AS = 'dollhaus:catalogues';
 /** How each one likes to see them, in this device */
-const LOOKS = { grid: false, grouped: true, ...JSON.parse(saved(SEEN_AS) ?? '{}') };
+const LOOKS = { grid: false, grouped: true, order: '', ...JSON.parse(saved(SEEN_AS) ?? '{}') };
 const setLooks = (x) => {
   Object.assign(LOOKS, x);
   try { localStorage.setItem(SEEN_AS, JSON.stringify(LOOKS)); } catch { /* Without storage it is not remembered */ }
@@ -1171,32 +1248,60 @@ function turn(off, { packs = [], pieces = [] }, name) {
 }
 const onSwitch = (on, name, f) => el('button', { type: 'button', className: 'on-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': name, title: on ? t('Disable') : t('Enable'), onclick: f }, el('i'));
 
+/** The one of the program is not exported: everybody already has it */
+const exportButton = (p, textContent, pieces) => el('button', { className: 'button', textContent, disabled: !p.own, title: p.own ? '' : t('Everybody already has it: it comes with {0}.', NAME), onclick: () => exportCatalog(p, pieces?.()) });
+
 /** What a piece is, and what is told about it */
 function pieceCard(p, x, close) {
   const name = t(x.name);
   const uses = p.uses.filter((u) => u.pieces[x.id]);
   const facts = [
     [t('Kind'), kindOf(x)], [t('Size'), `${metres(x.size)} m`], [t('Whose design it is'), x.maker], [t('Image'), x.credit],
-    [t('Catalogue'), p.name], [t('Its name in designs'), x.id], [t('What draws it'), x.type],
+    [t('Its name in designs'), x.id], [t('What draws it'), x.type],
   ].filter(([, v]) => v);
-  const box = el('div', { className: 'fields' });
-  const read = () => box.replaceChildren(...[
-    x.description ? el('p', { className: 'told', textContent: x.description }) : el('p', { className: 'note', textContent: t('It has no description yet.') }),
-    x.web && /^https?:\/\//.test(x.web) && el('a', { href: x.web, target: '_blank', rel: 'noopener noreferrer', className: 'link-text', textContent: x.web }),
-    el('div', { className: 'buttons' }, el('button', { id: 'edit-piece', className: 'button', textContent: t('Edit'), onclick: write }),
-      el('button', { className: 'button', textContent: t('Export'), onclick: () => exportCatalog(p, [x.id]) }),
-      p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], [x.id]) })),
-    el('dl', {}, facts.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]).flat()),
-    el('h3', { textContent: t('Where it is used: {0}', timesUsed(p, x)) }),
-    uses.length ? el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.house)} · ${t(u.design)}${u.pieces[x.id] > 1 ? ` (${u.pieces[x.id]})` : ''}` }))) : el('p', { className: 'note', textContent: t('No saved design uses it.') }),
-  ].filter(Boolean));
+  const onOff = onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name));
+  onOff.title = x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add');
+  const card = el('section', { className: 'tile piece', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), onOff, el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))), stand(x));
+  // On a phone it is a sheet that can be dragged down
+  const top = card.firstChild;
+  top.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || getComputedStyle(card.parentElement).position !== 'fixed') return;
+    top.setPointerCapture(e.pointerId);
+    card.classList.add('held');
+    const move = (ev) => (card.style.translate = `0 ${Math.max(0, ev.clientY - e.clientY)}px`);
+    const drop = (ev) => {
+      top.removeEventListener('pointermove', move);
+      top.removeEventListener('pointerup', drop);
+      top.removeEventListener('pointercancel', drop);
+      card.classList.remove('held');
+      card.style.translate = '';
+      if (ev.type === 'pointerup' && ev.clientY - e.clientY > 110) close();
+    };
+    top.addEventListener('pointermove', move);
+    top.addEventListener('pointerup', drop);
+    top.addEventListener('pointercancel', drop);
+  });
+  const put = (...content) => {
+    while (card.children.length > 2) card.lastChild.remove();
+    card.append(...content);
+  };
+  const read = () => put(
+    el('div', { className: 'pane' }, x.off && el('p', { className: 'veneer warn', textContent: t('Off: it is not offered in Add') }), x.description ? el('p', { className: 'told', textContent: x.description }) : el('p', { className: 'note', textContent: t('It has no description yet.') }),
+      x.web && /^https?:\/\//.test(x.web) && el('a', { href: x.web, target: '_blank', rel: 'noopener noreferrer', className: 'link-text', textContent: x.web }),
+      el('dl', {}, facts.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))),
+      el('h3', { textContent: t('Where it is used: {0}', timesUsed(p, x)) }),
+      uses.length > 0 && el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.house)} · ${t(u.design)}${u.pieces[x.id] > 1 ? ` (${u.pieces[x.id]})` : ''}` })))),
+    el('div', { className: 'buttons' }, el('button', { id: 'edit-piece', className: 'button', textContent: t('Edit'), onclick: write }), exportButton(p, t('Export'), () => [x.id]),
+      p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], [x.id]) })));
   const write = () => {
     const kinds = [...new Set(D.catalogs.flatMap((c) => c.pieces).map((q) => q.category).filter(Boolean))].map((k) => [k, t(k)]).sort((a, b) => a[1].localeCompare(b[1], LANG));
     const kind = x.type !== 'picture' && el('label', { className: 'field' }, t('Kind'), el('select', { name: 'category' }, kinds.map(([value, textContent]) => el('option', { value, textContent, selected: value === x.category }))));
-    const about = el('label', { className: 'field' }, t('Description'), el('textarea', { name: 'description', rows: 4, maxLength: 600, value: x.description ?? '' }));
-    const f = form([field(t('Name'), 'name', { value: name, maxLength: 60, autocomplete: 'off' }), kind, about,
+    const about = el('label', { className: 'field whole' }, t('Description'), el('textarea', { name: 'description', rows: 3, maxLength: 600, value: x.description ?? '' }));
+    const called = field(t('Name'), 'name', { value: name, maxLength: 60, autocomplete: 'off' });
+    if (!kind) called.classList.add('whole');
+    const f = form([el('div', { className: 'pane' }, called, kind, about,
       field(t('Whose design it is'), 'maker', { value: x.maker ?? '', maxLength: 80, autocomplete: 'off', required: false }),
-      field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false })].filter(Boolean), t('Save'), async (v) => {
+      field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false }))], t('Save'), async (v) => {
       // Only what changes: the name of a piece of the program is translated, and stays so
       const before = { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' };
       const changes = Object.fromEntries(Object.entries(v).filter(([k, y]) => y.replaceAll('\r\n', '\n').trim() !== before[k]));
@@ -1206,14 +1311,61 @@ function pieceCard(p, x, close) {
       paint();
     });
     f.querySelector('.buttons').append(el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: read }));
-    box.replaceChildren(f);
+    put(f);
     f.elements.name.focus();
   };
   read();
-  return el('section', { className: 'tile piece', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
-    photo(x, 2.5),
-    el('div', { className: 'state' }, onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name)), el('span', { textContent: x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add') })),
-    box);
+  return card;
+}
+
+const ORDERS = {
+  name: (p) => (a, b) => t(a.name).localeCompare(t(b.name), LANG, { numeric: true }),
+  used: (p) => (a, b) => timesUsed(p, b) - timesUsed(p, a),
+  unused: (p) => (a, b) => timesUsed(p, a) - timesUsed(p, b),
+  large: () => (a, b) => volume(b) - volume(a),
+  small: () => (a, b) => volume(a) - volume(b),
+};
+const volume = (x) => x.size.reduce((n, m) => n * m, 1);
+/** A dropdown to choose several, with its search box. `options`: [name, how many]. `chosen` is changed as they are ticked. */
+function chooser(name, none, several, options, chosen, f) {
+  const said = el('span');
+  const b = el('button', { type: 'button', className: 'chooser', 'aria-label': name }, said, icon('below'));
+  const tell = () => {
+    said.textContent = !chosen.size ? none : chosen.size === 1 ? [...chosen][0] : t(several, chosen.size);
+    b.title = [...chosen].join(', ') || none;
+    b.setAttribute('aria-label', `${name}: ${b.title}`);
+    b.classList.toggle('some', chosen.size > 0);
+    clear.disabled = !chosen.size;
+  };
+  const rows = options.map(([option, n]) => el('label', { className: 'row' }, el('input', { type: 'checkbox', value: option, checked: chosen.has(option), onchange: (e) => {
+    if (e.target.checked) chosen.add(option); else chosen.delete(option);
+    tell();
+    f();
+  } }), el('span', { className: 'text', textContent: option }), el('span', { className: 'note', textContent: n })));
+  const nothing = el('p', { className: 'note', hidden: true, textContent: t('Nothing matches that search.') });
+  const clear = el('button', { type: 'button', className: 'button', textContent: none, onclick: () => {
+    chosen.clear();
+    for (const r of rows) r.querySelector('input').checked = false;
+    tell();
+    f();
+  } });
+  const search = searchBox(t('Search in: {0}', name.toLowerCase()), '', (q) => {
+    options.forEach(([option], i) => (rows[i].hidden = !matchesQuery(q, option)));
+    nothing.hidden = rows.some((r) => !r.hidden);
+  });
+  const panel = el('div', { className: 'tile options', popover: 'auto', role: 'dialog', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), el('button', { type: 'button', className: 'round', 'aria-label': t('Close'), onclick: () => panel.hidePopover() }, icon('close'))), search, el('div', { className: 'list-of' }, rows, nothing), clear);
+  panel.addEventListener('toggle', (e) => {
+    if (e.newState !== 'open') return;
+    // On a phone it comes up from below, and the keyboard would cover it
+    if (matchMedia('(max-width: 820px)').matches) return;
+    const r = b.getBoundingClientRect();
+    panel.style.left = `${Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, r.left))}px`;
+    panel.style.top = `${Math.max(12, Math.min(innerHeight - panel.offsetHeight - 12, r.bottom + 6))}px`;
+    search.querySelector('input').focus();
+  });
+  b.popoverTargetElement = panel;
+  tell();
+  return [b, panel];
 }
 
 /** The pieces of a catalogue: found, grouped, as a list or as a grid, and the card of the chosen one beside them */
@@ -1222,9 +1374,23 @@ function piecesOf(p) {
   I.marked ??= new Set();
   for (const id of I.marked) if (!p.pieces.some((x) => x.id === id)) I.marked.delete(id);
   const [tools, bar, list, side] = ['shelf-tools', 'marks', 'pieces', 'side'].map((className) => el('div', { className }));
-  const shelf = el('div', {}, tools, bar, el('div', { className: 'halves' }, list, side));
+  const shelf = el('div', {}, tools, el('div', { className: 'halves' }, el('div', { className: 'half' }, bar, list), side));
   const items = new Map();
-  const found = () => p.pieces.filter((x) => matchesQuery(I.q ?? '', t(x.name), kindOf(x), x.maker ?? '', x.description ?? '') && (!I.kind || kindOf(x) === I.kind) && (!I.state || { on: !x.off, off: x.off, used: timesUsed(p, x) > 0, unused: !timesUsed(p, x) }[I.state]));
+  const kinds = Object.entries(Object.groupBy(p.pieces, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG));
+  I.kinds = new Set([...I.kinds ?? []].filter((k) => kinds.some(([q]) => q === k)));
+  /** The search of “Add”, once the program of the houses has arrived. Until then, by the letters. */
+  let search = null;
+  /** What is looked for, the closest first, and whether it is only what most resembles it */
+  const looked = () => {
+    const q = (I.q ?? '').trim();
+    if (!q) return [p.pieces, false];
+    const { pieces, closest } = search?.(q) ?? { pieces: [], closest: false };
+    const byLetters = p.pieces.filter((x) => matchesQuery(q, ...(search ? [] : [t(x.name), kindOf(x)]), x.maker ?? '', x.description ?? ''));
+    if (closest && byLetters.length) return [byLetters, false];
+    const l = pieces.map(({ id }) => p.pieces.find((x) => x.id === id));
+    return [[...new Set([...l, ...byLetters])], closest];
+  };
+  const found = () => looked()[0].filter((x) => (!I.kinds.size || I.kinds.has(kindOf(x))) && (!I.state || { on: !x.off, off: x.off, used: timesUsed(p, x) > 0, unused: !timesUsed(p, x) }[I.state]));
   const markAs = (l, yes) => {
     for (const x of l) {
       if (yes) I.marked.add(x.id); else I.marked.delete(x.id);
@@ -1255,7 +1421,7 @@ function piecesOf(p) {
       n > 0 && el('div', { className: 'buttons' },
         some.some((x) => !x.off) && el('button', { className: 'button', textContent: t('Disable'), onclick: () => turn(true, { pieces: some.filter((x) => !x.off).map((x) => x.id) }, what) }),
         some.some((x) => x.off) && el('button', { className: 'button', textContent: t('Enable'), onclick: () => turn(false, { pieces: some.filter((x) => x.off).map((x) => x.id) }, what) }),
-        el('button', { className: 'button', textContent: t('Export'), onclick: () => exportCatalog(p, some.map((x) => x.id)) }),
+        exportButton(p, t('Export'), () => some.map((x) => x.id)),
         p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], some.map((x) => x.id)) }),
         el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => markAs(some, false) })),
     ].filter(Boolean));
@@ -1268,7 +1434,10 @@ function piecesOf(p) {
     const x = p.pieces.find((q) => q.id === id);
     items.get(id)?.classList.add('open');
     shelf.classList.toggle('with-piece', !!x);
-    side.replaceChildren(x ? pieceCard(p, x, () => { show(null); items.get(last ?? id)?.querySelector('.see')?.focus(); }) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a piece to see it here.') }));
+    side.classList.toggle('rising', !!x && last !== id);
+    side.onclick = (e) => { if (x && e.target === side) close(); };
+    const close = () => { show(null); items.get(id)?.querySelector('.see')?.focus({ preventScroll: true }); };
+    side.replaceChildren(x ? pieceCard(p, x, close) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a piece to see it here.') }));
   };
   const item = (x) => {
     const name = t(x.name);
@@ -1284,11 +1453,15 @@ function piecesOf(p) {
   };
   const draw = () => {
     const l = found();
+    if (LOOKS.order) l.sort(ORDERS[LOOKS.order]?.(p));
     items.clear();
     boxes.length = 0;
     shelf.className = `shelf ${LOOKS.grid ? 'grid' : 'list'}`;
-    const groups = LOOKS.grouped ? Object.entries(Object.groupBy(l, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG)) : [['', l]];
-    list.replaceChildren(...(l.length ? groups.map(([kind, some]) => {
+    const groups = LOOKS.grouped ? Object.entries(Object.groupBy(l, kindOf)) : [['', l]];
+    // When something is looked for, the kind of what is closest goes first
+    if (!I.q?.trim()) groups.sort(([a], [b]) => a.localeCompare(b, LANG));
+    list.scrollTop = 0;
+    list.replaceChildren(...(l.length && looked()[1] ? [el('p', { className: 'note', textContent: t('Nothing has all of that. These are the closest:') })] : []), ...(l.length ? groups.map(([kind, some]) => {
       const box = kind && several(t('Select {0}', kind), some);
       if (box) boxes.push([box, some]);
       return el('section', {}, kind && el('h3', {}, el('label', {}, box, `${kind} (${some.length})`)), el('div', { className: 'items' }, some.map(item)));
@@ -1297,14 +1470,18 @@ function piecesOf(p) {
     show(I.piece ?? null);
   };
   const choice = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => { f(e.target.value); draw(); } }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
-  const kinds = Object.entries(Object.groupBy(p.pieces, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG));
   const looks = strip([['', t('List')], ['grid', t('Grid')]], LOOKS.grid ? 'grid' : '', (v) => { setLooks({ grid: !!v }); draw(); }, t('How to see them'));
   const grouped = el('button', { type: 'button', className: 'button', 'aria-pressed': String(LOOKS.grouped), textContent: t('Group by kind'), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-pressed', String(LOOKS.grouped)); draw(); } });
   tools.append(searchBox(t('Search in: {0}', p.name), I.q ?? '', (v) => { I.q = v; draw(); }, { id: 'search' }),
-    choice(t('Kind'), [['', t('Every kind')], ...kinds.map(([k, l]) => [k, `${k} (${l.length})`])], I.kind, (v) => (I.kind = v)),
+    ...chooser(t('Kind'), t('Every kind'), '{0} kinds', kinds.map(([k, l]) => [k, l.length]), I.kinds, draw),
     choice(t('Status'), [['', t('On and off')], ['on', t('Only those on')], ['off', t('Only those off')], ['used', t('Only those used')], ['unused', t('Only those not used')]], I.state, (v) => (I.state = v)),
+    choice(t('Order'), [['', t('As in the catalogue')], ['name', t('By name')], ['used', t('Most used first')], ['unused', t('Least used first')], ['large', t('Largest first')], ['small', t('Smallest first')]], LOOKS.order, (v) => setLooks({ order: v })),
     grouped, looks);
   draw();
+  openStudio().then(({ window: w }) => {
+    search = w.searcher(p.pieces.map((x) => ({ ...x, name: t(x.name), category: kindOf(x) })));
+    if (I.q?.trim() && shelf.isConnected) draw();
+  });
   return shelf;
 }
 /** What a catalogue says of itself, and what can be done with all of it */
@@ -1312,11 +1489,11 @@ function aboutCatalog(p) {
   return columns([
     p.own && part(t('Designs that use it'), null, p.uses.map((u) => ({ text: `${u.design} ${u.house}`, e: el('div', { className: 'row' }, badge('designs', u), el('span', { className: 'text' }, el('strong', { textContent: t(u.design) }), el('span', { className: 'note', textContent: `${t(u.house)} · ${t('pieces: {0}', Object.keys(u.pieces).length)}` }))) })), t('No saved design uses it.')),
     p.mistakes.length > 0 && el('section', { className: 'part' }, el('header', {}, el('h3', { className: 'error', textContent: t('With mistakes') })), el('ul', { className: 'uses' }, p.mistakes.map((x) => el('li', { textContent: mistake(x) })))),
-    !p.own && el('p', { className: 'note', textContent: t('It comes with {0} and is updated with it. It cannot be removed, but you can turn it off, whole or piece by piece, change what its pieces say, and export them to start others from them.', NAME) }),
+    !p.own && el('p', { className: 'note', textContent: t('It comes with {0} and is updated with it. It cannot be removed, but you can turn it off, whole or piece by piece, and change what its pieces say.', NAME) }),
   ], [
     switchRow(t('On'), t('Its pieces are offered in Add, in every house. Off, they stay in the designs that already have them.'), !p.off, () => turn(!p.off, { packs: [p.id] }, p.name)),
     p.source && el('section', { className: 'part' }, el('header', {}, el('h3', { textContent: t('Where it comes from') })), el('p', { className: 'note link-text', textContent: p.source }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('See if there is anything new'), onclick: () => importCatalog(p.source) }))),
-    el('div', { className: 'buttons' }, p.pieces.length > 0 && el('button', { className: 'button', textContent: t('Export it all'), onclick: () => exportCatalog(p) }),
+    el('div', { className: 'buttons' }, p.pieces.length > 0 && exportButton(p, t('Export it all')),
       p.own && el('button', { className: 'button', textContent: t('Change its details'), onclick: () => editCatalog(p) }), p.own && el('button', { className: 'button remove', textContent: t('Remove the catalogue'), onclick: () => removeFromCatalog([p]) })),
   ]);
 }
@@ -1425,11 +1602,11 @@ function languagePicker() {
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = `${E.type}/${E.id}/${E.tab}`;
-  const height = body.dataset.where === where ? document.querySelector('.leaf')?.scrollTop : 0;
+  const heights = body.dataset.where === where ? ['.leaf', '.pieces'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
   const focused = document.activeElement?.id;
   body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
   body.dataset.where = where;
-  if (height) document.querySelector('.leaf').scrollTop = height;
+  for (const [q, height] of heights) if (height && document.querySelector(q)) document.querySelector(q).scrollTop = height;
   if (focused) document.getElementById(focused)?.focus();
 }
 if (D.view === 'admin') {

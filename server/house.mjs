@@ -131,9 +131,9 @@ export async function readData({ house, libraries, leaveOut = ({ file, what }) =
 }
 
 /** What the web needs to take the pictures of some pieces, without any house */
-export async function readStudio(libraries, pieces) {
+export async function readStudio(libraries, pieces, locales) {
   const home = { id: 'home', data: { rooms: [], terraces: [], fixtures: [], clearHeight: 2.5 }, style: { materials: {} }, layout: { furniture: [] }, derived: [], proposals: [] };
-  return { studio: true, spaces: { home }, ...(await readLibrary(libraries)), catalog: { furniture: [], pictures: [] }, models: await readModels(libraries, pieces) };
+  return { studio: true, locales, spaces: { home }, ...(await readLibrary(libraries)), catalog: { furniture: [], pictures: [] }, models: await readModels(libraries, pieces) };
 }
 
 /** The first of some libraries that has a file */

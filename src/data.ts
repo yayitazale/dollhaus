@@ -21,7 +21,7 @@ export interface Data {
   palettes: Palette[];
   /** By type of furniture. Only those the house uses. */
   models: Record<string, MeshData>;
-  /** Only the pictures of the pieces are wanted: `src/studio.ts` */
+  /** The administration asks for it, to draw the pieces and search them: `src/studio.ts` */
   studio?: boolean;
   /** By language code, those in `locales/` */
   locales?: Record<string, { name: string; texts: Record<string, string>; search?: Partial<SearchWords> }>;

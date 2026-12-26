@@ -18,10 +18,11 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 Open one to see its **pieces**:
 
 - as a **list** or as a **grid** with their pictures, grouped by kind or not, whichever you prefer: this device remembers it;
-- search them, and filter them by kind, by whether they are on, and by whether any design uses them;
+- search them as in **Add**, and filter them by one or several kinds, by whether they are on, and by whether any design uses them;
+- order them by name, by how much they are used or by size;
 - tick them one by one, by kind or **all** of those found, to turn them off or on, export them as a `.zip` or remove them.
 
-**See card** opens the card of a piece on the right: its picture, its measurements, whose design it is, and in which homes and designs it is used, and how many times. **Edit** changes its name, its kind, its description, whose design it is and the link of its page.
+**See card** opens the card of a piece on the right, or from below on a phone: the piece, which you can turn by dragging it, its measurements, whose design it is, and in which homes and designs it is used, and how many times. **Edit** changes its name, its kind, its description, whose design it is and the link of its page.
 
 **About the catalogue** has what is done with all of it: turn it off, export it, change its details or remove it, and see where it comes from and, if it was a link, whether there is anything new in it.
 
@@ -32,7 +33,7 @@ Open one to see its **pieces**:
 | **Off** | It is not offered, in any home | It stays, and can be changed as always |
 | **Removed** | It is not there | They open without it, and it comes back if it is imported again. Before removing, it says which ones they are |
 
-The catalogue of Dollhaus cannot be removed, but it can be turned off, whole or piece by piece. What is already in a home today is still offered in that home, whatever is off. What you change in the cards of the pieces of Dollhaus is kept apart, in `data/library/shelf.json` with what is off, so the pieces are still updated with each version. They can also be exported, to start others from them: they come out as `dollhaus-copy`.
+The catalogue of Dollhaus cannot be removed, but it can be turned off, whole or piece by piece. What is already in a home today is still offered in that home, whatever is off. What you change in the cards of the pieces of Dollhaus is kept apart, in `data/library/shelf.json` with what is off, so the pieces are still updated with each version. It is not exported, since everybody already has it.
 
 The times used are counted in the saved designs, not in those that come in the files of a home.
 

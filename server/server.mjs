@@ -424,7 +424,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (path === '/' && myHouses.length === 1) return goTo(res, `/houses/${myHouses[0].id}/${search}`);
     if (path === '/admin/studio' && me.admin) {
       const pieces = (await listPacks(libraries)).flatMap((p) => p.pieces);
-      return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(withData(html, await readStudio(libraries, pieces)));
+      return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(withData(html, await readStudio(libraries, pieces, await languages())));
     }
     if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
     const scope = await scopeOf(me);
