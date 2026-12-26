@@ -1,6 +1,7 @@
 import { builtInLimits, isBuiltIn } from './built-in';
 import { onGlass } from './curtains';
 import { envelope, outlines } from './geometry';
+import { fitDepth, isPicture, PICTURE_LIMITS } from './pictures';
 import { heldOnes, driving, withLoad, problems } from './fitting';
 import { inchesOf } from './media';
 import type { Trial } from './move';
@@ -100,6 +101,7 @@ export function measuresOf(m: Furniture): Measures | null {
       usual: [0.9, 1.05, 1.35, 1.5, 1.6, 1.8, 2].filter((n) => n >= width[0] && n <= width[1]),
     };
   }
+  if (isPicture(m)) return { limits: [PICTURE_LIMITS, null, PICTURE_LIMITS], step: 0.01, extra: [0, 0], mattress: false, usual: [], round: false };
   const plain = { step: 0.01, extra: [0, 0] as [number, number], mattress: false, usual: [], round: m.design === 'round' || m.type === 'round-table' };
   const inches = inchesOf(m);
   if (inches) return { ...plain, limits: [null, null, null], inches };
@@ -151,6 +153,8 @@ const BESIDE = 0.25;
  * If it does not fit growing on both sides, it grows on one only.
  */
 export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name?: (id: string) => string): Trial {
+  // The taller a leaning picture is, the further its foot
+  if (isPicture(m)) size = fitDepth({ ...m, size }).size;
   const r = (m.turn * Math.PI) / 180;
   const [u, w]: [Point, Point] = [[Math.cos(r), -Math.sin(r)], [Math.sin(r), Math.cos(r)]];
   const local = (q: Furniture): Point => {
@@ -175,8 +179,8 @@ export function resize(m: Furniture, size: Size, all: Furniture[], v: Home, name
   const slide = (s: number, aside: boolean): Trial => {
     // What hangs keeps its centre and its top
     const hangs = driving(m) === 'ceiling' || onGlass(m);
-    // and a television on the wall, its middle
-    const middle = m.type === 'television' && driving(m) === 'wall';
+    // and a television or a picture on the wall, its middle
+    const middle = (m.type === 'television' || (isPicture(m) && !m.leans)) && driving(m) === 'wall';
     const movedOnes = [
       { ...(middle ? at({ ...m, y: mm(Math.max(0.05, (m.y ?? 0) - tall / 2)) }, s, 0) : hangs ? at({ ...m, y: mm((m.y ?? 0) - tall) }, s, 0) : at(m, s, deep / 2)), size },
       ...load.map((q) => {

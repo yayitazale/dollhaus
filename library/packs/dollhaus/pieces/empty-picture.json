@@ -1,0 +1,8 @@
+{
+  "name": "Empty picture",
+  "type": "picture",
+  "motif": "blank",
+  "size": [0.5, 0.03, 0.7],
+  "colors": ["#e9e5dc"],
+  "frame": "#1b1b1b"
+}

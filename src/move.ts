@@ -4,6 +4,7 @@ import { fixedHeights } from './fixture-heights';
 import { envelope, inside, isStraight, outlines, verticalFaces, type Face } from './geometry';
 import { t } from './i18n';
 import { goesWith, unitOf } from './modules';
+import { isLeaning, leaned } from './pictures';
 import type { Furniture, Point, Home } from './types';
 import { heightMargin, panePieces, VEHICLE } from './wall';
 import { zoneAt } from './walk';
@@ -49,6 +50,8 @@ export function carry(m: Furniture, a: Furniture, all: Furniture[], whole = fals
 export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, name?: (id: string) => string, whole = false): Trial {
   // Taken off its tray or its bath, a screen stands on the floor
   if (a.y && isEnclosure(a) && !isOnBase(a, all, v)) a = { ...a, y: 0 };
+  // A leaning picture goes along its wall, up onto the furniture and down to the floor
+  if (isLeaning(a)) a = leaned(a, all, v);
   const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole).map((q) => (q.id === m.id ? q : underCeiling(q, v)));
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
   const held = heldOnes(movedOnes, all, m.id, name);
