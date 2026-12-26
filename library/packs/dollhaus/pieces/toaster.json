@@ -1,0 +1,10 @@
+{
+  "name": "Toaster",
+  "category": "Small appliances",
+  "type": "toaster",
+  "design": "slots",
+  "size": [0.31, 0.18, 0.21],
+  "color": "#8fa6a3",
+  "y": 0.89,
+  "againstWall": true
+}

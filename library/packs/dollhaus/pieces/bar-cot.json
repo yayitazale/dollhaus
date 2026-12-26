@@ -1,0 +1,10 @@
+{
+  "name": "Bar cot",
+  "category": "Children",
+  "type": "cot",
+  "design": "bars",
+  "size": [1.26, 0.68, 0.88],
+  "color": "#d3b88c",
+  "cover": "#7f97a3",
+  "againstWall": true
+}

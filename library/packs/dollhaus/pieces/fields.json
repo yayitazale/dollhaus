@@ -1,0 +1,8 @@
+{
+  "name": "Colour fields",
+  "type": "picture",
+  "motif": "fields",
+  "size": [0.7, 0.03, 0.95],
+  "colors": ["#d9a441", "#e8c988", "#a8552f"],
+  "frame": "#b08d62"
+}

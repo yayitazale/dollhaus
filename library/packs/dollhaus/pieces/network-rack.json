@@ -1,0 +1,9 @@
+{
+  "name": "Small network rack",
+  "category": "Computers and security",
+  "type": "network-rack",
+  "size": [0.55, 0.4, 0.38],
+  "y": 1.7,
+  "color": "#3a3d40",
+  "againstWall": true
+}

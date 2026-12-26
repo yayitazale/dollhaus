@@ -1,0 +1,7 @@
+{
+  "name": "Standing fan",
+  "category": "Climate",
+  "type": "standing-fan",
+  "size": [0.44, 0.4, 1.25],
+  "color": "#efeeea"
+}

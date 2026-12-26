@@ -1,0 +1,8 @@
+{
+  "name": "Outdoor unit of an air conditioner",
+  "category": "Climate",
+  "type": "outdoor-unit",
+  "size": [0.8, 0.3, 0.55],
+  "color": "#efeeea",
+  "againstWall": true
+}

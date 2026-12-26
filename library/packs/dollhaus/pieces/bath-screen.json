@@ -1,0 +1,8 @@
+{
+  "name": "Bath screen",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "bath",
+  "size": [0.8, 0.04, 1.4],
+  "color": "#c9ccce"
+}

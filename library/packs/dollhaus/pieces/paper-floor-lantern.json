@@ -1,0 +1,9 @@
+{
+  "name": "Paper floor lantern",
+  "category": "Lamps",
+  "type": "floor-lamp",
+  "design": "paper",
+  "size": [0.34, 0.34, 1.2],
+  "color": "#fbf3e2",
+  "legs": "#2a2a2b"
+}

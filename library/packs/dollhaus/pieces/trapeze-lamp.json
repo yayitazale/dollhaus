@@ -1,0 +1,8 @@
+{
+  "name": "Floor lamp",
+  "category": "Lamps",
+  "type": "shade-lamp",
+  "size": [0.42, 0.42, 1.55],
+  "color": "#f0e3cb",
+  "againstWall": true
+}

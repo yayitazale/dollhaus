@@ -1,0 +1,12 @@
+{
+  "name": "Nordic four-seat sofa",
+  "category": "Sofas",
+  "type": "sofa",
+  "design": "nordic",
+  "seats": 4,
+  "size": [2.7, 0.86, 0.82],
+  "color": "#7f8f98",
+  "finish": "wool",
+  "legs": "#a9845a",
+  "againstWall": true
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Nordic armchair",
+  "category": "Seating",
+  "type": "sofa",
+  "design": "nordic",
+  "seats": 1,
+  "size": [0.8, 0.86, 0.82],
+  "color": "#7f8f98",
+  "finish": "wool",
+  "legs": "#a9845a",
+  "againstWall": true
+}

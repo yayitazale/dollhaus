@@ -1,0 +1,10 @@
+{
+  "name": "Steel tube bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "steel",
+  "size": [1.43, 1.98, 1.1],
+  "color": "#2a2a2b",
+  "cover": "#d8cbb8",
+  "againstWall": true
+}

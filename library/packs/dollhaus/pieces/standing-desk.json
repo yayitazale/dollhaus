@@ -1,0 +1,11 @@
+{
+  "name": "Sit-stand desk",
+  "category": "Tables",
+  "type": "desk",
+  "design": "standing",
+  "size": [1.4, 0.7, 0.74],
+  "color": "#d3b88c",
+  "legs": "#efeeea",
+  "liftable": true,
+  "againstWall": true
+}

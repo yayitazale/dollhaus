@@ -1,0 +1,10 @@
+{
+  "name": "Daybed with a guest bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "daybed",
+  "size": [0.96, 2.06, 0.8],
+  "color": "#efece4",
+  "cover": "#7f97a3",
+  "againstWall": true
+}

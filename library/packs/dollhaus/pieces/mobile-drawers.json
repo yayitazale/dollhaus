@@ -1,0 +1,9 @@
+{
+  "name": "Drawers on castors",
+  "category": "Storage",
+  "type": "drawer-unit",
+  "design": "mobile",
+  "size": [0.42, 0.5, 0.56],
+  "color": "#efece4",
+  "againstWall": true
+}

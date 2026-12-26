@@ -1,0 +1,9 @@
+{
+  "name": "Opal globe pendant",
+  "category": "Lamps",
+  "type": "pendant",
+  "design": "globe",
+  "size": [0.28, 0.28, 0.85],
+  "color": "#fff4e4",
+  "legs": "#b08d57"
+}

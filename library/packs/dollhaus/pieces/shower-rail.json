@@ -1,0 +1,10 @@
+{
+  "name": "Hand shower on a rail",
+  "category": "Showers",
+  "type": "shower-fitting",
+  "design": "rail",
+  "size": [0.32, 0.14, 0.9],
+  "color": "#c9ccce",
+  "y": 0.95,
+  "againstWall": true
+}

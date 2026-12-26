@@ -1,0 +1,10 @@
+{
+  "name": "Shelves over the toilet",
+  "category": "Bathroom",
+  "type": "over-toilet-shelves",
+  "size": [0.66, 0.26, 1.75],
+  "color": "#c9a677",
+  "footprint": [[0, 0, 0.03, 0.26], [0.63, 0, 0.66, 0.26]],
+  "overhang": true,
+  "againstWall": true
+}

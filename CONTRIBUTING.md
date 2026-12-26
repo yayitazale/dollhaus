@@ -4,7 +4,7 @@
 npm install
 npm run dev       # the sample house; HOUSE=<name or path> for another
 npm test          # everything, with the sample house
-npm run check     # every home in houses/ and my-houses/
+npm run check     # every home in houses/ and my-houses/, and every pack of library/ and my-library/
 npm run build     # types, and dist/index.html: a single file with everything inside
 ```
 
@@ -30,7 +30,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 ## How it is organised
 
-**Data**: `houses/` (the examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md).
+**Data**: `houses/` (the examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md) and [the packs of the catalogue](docs/catalogue.md).
 
 **Server** (`server/`)
 
@@ -40,6 +40,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | `access.mjs` | Users, groups, invitations, permissions, sessions and view-only links |
 | `account.html` | Log in, choose a home and administration |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
+| `packs.mjs` | Reads and checks the packs of the catalogue, and adds them up |
 | `curves.mjs` | Works out the curved walls of a home, and the outlines that follow them, when its files are read |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
 | `bare.mjs` | The finishes of an empty home, in the colour of cement |
@@ -62,4 +63,4 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
 It is a function in `FURNITURE` (`furniture.ts`, `fitted-furniture.ts`, `workshop.ts` or `vehicles.ts`), and what is built in goes in `CATALOG` (`fixtures.ts`). Both are drawn in local coordinates, with the back at z = 0 and the front towards +z, and have to fill the `size` they are given.
 
-If it hangs on a wall or from the ceiling, add it in `fitting.ts`, where `driving` says how each type moves. Add it to `library/catalog.json` and to the table in [the files of a home](docs/house-format.md#kinds-of-furniture): a test checks that none is missing. If people call it by other names, add them to `search` in the files of `locales/`, and to `src/search.ts` for English. Compare the drawn size with the declared one with `npm run views -- --pieces <id>`.
+If it hangs on a wall or from the ceiling, add it in `fitting.ts`, where `driving` says how each type moves. Add it to `library/packs/dollhaus`, with its file in `pieces/` and its name in the `order` of `pack.json`, and to the table in [the files of a home](docs/house-format.md#kinds-of-furniture): a test checks that none is missing. If people call it by other names, add them to `search` in the files of `locales/`, and to `src/search.ts` for English. Compare the drawn size with the declared one with `npm run views -- --pieces <id>`.

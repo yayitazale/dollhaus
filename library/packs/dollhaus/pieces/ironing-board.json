@@ -1,0 +1,8 @@
+{
+  "name": "Ironing board",
+  "category": "Laundry and cleaning",
+  "type": "ironing-board",
+  "size": [1.45, 0.38, 1.02],
+  "color": "#8fa6a3",
+  "legs": "#c9cbcc"
+}

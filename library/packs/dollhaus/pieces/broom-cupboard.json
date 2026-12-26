@@ -1,0 +1,9 @@
+{
+  "name": "Broom cupboard",
+  "category": "Kitchen units",
+  "type": "kitchen-tall",
+  "design": "brooms",
+  "size": [0.45, 0.6, 2.2],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

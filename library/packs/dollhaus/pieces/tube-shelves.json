@@ -1,0 +1,10 @@
+{
+  "name": "Steel tube shelves",
+  "category": "Storage",
+  "type": "bookcase",
+  "design": "tube",
+  "size": [0.9, 0.34, 1.75],
+  "color": "#b3402e",
+  "legs": "#b9bcbd",
+  "againstWall": true
+}

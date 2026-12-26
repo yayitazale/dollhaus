@@ -1,0 +1,9 @@
+{
+  "name": "Subwoofer",
+  "category": "Television, sound and games",
+  "type": "speaker",
+  "design": "subwoofer",
+  "size": [0.36, 0.36, 0.38],
+  "color": "#2b2d30",
+  "againstWall": true
+}

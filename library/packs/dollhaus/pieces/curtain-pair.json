@@ -1,0 +1,9 @@
+{
+  "name": "Pair of curtains",
+  "category": "Curtains and blinds",
+  "type": "curtain",
+  "design": "pair",
+  "size": [1.9, 0.15, 2.3],
+  "color": "#a9b3a2",
+  "y": 0.02
+}

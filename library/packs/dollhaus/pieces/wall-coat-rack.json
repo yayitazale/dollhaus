@@ -1,0 +1,9 @@
+{
+  "name": "Wall coat rack",
+  "category": "Storage",
+  "type": "wall-coat-rack",
+  "size": [0.8, 0.2, 0.2],
+  "color": "#c9a677",
+  "y": 1.6,
+  "againstWall": true
+}

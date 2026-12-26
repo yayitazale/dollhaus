@@ -1,0 +1,12 @@
+{
+  "name": "Steel tube armchair",
+  "category": "Seating",
+  "type": "sofa",
+  "design": "tube",
+  "seats": 1,
+  "size": [0.76, 0.82, 0.78],
+  "color": "#8a5632",
+  "finish": "aged-leather",
+  "legs": "#c9cbcc",
+  "againstWall": true
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Wall WiFi antenna",
+  "category": "Computers and security",
+  "type": "wall-antenna",
+  "size": [0.12, 0.035, 0.18],
+  "y": 1.9,
+  "color": "#f4f3ef",
+  "againstWall": true
+}

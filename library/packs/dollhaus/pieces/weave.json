@@ -1,0 +1,8 @@
+{
+  "name": "Weave",
+  "type": "picture",
+  "motif": "grid",
+  "size": [0.6, 0.03, 0.6],
+  "colors": ["#f1ece1", "#33506b", "#c9683f", "#dfb257", "#8aa08f"],
+  "frame": "#efece4"
+}

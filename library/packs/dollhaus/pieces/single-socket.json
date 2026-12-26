@@ -1,0 +1,9 @@
+{
+  "name": "Socket",
+  "category": "Sockets and switches",
+  "type": "socket",
+  "gangs": 1,
+  "size": [0.081, 0.011, 0.081],
+  "y": 0.3,
+  "color": "#f4f3ef"
+}

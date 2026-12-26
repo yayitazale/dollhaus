@@ -1,0 +1,10 @@
+{
+  "name": "Wall air conditioner with a flat front",
+  "category": "Climate",
+  "type": "split",
+  "design": "flat",
+  "size": [0.9, 0.2, 0.3],
+  "color": "#3a3d40",
+  "y": 2.05,
+  "againstWall": true
+}

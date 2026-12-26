@@ -1,0 +1,11 @@
+{
+  "name": "Extending table",
+  "category": "Tables",
+  "type": "table",
+  "design": "extending",
+  "size": [1.4, 0.85, 0.75],
+  "closed": 1.4,
+  "open": 1.9,
+  "color": "#c9a677",
+  "legs": "#efece4"
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Plush module: pouf",
+  "category": "Modular sofas",
+  "type": "sofa-module",
+  "design": "plush",
+  "module": "pouf",
+  "size": [0.8, 0.8, 0.44],
+  "color": "#7c8b7e",
+  "finish": "corduroy"
+}

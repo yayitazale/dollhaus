@@ -2,6 +2,7 @@ import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { readCatalog } from '../server/packs.mjs';
 import { LIBRARY, LOCALES, folderOf } from '../scripts/folders.mjs';
 import { createApp } from '../server/server.mjs';
 
@@ -545,10 +546,20 @@ describe('the house is read from its files', () => {
     const { data: d, html } = await open('one');
     expect(d.palettes.map((p) => p.name)).toEqual(['</script><b>']);
     expect(html).not.toContain('<b>');
+    expect(d.catalog).toEqual(await readCatalog([LIBRARY], () => {}));
     // The photos of the pictures travel inside the web
-    const own = JSON.parse(await readFile(join(LIBRARY, 'catalog.json'), 'utf8'));
-    for (const p of own.pictures) if (p.image) p.image = `data:image/jpeg;base64,${await readFile(join(LIBRARY, 'pictures', p.image), 'base64')}`;
-    expect(d.catalog).toEqual(own);
+    expect(d.catalog.pictures.find((p) => p.id === 'great-wave').image).toMatch(/^data:image\/jpeg;base64,/);
+  });
+  it('a pack in the data folder adds to the catalogue, and a broken piece of it closes no home', async () => {
+    const pack = join(data, 'library', 'packs', 'mine');
+    await mkdir(join(pack, 'pieces'), { recursive: true });
+    await writeFile(join(pack, 'pack.json'), '{"name":"Mine","author":"Me","license":"CC0-1.0"}');
+    await writeFile(join(pack, 'pieces', 'pouf.json'), '{"name":"My pouf","category":"Seating","type":"pouf","size":[0.5,0.5,0.4],"color":"#112233"}');
+    await writeFile(join(pack, 'pieces', 'broken.json'), '{');
+    const { state, data: d } = await open('one');
+    expect(state).toBe(200);
+    const own = await readCatalog([LIBRARY], () => {});
+    expect(d.catalog.furniture.map((p) => p.id)).toEqual([...own.furniture.map((p) => p.id), 'mine/pouf']);
   });
   it.each([
     ['home.json', '{ "walls": [', 'JSON'],

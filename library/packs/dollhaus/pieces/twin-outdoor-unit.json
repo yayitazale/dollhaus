@@ -1,0 +1,9 @@
+{
+  "name": "Outdoor unit with two fans",
+  "category": "Climate",
+  "type": "outdoor-unit",
+  "design": "twin",
+  "size": [0.95, 0.34, 1.3],
+  "color": "#efeeea",
+  "againstWall": true
+}

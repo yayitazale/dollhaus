@@ -1,0 +1,8 @@
+{
+  "name": "Side table",
+  "category": "Tables",
+  "type": "round-table",
+  "size": [0.45, 0.45, 0.5],
+  "color": "#e4e0d6",
+  "legs": "#2a2a2b"
+}

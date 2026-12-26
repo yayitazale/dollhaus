@@ -1,0 +1,10 @@
+{
+  "name": "Bookshelf speaker",
+  "category": "Television, sound and games",
+  "type": "speaker",
+  "design": "shelf",
+  "size": [0.18, 0.24, 0.3],
+  "color": "#8a5f3e",
+  "y": 0.74,
+  "againstWall": true
+}

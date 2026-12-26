@@ -2,8 +2,9 @@ node_modules
 dist/
 *.local
 .env
-# What belongs to each person: their houses, their plans and photos, and what the server saves
+# What belongs to each person: their houses, their packs of the catalogue, their plans and photos, and what the server saves
 /my-houses/
+/my-library/
 /data/
 
 # The website of the documentation, and the demo inside it

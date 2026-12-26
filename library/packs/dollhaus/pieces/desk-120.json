@@ -1,0 +1,9 @@
+{
+  "name": "Desk",
+  "category": "Tables",
+  "type": "table",
+  "size": [1.2, 0.6, 0.74],
+  "color": "#d9c9ac",
+  "legs": "#efeeea",
+  "againstWall": true
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Tall glass cabinet",
+  "category": "Storage",
+  "type": "glass-cabinet",
+  "design": "tall",
+  "size": [0.9, 0.4, 1.95],
+  "color": "#3f5552",
+  "againstWall": true
+}

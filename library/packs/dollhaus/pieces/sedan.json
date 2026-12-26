@@ -1,0 +1,8 @@
+{
+  "name": "Four-door saloon",
+  "category": "Vehicles",
+  "type": "sedan",
+  "size": [1.84, 4.62, 1.42],
+  "color": "#0b6e78",
+  "ceiling": "#f6efe2"
+}

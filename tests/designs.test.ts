@@ -15,7 +15,7 @@ import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
 import { inHouse, seasonDay } from '../src/sun';
-import type { Furniture } from '../src/types';
+import type { Furniture, Point } from '../src/types';
 import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
 import { findSpot } from '../src/wall';
 import { obstacles } from '../src/walk';
@@ -91,8 +91,21 @@ describe('designs', () => {
     expect(r.rooms).toEqual({ 'living-room': { floor: { material: 'walnut' } }, kitchen: {} });
     expect(r.furniture).toEqual({ sofa: { turn: 37, color: '#112233' }, 'coffee-table': { turn: 315 }, bed: {} });
     expect([r.added, r.palette, r.style]).toEqual([undefined, undefined, 'dusk']);
+    expect(r.lost).toEqual([{ id: 'n-2', from: 'spaceship', room: 'study', center: [0, 0], turn: 0 }]);
     expect(sanitize(structuredClone(r), v, d, proposals)).toEqual(r);
     for (const bad of [null, 7, {}, { id: 'a' }]) expect(sanitize(bad, v, d, proposals)).toBeNull();
+  });
+  it('a piece that is not in the catalogue is kept with its changes, and comes back when it is there again', () => {
+    const at = { id: 'n-1', room: 'study', center: [7, 2] as Point, turn: 0 };
+    const goes = { id: 'a', name: 'A', added: [{ ...at, from: 'my-pack/pouf' }], furniture: { 'n-1': { color: '#112233', locked: true } }, lights: { 'n-1': { level: 0.3 } } };
+    const without = sanitize(goes, v, d, proposals)!;
+    expect(without.added).toBeUndefined();
+    expect(without.lost).toEqual([{ ...at, from: 'my-pack/pouf', changes: { color: '#112233', locked: true } }]);
+    expect(apply(e, derived, d, without, proposals).layout.furniture).toEqual(apply(e, derived, d, inWhite(), proposals).layout.furniture);
+    expect(sanitize(structuredClone(without), v, d, proposals)).toEqual(without);
+    // With the pack back, or one of the same id
+    const again = sanitize({ ...without, lost: [{ ...without.lost![0], from: 'pouf' }] }, v, d, proposals)!;
+    expect([again.lost, again.added, again.furniture['n-1'], again.lights]).toEqual([undefined, [{ ...at, from: 'pouf' }], { color: '#112233', locked: true }, { 'n-1': { level: 0.3 } }]);
   });
   it('a pouf and a picture find room in the living room', () => {
     for (const id of ['pouf', PICTURE_CATALOG[0].id]) {

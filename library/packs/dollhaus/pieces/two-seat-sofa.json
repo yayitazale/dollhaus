@@ -1,0 +1,11 @@
+{
+  "name": "Two-seat sofa",
+  "category": "Sofas",
+  "type": "modular-sofa",
+  "size": [1.65, 0.95, 0.71],
+  "color": "#a49a89",
+  "modules": [0.7, 0.7],
+  "arm": 0.25,
+  "depth": 0.95,
+  "againstWall": true
+}

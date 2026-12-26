@@ -1,0 +1,8 @@
+{
+  "name": "Ladder-back chair",
+  "category": "Seating",
+  "type": "chair",
+  "design": "ladder",
+  "size": [0.46, 0.45, 0.98],
+  "color": "#66493a"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Rain shower column",
+  "category": "Showers",
+  "type": "shower-fitting",
+  "design": "column",
+  "size": [0.32, 0.48, 1.2],
+  "color": "#c9ccce",
+  "y": 0.95,
+  "overhang": true,
+  "againstWall": true
+}

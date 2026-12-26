@@ -1,0 +1,8 @@
+{
+  "name": "Sliding shower screen",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "sliding",
+  "size": [1.2, 0.04, 2],
+  "color": "#c9ccce"
+}

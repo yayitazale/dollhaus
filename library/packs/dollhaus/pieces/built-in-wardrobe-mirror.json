@@ -1,0 +1,9 @@
+{
+  "name": "Built-in wardrobe with mirrored sliding doors",
+  "category": "Storage",
+  "type": "fitted-wardrobe",
+  "design": "mirror",
+  "size": [2, 0.65, 2.5],
+  "color": "#efece4",
+  "againstWall": true
+}

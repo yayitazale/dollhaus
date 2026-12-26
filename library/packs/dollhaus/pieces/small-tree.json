@@ -1,0 +1,9 @@
+{
+  "name": "Small tree",
+  "category": "Plants and mirrors",
+  "type": "plant",
+  "size": [0.42, 0.42, 1.6],
+  "leaf": "tree",
+  "color": "#4a4c50",
+  "againstWall": true
+}

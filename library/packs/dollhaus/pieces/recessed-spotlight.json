@@ -1,0 +1,8 @@
+{
+  "name": "Recessed spotlight",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "recessed",
+  "size": [0.09, 0.09, 0.01],
+  "color": "#f4f3ef"
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { problems } from '../src/fitting';
 import { attracted, firstPlace, joinedTo, sofaOf } from '../src/modules';
 import { tryOut, turned } from '../src/move';

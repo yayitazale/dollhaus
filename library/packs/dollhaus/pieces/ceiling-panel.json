@@ -1,0 +1,8 @@
+{
+  "name": "Square light panel",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "panel",
+  "size": [0.6, 0.6, 0.03],
+  "color": "#f4f3ef"
+}

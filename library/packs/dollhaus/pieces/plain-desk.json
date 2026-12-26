@@ -1,0 +1,10 @@
+{
+  "name": "Plain desk",
+  "category": "Tables",
+  "type": "desk",
+  "design": "simple",
+  "size": [1.3, 0.65, 0.74],
+  "color": "#c9a677",
+  "legs": "#2a2a2b",
+  "againstWall": true
+}

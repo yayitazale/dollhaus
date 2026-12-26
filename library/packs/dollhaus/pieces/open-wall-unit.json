@@ -1,0 +1,10 @@
+{
+  "name": "Open wall unit",
+  "category": "Kitchen units",
+  "type": "kitchen-wall",
+  "design": "open",
+  "size": [0.3, 0.35, 0.75],
+  "color": "#f2f2ef",
+  "y": 1.45,
+  "againstWall": true
+}

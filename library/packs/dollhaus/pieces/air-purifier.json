@@ -1,0 +1,7 @@
+{
+  "name": "Air purifier",
+  "category": "Climate",
+  "type": "air-purifier",
+  "size": [0.27, 0.27, 0.56],
+  "color": "#efeeea"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Chest of drawers",
+  "category": "Storage",
+  "type": "dresser",
+  "size": [1, 0.45, 0.8],
+  "color": "#b08d62",
+  "againstWall": true
+}

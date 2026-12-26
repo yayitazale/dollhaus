@@ -1,0 +1,7 @@
+{
+  "name": "Light bar",
+  "category": "Lamps",
+  "type": "floor-lamp",
+  "size": [0.25, 0.25, 1.5],
+  "againstWall": true
+}

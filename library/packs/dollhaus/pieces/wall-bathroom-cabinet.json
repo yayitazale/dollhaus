@@ -1,0 +1,9 @@
+{
+  "name": "Wall-hung bathroom cabinet",
+  "category": "Bathroom",
+  "type": "wall-bathroom-cabinet",
+  "size": [0.35, 0.3, 1.4],
+  "color": "#c9a677",
+  "y": 0.35,
+  "againstWall": true
+}

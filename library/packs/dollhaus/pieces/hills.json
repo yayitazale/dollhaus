@@ -1,0 +1,8 @@
+{
+  "name": "Hills",
+  "type": "picture",
+  "motif": "hills",
+  "size": [0.5, 0.03, 0.7],
+  "colors": ["#9cc3c4", "#e6b35a", "#d98a5b", "#a8475a", "#3c4a63"],
+  "frame": "#4d3426"
+}

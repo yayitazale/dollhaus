@@ -1,0 +1,7 @@
+{
+  "name": "Trail motorbike",
+  "category": "Vehicles",
+  "type": "trail-bike",
+  "size": [0.86, 2.16, 1.34],
+  "color": "#f7a823"
+}

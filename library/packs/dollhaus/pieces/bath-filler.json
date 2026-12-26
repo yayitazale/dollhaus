@@ -1,0 +1,8 @@
+{
+  "name": "Floor-standing bath tap",
+  "category": "Baths",
+  "type": "bath-filler",
+  "size": [0.24, 0.26, 1],
+  "color": "#c9ccce",
+  "overhang": true
+}

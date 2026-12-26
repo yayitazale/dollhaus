@@ -1,0 +1,8 @@
+{
+  "name": "Windsor chair",
+  "category": "Seating",
+  "type": "chair",
+  "design": "windsor",
+  "size": [0.46, 0.52, 0.92],
+  "color": "#2f3a34"
+}

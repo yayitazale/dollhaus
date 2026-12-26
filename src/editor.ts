@@ -24,7 +24,7 @@ import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
-import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
+import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
 import type { Viewer } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { diagonal, screenSize } from './media';
@@ -1532,8 +1532,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   const floorsIn = (v: Variant) => new Map(listed.map((e) => [e.id, savedList(e).find((x) => x.house && x.id === v.id)!]));
   const savedList = (e: Space) => (isHere(e) ? savedOnes : savedOn(e));
+  /** Which pieces of the design are not drawn because they are not in the catalogue */
+  const lostText = (lost: Lost[]) => t('Not in the catalogue, so not drawn: {0}.', new Intl.ListFormat(LANG).format([...new Set(lost.map((n) => n.name ?? n.from))]));
+  $('forget-lost').addEventListener('click', () => change('', (v) => void delete v.lost));
+  const opened = (v: Variant, lost: Lost[]) => say([t('“{0}” opened. Save it as a variant to keep it.', v.name), ...(lost.length ? [lostText(lost)] : [])].join(' '));
   const putVariant = (g: Variant = start()) => {
-    if (unsaved() && !VIEW_ONLY) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
+    const leaving = unsaved() && !VIEW_ONLY;
+    if (leaving) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
     remember();
     lastOne = '';
     viewer.unlocked.clear();
@@ -1541,6 +1546,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     comparing = false;
     state('');
     dressUp();
+    if (goes.lost && !leaving && !VIEW_ONLY) say(lostText(goes.lost));
   };
   $('reset').addEventListener('click', () => putVariant());
   $('compare').addEventListener('click', () => {
@@ -1852,6 +1858,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       }
     }
 
+    $('lost').hidden = !goes.lost;
+    $('lost-what').textContent = goes.lost ? lostText(goes.lost) : '';
+
     const changed = hasChanges();
     const pending = unsaved();
     const mine = savedAs();
@@ -1983,7 +1992,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
         const v = parts.get(space.id)!;
         broughtOnes.set(v.id, [...parts.values()]);
         putVariant(v);
-        return say(t('“{0}” opened. Save it as a variant to keep it.', v.name));
+        return opened(v, [...parts.values()].flatMap((q) => q.lost ?? []));
       }
       const theirs = x && FLOORS.length > 1 ? SPACES[spaceOf(x)] : null;
       if (theirs && theirs !== space) return say(t('That design is for another floor: {0}. Go to it to open it.', theirs.name));
@@ -1991,7 +2000,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const v = sanitize({ ...x, id: '', locked: false }, home, LAYOUT, PROPOSALS);
       if (!v) return say(t('That file is not a design for this house.'));
       putVariant(v);
-      say(t('“{0}” opened. Save it as a variant to keep it.', v.name));
+      opened(v, v.lost ?? []);
     },
     /** On entering a room, materials refer to it */
     inZone(id: string | null) {

@@ -1,0 +1,9 @@
+{
+  "name": "Corner shower curtain",
+  "category": "Showers",
+  "type": "shower-curtain",
+  "design": "corner",
+  "size": [1.2, 0.8, 1.95],
+  "color": "#c9d6d8",
+  "legs": "#c9ccce"
+}

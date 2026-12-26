@@ -1,0 +1,10 @@
+{
+  "name": "Changing table",
+  "category": "Children",
+  "type": "changing-unit",
+  "size": [0.9, 0.56, 0.96],
+  "color": "#efece4",
+  "legs": "#b08d62",
+  "cover": "#a9bdb0",
+  "againstWall": true
+}

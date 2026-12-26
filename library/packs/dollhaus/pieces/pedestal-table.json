@@ -1,0 +1,9 @@
+{
+  "name": "Round pedestal table",
+  "category": "Tables",
+  "type": "round-table",
+  "design": "pedestal",
+  "size": [1.1, 1.1, 0.75],
+  "color": "#7a5238",
+  "legs": "#7a5238"
+}

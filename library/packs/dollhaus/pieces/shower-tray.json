@@ -1,0 +1,9 @@
+{
+  "name": "Shower tray",
+  "category": "Showers",
+  "type": "shower-tray",
+  "design": "smooth",
+  "size": [1.2, 0.8, 0.05],
+  "color": "#f4f4f1",
+  "againstWall": true
+}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { COMPUTERS, MONITORS } from '../src/computing';
 import { driving, problems } from '../src/fitting';
 import { Piece } from '../src/fixtures';

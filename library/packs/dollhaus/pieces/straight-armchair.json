@@ -1,0 +1,11 @@
+{
+  "name": "Straight armchair",
+  "category": "Seating",
+  "type": "sofa",
+  "design": "straight",
+  "seats": 1,
+  "size": [1.05, 0.98, 0.74],
+  "color": "#cfc6b4",
+  "finish": "linen",
+  "againstWall": true
+}

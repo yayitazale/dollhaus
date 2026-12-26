@@ -1,0 +1,8 @@
+{
+  "name": "Robot vacuum with its dock",
+  "category": "Laundry and cleaning",
+  "type": "robot-vacuum",
+  "size": [0.36, 0.54, 0.42],
+  "color": "#efeeea",
+  "againstWall": true
+}

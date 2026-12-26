@@ -1,0 +1,10 @@
+{
+  "name": "Translucent blind",
+  "category": "Curtains and blinds",
+  "type": "blind",
+  "size": [1.4, 0.06, 0.08],
+  "y": 2.1,
+  "end": 0.9,
+  "rail": true,
+  "color": "#efe8d8"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Toilet with its cistern in the wall",
+  "category": "Toilets and bidets",
+  "type": "toilet",
+  "design": "back-to-wall",
+  "size": [0.36, 0.54, 0.42],
+  "color": "#f3f3f0",
+  "againstWall": true
+}

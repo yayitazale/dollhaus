@@ -1,0 +1,9 @@
+{
+  "name": "Built-in oven",
+  "category": "Appliances",
+  "type": "oven",
+  "size": [0.6, 0.6, 0.89],
+  "color": "#f2f2ef",
+  "top": "#39332f",
+  "againstWall": true
+}

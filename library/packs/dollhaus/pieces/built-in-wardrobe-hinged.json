@@ -1,0 +1,9 @@
+{
+  "name": "Built-in wardrobe with hinged doors",
+  "category": "Storage",
+  "type": "fitted-wardrobe",
+  "design": "hinged",
+  "size": [2, 0.6, 2.5],
+  "color": "#efece4",
+  "againstWall": true
+}

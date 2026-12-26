@@ -1,0 +1,8 @@
+{
+  "name": "Shower screen with black bars",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "grid",
+  "size": [0.9, 0.04, 2],
+  "color": "#17181a"
+}

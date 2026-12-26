@@ -1,0 +1,8 @@
+{
+  "name": "Upright vacuum cleaner",
+  "category": "Laundry and cleaning",
+  "type": "stick-vacuum",
+  "size": [0.25, 0.27, 1.18],
+  "color": "#c4452f",
+  "againstWall": true
+}

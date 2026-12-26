@@ -1,0 +1,8 @@
+{
+  "name": "Dishwasher",
+  "category": "Appliances",
+  "type": "dishwasher",
+  "size": [0.6, 0.62, 0.85],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

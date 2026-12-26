@@ -1,0 +1,8 @@
+{
+  "name": "Five-door car",
+  "category": "Vehicles",
+  "type": "car",
+  "size": [1.8, 4.3, 1.48],
+  "color": "#e0a030",
+  "ceiling": "#17181a"
+}

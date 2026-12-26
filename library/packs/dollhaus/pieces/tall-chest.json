@@ -1,0 +1,9 @@
+{
+  "name": "Tall narrow chest",
+  "category": "Storage",
+  "type": "dresser",
+  "design": "tall",
+  "size": [0.55, 0.42, 1.25],
+  "color": "#5d7052",
+  "againstWall": true
+}

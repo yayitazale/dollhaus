@@ -1,0 +1,9 @@
+{
+  "name": "Floor speaker",
+  "category": "Television, sound and games",
+  "type": "speaker",
+  "design": "floor",
+  "size": [0.21, 0.32, 1.0],
+  "color": "#8a5f3e",
+  "againstWall": true
+}

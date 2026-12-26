@@ -1,0 +1,11 @@
+{
+  "name": "Raised module: pouf",
+  "category": "Modular sofas",
+  "type": "sofa-module",
+  "design": "raised",
+  "module": "pouf",
+  "size": [0.72, 0.72, 0.43],
+  "color": "#8d9196",
+  "finish": "wool",
+  "legs": "#2b2b2b"
+}

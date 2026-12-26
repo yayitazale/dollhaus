@@ -1,0 +1,9 @@
+{
+  "name": "Lozenge composition",
+  "type": "picture",
+  "image": "mondrian-lozenge.jpg",
+  "size": [0.899, 0.03, 0.899],
+  "frame": "#efece4",
+  "lozenge": true,
+  "credit": "Piet Mondrian, 1921. Art Institute of Chicago (CC0)"
+}

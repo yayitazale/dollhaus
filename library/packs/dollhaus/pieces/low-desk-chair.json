@@ -1,0 +1,9 @@
+{
+  "name": "Low desk chair",
+  "category": "Seating",
+  "type": "office-chair",
+  "design": "low",
+  "size": [0.58, 0.58, 0.86],
+  "color": "#5d7052",
+  "finish": "wool"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Eighties games console",
+  "category": "Television, sound and games",
+  "type": "console",
+  "design": "retro",
+  "size": [0.38, 0.34, 0.085],
+  "color": "#d6d3ca",
+  "y": 0.5
+}

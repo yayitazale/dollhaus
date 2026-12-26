@@ -483,7 +483,7 @@ A `ceiling-fitting` goes against the ceiling in the same way, and so do a `ceili
 
 A `curtain` hangs in front of a window: its `y` is where its bottom is, and its size includes the rod. The web makes it to measure for the window it is put on.
 
-Every type takes `color`. The other options are colours, metres or `true`; `library/catalog.json` and the sample house have examples of most.
+Every type takes `color`. The other options are colours, metres or `true`; the pieces of `library/packs/dollhaus` and the sample house have examples of most.
 
 `model` draws a specific product instead of the generic type: `vikhammer`, `nymane-table`, `vihals`, `markus`, `spelbredd`.
 
@@ -491,8 +491,7 @@ Every type takes `color`. The other options are colours, metres or `true`; `libr
 
 What all homes share, in `library/`:
 
-- `catalog.json`: furniture and pictures that can be added from the web. What is in the home today is added on its own.
-- `pictures/`: photos of works that are free to use, for the pictures of `catalog.json`. The picture says which with `image` (`name.jpg`), and whose it is with `credit`. All are listed in the [credits](credits.md).
+- `packs/`: furniture and pictures that can be added from the web, one file each: see [Your own catalogue](catalogue.md). What is in the home today is added on its own. The photos of `packs/dollhaus/pictures` are listed in the [credits](credits.md).
 - `materials.json`: floors, carpets, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
 - `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
 - `finishes.json`: loose colours for walls, woods, stones, carpets and joinery (doors, windows and skirting boards).

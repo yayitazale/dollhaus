@@ -1,0 +1,9 @@
+{
+  "name": "Satellite speaker on the wall",
+  "category": "Television, sound and games",
+  "type": "wall-speaker",
+  "size": [0.12, 0.185, 0.17],
+  "color": "#efeeea",
+  "y": 1.5,
+  "againstWall": true
+}

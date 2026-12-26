@@ -1,0 +1,9 @@
+{
+  "name": "Rounded fifties fridge",
+  "category": "Appliances",
+  "type": "refrigerator",
+  "design": "retro",
+  "size": [0.6, 0.7, 1.5],
+  "color": "#8fb3a5",
+  "againstWall": true
+}

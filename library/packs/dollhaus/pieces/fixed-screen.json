@@ -1,0 +1,8 @@
+{
+  "name": "Fixed shower screen",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "fixed",
+  "size": [0.9, 0.04, 2],
+  "color": "#c9ccce"
+}

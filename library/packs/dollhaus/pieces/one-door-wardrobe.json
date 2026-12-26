@@ -1,0 +1,9 @@
+{
+  "name": "One-door wardrobe",
+  "category": "Storage",
+  "type": "wardrobe",
+  "design": "one",
+  "size": [0.5, 0.58, 2],
+  "color": "#efece4",
+  "againstWall": true
+}

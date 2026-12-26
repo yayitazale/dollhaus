@@ -67,7 +67,7 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
  * `web`: folder with index.html. `houses` and `library` and `locales`: what the image brings.
  * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`) are kept. The `houses` of each
  * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
- * have `library` and `locales` files, which replace those of the image one by one.
+ * have `library` and `locales` files, which replace those of the image one by one. The packs of `library/packs` add to its catalogue.
  */
 export async function createApp({ web, data, houses, library, locales, ...options }) {
   const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
@@ -84,7 +84,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
     const own = await listHouses([join(data, 'houses')]);
     return own.length ? own : listHouses([houses]);
   };
-  const openHouse = ({ folder }) => readData({ house: folder, libraries: [join(data, 'library'), library] });
+  const openHouse = ({ folder }) => readData({ house: folder, libraries: [join(data, 'library'), library], leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
   const languages = () => readLocales([join(data, 'locales'), locales]).catch((err) => {
     console.error(err.message);

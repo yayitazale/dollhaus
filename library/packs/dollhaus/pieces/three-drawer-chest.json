@@ -1,0 +1,9 @@
+{
+  "name": "Three-drawer chest",
+  "category": "Storage",
+  "type": "dresser",
+  "design": "three",
+  "size": [0.9, 0.45, 0.78],
+  "color": "#c9a677",
+  "againstWall": true
+}

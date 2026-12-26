@@ -1,0 +1,8 @@
+{
+  "name": "Towel ladder",
+  "category": "Bathroom",
+  "type": "towel-ladder",
+  "size": [0.5, 0.34, 1.75],
+  "color": "#a9845a",
+  "againstWall": true
+}

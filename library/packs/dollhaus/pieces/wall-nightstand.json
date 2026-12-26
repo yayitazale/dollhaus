@@ -1,0 +1,9 @@
+{
+  "name": "Wall bedside table",
+  "category": "Storage",
+  "type": "wall-nightstand",
+  "size": [0.45, 0.3, 0.16],
+  "color": "#b08d62",
+  "y": 0.42,
+  "againstWall": true
+}

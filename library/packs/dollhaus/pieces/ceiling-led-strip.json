@@ -1,0 +1,8 @@
+{
+  "name": "Recessed LED strip for the ceiling",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "strip",
+  "size": [2, 0.03, 0.006],
+  "color": "#f4f3ef"
+}

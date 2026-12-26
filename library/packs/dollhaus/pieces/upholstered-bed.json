@@ -1,0 +1,10 @@
+{
+  "name": "Upholstered bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "upholstered",
+  "size": [1.7, 2.17, 1.15],
+  "color": "#8d9a8f",
+  "cover": "#efe9de",
+  "againstWall": true
+}

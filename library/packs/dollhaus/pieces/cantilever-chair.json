@@ -1,0 +1,10 @@
+{
+  "name": "Steel cantilever chair",
+  "category": "Seating",
+  "type": "chair",
+  "design": "cantilever",
+  "size": [0.47, 0.56, 0.82],
+  "color": "#7a4a2c",
+  "finish": "smooth-leather",
+  "legs": "#c9cbcc"
+}

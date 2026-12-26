@@ -1,0 +1,10 @@
+{
+  "name": "Tabletop oven",
+  "category": "Small appliances",
+  "type": "mini-oven",
+  "size": [0.46, 0.36, 0.28],
+  "color": "#c6c9ca",
+  "steel": true,
+  "y": 0.89,
+  "againstWall": true
+}

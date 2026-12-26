@@ -1,0 +1,11 @@
+{
+  "name": "Plush module: seat, right arm",
+  "category": "Modular sofas",
+  "type": "sofa-module",
+  "design": "plush",
+  "module": "right-arm",
+  "size": [1.04, 0.98, 0.72],
+  "color": "#7c8b7e",
+  "finish": "corduroy",
+  "againstWall": true
+}

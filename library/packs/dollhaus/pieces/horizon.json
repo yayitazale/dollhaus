@@ -1,0 +1,8 @@
+{
+  "name": "Horizon",
+  "type": "picture",
+  "motif": "horizon",
+  "size": [1.2, 0.03, 0.4],
+  "colors": ["#e9ddc9", "#c7d0cd", "#5f7f8c", "#2c4452"],
+  "frame": "#1b1b1b"
+}

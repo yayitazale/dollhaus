@@ -1,0 +1,8 @@
+{
+  "name": "Stacking chair",
+  "category": "Terrace",
+  "type": "chair",
+  "design": "stacking",
+  "size": [0.5, 0.54, 0.8],
+  "color": "#c4452f"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Five-door off-roader",
+  "category": "Vehicles",
+  "type": "suv",
+  "size": [1.92, 4.33, 2.04],
+  "color": "#f7a823",
+  "ceiling": "#f6efe2"
+}

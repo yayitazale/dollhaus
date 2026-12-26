@@ -1,0 +1,8 @@
+{
+  "name": "Square downlight",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "square",
+  "size": [0.17, 0.17, 0.012],
+  "color": "#f4f3ef"
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Wall TV unit",
+  "category": "Storage",
+  "type": "wall-tv-unit",
+  "size": [1.8, 0.36, 0.34],
+  "color": "#efece4",
+  "y": 0.25,
+  "againstWall": true
+}

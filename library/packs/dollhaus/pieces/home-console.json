@@ -1,0 +1,10 @@
+{
+  "name": "Games console",
+  "category": "Television, sound and games",
+  "type": "console",
+  "design": "home",
+  "size": [0.36, 0.38, 0.075],
+  "color": "#efeeea",
+  "y": 0.5,
+  "againstWall": true
+}

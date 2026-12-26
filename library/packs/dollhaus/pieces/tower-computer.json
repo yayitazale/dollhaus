@@ -1,0 +1,9 @@
+{
+  "name": "Tower computer",
+  "category": "Computers and security",
+  "type": "computer",
+  "design": "tower",
+  "size": [0.21, 0.45, 0.46],
+  "color": "#2b2d30",
+  "againstWall": true
+}

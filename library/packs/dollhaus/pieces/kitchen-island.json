@@ -1,0 +1,9 @@
+{
+  "name": "Kitchen island with a breakfast side",
+  "category": "Tables",
+  "type": "bar",
+  "design": "island",
+  "size": [1.45, 0.85, 0.92],
+  "color": "#5b6b62",
+  "top": "#e9e6df"
+}

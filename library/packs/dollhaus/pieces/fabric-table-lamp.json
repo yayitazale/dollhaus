@@ -1,0 +1,10 @@
+{
+  "name": "Table lamp with a fabric shade",
+  "category": "Lamps",
+  "type": "table-lamp",
+  "design": "fabric",
+  "size": [0.3, 0.3, 0.48],
+  "y": 0.74,
+  "color": "#f0e3cb",
+  "legs": "#5d7052"
+}

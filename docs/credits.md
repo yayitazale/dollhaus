@@ -27,7 +27,7 @@ The rest of the furniture, the prints, the materials and the palettes are generi
 
 ## Museum pictures
 
-Eight pictures of the catalogue are photos of real works, in `library/pictures/`. Their authors died more than 80 years ago, and the [Art Institute of Chicago](https://www.artic.edu/image-licensing) marks the works as public domain and offers their photos under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), without conditions. They have been made smaller, and the lozenge has been cropped and turned. The museum has no relation with this project.
+Eight pictures of the catalogue are photos of real works, in `library/packs/dollhaus/pictures/`. Their authors died more than 80 years ago, and the [Art Institute of Chicago](https://www.artic.edu/image-licensing) marks the works as public domain and offers their photos under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), without conditions. They have been made smaller, and the lozenge has been cropped and turned. The museum has no relation with this project.
 
 | In the catalogue | Work | Author | Date | Museum number |
 | --- | --- | --- | --- | --- |

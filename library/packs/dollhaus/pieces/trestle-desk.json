@@ -1,0 +1,10 @@
+{
+  "name": "Trestle desk",
+  "category": "Tables",
+  "type": "desk",
+  "design": "trestle",
+  "size": [1.5, 0.7, 0.74],
+  "color": "#efece4",
+  "legs": "#b08d62",
+  "againstWall": true
+}

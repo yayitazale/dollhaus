@@ -1,0 +1,8 @@
+{
+  "name": "Indoor security camera",
+  "category": "Computers and security",
+  "type": "table-camera",
+  "size": [0.07, 0.07, 0.12],
+  "y": 0.74,
+  "color": "#f4f3ef"
+}

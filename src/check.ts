@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
 import { wallSides } from './surfaces';
 import { cleanRailing, RAILING_DESIGNS } from './railings';
@@ -7,7 +8,9 @@ import type { Data } from './data';
 import { assess } from './evaluate';
 import { withFixed } from './fixture-changes';
 import { CATALOG } from './fixtures';
-import { FURNITURE } from './furniture';
+import { builderOf, furnish, FURNITURE } from './furniture';
+import { finishOf } from './finish';
+import { FROM_HOUSE, MATERIAL } from './material-catalog';
 import { inWall } from './curves';
 import { area, axisOf, curvedFaces, tilesOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
 import { flatShape, heights } from './fitting';
@@ -17,7 +20,7 @@ import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slo
 import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import { cleanLook, LEVELS } from './glow';
-import type { Fixture, Home, Layout, LightLook, Point, Zone } from './types';
+import type { CatalogPiece, Fixture, Furniture, Home, Layout, LightLook, Point, Zone } from './types';
 import { apply, inWhite } from './variant';
 import { obstacles, RADIUS, setAside, STEP_HEIGHT, zoneAt } from './walk';
 
@@ -423,4 +426,41 @@ export function checkHouse(data: Pick<Data, 'spaces'>, files: Record<string, { d
     });
   }
   return r;
+}
+
+/** Outside a browser there is nowhere to paint fabrics and grains: here they are painted on nothing, since only the shape is looked at */
+function offScreen<T>(f: () => T): T {
+  if (typeof document !== 'undefined') return f();
+  const blank = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+  const answers: Record<string, unknown> = { createImageData: blank, getImageData: (_x: number, _y: number, w: number, h: number) => blank(w, h), measureText: () => ({ width: 0 }) };
+  const brush = new Proxy({}, { get: (_, k) => answers[String(k)] ?? (() => ({ addColorStop() {} })), set: () => true });
+  const element = () => ({ width: 1, height: 1, style: {}, getContext: () => brush, addEventListener() {}, removeEventListener() {} });
+  const world = globalThis as { document?: unknown };
+  world.document = { createElement: element, createElementNS: element };
+  try {
+    return f();
+  } finally {
+    delete world.document;
+  }
+}
+/** What is wrong in the pieces of a pack for the program to draw them. Their shape is already checked by `server/packs.mjs`. */
+export function checkPieces(pieces: CatalogPiece[]): Mistake[] {
+  return pieces.flatMap((p) => {
+    const file = `piece “${p.id.split('/').at(-1)}”`;
+    const m = { ...p, room: '', center: [0, 0], turn: 0 } as unknown as Furniture;
+    if (!builderOf(m)) return [{ file, what: `there is no type “${p.type}”. There are: ${Object.keys(FURNITURE).join(', ')}` }];
+    const r: Mistake[] = [];
+    for (const k of ['color', 'cover', 'frame']) if (p[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(String(p[k]))) r.push({ file, what: `“${k}” has to be a colour, such as "#5d7052"` });
+    const kind = finishOf(m);
+    const finish = MATERIAL.get(String(p.finish));
+    if (p.finish !== undefined && !(kind && finish?.appliesTo.includes(kind) && finish.kind !== FROM_HOUSE)) r.push({ file, what: kind ? `“finish” is “${p.finish}”, which is not a material of the library for it (“appliesTo” with “${kind}”)` : 'this type takes no “finish”' });
+    try {
+      const { furniture, hanging } = offScreen(() => furnish({ id: '', name: '', furniture: [m] }, () => 0));
+      const box = new THREE.Box3().setFromObject(furniture).union(new THREE.Box3().setFromObject(hanging));
+      if (![...box.min, ...box.max].every(Number.isFinite)) r.push({ file, what: `it cannot be drawn: a type “${p.type}” needs some other field. Look at another piece of that type` });
+    } catch (err) {
+      r.push({ file, what: `it cannot be drawn (${(err as Error).message}): a type “${p.type}” needs some other field. Look at another piece of that type` });
+    }
+    return r;
+  });
 }

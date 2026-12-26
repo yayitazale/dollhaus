@@ -1,0 +1,10 @@
+{
+  "name": "TV unit on legs",
+  "category": "Storage",
+  "type": "tv-unit",
+  "design": "legs",
+  "size": [1.7, 0.42, 0.5],
+  "color": "#a9845a",
+  "legs": "#a9845a",
+  "againstWall": true
+}

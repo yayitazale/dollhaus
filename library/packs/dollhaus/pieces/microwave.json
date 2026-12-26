@@ -1,0 +1,10 @@
+{
+  "name": "Microwave",
+  "category": "Small appliances",
+  "type": "microwave",
+  "size": [0.5, 0.38, 0.29],
+  "color": "#c6c9ca",
+  "steel": true,
+  "y": 0.89,
+  "againstWall": true
+}

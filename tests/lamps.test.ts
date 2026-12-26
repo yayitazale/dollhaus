@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { problems } from '../src/fitting';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from '../src/lamps';
 import { isLamp, lightsOf } from '../src/lights';

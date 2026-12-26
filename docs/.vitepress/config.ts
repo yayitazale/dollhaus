@@ -26,7 +26,7 @@ export default defineConfig({
     logo: { light: '/logo.svg', dark: '/logo-dark.svg' },
     nav: [
       { text: 'Guide', link: '/getting-started', activeMatch: '^/(getting-started|install|tailscale|your-home|look-around|redesign|designs|users)' },
-      { text: 'Reference', link: '/house-format', activeMatch: '^/(house-format|languages|ai-guide)' },
+      { text: 'Reference', link: '/house-format', activeMatch: '^/(house-format|catalogue|languages|ai-guide)' },
       // Opened as a page of its own: it is not part of VitePress
       { text: 'Demo', link: '/demo/index.html', target: '_blank' },
       { text: 'Changelog', link: `${repo}/releases` },
@@ -60,6 +60,7 @@ export default defineConfig({
         text: 'Reference',
         items: [
           { text: 'Files of a home', link: '/house-format' },
+          { text: 'Your own catalogue', link: '/catalogue' },
           { text: 'Languages', link: '/languages' },
         ],
       },

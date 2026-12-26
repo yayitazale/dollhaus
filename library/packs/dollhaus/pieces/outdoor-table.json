@@ -1,0 +1,9 @@
+{
+  "name": "Outdoor dining table",
+  "category": "Terrace",
+  "type": "table",
+  "design": "outdoor",
+  "size": [1.8, 0.9, 0.74],
+  "color": "#a9845a",
+  "legs": "#a9845a"
+}

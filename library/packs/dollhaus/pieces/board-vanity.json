@@ -1,0 +1,10 @@
+{
+  "name": "Wooden board with a basin",
+  "category": "Bathroom",
+  "type": "wall-vanity",
+  "design": "board",
+  "size": [1, 0.48, 0.08],
+  "color": "#a9845a",
+  "y": 0.72,
+  "againstWall": true
+}

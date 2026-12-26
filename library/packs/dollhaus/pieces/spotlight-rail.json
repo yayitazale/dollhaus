@@ -1,0 +1,8 @@
+{
+  "name": "Rail with spotlights",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "rail",
+  "size": [1.4, 0.06, 0.16],
+  "color": "#2a2a2b"
+}

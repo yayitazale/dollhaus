@@ -1,0 +1,9 @@
+{
+  "name": "Four-legged table",
+  "category": "Tables",
+  "type": "table",
+  "design": "tapered",
+  "size": [1.6, 0.85, 0.75],
+  "color": "#a9845a",
+  "legs": "#a9845a"
+}

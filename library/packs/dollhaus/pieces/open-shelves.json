@@ -1,0 +1,9 @@
+{
+  "name": "Tall open shelves",
+  "category": "Storage",
+  "type": "bookcase",
+  "design": "tall",
+  "size": [0.8, 0.3, 1.95],
+  "color": "#c9a677",
+  "againstWall": true
+}

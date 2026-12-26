@@ -1,0 +1,11 @@
+{
+  "name": "Gas hob",
+  "category": "Appliances",
+  "type": "hob",
+  "design": "gas",
+  "size": [0.59, 0.52, 0.05],
+  "color": "#b9bcbd",
+  "steel": true,
+  "y": 0.89,
+  "againstWall": true
+}

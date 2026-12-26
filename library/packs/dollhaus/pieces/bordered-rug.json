@@ -1,0 +1,9 @@
+{
+  "name": "Rug with a border",
+  "category": "Rugs",
+  "type": "rug",
+  "design": "border",
+  "size": [2.4, 1.7, 0.014],
+  "color": "#cdbfa4",
+  "colors": ["#5b6b5a", "#8a4f36"]
+}

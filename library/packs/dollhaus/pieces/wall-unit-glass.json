@@ -1,0 +1,10 @@
+{
+  "name": "Wall unit with glass doors",
+  "category": "Kitchen units",
+  "type": "kitchen-wall",
+  "design": "glass",
+  "size": [0.8, 0.35, 0.75],
+  "color": "#f2f2ef",
+  "y": 1.45,
+  "againstWall": true
+}

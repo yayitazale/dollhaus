@@ -1,0 +1,9 @@
+{
+  "name": "Corner bath with jets",
+  "category": "Baths",
+  "type": "bathtub",
+  "design": "corner",
+  "size": [1.35, 1.35, 0.56],
+  "color": "#f4f4f1",
+  "againstWall": true
+}

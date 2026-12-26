@@ -1,0 +1,9 @@
+{
+  "name": "Open cube",
+  "category": "Storage",
+  "type": "nightstand",
+  "design": "cube",
+  "size": [0.4, 0.35, 0.45],
+  "color": "#c9a677",
+  "againstWall": true
+}

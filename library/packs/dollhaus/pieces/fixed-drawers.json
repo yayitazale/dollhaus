@@ -1,0 +1,9 @@
+{
+  "name": "Under-desk drawers",
+  "category": "Storage",
+  "type": "drawer-unit",
+  "design": "fixed",
+  "size": [0.4, 0.55, 0.7],
+  "color": "#c9a677",
+  "againstWall": true
+}

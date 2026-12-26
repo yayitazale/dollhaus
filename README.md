@@ -68,6 +68,7 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 | [Users and homes](docs/users.md) | Invitations, groups and permissions |
 | [Your home](docs/your-home.md) | What to give your AI, what to ask for and how to correct it |
 | [Guide for your AI](docs/ai-guide.md) | From a plan and photos to a home, step by step |
+| [Your own catalogue](docs/catalogue.md) | Packs of furniture and pictures, to keep, share or send to Dollhaus |
 | [Files of a home](docs/house-format.md) | Every file, with its fields and the kinds of furniture there are |
 | [Languages](docs/languages.md) | English and Spanish today, and how to add yours |
 | [Contributing](CONTRIBUTING.md) | How the code is organised and how to send changes |

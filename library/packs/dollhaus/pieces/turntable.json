@@ -1,0 +1,9 @@
+{
+  "name": "Record player",
+  "category": "Television, sound and games",
+  "type": "turntable",
+  "size": [0.44, 0.37, 0.36],
+  "color": "#a9845a",
+  "y": 0.74,
+  "againstWall": true
+}

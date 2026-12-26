@@ -1,0 +1,11 @@
+{
+  "name": "Straight two-seat sofa",
+  "category": "Sofas",
+  "type": "sofa",
+  "design": "straight",
+  "seats": 2,
+  "size": [1.75, 0.98, 0.74],
+  "color": "#cfc6b4",
+  "finish": "linen",
+  "againstWall": true
+}

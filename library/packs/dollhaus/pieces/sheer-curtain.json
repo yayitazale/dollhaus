@@ -1,0 +1,9 @@
+{
+  "name": "Sheer curtain",
+  "category": "Curtains and blinds",
+  "type": "curtain",
+  "design": "sheer",
+  "size": [1.9, 0.15, 2.3],
+  "color": "#f4f1ea",
+  "y": 0.02
+}

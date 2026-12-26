@@ -1,0 +1,10 @@
+{
+  "name": "Low platform bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "platform",
+  "size": [1.74, 2.17, 0.75],
+  "color": "#b08d62",
+  "cover": "#e6dfd3",
+  "againstWall": true
+}

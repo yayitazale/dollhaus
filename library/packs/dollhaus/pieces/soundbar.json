@@ -1,0 +1,10 @@
+{
+  "name": "Soundbar",
+  "category": "Television, sound and games",
+  "type": "soundbar",
+  "design": "cloth",
+  "size": [0.95, 0.11, 0.065],
+  "color": "#2b2d30",
+  "y": 0.5,
+  "againstWall": true
+}

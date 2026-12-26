@@ -1,0 +1,8 @@
+{
+  "name": "Round table",
+  "category": "Tables",
+  "type": "round-table",
+  "size": [1, 1, 0.75],
+  "color": "#b08d62",
+  "legs": "#2a2a2b"
+}

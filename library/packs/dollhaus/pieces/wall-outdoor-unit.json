@@ -1,0 +1,9 @@
+{
+  "name": "Outdoor unit on the wall",
+  "category": "Climate",
+  "type": "outdoor-unit",
+  "size": [0.8, 0.34, 0.59],
+  "color": "#efeeea",
+  "y": 1.7,
+  "againstWall": true
+}

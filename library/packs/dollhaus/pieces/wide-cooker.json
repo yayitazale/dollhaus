@@ -1,0 +1,9 @@
+{
+  "name": "Wide gas cooker",
+  "category": "Appliances",
+  "type": "cooker",
+  "design": "wide",
+  "size": [0.9, 0.64, 0.92],
+  "color": "#8f3a2e",
+  "againstWall": true
+}

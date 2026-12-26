@@ -1,0 +1,8 @@
+{
+  "name": "Quarter circles",
+  "type": "picture",
+  "motif": "quarters",
+  "size": [0.6, 0.03, 0.84],
+  "colors": ["#efe7d6", "#c4452f", "#26476b", "#e2a93b", "#1d1d1f"],
+  "frame": "#1b1b1b"
+}

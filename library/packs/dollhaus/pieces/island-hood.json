@@ -1,0 +1,9 @@
+{
+  "name": "Island hood",
+  "category": "Appliances",
+  "type": "island-hood",
+  "size": [0.9, 0.6, 0.85],
+  "color": "#b9bcbd",
+  "steel": true,
+  "y": 1.65
+}

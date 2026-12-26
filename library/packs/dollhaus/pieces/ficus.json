@@ -1,0 +1,9 @@
+{
+  "name": "Broad-leaved plant",
+  "category": "Plants and mirrors",
+  "type": "plant",
+  "size": [0.36, 0.36, 1.2],
+  "leaf": "wide",
+  "color": "#d9d2c4",
+  "againstWall": true
+}

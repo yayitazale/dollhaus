@@ -1,0 +1,9 @@
+{
+  "name": "Bidet",
+  "category": "Toilets and bidets",
+  "type": "bidet",
+  "design": "floor",
+  "size": [0.36, 0.56, 0.4],
+  "color": "#f3f3f0",
+  "againstWall": true
+}

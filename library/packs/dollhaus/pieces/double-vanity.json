@@ -1,0 +1,10 @@
+{
+  "name": "Double wall-hung vanity",
+  "category": "Bathroom",
+  "type": "wall-vanity",
+  "design": "double",
+  "size": [1.2, 0.46, 0.5],
+  "color": "#5b6b62",
+  "y": 0.35,
+  "againstWall": true
+}

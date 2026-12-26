@@ -3,10 +3,10 @@
 // To measure several proposals together, their ids separated by commas
 import { runnerImport } from 'vite';
 import { readData } from '../server/house.mjs';
-import { LIBRARY, folderOf } from './folders.mjs';
+import { LIBRARIES, folderOf } from './folders.mjs';
 
 // HOUSE=<name or path> chooses the house. The engine looks for it and for the library where the web leaves them
-globalThis.houseData = await readData({ house: folderOf(), libraries: [LIBRARY] });
+globalThis.houseData = await readData({ house: folderOf(), libraries: LIBRARIES });
 const args = process.argv.slice(2);
 const at = args.indexOf('--space');
 const [space] = at < 0 ? ['home'] : args.splice(at, 2).slice(1);

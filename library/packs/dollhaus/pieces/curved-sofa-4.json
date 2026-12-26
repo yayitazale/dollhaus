@@ -1,0 +1,11 @@
+{
+  "name": "Curved four-seat sofa",
+  "category": "Sofas",
+  "type": "sofa",
+  "design": "curved",
+  "seats": 4,
+  "size": [2.9, 0.98, 0.72],
+  "color": "#ece5d8",
+  "finish": "boucle",
+  "againstWall": true
+}

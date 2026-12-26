@@ -1,0 +1,10 @@
+{
+  "name": "Sideboard with sliding doors",
+  "category": "Storage",
+  "type": "sideboard",
+  "design": "sliding",
+  "size": [1.7, 0.44, 0.74],
+  "color": "#b08d62",
+  "legs": "#1f2022",
+  "againstWall": true
+}

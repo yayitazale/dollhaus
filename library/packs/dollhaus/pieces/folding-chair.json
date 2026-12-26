@@ -1,0 +1,9 @@
+{
+  "name": "Folding chair",
+  "category": "Terrace",
+  "type": "chair",
+  "design": "folding",
+  "size": [0.44, 0.5, 0.82],
+  "color": "#b08d62",
+  "legs": "#2a2a2b"
+}

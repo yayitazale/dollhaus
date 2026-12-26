@@ -1,0 +1,9 @@
+{
+  "name": "Slipper bath on feet",
+  "category": "Baths",
+  "type": "bathtub",
+  "design": "clawfoot",
+  "size": [1.6, 0.75, 0.72],
+  "color": "#3f5a5c",
+  "legs": "#b08d4f"
+}

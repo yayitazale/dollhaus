@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, slides, toCeiling } from '../src/built-in';
 import { problems } from '../src/fitting';
 import { furnish } from '../src/furniture';

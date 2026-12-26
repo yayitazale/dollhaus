@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { defineConfig } from 'vitest/config';
-import { LIBRARY, LOCALES, folderOf } from './scripts/folders.mjs';
+import { LIBRARIES, LOCALES, folderOf } from './scripts/folders.mjs';
 import { withData, readData, readLocales } from './server/house.mjs';
 
 /** The icon of the tab goes inside the page, as everything else. The server has its own. */
@@ -11,9 +11,9 @@ const icon = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(rea
 /** Puts in the web the data of the house HOUSE names, and only that */
 const houseDataPlugin = (): Plugin => ({
   name: 'house-data',
-  transformIndexHtml: { order: 'post', handler: async (html) => withData(html.replace('</head>', `${icon}\n</head>`), { ...(await readData({ house: folderOf(), libraries: [LIBRARY] })), locales: await readLocales([LOCALES]) }) },
+  transformIndexHtml: { order: 'post', handler: async (html) => withData(html.replace('</head>', `${icon}\n</head>`), { ...(await readData({ house: folderOf(), libraries: LIBRARIES })), locales: await readLocales([LOCALES]) }) },
   handleHotUpdate({ file, server }) {
-    if (file.startsWith(`${LIBRARY}/`) || file.startsWith(`${LOCALES}/`)) server.ws.send({ type: 'full-reload' });
+    if ([...LIBRARIES, LOCALES].some((f) => file.startsWith(`${f}/`))) server.ws.send({ type: 'full-reload' });
   },
 });
 

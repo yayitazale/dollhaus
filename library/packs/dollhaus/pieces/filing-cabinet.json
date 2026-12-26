@@ -1,0 +1,9 @@
+{
+  "name": "Filing cabinet",
+  "category": "Storage",
+  "type": "drawer-unit",
+  "design": "filing",
+  "size": [0.46, 0.6, 1.32],
+  "color": "#5d6b6a",
+  "againstWall": true
+}

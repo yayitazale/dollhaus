@@ -1,0 +1,8 @@
+{
+  "name": "Stairs and disc",
+  "type": "picture",
+  "motif": "steps",
+  "size": [0.5, 0.03, 0.7],
+  "colors": ["#e9dfc9", "#26476b", "#7fa0ad", "#d8502f", "#1d1d1f"],
+  "frame": "#1b1b1b"
+}

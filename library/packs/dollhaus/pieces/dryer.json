@@ -1,0 +1,8 @@
+{
+  "name": "Tumble dryer",
+  "category": "Laundry and cleaning",
+  "type": "dryer",
+  "size": [0.6, 0.62, 0.85],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

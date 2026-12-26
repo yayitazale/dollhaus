@@ -1,0 +1,10 @@
+{
+  "name": "Open vanity with a basin",
+  "category": "Bathroom",
+  "type": "vanity",
+  "design": "open",
+  "size": [0.9, 0.48, 0.8],
+  "color": "#a9845a",
+  "top": "#e9e6df",
+  "againstWall": true
+}

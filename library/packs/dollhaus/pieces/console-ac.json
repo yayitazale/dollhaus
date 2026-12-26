@@ -1,0 +1,8 @@
+{
+  "name": "Floor air conditioner",
+  "category": "Climate",
+  "type": "console-ac",
+  "size": [0.7, 0.21, 0.6],
+  "color": "#f4f3ef",
+  "againstWall": true
+}

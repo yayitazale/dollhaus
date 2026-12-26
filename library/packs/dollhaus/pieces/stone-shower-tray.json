@@ -1,0 +1,9 @@
+{
+  "name": "Slate-effect shower tray",
+  "category": "Showers",
+  "type": "shower-tray",
+  "design": "stone",
+  "size": [1.4, 0.8, 0.03],
+  "color": "#4a4d4f",
+  "againstWall": true
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Cardboard box",
+  "category": "Garage",
+  "type": "cardboard-box",
+  "size": [0.6, 0.4, 0.42],
+  "color": "#b08a5e",
+  "againstWall": true
+}
