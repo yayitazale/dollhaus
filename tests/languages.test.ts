@@ -13,7 +13,7 @@ function textsOfCode() {
   for (const f of [...readdirSync(new URL('src', root)).map((n) => `src/${n}`), 'server/account.html'])
     for (const [, , text] of file(f).matchAll(/\bt\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) r.add(text.replace(/\\(.)/g, '$1'));
   // The answers of the server, which the web translates when they arrive, and what is written in the HTML
-  for (const f of ['access', 'server']) for (const [, text] of file(`server/${f}.mjs`).matchAll(/(?:new Failure\(\d+, |notice: |refuse\(\d+, |text\(\w+(?:\.\w+)?, )'([^']+)'/g)) r.add(text);
+  for (const f of ['access', 'server', 'remote', 'zip']) for (const [, text] of file(`server/${f}.mjs`).matchAll(/(?:new Failure\(\d+, |new Bad(?:Link|Zip)\(|notice: |refuse\(\d+, |text\(\w+(?:\.\w+)?, )'([^']+)'/g)) r.add(text);
   const html = file('index.html').replace(/<(script|style)[\s\S]*?<\/\1>/g, '');
   for (const [, text] of html.matchAll(/>([^<>]*[a-z][^<>]*)</gi)) r.add(text.trim());
   for (const [, text] of html.matchAll(/ (?:title|aria-label|placeholder)="([^"]+)"/g)) r.add(text);
@@ -27,7 +27,7 @@ function textsOfData() {
   return r;
 }
 /** Names that are the same in every language, and the letters of a corner of the web */
-const AS_IS = new Set(['Dollhaus', 'smart #2', 'Microlino', 'Microverdi', 'Zero LS3', 'Petal Row Studio', 'H', 'C']);
+const AS_IS = new Set(['Dollhaus', 'Dollhaus Basics', 'smart #2', 'Microlino', 'Microverdi', 'Zero LS3', 'Petal Row Studio', 'H', 'C']);
 const missing = (wanted: Set<string>, texts: Record<string, string>) => [...wanted].filter((x) => !(x in texts) && !AS_IS.has(x));
 const slots = (s: string) => (s.match(/\{\d\}/g) ?? []).sort().join();
 

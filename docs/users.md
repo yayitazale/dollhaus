@@ -19,7 +19,7 @@ The link works once and expires after 7 days. It carries the address you have op
 | **Viewer** | Walks around, switches between the designs and saves images and the plan. Changes nothing, not even to try it |
 | **Editor** | Also redesigns: moves and adds furniture, changes materials, and saves and deletes designs. Downloads the design and the 3D model |
 | **House admin** | Also locks designs, decides who enters that home and creates links to show it |
-| **Administrator** | Enters every home and manages people, groups and permissions |
+| **Administrator** | Enters every home and manages people, groups, permissions and the [catalogues](catalogue.md#manage-the-catalogues) |
 
 The first three are given home by home: someone can be an editor in one and a viewer in another.
 

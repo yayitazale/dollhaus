@@ -1,7 +1,7 @@
 import { incompatible } from './proposals';
 import type { Space } from './spaces';
 import type { DerivedLayout } from './types';
-import { type HouseVariant, type Setting, type Variant, inWhite, sanitize, spaceOf, toggleProposal, WHOLE } from './variant';
+import { carry, type HouseVariant, type Setting, type Variant, inWhite, sanitize, spaceOf, toggleProposal, WHOLE } from './variant';
 
 /** What is being done to a floor, and the way back and forth */
 export interface Doing {
@@ -75,6 +75,7 @@ export function splitVariant(x: unknown, floors: Space[]): Map<string, Variant> 
   if (!x || typeof x !== 'object' || spaceOf(x) !== WHOLE) return null;
   const o = x as Partial<HouseVariant>;
   if (!o.floors || typeof o.floors !== 'object') return null;
+  carry((x as { pieces?: unknown }).pieces);
   const parts = floors.map((e) => [e, sanitize({ ...(o.floors![e.id] ?? inWhite()), id: o.id, name: o.name, locked: o.locked, space: e.id }, e.data, e.layout, e.proposals, true)] as const);
   if (parts.some(([, v]) => !v)) return null;
   const all = parts.map(([e, v]) => wholeOnes(e, v!));

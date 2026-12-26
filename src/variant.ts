@@ -1,6 +1,8 @@
 import { canIntegrate } from './appliances';
 import { bareStyle } from '../server/bare.mjs';
-import { LANG, t } from './i18n';
+import { faults, ID, isObject } from '../server/pieces.mjs';
+import { translateData } from '../server/i18n.mjs';
+import { LANG, ORIGINALS, t } from './i18n';
 import { finishOf } from './finish';
 import { builderOf } from './furniture';
 import { cleanLook } from './glow';
@@ -31,9 +33,56 @@ export const SHEET: CatalogPiece = { id: 'print', name: t('Your own print'), typ
 const BUILT_IN = [...DATA.catalog.furniture, ...DATA.catalog.pictures].filter((p) => builderOf(p as Furniture));
 /** First what is already in the house, then the rest */
 const TODO = [...existing(SPACES, BUILT_IN), ...BUILT_IN];
-export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture');
-export const PICTURE_CATALOG = TODO.filter((p) => p.type === 'picture');
-const PIECES = new Map([...FURNITURE_CATALOG, ...PICTURE_CATALOG, SHEET].map((p) => [p.id, p]));
+/** Turned off in the administration: they are still drawn where they are, but nobody is offered them */
+const OFF = new Set(DATA.catalog.off);
+export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture' && !OFF.has(p.id));
+export const PICTURE_CATALOG = TODO.filter((p) => p.type === 'picture' && !OFF.has(p.id));
+const PIECES = new Map([...TODO, SHEET].map((p) => [p.id, p]));
+/** Pieces that came inside a design from another server, as their files say. They are drawn, but they are not offered. */
+const CARRIED = new Map<string, CatalogPiece>();
+/** The original of a piece of a pack, to share it */
+export const originalOf = (id: string) => ORIGINALS.get(id) ?? CARRIED.get(id);
+const localized = (p: CatalogPiece): CatalogPiece => translateData({ ...p }, t);
+/** Takes the pieces a design brings and the catalogue does not have. What is not valid is as if it did not come. */
+export function carry(pieces: unknown) {
+  if (!isObject(pieces)) return;
+  for (const [id, x] of Object.entries(pieces as Record<string, unknown>).slice(0, 60)) {
+    if (PIECES.has(id) || !isObject(x)) continue;
+    const [pack, key, more] = id.split('/');
+    const { id: _, image, ...rest } = x as CatalogPiece;
+    if (more !== undefined || !ID.test(pack) || !ID.test(key ?? '') || faults({ ...rest, ...(image !== undefined && { image: 'a.jpg' }) }).length || !builderOf(rest as Furniture)) continue;
+    if (image !== undefined && !(typeof image === 'string' && image.length < 700_000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))) continue;
+    const p = { ...rest, ...(image !== undefined && { image }), id } as CatalogPiece;
+    CARRIED.set(id, p);
+    PIECES.set(id, localized(p));
+  }
+}
+/**
+ * A design with the pieces of packs it uses inside, so that it can be opened where they are not. Without `all`, only those that are not in
+ * this catalogue either: otherwise they would be lost on saving it.
+ */
+export function withPieces<T extends Variant | HouseVariant>(v: T, all = false): T {
+  const designs = 'floors' in v ? Object.values((v as HouseVariant).floors) : [v as Variant];
+  const pieces = designs.flatMap((d) => d.added ?? []).flatMap(({ from }) => {
+    const p = all || !ORIGINALS.has(from) ? originalOf(from) : undefined;
+    return p ? [[from, p] as const] : [];
+  });
+  return pieces.length ? { ...v, pieces: Object.fromEntries(pieces) } : v;
+}
+/** Puts in the catalogue pieces that have just been written in a pack of the server */
+export function addToCatalog(pieces: CatalogPiece[]) {
+  for (const original of pieces.filter((p) => builderOf(p as Furniture))) {
+    ORIGINALS.set(original.id, original);
+    const p = localized(original);
+    PIECES.set(p.id, p);
+    for (const list of [FURNITURE_CATALOG, PICTURE_CATALOG]) {
+      const i = list.findIndex((q) => q.id === p.id);
+      const goes = (list === PICTURE_CATALOG) === (p.type === 'picture');
+      if (i >= 0) list.splice(i, 1, ...(goes ? [p] : []));
+      else if (goes) list.push(p);
+    }
+  }
+}
 /** Colours that can be changed on each item */
 export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['mount', t('Mount')], ['ceiling', t('Ceiling')], ['top', t('Worktop')], ['blades', t('Blades')]];
 
@@ -280,7 +329,7 @@ function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Hom
 /** A sofa end swapped to the other side is called as the catalogue calls that one */
 function otherName(m: Furniture, c?: Partial<Furniture>): Partial<Furniture> {
   const side = c?.mirror ? { 'left-arm': 'right-arm', 'right-arm': 'left-arm' }[m.module as string] : undefined;
-  const piece = side && FURNITURE_CATALOG.find((p) => p.type === m.type && p.design === m.design && p.module === side);
+  const piece = side && [...PIECES.values()].find((p) => p.type === m.type && p.design === m.design && p.module === side);
   return piece ? { name: piece.name } : {};
 }
 
@@ -364,6 +413,7 @@ const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^
 export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLayout[] = [], house = false): Variant | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Partial<Variant>;
+  carry((x as { pieces?: unknown }).pieces);
   if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
   const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
   const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }), ...(house && { house }) };

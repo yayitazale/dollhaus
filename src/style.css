@@ -316,6 +316,9 @@ dialog > header { position: sticky; top: 0; z-index: 1; display: flex; align-ite
 dialog.small { width: min(420px, calc(100vw - 32px)); height: fit-content; padding: 20px; margin: auto; border-radius: 12px; }
 dialog.small h2 { margin: 0 0 10px; }
 dialog.small .buttons { justify-content: flex-end; margin-top: 18px; }
+#keep-piece label { display: block; margin-bottom: 10px; }
+#keep-piece label > span { display: block; font-size: 14px; }
+#keep-piece select { width: 100%; }
 dialog h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; text-transform: lowercase; }
 dialog select { flex: 0 1 auto; width: auto; }
 .frame { aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
