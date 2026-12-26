@@ -72,7 +72,7 @@ The name of the folder tells your pack from others. It has up to 40 lowercase le
 }
 ```
 
-It has no `category`. `image` is a `.jpg` in the folder `pictures` of the pack, of up to 500 kB, and `credit` says whose it is and its license. Images go inside the page, so make them small: 800 pixels on the long side are enough.
+It has no `category`. `image` is a `.jpg` in the folder `pictures` of the pack, of up to 500 kB, and `credit` says whose it is and its license. Images go inside the page, so make them small: 800 pixels on the long side are enough. It fills its frame without being stretched, and what is left over is cut on both sides. `frameWidth` (0 without a frame), `mountWidth` and `mount`, its colour, go around it.
 
 ## Check it
 

@@ -16,6 +16,7 @@ import { airFryer, blender, espressoMachine, filterCoffee, juicer, kettle, micro
 import { airPurifier, ceilingFan, consoleAc, dehumidifier, electricRadiator, outdoorUnit, portableAc, split, standingFan, tableFan } from './climate';
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
+import { bordersOf, FRAME, leanOf, MOUNT, THICK } from './pictures';
 import { ON_CEILING } from './fitting';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
@@ -61,6 +62,8 @@ export const prints = { onLoad: () => {} };
 /** Original drawings for the pictures, in proportion to the size of the canvas */
 const MOTIFS: Record<string, Motif> = {
   ...GEOMETRIC,
+  /** Nothing yet, for an empty frame */
+  blank() {},
   fields(g, W, H, c) {
     g.filter = 'blur(7px)';
     g.fillStyle = c[1];
@@ -180,7 +183,14 @@ const MOTIFS: Record<string, Motif> = {
 function print(m: Furniture, w: number, h: number) {
   const k = 512 / Math.max(w, h);
   const t = m.image
-    ? new THREE.TextureLoader().load(m.image as string, () => prints.onLoad())
+    ? new THREE.TextureLoader().load(m.image as string, (q) => {
+        // It fills its frame without being stretched: what is left over is cut on both sides
+        const image = q.image as { width: number; height: number };
+        const k = image.width / image.height / (w / h);
+        q.repeat.set(Math.min(1, 1 / k), Math.min(1, k));
+        q.offset.set((1 - q.repeat.x) / 2, (1 - q.repeat.y) / 2);
+        prints.onLoad();
+      })
     : drawing(Math.round(w * k), Math.round(h * k), (g) => {
         const { width: W, height: H } = g.canvas;
         const col = m.colors as string[];
@@ -371,16 +381,26 @@ export const FURNITURE: Record<string, Constructor> = {
     p.cyl(mat(m.color!, 0.8), p.w / 2, h - 0.01, p.w / 2, h / 2 + 0.005, p.d / 2);
     p.cyl(gloss('#ffe9c4', 0.8), p.w / 2 - 0.012, 0.01, p.w / 2, 0.004, p.d / 2);
   },
-  /** `lozenge`: a square hung from one of its corners. Its image is stored upright, with that corner at the top left. */
+  /**
+   * `lozenge`: a square hung from one of its corners. Its image is stored upright, with that corner at the top left.
+   * `frameWidth` and `mountWidth` go around what is seen, and without a frame it is a canvas. `leans`: it stands, with its top against the wall.
+   */
   picture(p, m, h) {
-    const b = 0.018;
-    const thick = p.d * 0.7;
+    const { frame, mount } = bordersOf(m);
     const [w, height] = m.lozenge ? [p.w * Math.SQRT1_2, h * Math.SQRT1_2] : [p.w, h];
-    const layers = [
-      p.add(new THREE.BoxGeometry(w, height, thick), mat(text(m, 'frame', '#1b1b1b'), 0.5), p.w / 2, h / 2, thick / 2),
-      p.add(new THREE.PlaneGeometry(w - 2 * b, height - 2 * b), print(m, w, height), p.w / 2, h / 2, thick + 0.001),
-    ];
-    if (m.lozenge) for (const o of layers) o.rotation.z = Math.PI / 4;
+    const turn = leanOf(m);
+    const thick = turn ? THICK : p.d * 0.7;
+    // Each layer is centred in the picture, at `z` from its back
+    const layer = (g: THREE.BufferGeometry, material: THREE.Material, z: number) => {
+      const o = p.add(g, material, p.w / 2, (h / 2) * Math.cos(turn) + z * Math.sin(turn), turn ? p.d - thick - (h / 2) * Math.sin(turn) + z * Math.cos(turn) : z);
+      o.rotation.x = -turn;
+      if (m.lozenge) o.rotation.z = Math.PI / 4;
+    };
+    const plane = (edge: number) => new THREE.PlaneGeometry(w - 2 * edge, height - 2 * edge);
+    layer(new THREE.BoxGeometry(w, height, thick), mat(frame ? text(m, 'frame', FRAME.color) : '#ece8df', frame ? 0.5 : 0.9), thick / 2);
+    if (mount) layer(plane(frame), mat(text(m, 'mount', MOUNT.color), 0.9), thick + 0.001);
+    const seen = frame + mount;
+    layer(plane(seen), print(m, w - 2 * seen, height - 2 * seen), thick + (mount ? 0.002 : 0.001));
   },
   /** Frame with a mount leaning against the wall; `screen` is the width and height of what is seen */
   'leaning-frame'(p, m, h) {

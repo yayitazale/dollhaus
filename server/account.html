@@ -19,8 +19,9 @@
   --warn: light-dark(#b32d14, #ff9d86);
   --pick: light-dark(#f7a823, #f7b13c);
   --on-pick: #2a1a2e;
-  --main: light-dark(#cf3d22, #f2704f);
-  --on-main: light-dark(#ffffff, #2a1a2e);
+  /* Taking away. Never for the main button, which is --action */
+  --danger: light-dark(#cf3d22, #f2704f);
+  --on-danger: light-dark(#ffffff, #2a1a2e);
   /* The D of the logo: what is on, and the main button */
   --d: 8px 26px 26px 8px;
   /* Everything that floats has a drawn edge and a flat shadow */
@@ -49,9 +50,11 @@ h2 { font-size: 21px; font-weight: 600; }
 .tile { background: var(--panel); border: var(--border); border-radius: 10px; box-shadow: var(--shadow); }
 .button { min-height: 44px; padding: 0 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; border: var(--border); border-radius: 8px; background: var(--panel); }
 .button:hover:enabled { background: var(--tint); }
-.button.primary { background: var(--main); color: var(--on-main); border-radius: var(--d); padding-right: 22px; }
-.button.primary:hover:enabled { background: color-mix(in srgb, var(--main) 90%, #000); }
-.button.remove { color: var(--warn); }
+.button.primary { background: var(--action); color: var(--on-action); border-radius: var(--d); padding-right: 22px; }
+.button.primary:hover:enabled { background: color-mix(in srgb, var(--action) 90%, #000); }
+.button.remove { color: var(--warn); border-color: var(--warn); }
+.button.remove:focus-visible { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+@media (hover: hover) { .button.remove:hover:enabled { background: var(--danger); border-color: var(--danger); color: var(--on-danger); } }
 .round { width: 44px; height: 44px; display: grid; place-items: center; flex: none; }
 .round:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 label.field { display: grid; gap: 5px; font-weight: 600; font-size: 15px; }
