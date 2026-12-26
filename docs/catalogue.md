@@ -22,7 +22,7 @@ Open one to see its **pieces**:
 - order them by name, by how much they are used or by size;
 - tick them one by one, by kind or **all** of those found, to turn them off or on, export them as a `.zip` or remove them.
 
-**See card** opens the card of a piece on the right, or from below on a phone: the piece, which you can turn by dragging it, its measurements, whose design it is, and in which homes and designs it is used, and how many times. **Edit** changes its name, its kind, its description, whose design it is and the link of its page.
+**See card** opens the card of a piece on the right, or from below on a phone: the piece, which you can turn by dragging it, its measurements, whose design it is, and in which homes and designs it is used, and how many times. **Edit** changes its name, its kind, its description, whose design it is, its price and the link of its page. The price goes with the piece when it is exported.
 
 **About the catalogue** has what is done with all of it: turn it off, export it, change its details or remove it, and see where it comes from and, if it was a link, whether there is anything new in it.
 
@@ -135,7 +135,7 @@ The name of the folder tells your pack from others. It has up to 40 lowercase le
 - `size` is `[width, depth, height]` in metres, each of less than 5.
 - `category` is where it is in **Add**. Use one that is already there, in English, for it to be translated; a new one makes a new category.
 - `againstWall` puts its back against a wall when it is added. `y` is its height, if it hangs.
-- `description`, `maker` (whose design it is) and `web` (the link of its page) are optional. They are seen in its card.
+- `description`, `maker` (whose design it is) and `web` (the link of its page) are optional, and so is `price`, a number, with its `currency`, as `"EUR"`. They are seen in its card.
 - The rest depends on the type. The quickest way is to copy a piece of the same type from [`library/packs/dollhaus/pieces`](https://github.com/yayitazale/dollhaus/tree/main/library/packs/dollhaus/pieces).
 
 ### A picture

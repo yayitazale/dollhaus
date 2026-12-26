@@ -47,7 +47,7 @@ function categoryOf(m: Furniture, space: Space) {
 
 /** What tells one piece from another at a glance: neither its name nor its place */
 function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
-  const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, description: _d, maker: _m, web: _w, ...rest } = p;
+  const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, description: _d, maker: _m, web: _w, price: _x, currency: _y2, ...rest } = p;
   // They are made to measure, so another size is not another piece
   if (onGlass(p as Furniture)) {
     delete rest.size;

@@ -92,11 +92,13 @@ async function readShelf(libraries) {
 const isOff = (shelf, pack, piece) => shelf.packs.has(pack) || shelf.pieces.has(piece);
 /** What can be said of a piece from the administration */
 const SAYS = ['name', 'category', ...Object.keys(DETAILS)];
-/** A piece with some of what it says changed. An empty text removes it. */
-const told = (p, x) => {
-  const r = { ...p, ...Object.fromEntries(SAYS.filter((k) => typeof x?.[k] === 'string').map((k) => [k, x[k].trim() || undefined])) };
-  return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
-};
+/** What is said in `x`, ready to be kept. Without a price there is no currency either. */
+const sayings = (x) => ({
+  ...Object.fromEntries(SAYS.filter((k) => typeof x?.[k] === 'string').map((k) => [k, x[k].trim()])),
+  ...(x?.price !== undefined && { price: x.price, currency: x.price === null ? null : x.currency }),
+});
+/** A piece with some of what it says changed. An empty text removes it, and so does a price of null. */
+const told = (p, x) => Object.fromEntries(Object.entries({ ...p, ...sayings(x) }).filter(([k, v]) => v !== undefined && v !== null && (v !== '' || !SAYS.includes(k))));
 
 /** All the packs of some libraries, the one of the program first */
 export async function readPacks(libraries) {
@@ -294,8 +296,7 @@ export async function editPiece(libraries, id, x) {
   if (bad) wrong(bad);
   if (id === BASE) {
     const shelf = await readShelf(libraries);
-    const said = Object.fromEntries(SAYS.filter((k) => typeof x[k] === 'string').map((k) => [k, x[k].trim()]));
-    shelf.details = { ...shelf.details, [piece.id]: { ...shelf.details[piece.id], ...said } };
+    shelf.details = { ...shelf.details, [piece.id]: { ...shelf.details[piece.id], ...sayings(x) } };
     return writeShelf(libraries, shelf);
   }
   const folder = await ownFolder(libraries, id);

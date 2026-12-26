@@ -196,7 +196,7 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .chooser span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chooser .icon { width: 15px; height: 15px; }
 .chooser.some { background: var(--tint); color: var(--action); font-weight: 600; }
-.shelf-tools > .button { margin-left: auto; padding: 0 12px; font-size: 15px; }
+.shelf-tools > .grouping { margin-left: auto; min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 500; }
 .shelf-tools .strip { width: 180px; grid-auto-columns: auto; }
 .shelf-tools > select { text-overflow: ellipsis; }
 .options { position: fixed; inset: auto; margin: 0; width: min(320px, calc(100vw - 24px)); max-height: min(460px, 70dvh); padding: 10px; color: inherit; flex-direction: column; gap: 8px; }
@@ -207,7 +207,6 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .options .button { flex: none; min-height: 40px; }
 .options > .search { flex: none; width: 100%; max-width: none; }
 .options > header { display: none; align-items: center; justify-content: space-between; }
-.button[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
 label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 12px; font-weight: 400; font-size: 16px; resize: vertical; }
 .marks { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -239,13 +238,14 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .grid .item .see { justify-self: end; }
 .grid .item .on-switch { align-self: center; }
 .side { padding: 12px 4px 16px 0; }
-/* It always fits: the picture gives way first, and the buttons are always there */
+/* The buttons are always there: if it does not fit, only what is between the piece and them moves */
 .piece { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 0 18px 14px; overflow: hidden; }
 .piece > *, .piece form > * { flex: none; }
 .piece header { display: flex; align-items: center; gap: 8px; margin: 0 -10px 0 0; padding-top: 6px; }
 .piece h2 { flex: 1; overflow-wrap: anywhere; line-height: 1.15; }
 .piece h3 { font-size: 16px; font-weight: 600; }
-.piece .stand { position: relative; flex: 1 1000 320px; min-height: 110px; max-height: 420px; }
+/* As tall when it is read as when it is edited, whatever there is below */
+.piece .stand { position: relative; height: clamp(96px, 100dvh - 648px, 380px); }
 .stand > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stand .photo { background: #efe9e0; }
 .stand .photo img { object-fit: contain; }
@@ -253,7 +253,11 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .stand canvas:active { cursor: grabbing; }
 .piece .pane { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 10px; }
 .piece form { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.piece form .pane { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 2px; }
+.piece form .pane { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px; margin: -5px; padding: 5px; }
+.piece form .field { gap: 3px; font-size: 14px; font-weight: 600; }
+.piece form :is(input, select, textarea) { min-height: 40px; padding: 5px 10px; font-size: 16px; font-weight: 400; }
+.price { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.price input { width: 100%; background: transparent; border: var(--border); border-radius: 8px; }
 .piece form .whole { grid-column: 1 / -1; }
 .piece .pane > .veneer { justify-self: start; margin: 0; }
 .piece .told { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -331,26 +335,28 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
 /* The list moves on its own, and the card stays beside it */
 @media (min-width: 821px) and (min-height: 560px) {
   .leaf:has(.shelf) { overflow: hidden; }
-  .card:has(.shelf) { height: 100%; display: flex; flex-direction: column; padding-block: 14px 0; }
-  .card:has(.shelf) > * { flex: none; }
-  .card:has(.shelf) .head { margin: 4px 0 8px; }
-  .card:has(.shelf) .head .slot { width: 64px; height: 48px; }
-  .card:has(.shelf) .tabs { margin-bottom: 14px; }
-  .card > .shelf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  /* What is above takes little, to leave the height for the list and the card */
+  .card:has(.shelf) { height: 100%; display: grid; grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); column-gap: 8px; padding-block: 12px 0; }
+  .card:has(.shelf) > :is(.tabs, .shelf) { grid-column: 1 / -1; }
+  .card:has(.shelf) .breadcrumbs span { display: none; }
+  .card:has(.shelf) .head { margin: 0; gap: 12px; }
+  .card:has(.shelf) .head .face { width: 40px; height: 40px; }
+  .card:has(.shelf) .head .text { display: flex; align-items: baseline; gap: 0 14px; flex-wrap: wrap; }
+  .card:has(.shelf) .tabs { margin-bottom: 12px; }
+  .card > .shelf { min-height: 0; display: flex; flex-direction: column; }
   .shelf .halves { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .shelf .half { display: flex; flex-direction: column; }
   .shelf .pieces { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 20px; }
 }
-@media (max-height: 820px) { .piece:has(form) .stand { display: none; } }
 @media (max-width: 820px) {
   .halves, :is(.list, .with-piece) .halves { grid-template-columns: minmax(0, 1fr); }
   .shelf-tools > .search { flex: none; width: 100%; max-width: none; }
-  .shelf-tools > :is(select, .chooser, .button, .strip) { width: calc(50% - 5px); margin: 0; }
+  .shelf-tools > :is(select, .chooser, .grouping, .strip) { width: calc(50% - 5px); margin: 0; }
   .shelf:not(.with-piece) .side { display: none; }
   /* The card comes up from below, over the list. It is put away with its button, by dragging it down or by touching outside. */
   .side { position: fixed; inset: 0; z-index: 15; padding: 0; display: flex; align-items: flex-end; background: rgb(20 20 21 / 0.5); }
   .piece { width: 100%; height: 88dvh; border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; padding-bottom: max(14px, env(safe-area-inset-bottom)); transition: translate 0.2s; }
-  .piece:has(form) { height: auto; max-height: 88dvh; }
+  .piece .stand { height: clamp(96px, 88dvh - 446px, 380px); }
   .piece.held { transition: none; }
   .piece header { position: relative; padding-top: 18px; touch-action: none; }
   .piece header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
@@ -846,7 +852,7 @@ function card(x) {
   const tabs = s.card[type];
   const [, paints] = tabs[E.tab] ?? tabs[0];
   return el('div', { className: `card ${type === 'catalogs' ? 'wide' : ''}` },
-    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, menuButton(), el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), x.name),
+    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, menuButton(), el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), el('span', { textContent: x.name })),
     head(type, x),
     tabs.length > 1 && el('div', { className: 'tabs', role: 'tablist' }, tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, keyOf(x), i) }))),
     paints(x, type));
@@ -1051,6 +1057,8 @@ function groupCard(g) {
 // ---------- Catalogues: the packs of pieces of the server ----------
 const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'AGPL-3.0-only'];
 const metres = (size) => size.map((n) => n.toLocaleString(LANG, { maximumFractionDigits: 2 })).join(' × ');
+const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'JPY', 'MXN', 'ARS', 'CLP', 'COP'];
+const priceOf = (x) => x.price !== undefined && x.price.toLocaleString(LANG, { style: 'currency', currency: x.currency });
 /** What is wrong comes as “where: what” */
 const mistake = (x) => x.split(': ').map((part) => translateAnswer(t, TEXTS, part)).join(': ');
 /** Saves in this device the .zip of a pack, or of some of its pieces */
@@ -1181,7 +1189,7 @@ function openStudio() {
   });
 }
 /** What is drawn of a piece of the catalogue, as if it were in a house */
-const placed = ({ off: _o, description: _d, maker: _m, web: _w, ...piece }) => ({ ...piece, room: '', center: [0, 0], turn: 0 });
+const placed = ({ off: _o, description: _d, maker: _m, web: _w, price: _p, currency: _c, ...piece }) => ({ ...piece, room: '', center: [0, 0], turn: 0 });
 /** Only what is being seen is asked for */
 const seen = new IntersectionObserver((l) => {
   for (const { target, isIntersecting } of l) if (isIntersecting) {
@@ -1195,7 +1203,7 @@ function photo(x, scale = 1) {
   const put = (src) => (src && box.style.removeProperty('background'), box.replaceChildren(src ? el('img', { src, alt: '', className: x.lozenge ? 'lozenge' : '' }) : icon('no')));
   if (x.image) return put(x.image), box;
   if (x.color) box.style.background = x.color;
-  const { id: _, name: _n, off: _o, description: _d, maker: _m, web: _w, ...looks } = x;
+  const { id: _, name: _n, off: _o, description: _d, maker: _m, web: _w, price: _p, currency: _c, ...looks } = x;
   const key = `${scale} ${JSON.stringify(looks)}`;
   if (pictures.has(key)) return put(pictures.get(key)), box;
   box.take = async () => {
@@ -1231,7 +1239,7 @@ function stand(x) {
 
 const SEEN_AS = 'dollhaus:catalogues';
 /** How each one likes to see them, in this device */
-const LOOKS = { grid: false, grouped: true, order: '', ...JSON.parse(saved(SEEN_AS) ?? '{}') };
+const LOOKS = { grid: false, grouped: true, order: '', currency: 'EUR', ...JSON.parse(saved(SEEN_AS) ?? '{}') };
 const setLooks = (x) => {
   Object.assign(LOOKS, x);
   try { localStorage.setItem(SEEN_AS, JSON.stringify(LOOKS)); } catch { /* Without storage it is not remembered */ }
@@ -1256,8 +1264,7 @@ function pieceCard(p, x, close) {
   const name = t(x.name);
   const uses = p.uses.filter((u) => u.pieces[x.id]);
   const facts = [
-    [t('Kind'), kindOf(x)], [t('Size'), `${metres(x.size)} m`], [t('Whose design it is'), x.maker], [t('Image'), x.credit],
-    [t('Its name in designs'), x.id], [t('What draws it'), x.type],
+    [t('Kind'), kindOf(x)], [t('Size'), `${metres(x.size)} m`], [t('Whose design it is'), x.maker], [t('Price'), priceOf(x)], [t('Image'), x.credit],
   ].filter(([, v]) => v);
   const onOff = onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name));
   onOff.title = x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add');
@@ -1296,16 +1303,24 @@ function pieceCard(p, x, close) {
   const write = () => {
     const kinds = [...new Set(D.catalogs.flatMap((c) => c.pieces).map((q) => q.category).filter(Boolean))].map((k) => [k, t(k)]).sort((a, b) => a[1].localeCompare(b[1], LANG));
     const kind = x.type !== 'picture' && el('label', { className: 'field' }, t('Kind'), el('select', { name: 'category' }, kinds.map(([value, textContent]) => el('option', { value, textContent, selected: value === x.category }))));
-    const about = el('label', { className: 'field whole' }, t('Description'), el('textarea', { name: 'description', rows: 3, maxLength: 600, value: x.description ?? '' }));
+    const about = el('label', { className: 'field whole' }, t('Description'), el('textarea', { name: 'description', rows: 2, maxLength: 600, value: x.description ?? '' }));
     const called = field(t('Name'), 'name', { value: name, maxLength: 60, autocomplete: 'off' });
     if (!kind) called.classList.add('whole');
+    const web = field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false });
+    web.classList.add('whole');
     const f = form([el('div', { className: 'pane' }, called, kind, about,
       field(t('Whose design it is'), 'maker', { value: x.maker ?? '', maxLength: 80, autocomplete: 'off', required: false }),
-      field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false }))], t('Save'), async (v) => {
+      el('div', { className: 'field' }, el('label', { htmlFor: 'c-price', textContent: t('Price') }), el('div', { className: 'price' },
+        el('input', { id: 'c-price', name: 'price', type: 'number', min: '0', max: '9999999', step: 'any', inputMode: 'decimal', value: x.price ?? '', autocomplete: 'off' }),
+        el('select', { name: 'currency', 'aria-label': t('Currency') }, [...new Set([...CURRENCIES, x.currency ?? 'EUR'])].map((c) => el('option', { value: c, textContent: c, selected: c === (x.currency ?? LOOKS.currency) }))))),
+      web)], t('Save'), async ({ price, currency, ...v }) => {
       // Only what changes: the name of a piece of the program is translated, and stays so
       const before = { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' };
       const changes = Object.fromEntries(Object.entries(v).filter(([k, y]) => y.replaceAll('\r\n', '\n').trim() !== before[k]));
+      const now = price === '' ? null : Number(price);
+      if (now !== (x.price ?? null) || (now !== null && currency !== x.currency)) Object.assign(changes, { price: now, currency });
       if (!Object.keys(changes).length) return read();
+      if (now !== null) setLooks({ currency });
       Object.assign(D, await request('PUT', `${pathOf('catalogs', p.id)}/piece`, { piece: x.id, ...changes }));
       say(t('Saved.'));
       paint();
@@ -1445,7 +1460,7 @@ function piecesOf(p) {
     const e = el('div', { className: `item ${x.off ? 'off' : ''}` },
       el('input', { type: 'checkbox', checked: I.marked.has(x.id), 'aria-label': t('Select {0}', name), onchange: (ev) => markAs([x], ev.target.checked) }),
       photo(x),
-      el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: [LOOKS.grouped ? null : kindOf(x), LOOKS.grid ? null : `${metres(x.size)} m`, n ? t('used: {0}', n) : t('not used')].filter(Boolean).join(' · ') })),
+      el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: [LOOKS.grouped ? null : kindOf(x), LOOKS.grid ? null : `${metres(x.size)} m`, priceOf(x), n ? t('used: {0}', n) : t('not used')].filter(Boolean).join(' · ') })),
       onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name)),
       el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', name), onclick: () => show(x.id) }));
     items.set(x.id, e);
@@ -1471,7 +1486,7 @@ function piecesOf(p) {
   };
   const choice = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => { f(e.target.value); draw(); } }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
   const looks = strip([['', t('List')], ['grid', t('Grid')]], LOOKS.grid ? 'grid' : '', (v) => { setLooks({ grid: !!v }); draw(); }, t('How to see them'));
-  const grouped = el('button', { type: 'button', className: 'button', 'aria-pressed': String(LOOKS.grouped), textContent: t('Group by kind'), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-pressed', String(LOOKS.grouped)); draw(); } });
+  const grouped = el('button', { type: 'button', className: 'on-switch grouping', role: 'switch', 'aria-checked': String(LOOKS.grouped), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-checked', String(LOOKS.grouped)); draw(); } }, el('i'), t('Group by kind'));
   tools.append(searchBox(t('Search in: {0}', p.name), I.q ?? '', (v) => { I.q = v; draw(); }, { id: 'search' }),
     ...chooser(t('Kind'), t('Every kind'), '{0} kinds', kinds.map(([k, l]) => [k, l.length]), I.kinds, draw),
     choice(t('Status'), [['', t('On and off')], ['on', t('Only those on')], ['off', t('Only those off')], ['used', t('Only those used')], ['unused', t('Only those not used')]], I.state, (v) => (I.state = v)),

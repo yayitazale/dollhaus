@@ -664,6 +664,17 @@ describe('the house is read from its files', () => {
     // What a piece says: in its file, or apart if it comes with the program
     expect((await put('/mine/piece', { piece: 'mine/pouf', description: ' Of the corner ', maker: 'Eva' })).status).toBe(200);
     expect(JSON.parse(await readFile(join(data, 'library', 'packs', 'mine', 'pieces', 'pouf.json'), 'utf8'))).toEqual({ ...pouf, description: 'Of the corner', maker: 'Eva' });
+    // The price, with its currency, or none of the two
+    expect((await put('/mine/piece', { piece: 'mine/pouf', price: 49.9 })).status).toBe(400);
+    expect((await put('/mine/piece', { piece: 'mine/pouf', price: -1, currency: 'EUR' })).status).toBe(400);
+    await put('/mine/piece', { piece: 'mine/pouf', price: 49.9, currency: 'EUR' });
+    expect((await catalog('mine')).pieces[0]).toMatchObject({ price: 49.9, currency: 'EUR', maker: 'Eva' });
+    await put('/mine/piece', { piece: 'mine/pouf', price: null });
+    expect((await catalog('mine')).pieces[0]).not.toHaveProperty('currency');
+    await put('/dollhaus/piece', { piece: 'pouf', price: 0, currency: 'SEK' });
+    expect((await catalog('dollhaus')).pieces.find((p) => p.id === 'pouf')).toMatchObject({ price: 0, currency: 'SEK' });
+    await put('/dollhaus/piece', { piece: 'pouf', price: null });
+    expect((await catalog('dollhaus')).pieces.find((p) => p.id === 'pouf')).not.toHaveProperty('price');
     await put('/mine/piece', { piece: 'mine/pouf', maker: '' });
     expect((await catalog('mine')).pieces[0]).not.toHaveProperty('maker');
     expect((await put('/dollhaus/piece', { piece: 'pouf', name: 'Our pouf', web: 'https://example.com/pouf', type: 'car' })).status).toBe(200);
