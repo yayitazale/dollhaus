@@ -48,6 +48,7 @@ const T: Record<string, string> = {
   radiator: 'M5 6v12M9.7 6v12M14.3 6v12M19 6v12M5 8.5h14M5 15.5h14',
   unit: 'M5 4h14v16H5zM5 12h14M11 8h2M11 16h2',
   below: 'M7 10l5 5 5-5',
+  pencil: 'M4.5 19.5l1-4.2L16 4.8l3.2 3.2L8.7 18.5zM13.8 7l3.2 3.2',
 };
 
 export function icon(name: string) {

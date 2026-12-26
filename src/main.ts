@@ -266,7 +266,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as Element;
-      if (openButton() && !t.closest('.popover, [data-opens], #spaces')) open(null);
+      if (openButton() && !t.closest('.popover, [data-opens], #spaces, dialog')) open(null);
       if (LOW.matches && !$('rooms').hidden && !t.closest('#map')) rooms(false);
     }, { signal });
     for (const p of document.querySelectorAll<HTMLElement>('.popover')) {

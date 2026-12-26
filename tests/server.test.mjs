@@ -382,6 +382,17 @@ describe('links that show a house without a user', () => {
     // That one is only of a floor
     expect(Object.keys((await seen([...HOME, { space: 'whole', id: 'up' }])).spaces)).toEqual(['home']);
   });
+  it('a layout brings the building work of its plan, and plans are not offered on their own', async () => {
+    await save(ana, 'one', 'plan-x', { kind: 'plan', id: 'plan-x', name: 'New kitchen', plan: { openings: { w: { from: 1, to: 2 } } } });
+    await save(ana, 'one', 'p', { id: 'p', name: 'Blue', of: 'plan-x', plan: { openings: { w: { from: 0, slim: true } }, railings: { t: { color: 'x' } } } });
+    const all = await (await request(ana, 'GET', '/api/admin/designs/one')).json();
+    expect(all.find((x) => x.id === 'p').name).toBe('New kitchen › Blue');
+    expect(all.some((x) => x.id === 'plan-x')).toBe(false);
+    const { token } = await create(ana, { designs: [{ space: 'home', id: 'p' }] });
+    const r = await open(token);
+    const { session } = await dataOf(await request(cookieOf(r), 'GET', (await r.json()).path));
+    expect(session.shared[0].variant.plan).toEqual({ openings: { w: { from: 1, slim: true, to: 2 } }, railings: { t: { color: 'x' } } });
+  });
   it('a variant of the whole house brings all its floors', async () => {
     await rm(join(dir, 'houses', 'one'), { recursive: true });
     await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
@@ -504,6 +515,21 @@ describe('variants', () => {
     expect(await lock(ana, false)).toBe(204);
     expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(204);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'B' }, { id: 'c' }]);
+  });
+  it('a plan with layouts is not deleted, and with a locked one its building work does not change', async () => {
+    const plan = { kind: 'plan', id: 'plan-x', name: 'New kitchen', plan: { openings: { w: { from: 1 } } } };
+    const put = async (id, v) => (await save(ana, 'one', id, v)).status;
+    expect(await put('a', { id: 'a', name: 'A', of: 'plan-x' })).toBe(409);
+    expect([await put('plan-x', plan), await put('a', { id: 'a', name: 'A', of: 'plan-x' }), await put('b', { id: 'b', of: 'plan-current' })]).toEqual([204, 204, 204]);
+    expect([await put('plan-x', { id: 'plan-x', name: 'A' }), await put('a', { ...plan, id: 'a' })]).toEqual([409, 409]);
+    expect(await state(ana, 'DELETE', '/houses/one/api/variants/plan-x')).toBe(409);
+    expect(await state(ana, 'PUT', '/houses/one/api/variants/a/lock', { locked: true })).toBe(204);
+    expect(await put('plan-x', { ...plan, name: 'Another name' })).toBe(204);
+    expect(await put('plan-x', { ...plan, plan: {} })).toBe(423);
+    await state(ana, 'PUT', '/houses/one/api/variants/a/lock', { locked: false });
+    expect(await put('plan-x', { ...plan, plan: {} })).toBe(204);
+    expect(await state(ana, 'DELETE', '/houses/one/api/variants/a')).toBe(204);
+    expect(await state(ana, 'DELETE', '/houses/one/api/variants/plan-x')).toBe(204);
   });
   it('today’s can be saved over and the empty one cannot', async () => {
     expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([204, 400]);

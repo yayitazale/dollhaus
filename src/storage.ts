@@ -1,8 +1,9 @@
 import { t } from './i18n';
 import type { HouseVariant, Variant } from './variant';
+import type { Plan } from './works';
 
-/** A variant as it is saved: of a space or of the whole house */
-export type Saved = Variant | HouseVariant;
+/** What is saved: a layout of a space or of the whole house, or a plan */
+export type Saved = Variant | HouseVariant | Plan;
 
 /** Where variants are kept: the database of the claude.ai page, our own server (Docker) or, if there is neither, this browser. */
 export interface Store {
@@ -21,7 +22,7 @@ interface Db {
   collection(path: string): { get(): Promise<{ docs: Photo[] }> };
 }
 export const withLock = <T extends Saved>(v: T, locked: boolean): T => {
-  const { locked: _, ...rest } = v;
+  const { locked: _, ...rest } = v as T & { locked?: boolean };
   return { ...rest, ...(locked && { locked }) } as T;
 };
 const KEY = 'dollhaus:variants';

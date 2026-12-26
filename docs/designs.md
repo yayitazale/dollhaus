@@ -2,31 +2,46 @@
 
 ## The two every home starts with
 
-- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in **Saved variants**, leaves it again as the files of the home say.
+- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in **Plans and layouts**, leaves it again as the files of the home say.
 - **Empty, in cement**: the bare home, with no furniture, kitchen or bathrooms, and everything in the colour of cement. Start here to furnish it from nothing. A home that is only a plan so far opens with this one. It never changes: what you do on it is saved with another name.
 
-## Save a variant
+## Plans and layouts
 
-**Changes are not saved on their own.** As soon as you change something, **Unsaved changes** appears over the home, or at the bottom of the panel if it is open, with the name of the design you are in and its button:
+What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the building work: where the doors, windows, radiators and ceiling lights are. **Plans and layouts**, the button with the bookmark, lists each plan with its layouts under it.
 
-- **Save** (or Ctrl S) keeps the changes in the variant you are in.
-- **Save as…** asks for a name and creates a new one.
+Every home has the plan of today. Most homes never need another: only when you move something that means building work does the web ask, on saving, what to do with it.
 
-In a home with several floors, each variant is of one floor. If what you see includes a design of the **Whole house**, such as other stairs, all the floors are saved together, in a variant that goes in **Whole house** and opens on all of them.
+- **Create another plan** leaves the one you were in as it is. Give it a name, and choose which of the other layouts are copied to it too.
+- **Change** the plan you are in changes it in all its layouts. It cannot be done if one of them is locked.
 
-If you open another variant without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
+If a layout no longer fits in a plan that has changed, because something collides, the list says **Needs adjusting**. Open it, put it right and save it.
 
-On the server, a home's designs are shared: everyone who can enter sees them, and those with permission to save can also change and delete them. In the demo, or without a server, they stay in your browser.
+The pencil next to a plan changes its name. Deleting the last layout of a plan deletes the plan too. If the plan of today had been changed, **Back to the original** keeps that work as a plan of its own when other layouts use it.
 
-If the real home changes later, your variants are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
+Kitchen and bathroom units, sockets and the look of doors, windows, radiators and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were.
 
-## Lock a variant
+## Save a layout
 
-The padlock next to its name, in **Saved variants**, protects it: nobody can change or delete it until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
+**Changes are not saved on their own.** As soon as you change something, **Unsaved changes** appears over the home, or at the bottom of the panel if it is open, with the name of the layout you are in and its button:
+
+- **Save** (or Ctrl S) keeps the changes in the layout you are in.
+- **Save as…** asks for a name and creates a new one, in the same plan.
+
+In a home with several floors, each plan and each layout is of one floor. If what you see includes a design of the **Whole house**, such as other stairs, all the floors are saved together, with their building work, in one that goes in **Whole house** and opens on all of them.
+
+If you open another layout without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
+
+On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. In the demo, or without a server, it stays in your browser.
+
+If the real home changes later, your layouts are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
+
+## Lock a layout
+
+The padlock next to its name, in **Plans and layouts**, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
 
 ## Compare two designs
 
-**Menu → Compare two designs** puts one of them on the left and another on the right: the current house, the empty one, the proposals and your variants. Choose the plan or a room to see both from the same place, and drag the bar to go from one to the other. **Side by side** shows the two whole pictures.
+**Menu → Compare two designs** puts one of them on the left and another on the right: the current house, the empty one, the proposals and your layouts. Choose the plan or a room to see both from the same place, and drag the bar to go from one to the other. **Side by side** shows the two whole pictures.
 
 ![Two layouts of the living room of the sample house, with the slider between them](images/compare.jpg)
 
