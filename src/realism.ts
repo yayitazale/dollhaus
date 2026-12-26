@@ -351,9 +351,14 @@ export class Realism {
     const k = towards.length() * SUN_DISC * r;
     sun.position.addScaledVector(side, Math.cos(a) * k).addScaledVector(height, Math.sin(a) * k);
     if (sun.intensity > 0) render.shadowMap.needsUpdate = true;
-    camera.setViewOffset(dims.x, dims.y, ((i * 0.7548776662) % 1) - 0.5, ((i * 0.5698402909) % 1) - 0.5, dims.x, dims.y);
+    // The part of the view that is painted, if it is not all of it, moved by less than a pixel
+    const part = camera.view?.enabled ? { ...camera.view } : null;
+    const { fullWidth, fullHeight, offsetX, offsetY, width, height: tall } = part ?? { fullWidth: dims.x, fullHeight: dims.y, offsetX: 0, offsetY: 0, width: dims.x, height: dims.y };
+    const [px, py] = [width / dims.x, tall / dims.y];
+    camera.setViewOffset(fullWidth, fullHeight, offsetX + (((i * 0.7548776662) % 1) - 0.5) * px, offsetY + (((i * 0.5698402909) % 1) - 0.5) * py, width, tall);
     this.pass(camera, true, i, true);
-    camera.clearViewOffset();
+    if (part) camera.setViewOffset(fullWidth, fullHeight, offsetX, offsetY, width, tall);
+    else camera.clearViewOffset();
     sun.position.copy(before);
     render.copyFramebufferToTexture(this.copyOf);
     render.autoClear = false;
