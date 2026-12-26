@@ -280,9 +280,9 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 :is(#of-wall, #of-skirting, #skirting-tall)[hidden] { display: none; }
 /* What moves it little by little: arrows, and its height between − and + */
 .little { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
-.little .group { align-items: center; }
+.little .group { flex: none; align-items: center; }
 .little .ico { width: 40px; height: 38px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
-.little input { width: 48px; min-height: 38px; padding: 0 2px 0 6px; font: inherit; text-align: right; color: inherit; background: none; border: 0; border-left: var(--border); border-radius: 0; appearance: textfield; }
+.little input { flex: none; width: 44px; min-height: 38px; padding: 0 2px 0 6px; font: inherit; text-align: right; color: inherit; background: none; border: 0; border-left: var(--border); border-radius: 0; appearance: textfield; }
 .little input::-webkit-inner-spin-button { appearance: none; }
 .little input + span { padding: 0 10px 0 3px; }
 .little input ~ .ico { border-left: var(--border); }
@@ -384,7 +384,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 .buttons:not(:has(> :not([hidden]))) { display: none; }
 .buttons button { min-height: 38px; padding: 4px 14px; border: var(--border); font-size: 14px; font-weight: 500; }
 .buttons button[aria-pressed='true'] { background: var(--action); color: var(--on-action); }
-#card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 250px; padding: 10px 16px 16px; }
+#card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 290px; padding: 10px 16px 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
 #card h2 { flex: 1; }
 #card.gathering > :not(header, #card-gather, #card-warn) { display: none; }
