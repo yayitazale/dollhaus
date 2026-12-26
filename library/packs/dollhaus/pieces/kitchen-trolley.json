@@ -1,0 +1,9 @@
+{
+  "name": "Kitchen trolley",
+  "category": "Kitchen units",
+  "type": "kitchen-trolley",
+  "size": [0.8, 0.48, 0.88],
+  "color": "#5d7052",
+  "top": "#c9a677",
+  "againstWall": true
+}

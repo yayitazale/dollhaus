@@ -31,11 +31,12 @@ rm -r data/houses/flat/sources      # the plans and photos are not needed there
 - If a file is badly written, the web tells the administrator which one and why, and so do the logs. The other homes stay open.
 - Do not change the `id` of furniture and rooms once there are saved designs: they use it.
 
-You can also replace what all homes share, file by file. What you put in the data folder is no longer updated with new versions; delete it to go back.
+You can also replace what all homes share, file by file. What you put in the data folder is no longer updated with new versions; delete it to go back. The catalogue is different: your packs are added to it.
 
 | Folder | What for |
 |---|---|
-| `data/library` | `catalog.json` (furniture and pictures to add), `materials.json`, `palettes.json`, `finishes.json` (colours) |
+| `data/library/packs` | Furniture and pictures to add: see [Your own catalogue](catalogue.md) |
+| `data/library` | `materials.json`, `palettes.json`, `finishes.json` (colours) |
 | `data/locales` | Languages: see [Languages](languages.md) |
 
 To start from what the image has: `docker compose cp dollhaus:/app/library/palettes.json data/library/` (create the folder first).

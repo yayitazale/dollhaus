@@ -1,0 +1,9 @@
+{
+  "name": "Citrus squeezer",
+  "category": "Small appliances",
+  "type": "juicer",
+  "size": [0.17, 0.21, 0.25],
+  "color": "#d9a441",
+  "y": 0.89,
+  "againstWall": true
+}

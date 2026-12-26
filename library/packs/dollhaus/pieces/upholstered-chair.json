@@ -1,0 +1,10 @@
+{
+  "name": "Upholstered chair",
+  "category": "Seating",
+  "type": "chair",
+  "design": "upholstered",
+  "size": [0.48, 0.56, 0.84],
+  "color": "#b5654a",
+  "finish": "wool",
+  "legs": "#8a6544"
+}

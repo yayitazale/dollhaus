@@ -1,0 +1,9 @@
+{
+  "name": "Low fridge",
+  "category": "Appliances",
+  "type": "refrigerator",
+  "design": "low",
+  "size": [0.55, 0.57, 0.84],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

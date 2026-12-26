@@ -1,0 +1,10 @@
+{
+  "name": "Bedside cot",
+  "category": "Children",
+  "type": "cot",
+  "design": "bedside",
+  "size": [0.56, 0.96, 0.8],
+  "color": "#efece4",
+  "cover": "#e3b98a",
+  "againstWall": true
+}

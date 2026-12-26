@@ -1,0 +1,8 @@
+{
+  "name": "Dehumidifier",
+  "category": "Climate",
+  "type": "dehumidifier",
+  "size": [0.34, 0.24, 0.54],
+  "color": "#efeeea",
+  "againstWall": true
+}

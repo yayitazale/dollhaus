@@ -1,0 +1,9 @@
+{
+  "name": "Built-in wardrobe with sliding doors",
+  "category": "Storage",
+  "type": "fitted-wardrobe",
+  "design": "sliding",
+  "size": [2, 0.65, 2.5],
+  "color": "#c9a677",
+  "againstWall": true
+}

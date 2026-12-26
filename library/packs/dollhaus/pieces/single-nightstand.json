@@ -1,0 +1,8 @@
+{
+  "name": "Bedside table",
+  "category": "Storage",
+  "type": "nightstand",
+  "size": [0.4, 0.4, 0.5],
+  "color": "#1f2022",
+  "againstWall": true
+}

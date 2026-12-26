@@ -1,0 +1,9 @@
+{
+  "name": "Metal mushroom lamp",
+  "category": "Lamps",
+  "type": "table-lamp",
+  "design": "mushroom",
+  "size": [0.32, 0.32, 0.36],
+  "y": 0.74,
+  "color": "#e0a93b"
+}

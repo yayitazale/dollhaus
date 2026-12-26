@@ -1,0 +1,8 @@
+{
+  "name": "High stool",
+  "category": "Seating",
+  "type": "bar-stool",
+  "size": [0.42, 0.42, 0.9],
+  "color": "#a9845a",
+  "legs": "#2a2a2b"
+}

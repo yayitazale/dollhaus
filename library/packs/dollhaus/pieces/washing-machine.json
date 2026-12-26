@@ -1,0 +1,8 @@
+{
+  "name": "Washing machine",
+  "category": "Laundry and cleaning",
+  "type": "washing-machine",
+  "size": [0.6, 0.6, 0.85],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

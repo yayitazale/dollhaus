@@ -1,0 +1,8 @@
+{
+  "name": "Round ceiling light",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "disc",
+  "size": [0.4, 0.4, 0.08],
+  "color": "#f4f3ef"
+}

@@ -17,5 +17,5 @@
 **/*.png
 **/*.pdf
 !server/icons/*.png
-!library/pictures/*.jpg
+!library/packs/*/pictures/*.jpg
 !THIRD-PARTY-NOTICES.md

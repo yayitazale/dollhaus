@@ -1,0 +1,7 @@
+{
+  "name": "City scooter",
+  "category": "Vehicles",
+  "type": "moped",
+  "size": [0.72, 1.84, 1.2],
+  "color": "#0b6e78"
+}

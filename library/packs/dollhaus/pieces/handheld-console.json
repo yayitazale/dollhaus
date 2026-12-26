@@ -1,0 +1,9 @@
+{
+  "name": "Handheld console in its dock",
+  "category": "Television, sound and games",
+  "type": "console",
+  "design": "handheld",
+  "size": [0.24, 0.09, 0.125],
+  "color": "#2f8f86",
+  "y": 0.5
+}

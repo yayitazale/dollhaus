@@ -1,0 +1,11 @@
+{
+  "name": "Concealed shower",
+  "category": "Showers",
+  "type": "shower-fitting",
+  "design": "concealed",
+  "size": [0.3, 0.4, 1.15],
+  "color": "#17181a",
+  "y": 1,
+  "overhang": true,
+  "againstWall": true
+}

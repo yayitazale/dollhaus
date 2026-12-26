@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { setOf } from '../src/fitting';
 import { goesWith, unitOf } from '../src/modules';
 import { nudged, snapped, tryOut, turned } from '../src/move';

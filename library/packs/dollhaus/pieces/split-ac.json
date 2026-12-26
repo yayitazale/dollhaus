@@ -1,0 +1,9 @@
+{
+  "name": "Wall air conditioner",
+  "category": "Climate",
+  "type": "split",
+  "size": [0.85, 0.2, 0.3],
+  "color": "#f4f3ef",
+  "y": 2.05,
+  "againstWall": true
+}

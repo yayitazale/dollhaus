@@ -1,0 +1,8 @@
+{
+  "name": "Two-door sports car",
+  "category": "Vehicles",
+  "type": "coupe",
+  "size": [1.84, 4.25, 1.22],
+  "color": "#e8492e",
+  "ceiling": "#17181a"
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { driving, heldOnes, isLocked, problems } from '../src/fitting';
 import { asWork, joinPlans, withFixed } from '../src/fixture-changes';
 import { lightsOf } from '../src/lights';

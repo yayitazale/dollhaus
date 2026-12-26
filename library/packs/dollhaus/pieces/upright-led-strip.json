@@ -1,0 +1,8 @@
+{
+  "name": "Upright recessed LED strip",
+  "category": "Lamps",
+  "type": "wall-strip",
+  "size": [0.03, 0.008, 2],
+  "y": 0.25,
+  "color": "#f4f3ef"
+}

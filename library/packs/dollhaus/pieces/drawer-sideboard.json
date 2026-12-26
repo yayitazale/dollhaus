@@ -1,0 +1,10 @@
+{
+  "name": "Sideboard with drawers in the middle",
+  "category": "Storage",
+  "type": "sideboard",
+  "design": "middle",
+  "size": [1.9, 0.45, 0.78],
+  "color": "#6d4630",
+  "legs": "#6d4630",
+  "againstWall": true
+}

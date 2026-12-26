@@ -1,0 +1,8 @@
+{
+  "name": "Three-sided shower enclosure",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "sides",
+  "size": [1.2, 0.8, 2],
+  "color": "#c9ccce"
+}

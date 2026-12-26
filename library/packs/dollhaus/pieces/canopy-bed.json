@@ -1,0 +1,10 @@
+{
+  "name": "Four-poster bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "canopy",
+  "size": [1.72, 2.12, 2.05],
+  "color": "#66493a",
+  "cover": "#eee8dc",
+  "againstWall": true
+}

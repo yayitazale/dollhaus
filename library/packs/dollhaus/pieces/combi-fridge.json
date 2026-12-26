@@ -1,0 +1,9 @@
+{
+  "name": "Fridge freezer",
+  "category": "Appliances",
+  "type": "refrigerator",
+  "design": "combi",
+  "size": [0.6, 0.66, 1.95],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

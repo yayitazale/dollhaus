@@ -1,0 +1,9 @@
+{
+  "name": "Cooker with oven",
+  "category": "Appliances",
+  "type": "cooker",
+  "design": "single",
+  "size": [0.6, 0.62, 0.88],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

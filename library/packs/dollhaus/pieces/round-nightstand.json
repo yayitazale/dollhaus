@@ -1,0 +1,9 @@
+{
+  "name": "Round bedside table",
+  "category": "Storage",
+  "type": "nightstand",
+  "design": "round",
+  "size": [0.42, 0.42, 0.52],
+  "color": "#5d7052",
+  "againstWall": true
+}

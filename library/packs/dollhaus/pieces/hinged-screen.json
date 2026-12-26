@@ -1,0 +1,8 @@
+{
+  "name": "Shower door",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "hinged",
+  "size": [1.2, 0.04, 2],
+  "color": "#c9ccce"
+}

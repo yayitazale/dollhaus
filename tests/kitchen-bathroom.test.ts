@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { basinsOf } from '../src/basins';
 import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES } from '../src/bathroom';
 import { driving, lids, problems } from '../src/fitting';

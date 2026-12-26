@@ -1,0 +1,8 @@
+{
+  "name": "Corner shower enclosure",
+  "category": "Showers",
+  "type": "shower-screen",
+  "design": "corner",
+  "size": [1.2, 0.8, 2],
+  "color": "#17181a"
+}

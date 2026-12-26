@@ -1,0 +1,10 @@
+{
+  "name": "Sink unit",
+  "category": "Kitchen units",
+  "type": "kitchen-base",
+  "design": "sink",
+  "size": [0.8, 0.6, 0.89],
+  "color": "#f2f2ef",
+  "top": "#39332f",
+  "againstWall": true
+}

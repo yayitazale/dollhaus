@@ -1,0 +1,11 @@
+{
+  "name": "Straight four-seat sofa",
+  "category": "Sofas",
+  "type": "sofa",
+  "design": "straight",
+  "seats": 4,
+  "size": [3.0, 0.98, 0.74],
+  "color": "#cfc6b4",
+  "finish": "linen",
+  "againstWall": true
+}

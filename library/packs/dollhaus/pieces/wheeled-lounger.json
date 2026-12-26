@@ -1,0 +1,9 @@
+{
+  "name": "Lounger on wheels",
+  "category": "Terrace",
+  "type": "lounger",
+  "design": "wheels",
+  "size": [0.68, 1.95, 0.86],
+  "color": "#ece5d8",
+  "legs": "#a9845a"
+}

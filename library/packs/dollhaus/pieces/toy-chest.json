@@ -1,0 +1,8 @@
+{
+  "name": "Toy chest",
+  "category": "Children",
+  "type": "toy-chest",
+  "size": [0.8, 0.42, 0.42],
+  "color": "#c9a677",
+  "againstWall": true
+}

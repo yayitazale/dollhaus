@@ -1,0 +1,11 @@
+{
+  "name": "Corner unit with a carousel",
+  "category": "Kitchen units",
+  "type": "kitchen-base",
+  "design": "corner",
+  "size": [0.9, 0.9, 0.89],
+  "color": "#f2f2ef",
+  "top": "#39332f",
+  "footprint": [[0, 0, 0.9, 0.6], [0, 0.6, 0.6, 0.9]],
+  "againstWall": true
+}

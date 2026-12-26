@@ -1,0 +1,9 @@
+{
+  "name": "Mirror cabinet",
+  "category": "Bathroom",
+  "type": "mirror-cabinet",
+  "size": [0.8, 0.14, 0.7],
+  "color": "#efece4",
+  "y": 1.15,
+  "againstWall": true
+}

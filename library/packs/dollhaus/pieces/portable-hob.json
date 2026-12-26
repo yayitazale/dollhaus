@@ -1,0 +1,9 @@
+{
+  "name": "Portable hob",
+  "category": "Small appliances",
+  "type": "portable-hob",
+  "size": [0.3, 0.37, 0.065],
+  "color": "#2f3336",
+  "y": 0.89,
+  "againstWall": true
+}

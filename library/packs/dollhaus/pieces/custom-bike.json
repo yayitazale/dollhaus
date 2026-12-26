@@ -1,0 +1,7 @@
+{
+  "name": "Custom motorbike",
+  "category": "Vehicles",
+  "type": "custom-bike",
+  "size": [0.86, 2.36, 1.16],
+  "color": "#2a1a2e"
+}

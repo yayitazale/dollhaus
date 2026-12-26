@@ -1,0 +1,9 @@
+{
+  "name": "Oval table",
+  "category": "Tables",
+  "type": "table",
+  "design": "oval",
+  "size": [2.0, 1.0, 0.75],
+  "color": "#66493a",
+  "legs": "#66493a"
+}

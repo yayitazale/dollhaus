@@ -1,0 +1,10 @@
+{
+  "name": "Wall television",
+  "category": "Television, sound and games",
+  "type": "television",
+  "design": "wall",
+  "size": [1.23, 0.05, 0.71],
+  "color": "#17181a",
+  "y": 0.95,
+  "againstWall": true
+}

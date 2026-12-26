@@ -1,0 +1,9 @@
+{
+  "name": "Filter coffee machine",
+  "category": "Small appliances",
+  "type": "filter-coffee",
+  "size": [0.2, 0.28, 0.34],
+  "color": "#2f3336",
+  "y": 0.89,
+  "againstWall": true
+}

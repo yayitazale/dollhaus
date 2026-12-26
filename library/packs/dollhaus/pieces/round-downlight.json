@@ -1,0 +1,8 @@
+{
+  "name": "Round downlight",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "downlight",
+  "size": [0.17, 0.17, 0.012],
+  "color": "#f4f3ef"
+}

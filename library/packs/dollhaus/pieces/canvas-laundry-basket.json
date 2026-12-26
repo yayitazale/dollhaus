@@ -1,0 +1,9 @@
+{
+  "name": "Canvas laundry basket",
+  "category": "Laundry and cleaning",
+  "type": "canvas-laundry-basket",
+  "size": [0.45, 0.35, 0.56],
+  "color": "#e4dccb",
+  "legs": "#a9845a",
+  "againstWall": true
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Bed with drawers",
+  "category": "Beds",
+  "type": "bed",
+  "design": "storage",
+  "size": [1.56, 2.07, 1.0],
+  "color": "#efece4",
+  "cover": "#b9a48e",
+  "againstWall": true
+}

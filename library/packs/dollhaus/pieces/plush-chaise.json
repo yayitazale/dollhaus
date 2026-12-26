@@ -1,0 +1,11 @@
+{
+  "name": "Plush module: chaise longue",
+  "category": "Modular sofas",
+  "type": "sofa-module",
+  "design": "plush",
+  "module": "chaise",
+  "size": [1.04, 1.62, 0.72],
+  "color": "#7c8b7e",
+  "finish": "corduroy",
+  "againstWall": true
+}

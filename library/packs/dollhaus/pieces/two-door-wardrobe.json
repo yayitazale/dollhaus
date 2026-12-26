@@ -1,0 +1,9 @@
+{
+  "name": "Two-door wardrobe",
+  "category": "Storage",
+  "type": "wardrobe",
+  "design": "two",
+  "size": [1, 0.58, 2],
+  "color": "#c9a677",
+  "againstWall": true
+}

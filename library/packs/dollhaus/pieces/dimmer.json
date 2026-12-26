@@ -1,0 +1,10 @@
+{
+  "name": "Dimmer",
+  "category": "Sockets and switches",
+  "type": "switch",
+  "design": "dimmer",
+  "gangs": 1,
+  "size": [0.081, 0.018, 0.081],
+  "y": 1.05,
+  "color": "#f4f3ef"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Plush module: corner",
+  "category": "Modular sofas",
+  "type": "sofa-module",
+  "design": "plush",
+  "module": "corner",
+  "size": [0.98, 0.98, 0.72],
+  "color": "#7c8b7e",
+  "finish": "corduroy",
+  "againstWall": true
+}

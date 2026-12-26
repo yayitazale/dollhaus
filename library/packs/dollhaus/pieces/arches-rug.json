@@ -1,0 +1,9 @@
+{
+  "name": "Rug with arches",
+  "category": "Rugs",
+  "type": "rug",
+  "design": "arches",
+  "size": [2, 1.4, 0.014],
+  "color": "#ebe2d0",
+  "colors": ["#b9573c", "#d9a441", "#5d7a78"]
+}

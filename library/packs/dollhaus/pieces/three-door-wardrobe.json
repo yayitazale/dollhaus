@@ -1,0 +1,9 @@
+{
+  "name": "Three-door wardrobe",
+  "category": "Storage",
+  "type": "wardrobe",
+  "design": "three",
+  "size": [1.5, 0.58, 2.1],
+  "color": "#5d7052",
+  "againstWall": true
+}

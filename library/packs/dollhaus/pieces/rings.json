@@ -1,0 +1,8 @@
+{
+  "name": "Split rings",
+  "type": "picture",
+  "motif": "rings",
+  "size": [0.6, 0.03, 0.8],
+  "colors": ["#f0e8d8", "#1d1d1f", "#c4452f", "#e2a93b", "#26476b"],
+  "frame": "#b08d62"
+}

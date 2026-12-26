@@ -1,0 +1,10 @@
+{
+  "name": "Socket with USB",
+  "category": "Sockets and switches",
+  "type": "socket",
+  "design": "usb",
+  "gangs": 2,
+  "size": [0.152, 0.011, 0.081],
+  "y": 0.3,
+  "color": "#f4f3ef"
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Balance",
+  "type": "picture",
+  "motif": "balance",
+  "size": [0.5, 0.03, 0.7],
+  "colors": ["#ece3d0", "#c4452f", "#26476b", "#e2a93b", "#1d1d1f"],
+  "frame": "#1b1b1b"
+}

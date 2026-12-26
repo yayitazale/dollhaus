@@ -1,0 +1,9 @@
+{
+  "name": "Stand mixer",
+  "category": "Small appliances",
+  "type": "stand-mixer",
+  "size": [0.36, 0.23, 0.36],
+  "color": "#8fa6a3",
+  "y": 0.89,
+  "againstWall": true
+}

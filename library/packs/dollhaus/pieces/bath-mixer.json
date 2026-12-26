@@ -1,0 +1,10 @@
+{
+  "name": "Bath mixer with hand shower",
+  "category": "Baths",
+  "type": "shower-fitting",
+  "design": "mixer",
+  "size": [0.32, 0.18, 0.45],
+  "color": "#c9ccce",
+  "y": 0.68,
+  "againstWall": true
+}

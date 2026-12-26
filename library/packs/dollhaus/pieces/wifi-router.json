@@ -1,0 +1,8 @@
+{
+  "name": "WiFi router",
+  "category": "Computers and security",
+  "type": "wifi-router",
+  "size": [0.24, 0.15, 0.17],
+  "y": 0.74,
+  "color": "#2b2d30"
+}

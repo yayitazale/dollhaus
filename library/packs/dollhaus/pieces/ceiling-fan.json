@@ -1,0 +1,9 @@
+{
+  "name": "Ceiling fan",
+  "category": "Climate",
+  "type": "ceiling-fan",
+  "size": [1.2, 1.2, 0.35],
+  "color": "#efeeea",
+  "blades": "#a9845a",
+  "y": 2.15
+}

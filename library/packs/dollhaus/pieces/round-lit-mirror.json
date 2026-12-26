@@ -1,0 +1,9 @@
+{
+  "name": "Round mirror with light",
+  "category": "Bathroom",
+  "type": "bathroom-mirror",
+  "design": "round",
+  "size": [0.7, 0.035, 0.7],
+  "y": 1.15,
+  "againstWall": true
+}

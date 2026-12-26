@@ -1,0 +1,9 @@
+{
+  "name": "Kettle",
+  "category": "Small appliances",
+  "type": "kettle",
+  "size": [0.24, 0.165, 0.25],
+  "color": "#e9e2d0",
+  "y": 0.89,
+  "againstWall": true
+}

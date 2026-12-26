@@ -1,0 +1,9 @@
+{
+  "name": "Triple socket",
+  "category": "Sockets and switches",
+  "type": "socket",
+  "gangs": 3,
+  "size": [0.223, 0.011, 0.081],
+  "y": 0.3,
+  "color": "#f4f3ef"
+}

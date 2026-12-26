@@ -1,0 +1,7 @@
+{
+  "name": "Stool",
+  "category": "Garage",
+  "type": "stool",
+  "size": [0.36, 0.36, 0.72],
+  "color": "#6f9bb8"
+}

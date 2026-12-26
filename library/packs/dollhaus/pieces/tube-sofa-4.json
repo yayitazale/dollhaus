@@ -1,0 +1,12 @@
+{
+  "name": "Steel tube four-seat sofa",
+  "category": "Sofas",
+  "type": "sofa",
+  "design": "tube",
+  "seats": 4,
+  "size": [2.7, 0.82, 0.78],
+  "color": "#8a5632",
+  "finish": "aged-leather",
+  "legs": "#c9cbcc",
+  "againstWall": true
+}

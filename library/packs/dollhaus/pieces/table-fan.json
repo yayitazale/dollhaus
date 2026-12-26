@@ -1,0 +1,8 @@
+{
+  "name": "Table fan",
+  "category": "Climate",
+  "type": "table-fan",
+  "size": [0.32, 0.24, 0.4],
+  "color": "#8fa6a3",
+  "y": 0.75
+}

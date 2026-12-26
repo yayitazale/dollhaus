@@ -1,0 +1,9 @@
+{
+  "name": "Rug with woven blocks",
+  "category": "Rugs",
+  "type": "rug",
+  "design": "blocks",
+  "size": [2.4, 1.6, 0.014],
+  "color": "#e6dcc7",
+  "colors": ["#26476b", "#c4452f", "#d9a441", "#4b4a48"]
+}

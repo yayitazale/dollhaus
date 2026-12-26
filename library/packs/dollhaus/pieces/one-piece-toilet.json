@@ -1,0 +1,9 @@
+{
+  "name": "One-piece toilet",
+  "category": "Toilets and bidets",
+  "type": "toilet",
+  "design": "one-piece",
+  "size": [0.36, 0.68, 0.62],
+  "color": "#f3f3f0",
+  "againstWall": true
+}

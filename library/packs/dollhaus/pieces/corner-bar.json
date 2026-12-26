@@ -1,0 +1,10 @@
+{
+  "name": "High breakfast bar in an L",
+  "category": "Tables",
+  "type": "bar",
+  "design": "corner",
+  "size": [1.8, 1.2, 1.06],
+  "footprint": [[0, 0.75, 1.8, 1.2], [1.35, 0, 1.8, 0.75]],
+  "color": "#f3f1ec",
+  "top": "#b08d62"
+}

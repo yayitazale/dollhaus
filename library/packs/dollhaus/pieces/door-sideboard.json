@@ -1,0 +1,10 @@
+{
+  "name": "Sideboard with smooth doors",
+  "category": "Storage",
+  "type": "sideboard",
+  "design": "doors",
+  "size": [1.8, 0.44, 0.76],
+  "color": "#efece4",
+  "legs": "#c9a677",
+  "againstWall": true
+}

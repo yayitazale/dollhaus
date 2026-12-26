@@ -1,0 +1,8 @@
+{
+  "name": "Sideboard",
+  "category": "Storage",
+  "type": "dresser",
+  "size": [1.5, 0.4, 0.75],
+  "color": "#66493a",
+  "againstWall": true
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Slatted bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "slats",
+  "size": [1.58, 2.09, 1.05],
+  "color": "#a9845a",
+  "cover": "#c9d0cb",
+  "againstWall": true
+}

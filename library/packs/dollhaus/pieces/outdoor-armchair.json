@@ -1,0 +1,9 @@
+{
+  "name": "Outdoor armchair",
+  "category": "Terrace",
+  "type": "armchair",
+  "design": "outdoor",
+  "size": [0.76, 0.78, 0.74],
+  "color": "#d8cfbd",
+  "legs": "#a9845a"
+}

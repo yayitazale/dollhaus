@@ -1,0 +1,9 @@
+{
+  "name": "Larder unit",
+  "category": "Kitchen units",
+  "type": "kitchen-tall",
+  "design": "larder",
+  "size": [0.6, 0.6, 2.2],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

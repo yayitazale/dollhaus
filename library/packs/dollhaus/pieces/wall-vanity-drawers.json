@@ -1,0 +1,10 @@
+{
+  "name": "Wall-hung vanity with drawers",
+  "category": "Bathroom",
+  "type": "wall-vanity",
+  "design": "drawers",
+  "size": [0.8, 0.46, 0.5],
+  "color": "#c9a677",
+  "y": 0.35,
+  "againstWall": true
+}

@@ -1,0 +1,10 @@
+{
+  "name": "Wall-hung toilet on a low wall",
+  "category": "Toilets and bidets",
+  "type": "toilet",
+  "design": "panel",
+  "size": [0.6, 0.69, 1.12],
+  "color": "#8fa39b",
+  "likeWall": true,
+  "againstWall": true
+}

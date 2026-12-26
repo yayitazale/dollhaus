@@ -1,0 +1,9 @@
+{
+  "name": "Bath",
+  "category": "Baths",
+  "type": "bathtub",
+  "design": "panel",
+  "size": [1.7, 0.7, 0.56],
+  "color": "#f4f4f1",
+  "againstWall": true
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Cut-outs",
+  "type": "picture",
+  "motif": "cutouts",
+  "size": [0.5, 0.03, 0.7],
+  "colors": ["#efe8da", "#2f5d50", "#d9743f", "#25364a", "#e3b04b"],
+  "frame": "#1b1b1b"
+}

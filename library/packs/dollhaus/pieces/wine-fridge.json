@@ -1,0 +1,9 @@
+{
+  "name": "Wine fridge",
+  "category": "Appliances",
+  "type": "refrigerator",
+  "design": "wine",
+  "size": [0.6, 0.6, 1.6],
+  "color": "#232527",
+  "againstWall": true
+}

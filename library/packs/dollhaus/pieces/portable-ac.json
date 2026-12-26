@@ -1,0 +1,8 @@
+{
+  "name": "Portable air conditioner",
+  "category": "Climate",
+  "type": "portable-ac",
+  "size": [0.42, 0.48, 0.78],
+  "color": "#efeeea",
+  "againstWall": true
+}

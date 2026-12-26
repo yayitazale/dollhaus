@@ -1,0 +1,9 @@
+{
+  "name": "Curved ultrawide monitor",
+  "category": "Computers and security",
+  "type": "monitor",
+  "design": "ultrawide",
+  "size": [0.82, 0.26, 0.45],
+  "y": 0.74,
+  "color": "#2b2d30"
+}

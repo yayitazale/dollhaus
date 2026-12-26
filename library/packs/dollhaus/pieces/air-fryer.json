@@ -1,0 +1,9 @@
+{
+  "name": "Air fryer",
+  "category": "Small appliances",
+  "type": "air-fryer",
+  "size": [0.28, 0.37, 0.33],
+  "color": "#2f3336",
+  "y": 0.89,
+  "againstWall": true
+}

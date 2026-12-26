@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import materials from '../library/materials.json';
 import { finishOf } from '../src/finish';
 import { SOFAS } from '../src/sofas';

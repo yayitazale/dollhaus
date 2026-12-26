@@ -1,0 +1,7 @@
+{
+  "name": "Chair",
+  "category": "Seating",
+  "type": "chair",
+  "size": [0.46, 0.5, 0.8],
+  "color": "#45464d"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Curved armchair",
+  "category": "Seating",
+  "type": "sofa",
+  "design": "curved",
+  "seats": 1,
+  "size": [0.98, 0.98, 0.72],
+  "color": "#ece5d8",
+  "finish": "boucle",
+  "againstWall": true
+}

@@ -1,0 +1,9 @@
+{
+  "name": "Snake plant",
+  "category": "Plants and mirrors",
+  "type": "plant",
+  "size": [0.3, 0.3, 0.85],
+  "leaf": "spear",
+  "color": "#a5694c",
+  "againstWall": true
+}

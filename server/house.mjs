@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { bareStyle } from './bare.mjs';
 import { bend, outlineOf } from './curves.mjs';
+import { readCatalog } from './packs.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
 export class BadData extends Error {}
@@ -33,7 +34,6 @@ const BRINGS = {
 const OPTIONAL = ['style', 'layout'];
 const LIBRARY = {
   finishes: ['walls', 'woods', 'stones'],
-  catalog: ['furniture', 'pictures'],
   materials: null,
   palettes: null,
 };
@@ -112,9 +112,10 @@ async function readSpace(folder, card, derived, proposals, floors) {
 
 /**
  * Everything the web needs from a house.
- * `house`: folder with its `house.json`. `libraries`: folders with the shared files; for each one, the first found is used.
+ * `house`: folder with its `house.json`. `libraries`: folders with the shared files; for each one, the first found is used. Packs add up.
+ * `leaveOut` hears about each piece of the catalogue that is wrong and the house opens without it. If it is not given, the house does not open.
  */
-export async function readData({ house, libraries }) {
+export async function readData({ house, libraries, leaveOut = ({ file, what }) => wrong(file, what) }) {
   const card = await readCard(house);
   const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
   const floors = card.spaces.filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).map((e) => e.id);
@@ -132,13 +133,8 @@ export async function readData({ house, libraries }) {
     return [k, requireId(await readJson(file), keys, file)];
   })));
 
-  // The photos of the pictures go inside the page, like everything else
-  library.catalog.pictures = await Promise.all(library.catalog.pictures.map(async (p) => {
-    if (!p.image) return p;
-    const file = /^[\w-]+\.jpg$/.test(p.image) && (await first(`pictures/${p.image}`));
-    if (!file) wrong('catalog.json', `the image of “${p.id}” is not a .jpg of library/pictures: ${p.image}`);
-    return { ...p, image: `data:image/jpeg;base64,${(await readFile(file)).toString('base64')}` };
-  }));
+  library.catalog = await readCatalog(libraries, leaveOut);
+  if (!library.catalog.furniture.length) wrong(join(libraries.at(-1), 'packs'), 'there is no catalogue');
 
   // Meshes are heavy: only those of the furniture in the house are sent
   const furniture = Object.values(spaces).flatMap((e) => [e.layout, ...e.proposals].flatMap((d) => [...(d.base ? [] : d.furniture), ...(d.added ?? []), ...(d.retired ?? [])]));

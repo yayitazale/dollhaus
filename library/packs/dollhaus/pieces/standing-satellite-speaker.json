@@ -1,0 +1,10 @@
+{
+  "name": "Satellite speaker on a stand",
+  "category": "Television, sound and games",
+  "type": "speaker",
+  "design": "satellite-stand",
+  "size": [0.25, 0.25, 0.95],
+  "color": "#efeeea",
+  "legs": "#e4e3df",
+  "againstWall": true
+}

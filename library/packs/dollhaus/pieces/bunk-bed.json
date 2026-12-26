@@ -1,0 +1,10 @@
+{
+  "name": "Bunk bed",
+  "category": "Beds",
+  "type": "bed",
+  "design": "bunk",
+  "size": [1.0, 2.1, 1.65],
+  "color": "#c9a677",
+  "cover": "#d98f5c",
+  "againstWall": true
+}

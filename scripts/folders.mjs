@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const at = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url)).replace(/\/$/, '');
 /** What all houses share: catalogue, materials, palettes, colours and meshes */
 export const LIBRARY = at('library');
+/** `my-library` is not in git: it is where each person keeps the packs they make or are given, as in `data/library` of a server */
+export const LIBRARIES = [at('my-library'), LIBRARY];
 export const LOCALES = at('locales');
 /** `my-houses` is not in git: it is where each person keeps theirs. If one has the same name as one of `houses`, it goes first. Those of `tests/houses` try one thing each and do not go in the server. */
 export const HOUSES = [at('my-houses'), at('houses'), at('tests/houses')];

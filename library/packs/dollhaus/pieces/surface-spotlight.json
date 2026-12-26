@@ -1,0 +1,8 @@
+{
+  "name": "Surface spotlight",
+  "category": "Lamps",
+  "type": "ceiling-fitting",
+  "design": "surface",
+  "size": [0.09, 0.09, 0.12],
+  "color": "#f4f3ef"
+}

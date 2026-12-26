@@ -1,0 +1,9 @@
+{
+  "name": "Monitor",
+  "category": "Computers and security",
+  "type": "monitor",
+  "design": "standard",
+  "size": [0.61, 0.2, 0.46],
+  "y": 0.74,
+  "color": "#2b2d30"
+}

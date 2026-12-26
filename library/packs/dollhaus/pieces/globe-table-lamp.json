@@ -1,0 +1,10 @@
+{
+  "name": "Opal globe table lamp",
+  "category": "Lamps",
+  "type": "table-lamp",
+  "design": "globe",
+  "size": [0.2, 0.2, 0.25],
+  "y": 0.74,
+  "color": "#fff4e4",
+  "legs": "#b08d57"
+}

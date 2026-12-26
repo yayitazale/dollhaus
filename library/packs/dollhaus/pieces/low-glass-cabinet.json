@@ -1,0 +1,10 @@
+{
+  "name": "Low glass cabinet",
+  "category": "Storage",
+  "type": "glass-cabinet",
+  "design": "low",
+  "size": [1.1, 0.38, 1.05],
+  "color": "#a9845a",
+  "legs": "#a9845a",
+  "againstWall": true
+}

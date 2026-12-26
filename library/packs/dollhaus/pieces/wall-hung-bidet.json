@@ -1,0 +1,9 @@
+{
+  "name": "Wall-hung bidet",
+  "category": "Toilets and bidets",
+  "type": "bidet",
+  "design": "hung",
+  "size": [0.36, 0.54, 0.4],
+  "color": "#f3f3f0",
+  "againstWall": true
+}

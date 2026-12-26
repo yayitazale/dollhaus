@@ -1,0 +1,8 @@
+{
+  "name": "Low bookcase",
+  "category": "Storage",
+  "type": "bookcase",
+  "size": [1.2, 0.3, 0.8],
+  "color": "#efece4",
+  "againstWall": true
+}

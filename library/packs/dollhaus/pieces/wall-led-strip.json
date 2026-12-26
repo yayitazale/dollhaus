@@ -1,0 +1,8 @@
+{
+  "name": "Recessed LED strip for the wall",
+  "category": "Lamps",
+  "type": "wall-strip",
+  "size": [1.5, 0.008, 0.03],
+  "y": 2.1,
+  "color": "#f4f3ef"
+}

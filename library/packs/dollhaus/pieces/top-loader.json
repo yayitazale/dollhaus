@@ -1,0 +1,8 @@
+{
+  "name": "Top-loading washing machine",
+  "category": "Laundry and cleaning",
+  "type": "top-loader",
+  "size": [0.4, 0.6, 0.89],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

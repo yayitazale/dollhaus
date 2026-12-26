@@ -2,12 +2,12 @@
 // npm run views -- [--style id] [--layout id,id] [--views dollhouse,plan,living-room] (without it, those two and every room) [--output folder] [--space garage] (or another floor) [--hour 12:00] [--season spring]
 // [--palette id] applies it on top of the style; [--variant file.json] opens a design exported from the web
 // [--quality high] waits for the refined image, with contact and lamp shadows; it takes much longer. Without it, the light one
-// Loose catalogue pieces, with their real size against the declared one: npm run views -- --pieces pouf,hills
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// Loose catalogue pieces, with their real size against the declared one: npm run views -- --pieces pouf,hills,my-pack/green-sofa
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { createServer } from 'vite';
-import { LIBRARY, folderOf } from './folders.mjs';
+import { LIBRARIES, folderOf } from './folders.mjs';
 
 const arg = (k, def) => {
   const i = process.argv.indexOf(`--${k}`);
@@ -40,7 +40,7 @@ const requireId = (list, id, what) => {
   }
   return x;
 };
-const palette = arg('palette') === undefined ? -1 : requireId(read(join(LIBRARY, 'palettes.json')), arg('palette'), 'palette');
+const palette = arg('palette') === undefined ? -1 : requireId(read(LIBRARIES.map((l) => join(l, 'palettes.json')).find(existsSync)), arg('palette'), 'palette');
 const variant = arg('variant');
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
 await server.listen();
@@ -67,7 +67,7 @@ try {
   }
   for (const m of pieces ?? []) {
     const { url, box } = await p.evaluate(async (q) => (await import('/src/thumbnails.ts')).portray(q, 4), m);
-    const f = join(output, `piece-${m.id}.jpg`);
+    const f = join(output, `piece-${m.id.replace('/', '-')}.jpg`);
     writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
     const cm = (l) => l.map((n) => Math.round(n * 100)).join(' x ');
     const excess = box.some((n, i) => n > m.size[i] + 0.03);

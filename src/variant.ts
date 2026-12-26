@@ -2,6 +2,7 @@ import { canIntegrate } from './appliances';
 import { bareStyle } from '../server/bare.mjs';
 import { LANG, t } from './i18n';
 import { finishOf } from './finish';
+import { builderOf } from './furniture';
 import { cleanLook } from './glow';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
@@ -25,7 +26,8 @@ export const FLOORS = MATERIALS.filter((m) => m.appliesTo.includes('floor'));
 export const PALETTES: Palette[] = DATA.palettes;
 /** Print with the person's own image: it is not in the catalogue */
 export const SHEET: CatalogPiece = { id: 'print', name: t('Your own print'), type: 'picture', size: [0.5, 0.03, 0.7], frame: '#1b1b1b' };
-const BUILT_IN = [...DATA.catalog.furniture, ...DATA.catalog.pictures];
+/** Without those this version cannot draw: a pack can be made for a newer one */
+const BUILT_IN = [...DATA.catalog.furniture, ...DATA.catalog.pictures].filter((p) => builderOf(p as Furniture));
 /** First what is already in the house, then the rest */
 const TODO = [...existing(SPACES, BUILT_IN), ...BUILT_IN];
 export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture');
@@ -58,6 +60,10 @@ export interface New {
   cluster?: string;
   like?: string;
 }
+/** A piece that is no longer in the catalogue. It is kept with what was changed on it, and goes back to its place when its pack is there again. */
+export interface Lost extends New {
+  changes?: Partial<Furniture>;
+}
 export const mount = (n: New): Furniture => {
   const { category: _, ...p } = PIECES.get(n.from)!;
   return { ...p, ...n } as unknown as Furniture;
@@ -83,6 +89,8 @@ export interface Variant {
   /** By item: only the changed properties */
   furniture: Record<string, Partial<Furniture>>;
   added?: New[];
+  /** Added pieces that are not in the catalogue now: they are not drawn */
+  lost?: Lost[];
   /** Windows, doors, radiators, fixtures and light points that have been moved */
   plan?: PlanChanges;
   /** Colour and brightness of the lights, by id: a lamp or a fixed light of the home */
@@ -404,15 +412,24 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const size = (q: unknown): q is Furniture['size'] => Array.isArray(q) && q.length === 3 && q.every((n) => numb(n) && n > 0 && n < 5);
   const pointAt = (q: unknown): q is Point => Array.isArray(q) && q.length === 2 && q.every(numb);
   const elevation = (n: unknown) => numb(n) && (n as number) >= 0 && (n as number) < v.clearHeight;
-  const added = (Array.isArray(o.added) ? o.added : []).slice(0, 60).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && PIECES.has(n.from) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
-  if (added.length)
-    r.added = added.map((n) => ({
-      id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
-      ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(elevation(n.end) && { end: n.end }), ...(n.from === 'print' && { image: n.image }),
-      ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
-    }));
+  const listed = [o.added, o.lost].flatMap((l) => (Array.isArray(l) ? l.slice(0, 60) : []) as Lost[]).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && typeof n.from === 'string' && (PIECES.has(n.from) || /^[\w.-]{1,80}(\/[\w-]{1,40})?$/.test(n.from)) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
+  const placed = listed.map((n) => ({
+    id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
+    ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(elevation(n.end) && { end: n.end }), ...(n.from === 'print' && { image: n.image }),
+    ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
+  }));
+  const added = placed.filter((n) => PIECES.has(n.from));
+  if (added.length) r.added = added;
+  /** What was changed on an added piece, which goes with it while it is lost */
+  const changesOn = (id: string) => o.furniture?.[id] ?? listed.find((n) => n.id === id)?.changes;
+  const lost = placed.filter((n) => !PIECES.has(n.from)).map((n): Lost => {
+    const changes = changesOn(n.id);
+    // They are cleaned when the piece is back, since what can be changed depends on what it is
+    return { ...n, ...(changes && typeof changes === 'object' && Object.keys(changes).length && JSON.stringify(changes).length < 2000 && { changes }) };
+  });
+  if (lost.length) r.lost = lost;
   for (const m of [...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []).map(mount)]) {
-    const c = o.furniture?.[m.id] as Partial<Furniture> | undefined;
+    const c = changesOn(m.id) as Partial<Furniture> | undefined;
     if (!c) continue;
     const q: Partial<Furniture> = {};
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
@@ -435,7 +452,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (c.removed === true) q.removed = true;
     r.furniture[m.id] = q;
   }
-  const withLight = new Set([...v.lights, ...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? [])].map((x) => x.id));
+  const withLight = new Set([...v.lights, ...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id));
   const lights = Object.entries(o.lights ?? {}).flatMap(([id, x]) => {
     const look = withLight.has(id) && cleanLook(x);
     return look ? [[id, look] as const] : [];

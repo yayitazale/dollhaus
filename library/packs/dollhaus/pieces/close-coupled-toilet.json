@@ -1,0 +1,9 @@
+{
+  "name": "Toilet with its cistern",
+  "category": "Toilets and bidets",
+  "type": "toilet",
+  "design": "classic",
+  "size": [0.37, 0.66, 0.8],
+  "color": "#f3f3f0",
+  "againstWall": true
+}

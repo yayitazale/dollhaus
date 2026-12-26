@@ -1,0 +1,8 @@
+{
+  "name": "Rounded bars",
+  "type": "picture",
+  "motif": "bars",
+  "size": [0.7, 0.03, 0.5],
+  "colors": ["#f0e8d8", "#26476b", "#d98a4a", "#5b7d6e", "#c4452f"],
+  "frame": "#efece4"
+}

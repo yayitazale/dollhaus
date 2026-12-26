@@ -1,0 +1,10 @@
+{
+  "name": "Vanity unit with doors",
+  "category": "Bathroom",
+  "type": "vanity",
+  "design": "doors",
+  "size": [0.8, 0.46, 0.85],
+  "color": "#5f7f86",
+  "legs": "#a9845a",
+  "againstWall": true
+}

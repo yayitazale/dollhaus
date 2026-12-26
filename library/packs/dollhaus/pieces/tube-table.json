@@ -1,0 +1,8 @@
+{
+  "name": "Glass and steel tube table",
+  "category": "Tables",
+  "type": "table",
+  "design": "tube",
+  "size": [1.5, 0.8, 0.74],
+  "color": "#c9cbcc"
+}

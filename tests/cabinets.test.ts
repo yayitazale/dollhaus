@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { BOOKCASES, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from '../src/cabinets';
 import { finishOf } from '../src/finish';
 import { driving, problems } from '../src/fitting';

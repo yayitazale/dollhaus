@@ -1,0 +1,9 @@
+{
+  "name": "Tripod floor lamp",
+  "category": "Lamps",
+  "type": "floor-lamp",
+  "design": "tripod",
+  "size": [0.52, 0.52, 1.5],
+  "color": "#f0e3cb",
+  "legs": "#a9845a"
+}

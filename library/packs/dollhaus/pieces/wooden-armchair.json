@@ -1,0 +1,9 @@
+{
+  "name": "Wooden armchair",
+  "category": "Seating",
+  "type": "armchair",
+  "size": [0.68, 0.74, 0.82],
+  "color": "#8b8a80",
+  "legs": "#8a6544",
+  "againstWall": true
+}

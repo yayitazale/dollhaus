@@ -1,0 +1,8 @@
+{
+  "name": "Electric radiator on wheels",
+  "category": "Climate",
+  "type": "electric-radiator",
+  "size": [0.5, 0.26, 0.64],
+  "color": "#efeeea",
+  "againstWall": true
+}

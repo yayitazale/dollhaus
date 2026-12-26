@@ -1,0 +1,9 @@
+{
+  "name": "Bedside table with a drawer",
+  "category": "Storage",
+  "type": "nightstand",
+  "design": "drawer",
+  "size": [0.45, 0.38, 0.52],
+  "color": "#a9845a",
+  "againstWall": true
+}

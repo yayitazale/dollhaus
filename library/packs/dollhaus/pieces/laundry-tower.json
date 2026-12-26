@@ -1,0 +1,8 @@
+{
+  "name": "Dryer on a washing machine",
+  "category": "Laundry and cleaning",
+  "type": "laundry-tower",
+  "size": [0.6, 0.62, 1.72],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

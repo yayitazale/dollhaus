@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../library/catalog.json';
+import catalog from './catalog';
 import { onGlass } from '../src/curtains';
 import { PINNED, driving, problems } from '../src/fitting';
 import { SPACES, type Space } from '../src/spaces';

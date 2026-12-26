@@ -1,0 +1,8 @@
+{
+  "name": "Van",
+  "category": "Vehicles",
+  "type": "van",
+  "size": [1.96, 4.58, 2.42],
+  "color": "#e8492e",
+  "ceiling": "#f6efe2"
+}

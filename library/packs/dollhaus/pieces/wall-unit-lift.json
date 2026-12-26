@@ -1,0 +1,10 @@
+{
+  "name": "Wall unit with a lift-up door",
+  "category": "Kitchen units",
+  "type": "kitchen-wall",
+  "design": "lift",
+  "size": [0.8, 0.35, 0.4],
+  "color": "#f2f2ef",
+  "y": 1.8,
+  "againstWall": true
+}

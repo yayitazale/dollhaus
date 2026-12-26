@@ -1,0 +1,10 @@
+{
+  "name": "American fridge",
+  "category": "Appliances",
+  "type": "refrigerator",
+  "design": "american",
+  "size": [0.91, 0.74, 1.78],
+  "color": "#b9bcbd",
+  "steel": true,
+  "againstWall": true
+}

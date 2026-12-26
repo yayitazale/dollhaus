@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { LIBRARY, LOCALES } from '../scripts/folders.mjs';
+import { LOCALES } from '../scripts/folders.mjs';
 import { translateData, translator } from '../server/i18n.mjs';
 import { ENGLISH, searcher, slips, stem, type SearchWords } from '../src/search';
+import catalog from './catalog';
 import type { CatalogPiece } from '../src/types';
 
 const json = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
-const catalog = json(`${LIBRARY}/catalog.json`);
-const pieces: CatalogPiece[] = [...catalog.furniture, ...catalog.pictures.map((p: CatalogPiece) => ({ ...p, category: 'Pictures' }))];
+const pieces: CatalogPiece[] = [...catalog.furniture, ...catalog.pictures.map((p) => ({ ...p, category: 'Pictures' }))];
 const es = json(`${LOCALES}/es.json`) as { texts: Record<string, string>; search: SearchWords };
 const originals = new Map(Object.entries(es.texts).map(([en, other]) => [other, en]));
 const inSpanish = searcher(translateData(structuredClone(pieces), translator(es.texts)), es.search, (x) => originals.get(x));

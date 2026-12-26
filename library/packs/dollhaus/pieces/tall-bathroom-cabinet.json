@@ -1,0 +1,9 @@
+{
+  "name": "Tall bathroom cabinet",
+  "category": "Bathroom",
+  "type": "bathroom-cabinet",
+  "design": "tall",
+  "size": [0.4, 0.33, 1.8],
+  "color": "#efece4",
+  "againstWall": true
+}

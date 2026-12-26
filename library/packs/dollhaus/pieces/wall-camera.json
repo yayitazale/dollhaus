@@ -1,0 +1,9 @@
+{
+  "name": "Outdoor security camera",
+  "category": "Computers and security",
+  "type": "wall-camera",
+  "size": [0.09, 0.24, 0.13],
+  "y": 2.2,
+  "color": "#f4f3ef",
+  "againstWall": true
+}

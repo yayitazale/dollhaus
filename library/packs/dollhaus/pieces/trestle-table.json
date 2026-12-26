@@ -1,0 +1,9 @@
+{
+  "name": "Trestle table",
+  "category": "Tables",
+  "type": "table",
+  "design": "trestle",
+  "size": [1.6, 0.75, 0.75],
+  "color": "#d3b88c",
+  "legs": "#2a2a2b"
+}

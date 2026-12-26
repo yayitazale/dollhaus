@@ -1,0 +1,10 @@
+{
+  "name": "Corner unit with one door",
+  "category": "Kitchen units",
+  "type": "kitchen-base",
+  "design": "blind",
+  "size": [1.1, 0.6, 0.89],
+  "color": "#f2f2ef",
+  "top": "#39332f",
+  "againstWall": true
+}

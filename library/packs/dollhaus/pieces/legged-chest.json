@@ -1,0 +1,10 @@
+{
+  "name": "Chest on legs",
+  "category": "Storage",
+  "type": "dresser",
+  "design": "legs",
+  "size": [1, 0.45, 0.88],
+  "color": "#8a5f3e",
+  "legs": "#8a5f3e",
+  "againstWall": true
+}

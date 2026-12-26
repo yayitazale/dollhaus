@@ -1,0 +1,11 @@
+{
+  "name": "Television on feet",
+  "category": "Television, sound and games",
+  "type": "television",
+  "design": "stand",
+  "size": [1.23, 0.26, 0.78],
+  "color": "#17181a",
+  "feet": true,
+  "y": 0.5,
+  "againstWall": true
+}

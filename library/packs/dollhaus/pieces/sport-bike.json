@@ -1,0 +1,7 @@
+{
+  "name": "Sports motorbike",
+  "category": "Vehicles",
+  "type": "sport-bike",
+  "size": [0.7, 2.02, 1.1],
+  "color": "#e8492e"
+}
