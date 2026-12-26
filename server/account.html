@@ -231,7 +231,7 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .list .item { display: flex; align-items: center; gap: 12px; padding: 8px; border-top: 1px solid var(--line); }
 .list .item .photo { width: 68px; height: 51px; }
 .grid .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 4px 4px 4px 0; }
-.grid .item { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 8px; align-content: start; padding: 10px; border: var(--border); border-radius: 10px; }
+.grid .item { position: relative; display: grid; grid-template: auto 1fr auto / auto 1fr; gap: 8px; padding: 10px; border: var(--border); border-radius: 10px; }
 .grid .item > input { position: absolute; left: 18px; top: 18px; }
 .grid .item :is(.photo, .text) { grid-column: 1 / -1; }
 .grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
