@@ -208,7 +208,6 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .options label.row input { width: 18px; height: 18px; }
 .options .button { flex: none; min-height: 40px; }
 .options > .search { flex: none; width: 100%; max-width: none; }
-.options > header { display: none; align-items: center; justify-content: space-between; }
 select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
 label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 12px; font-weight: 400; font-size: 16px; resize: vertical; }
 .marks { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -357,20 +356,9 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .shelf:not(.with-piece) .side { display: none; }
   /* The card comes up from below, over the list. It is put away with its button, by dragging it down or by touching outside. */
   .side { position: fixed; inset: 0; z-index: 15; padding: 0; display: flex; align-items: flex-end; background: rgb(20 20 21 / 0.5); }
-  .piece { width: 100%; height: 88dvh; border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; padding-bottom: max(14px, env(safe-area-inset-bottom)); transition: translate 0.2s; }
+  .piece { height: 88dvh; }
   .piece .stand { height: clamp(96px, 88dvh - 446px, 380px); }
-  .piece.held { transition: none; }
-  .piece header { position: relative; padding-top: 18px; touch-action: none; }
-  .piece header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
-  /* So does what is chosen from a list */
-  .options { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; padding: 26px 16px max(14px, env(safe-area-inset-bottom)); border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; }
-  .options::before { content: ''; position: absolute; top: 8px; left: 50%; width: 44px; height: 5px; margin-left: -22px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
-  .options::backdrop { background: rgb(20 20 21 / 0.5); }
-  .options > header { display: flex; }
   .options .list-of { height: 46dvh; }
-  .options:popover-open { animation: rise 0.22s ease-out; }
-  .side.rising { animation: veil 0.22s; }
-  .side.rising .piece { animation: rise 0.22s ease-out; }
   .list .item { flex-wrap: wrap; }
   .list .item .text { min-width: 130px; }
   .list .item .on-switch { margin-left: 30px; }
@@ -379,13 +367,20 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .grid .item .see { padding: 0 8px; }
   .panel { grid-template-columns: minmax(0, 1fr); }
   .opens-menu { display: grid; margin-left: -10px; }
-  .menu { display: none; position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(290px, 84vw); background: var(--bg); border-right: var(--border); }
+  .menu { display: none; z-index: 21; gap: 2px; }
   .with-menu .menu { display: flex; }
-  .with-menu .veil { display: block; }
-  .menu button { min-height: 46px; }
+  .with-menu .veil, #menu, .veil:has(+ #menu) { display: block; }
+  .menu .mark { display: none; }
+  .menu button:not(.round) { min-height: 48px; }
+  .menu .me { margin-top: 8px; }
   .leaf { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
-  .title-bar { padding: 12px 16px 0; }
-  .title-bar h1 { font-size: 24px; }
+  /* What is always there is fixed above */
+  .title-bar, .breadcrumbs { position: sticky; top: 0; z-index: 5; height: 58px; min-height: 0; flex-wrap: nowrap; padding: 0 12px 0 16px; background: var(--panel); border-bottom: var(--border); }
+  .breadcrumbs { margin: -12px -16px 0; }
+  .breadcrumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title-bar h1 { font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .title-bar .button { flex: none; min-height: 42px; }
+  th, .marks { top: 58px; }
   .tools { padding: 12px 16px; }
   .tools .search { width: 100%; }
   .extra-col { display: none; }
@@ -394,7 +389,7 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .check-cell { width: 44px; }
   td.switch, th.switch { width: 92px; }
   .card { padding: 12px 16px 32px; }
-  .head { gap: 12px; margin: 8px 0 18px; }
+  .head { gap: 12px; margin: 16px 0 18px; }
   .head .slot { width: 76px; height: 60px; }
   .head .face { width: 46px; height: 46px; font-size: 18px; }
   .head h1 { font-size: 22px; }
@@ -404,6 +399,28 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
   .row:has(> .buttons) > .text { min-width: 60%; }
   .row > .buttons { padding-left: 50px; }
+}
+/* On a phone, everything that opens comes up from below in the same way, as in the houses: `src/style.css` */
+.sheet-top.low { display: none; }
+@media (max-width: 820px) {
+  :is(.menu, #menu, .options, .piece, dialog) { width: 100%; max-width: none; max-height: 88dvh; margin: 0; background: var(--panel); border: 0; border-top: var(--border); border-radius: 18px 18px 0 0; box-shadow: none; animation: rise 0.22s ease-out; }
+  :is(.menu, #menu, .options, dialog) { position: fixed; inset: auto 0 0; }
+  :is(.menu, #menu, .options) { padding: 0 16px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+  dialog > div { padding-bottom: env(safe-area-inset-bottom); }
+  .piece { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  .sheet-top, .sheet-top.low, .piece .sheet-top { position: sticky; top: 0; z-index: 2; flex: none; display: flex; align-items: center; gap: 8px; padding-top: 20px; background: var(--panel); touch-action: none; }
+  :is(.menu, #menu, .options) > .sheet-top { margin-right: -8px; }
+  .sheet-top h2 { flex: 1; padding: 0; font-size: 20px; line-height: 1.2; color: inherit; overflow-wrap: anywhere; }
+  .sheet-top .round, :is(#menu, .menu) .sheet-top .round { width: 44px; min-height: 44px; padding: 0; display: grid; }
+  .sheet-top::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  .sheet-top + .note { display: none; }
+  #menu button { min-height: 48px; }
+  /* Painting again does not make it come up again */
+  .side:not(.rising) .piece { animation: none; }
+  .side.rising, .veil, dialog::backdrop, .options::backdrop { animation: veil 0.22s; }
+  .options::backdrop { background: rgb(20 20 21 / 0.5); }
+  /* Below there are the buttons of what is open */
+  #done { top: 6px; bottom: auto; }
 }
 @keyframes rise { from { translate: 0 100%; } }
 @keyframes veil { from { background: transparent; } }
@@ -612,14 +629,20 @@ function choose(button, type, x, c) {
   const { permission } = effective(type, x, c.id);
   const option = (name, what, stroke, yes, off, f, kind = '') => el('button', { className: kind, 'aria-pressed': String(yes), disabled: off, onclick: () => { closeMenu(); if (!yes) f(); } }, icon(stroke), el('span', {}, el('strong', { textContent: name }), what && el('span', { className: 'note', textContent: what })), yes && el('span', { className: 'yes' }, icon('ok')));
   const m = el('div', { id: 'menu', className: 'tile', role: 'dialog', 'aria-label': t('{0} in {1}', x.name, c.name) },
+    sheetTop(t('{0} in {1}', x.name, c.name), () => closeMenu()),
     el('p', { className: 'note', textContent: t('{0} in {1}', x.name, c.name) }),
     Object.entries(PERMISSION).map(([p, { name, what, icon: drawing }]) => option(name, what, drawing, p === permission, level(p) < level(from.permission), () => change([changeOf(type, x, c, p)], t('{0}: {1} in {2}.', x.name, name.toLowerCase(), c.name)))),
     from.permission ? el('p', { className: 'note', textContent: t('The group {0} gives them “{1}”. To take it away, remove them from the group.', from.group.name, PERMISSION[from.permission].name.toLowerCase()) }) : option(t('Remove access'), null, 'no', false, false, () => change([changeOf(type, x, c, '')], t('{0} can no longer enter {1}.', x.name, c.name)), 'outside'));
-  document.body.append(m);
-  const r = button.getBoundingClientRect();
-  m.style.left = `${Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, r.right - m.offsetWidth))}px`;
-  m.style.top = `${r.bottom + 6 + m.offsetHeight > innerHeight ? Math.max(12, r.top - m.offsetHeight - 6) : r.bottom + 6}px`;
-  const outside = (e) => !m.contains(e.target) && closeMenu();
+  // On a phone it covers what is behind, so that touching outside only closes it
+  const veil = el('div', { className: 'veil', onclick: () => closeMenu() });
+  document.body.append(veil, dragToClose(m, m.firstChild, () => closeMenu()));
+  if (!LOW.matches) {
+    const r = button.getBoundingClientRect();
+    m.style.left = `${Math.max(12, Math.min(innerWidth - m.offsetWidth - 12, r.right - m.offsetWidth))}px`;
+    m.style.top = `${r.bottom + 6 + m.offsetHeight > innerHeight ? Math.max(12, r.top - m.offsetHeight - 6) : r.bottom + 6}px`;
+  }
+  const outside = (e) => !m.contains(e.target) && e.target !== veil && closeMenu();
+  const scrolled = (e) => !m.contains(e.target) && closeMenu();
   const key = (e) => {
     if (e.key === 'Escape') { closeMenu(); button.focus(); }
     const b = [...m.querySelectorAll('button:enabled')];
@@ -628,19 +651,49 @@ function choose(button, type, x, c) {
   };
   addEventListener('pointerdown', outside, true);
   addEventListener('keydown', key);
-  addEventListener('scroll', closeMenu, true);
+  addEventListener('scroll', scrolled, true);
   closeMenu = () => {
     m.remove();
+    veil.remove();
     removeEventListener('pointerdown', outside, true);
     removeEventListener('keydown', key);
-    removeEventListener('scroll', closeMenu, true);
+    removeEventListener('scroll', scrolled, true);
     closeMenu = () => {};
   };
   m.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 }
 
+/** What comes up from below on a phone. The same as in the houses: `src/sheets.ts` */
+const LOW = matchMedia('(max-width: 820px)');
+/** The top of a sheet: what it is, and its button to close it. On wider screens it is only there if `always`. */
+const sheetTop = (title, close, always) => el('header', { className: `sheet-top ${always ? '' : 'low'}` }, el('h2', { textContent: title }), el('button', { type: 'button', className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close')));
+/** On a phone, a sheet is also put away by dragging its top down */
+function dragToClose(sheet, top, close) {
+  top.addEventListener('pointerdown', (e) => {
+    if (!LOW.matches || !e.isPrimary || e.target.closest('button')) return;
+    let down = 0;
+    const move = (q) => {
+      down = Math.max(0, q.clientY - e.clientY);
+      sheet.style.translate = `0 ${down}px`;
+    };
+    const end = (q) => {
+      top.removeEventListener('pointermove', move);
+      top.removeEventListener('pointerup', end);
+      top.removeEventListener('pointercancel', end);
+      sheet.style.translate = '';
+      if (q.type === 'pointerup' && down > 110) close();
+    };
+    top.setPointerCapture(e.pointerId);
+    top.addEventListener('pointermove', move);
+    top.addEventListener('pointerup', end);
+    top.addEventListener('pointercancel', end);
+  });
+  return sheet;
+}
+
 function openDialog(title, ...children) {
-  const d = el('dialog', { 'aria-label': title }, el('div', {}, el('header', {}, el('h2', { textContent: title }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: () => d.close() }, icon('close'))), ...children));
+  const d = el('dialog', { 'aria-label': title }, el('div', {}, sheetTop(title, () => d.close(), true), ...children));
+  dragToClose(d, d.querySelector('header'), () => d.close());
   d.addEventListener('close', () => d.remove());
   d.addEventListener('click', (e) => e.target === d && d.close());
   document.body.append(d);
@@ -796,15 +849,22 @@ const open = (type, id) => navigate(type === 'invitations' ? 'users' : type, typ
 
 function menu() {
   const parts = Object.groupBy(Object.entries(SECTIONS), ([, s]) => s.group ?? '');
-  return el('nav', { className: 'menu', 'aria-label': t('Sections') }, el('div', { className: 'mark', innerHTML: LOGO + NAME }),
+  const top = sheetTop(t('Menu'), () => withMenu(false));
+  return dragToClose(el('nav', { className: 'menu', 'aria-label': t('Sections') }, top, el('div', { className: 'mark', innerHTML: LOGO + NAME }),
     Object.entries(parts).map(([title, l]) => [title && el('h2', { textContent: title }), ...l.map(([k, s]) => {
       const b = el('button', { onclick: () => navigate(k) }, icon(s.icon), s.name, el('small', { textContent: s.howMany?.() ?? s.list().length }));
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('My houses and my account') })))));
+    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('My houses and my account') }))))), top, () => withMenu(false));
 }
-const menuButton = () => el('button', { className: 'round opens-menu', 'aria-label': t('Menu'), onclick: () => document.querySelector('.panel').classList.toggle('with-menu') }, icon('menu'));
+/** The sections, on a phone */
+function withMenu(yes) {
+  body.classList.toggle('with-menu', yes);
+  body.querySelector(yes ? '.menu [aria-current]' : '.opens-menu')?.focus({ preventScroll: true });
+}
+addEventListener('keydown', (e) => e.key === 'Escape' && body.classList.contains('with-menu') && withMenu(false));
+const menuButton = () => el('button', { className: 'round opens-menu', 'aria-label': t('Menu'), onclick: () => withMenu(true) }, icon('menu'));
 
 /** What there is in a section, with its search box and its filters */
 function listing() {
@@ -1272,26 +1332,8 @@ function pieceCard(p, x, close) {
   ].filter(([, v]) => v);
   const onOff = onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name));
   onOff.title = x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add');
-  const card = el('section', { className: 'tile piece', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), onOff, el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))), stand(x));
-  // On a phone it is a sheet that can be dragged down
-  const top = card.firstChild;
-  top.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button') || getComputedStyle(card.parentElement).position !== 'fixed') return;
-    top.setPointerCapture(e.pointerId);
-    card.classList.add('held');
-    const move = (ev) => (card.style.translate = `0 ${Math.max(0, ev.clientY - e.clientY)}px`);
-    const drop = (ev) => {
-      top.removeEventListener('pointermove', move);
-      top.removeEventListener('pointerup', drop);
-      top.removeEventListener('pointercancel', drop);
-      card.classList.remove('held');
-      card.style.translate = '';
-      if (ev.type === 'pointerup' && ev.clientY - e.clientY > 110) close();
-    };
-    top.addEventListener('pointermove', move);
-    top.addEventListener('pointerup', drop);
-    top.addEventListener('pointercancel', drop);
-  });
+  const card = el('section', { className: 'tile piece', 'aria-label': name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: name }), onOff, el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))), stand(x));
+  dragToClose(card, card.firstChild, close);
   const put = (...content) => {
     while (card.children.length > 2) card.lastChild.remove();
     card.append(...content);
@@ -1372,11 +1414,12 @@ function chooser(name, none, several, options, chosen, f) {
     options.forEach(([option], i) => (rows[i].hidden = !matchesQuery(q, option)));
     nothing.hidden = rows.some((r) => !r.hidden);
   });
-  const panel = el('div', { className: 'tile options', popover: 'auto', role: 'dialog', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), el('button', { type: 'button', className: 'round', 'aria-label': t('Close'), onclick: () => panel.hidePopover() }, icon('close'))), search, el('div', { className: 'list-of' }, rows, nothing), clear);
+  const panel = el('div', { className: 'tile options', popover: 'auto', role: 'dialog', 'aria-label': name }, sheetTop(name, () => panel.hidePopover()), search, el('div', { className: 'list-of' }, rows, nothing), clear);
+  dragToClose(panel, panel.firstChild, () => panel.hidePopover());
   panel.addEventListener('toggle', (e) => {
     if (e.newState !== 'open') return;
     // On a phone it comes up from below, and the keyboard would cover it
-    if (matchMedia('(max-width: 820px)').matches) return;
+    if (LOW.matches) return;
     const r = b.getBoundingClientRect();
     panel.style.left = `${Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, r.left))}px`;
     panel.style.top = `${Math.max(12, Math.min(innerHeight - panel.offsetHeight - 12, r.bottom + 6))}px`;
@@ -1606,7 +1649,7 @@ const VIEWS = {
     body.className = 'panel';
     const x = E.id && section().list().find((q) => keyOf(q) === E.id);
     document.title = `${x ? x.name : section().name} · ${NAME}`;
-    return [menu(), el('div', { className: 'veil', onclick: () => body.classList.remove('with-menu') }), el('div', { className: 'leaf' }, ...(x ? [card(x)] : listing()))];
+    return [menu(), el('div', { className: 'veil', onclick: () => withMenu(false) }), el('div', { className: 'leaf' }, ...(x ? [card(x)] : listing()))];
   },
 };
 /** Out of administration, which already has its menu, the language goes at the bottom */
