@@ -14,6 +14,8 @@ export interface Trial {
   movedOnes: Furniture[];
   /** Reasons why it cannot stay like that */
   problems: string[];
+  /** It would take something locked with it, so it cannot even be left there to be put right later */
+  held?: boolean;
 }
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
@@ -49,7 +51,8 @@ export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, na
   if (a.y && isEnclosure(a) && !isOnBase(a, all, v)) a = { ...a, y: 0 };
   const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole).map((q) => (q.id === m.id ? q : underCeiling(q, v)));
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
-  return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
+  const held = heldOnes(movedOnes, all, m.id, name);
+  return { movedOnes, problems: [...new Set([...held, ...movedOnes.flatMap((q) => problems(q, added, v, name))])], ...(held.length && { held: true }) };
 }
 
 const faces = new WeakMap<Home, Face[]>();
