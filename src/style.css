@@ -52,16 +52,11 @@ canvas:active { cursor: grabbing; }
 .handles.error { --handle: #e2402b; }
 .handles .ring { stroke: var(--handle); stroke-width: 3; }
 .handles .halo { stroke: rgb(255 255 255 / 0.75); stroke-width: 6; }
-.handles path.tap { stroke: transparent; stroke-width: 22; pointer-events: stroke; cursor: grab; touch-action: none; }
 .handles .handle { pointer-events: all; cursor: grab; touch-action: none; }
 .handles circle.tap { fill: transparent; }
 .handles .bg { fill: var(--handle); stroke: #fff; stroke-width: 2.5; }
 .handles .sign { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.handles .handle-raise, .handles .handle-lower { cursor: ns-resize; }
 .handles .digit { fill: #fff; stroke: rgb(20 40 32 / 0.85); stroke-width: 4; paint-order: stroke; stroke-linejoin: round; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
-@media (pointer: coarse) {
-  .handles path.tap { stroke-width: 34; }
-}
 #preparing { position: absolute; left: 50%; top: 50%; translate: -50% -50%; margin: 0; padding: 10px 18px; border-radius: 12px; background: var(--panel); box-shadow: 0 1px 5px rgb(0 0 0 / 0.14); pointer-events: none; animation: appear 0.2s 0.4s backwards; }
 @keyframes appear { from { opacity: 0; } }
 #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -105,6 +100,12 @@ canvas:active { cursor: grabbing; }
 :is(#draft p, .draft) span { grid-column: 2; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 28ch; }
 #draft button { flex: none; }
 #draft p { flex: none; }
+/* What collides, which is not saved until it is put right */
+.clash { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; color: var(--warn); font-weight: 600; font-size: 14.5px; text-align: start; border: 1.5px solid currentColor; border-radius: 8px; }
+.clash:hover:enabled { background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.clash:disabled { opacity: 1; }
+.clash .icon { width: 17px; height: 17px; }
+#panel footer .clash { flex: 1 0 100%; }
 #panel footer .draft { flex: 1 0 100%; }
 body:not(.unsaved) :is(#draft, .draft), .redesigning #draft { display: none; }
 
@@ -277,6 +278,14 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 #of-skirting { display: grid; gap: 4px; margin-top: 12px; }
 #of-skirting .toggle { display: flex; align-items: center; gap: 10px; min-height: 34px; }
 :is(#of-wall, #of-skirting, #skirting-tall)[hidden] { display: none; }
+/* What moves it little by little: arrows, and its height between − and + */
+.little { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.little .group { flex: none; align-items: center; }
+.little .ico { width: 40px; height: 38px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.little input { flex: none; width: 44px; min-height: 38px; padding: 0 2px 0 6px; font: inherit; text-align: right; color: inherit; background: none; border: 0; border-left: var(--border); border-radius: 0; appearance: textfield; }
+.little input::-webkit-inner-spin-button { appearance: none; }
+.little input + span { padding: 0 10px 0 3px; }
+.little input ~ .ico { border-left: var(--border); }
 #card-window, #card-door, #card-door-look, #card-radiator { flex-direction: column; align-items: stretch; gap: 4px; }
 #card-window select, #card-door select, #card-door-look select, #card-radiator select { width: 100%; min-height: 34px; padding: 2px 8px; }
 #card-glow .label { margin-top: 12px; }
@@ -378,7 +387,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 .buttons:not(:has(> :not([hidden]))) { display: none; }
 .buttons button { min-height: 38px; padding: 4px 14px; border: var(--border); font-size: 14px; font-weight: 500; }
 .buttons button[aria-pressed='true'] { background: var(--action); color: var(--on-action); }
-#card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 250px; padding: 10px 16px 16px; }
+#card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 290px; padding: 10px 16px 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
 #card h2 { flex: 1; }
 #card.gathering > :not(header, #card-gather, #card-warn) { display: none; }
@@ -397,6 +406,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 #panel #card-back:focus-visible { outline-offset: -4px; }
 #panel #card-back .icon { width: 18px; height: 18px; }
 #panel #card-close, #panel > #card.gathering > #card-back { display: none; }
+#panel #card-warn:not(:empty) { position: sticky; bottom: -16px; margin: 8px -16px -16px; padding: 8px 16px 12px; background: var(--panel); }
 #card-lock[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 #card input[type='color'] { width: 44px; height: 30px; border-radius: 9px; border: var(--border); }
 

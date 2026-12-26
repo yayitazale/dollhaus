@@ -14,6 +14,8 @@ export interface Trial {
   movedOnes: Furniture[];
   /** Reasons why it cannot stay like that */
   problems: string[];
+  /** It would take something locked with it, so it cannot even be left there to be put right later */
+  held?: boolean;
 }
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
@@ -49,7 +51,8 @@ export function tryOut(m: Furniture, a: Furniture, all: Furniture[], v: Home, na
   if (a.y && isEnclosure(a) && !isOnBase(a, all, v)) a = { ...a, y: 0 };
   const movedOnes = carry(m, onGlass(m) ? onWindow(m, a, all, v) : underCeiling(a, v), all, whole).map((q) => (q.id === m.id ? q : underCeiling(q, v)));
   const added = all.map((q) => movedOnes.find((n) => n.id === q.id) ?? q);
-  return { movedOnes, problems: [...new Set([...heldOnes(movedOnes, all, m.id, name), ...movedOnes.flatMap((q) => problems(q, added, v, name))])] };
+  const held = heldOnes(movedOnes, all, m.id, name);
+  return { movedOnes, problems: [...new Set([...held, ...movedOnes.flatMap((q) => problems(q, added, v, name))])], ...(held.length && { held: true }) };
 }
 
 const faces = new WeakMap<Home, Face[]>();
@@ -185,7 +188,7 @@ export function snapped(m: Furniture, a: Furniture, all: Furniture[], v: Home, w
 /** What is hung in a row with others: it goes against the one beside it, level with it */
 const IN_ROW = new Set(['kitchen-wall', 'wall-vanity', 'mirror-cabinet', 'wall-bathroom-cabinet']);
 /** Something hung on its way to `a`, against what is beside it on its wall. `a` itself if there is nothing near or it does not fit there. */
-export function inRow(m: Furniture, a: Furniture, all: Furniture[], v: Home): Furniture {
+export function inRow(m: Furniture, a: Furniture, all: Furniture[], v: Home, sameHeight = false): Furniture {
   if (!IN_ROW.has(m.type) || !isStraight(a.turn)) return a;
   const i: 0 | 1 = Math.round(a.turn / 90) % 2 ? 1 : 0;
   const near = gapsOf(a, i, all, new Set([m.id]), v)
@@ -197,7 +200,7 @@ export function inRow(m: Furniture, a: Furniture, all: Furniture[], v: Home): Fu
     // By its lower edge or by its upper one, whichever is nearer
     const [low, high] = other ? [other.y! - a.y!, other.y! + other.size[2] - a.y! - a.size[2]] : [0, 0];
     const up = Math.abs(low) <= Math.abs(high) ? low : high;
-    return other && Math.abs(up) < PULL.floor.item ? [{ ...beside, y: mm(a.y! + up) }, beside] : [beside];
+    return other && !sameHeight && Math.abs(up) < PULL.floor.item ? [{ ...beside, y: mm(a.y! + up) }, beside] : [beside];
   });
   return spots.find((q) => !tryOut(m, q, all, v).problems.length) ?? a;
 }

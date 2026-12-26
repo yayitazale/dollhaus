@@ -290,6 +290,13 @@ function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayo
   const work = withFixed(v, d);
   return { all, problems: new Map(all.map((m) => [m.id, problems(m, all, work)])) };
 }
+/** What collides in a design and did not in any of these others, by item. What the files of the home already have, or what was saved before, is nobody's fault now. */
+export function clashes(goes: Variant, known: Variant[], v: Home, dist: Layout, proposals: DerivedLayout[]): Map<string, string[]> {
+  const wrong = [...collisions(goes, v, dist, proposals).problems].filter(([, p]) => p.length);
+  if (!wrong.length) return new Map();
+  const before = known.map((q) => collisions(q, v, dist, proposals).problems);
+  return new Map(wrong.map(([id, p]): [string, string[]] => [id, p.filter((x) => !before.some((q) => q.get(id)?.includes(x)))]).filter(([, p]) => p.length));
+}
 /** Puts back what was moved by hand and now collides, with its cluster and what it carries, and removes added pieces that no longer fit */
 function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Home, dist: Layout, proposals: DerivedLayout[]) {
   let [returned, outside] = [0, 0];
