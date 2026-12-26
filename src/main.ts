@@ -152,7 +152,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
   $('credit-car').textContent = `${t('Garage car')}: ${DATA.models.car?.credit}`;
   try {
     const viewer = new Viewer($('canvas'), home, space.style, space.layout, several && level >= 0 ? FLOORS.map((e) => ({ space: e, design: () => designOf(e), kept: keptOnes.get(e.id) })) : []);
-    const changes = setUpChanges(viewer, space, (id) => enter(zones.find((z) => z.id === id)!));
+    const changes = setUpChanges(viewer, space, (id, item) => (item && goBefore()) || enter(zones.find((z) => z.id === id)!));
     const narrow = matchMedia('(max-width: 760px)');
     let current: Zone | null = null;
     signal.addEventListener('abort', () => {
@@ -416,9 +416,15 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const touch = matchMedia('(pointer: coarse)').matches;
       $('help').textContent = inside ? (touch ? t('Walk with the stick') : t('W A S D to walk, drag to look around')) : viewer.viewMode === 'plan' ? t('Drag to pan') : whole ? t('Drag to turn, tap a floor to go to it') : t('Drag to turn');
     }
-    function enter(z: Zone) {
+    /** In front of what is chosen. False if there is nothing, or no room to stand there. */
+    function goBefore() {
+      const spot = viewer.beforeChosen();
+      if (spot) enter(zones.find((z) => z.id === spot.zone.id)!, spot);
+      return !!spot;
+    }
+    function enter(z: Zone, spot?: ReturnType<typeof viewer.beforeChosen>) {
       current = z;
-      viewer.enter(z);
+      viewer.enter(z, spot ?? undefined);
       open(null);
       chosen();
       markAs();
@@ -486,9 +492,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       viewer[m]();
       markAs();
     }
-    /** Walks in first or third person, from where you are or, if looking from outside, from the entrance */
+    /** Walks in first or third person: in front of what is chosen, from where you are or, if looking from outside, from the entrance */
     function walkIn(third: boolean) {
       viewer.seenFromOutside(third);
+      if (goBefore()) return;
       if (viewer.viewMode === 'interior') markAs();
       else enter(entrance);
     }
@@ -652,9 +659,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     const EDITING: typeof CONTROLS = [
       [t('Change or move an item'), '', t('tap it and drag')],
       [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
-      [t('Turn an item'), '', t('tap it and drag the ring')],
+      [t('Turn an item'), '', t('tap it and drag the button of its ring')],
+      [t('Move an item little by little'), '', t('tap it and hold an arrow of its card')],
       [t('Remove the chosen item'), t('Del'), ''],
-      [t('Move a picture up or down'), '', t('tap it and use the arrows')],
+      [t('Move a picture up or down'), '', t('tap it and use the − and + of its card')],
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
       [t('Group with the chosen item'), t('Shift'), t('and a tap')],
@@ -731,7 +739,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         e.preventDefault();
         return VIEW_ONLY ? undefined : save();
       }
-      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search'].includes(e.target.type));
+      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search', 'number'].includes(e.target.type));
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();

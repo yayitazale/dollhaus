@@ -12,11 +12,14 @@ Another layout, a wall colour and a style, one after the other:
 
 Tap an item in the home, or choose it in the list. Its card takes the place of the list in the panel, and the button at its top, `Esc` or a tap outside goes back to where you were. With the panel closed, the card floats over the home. With an item chosen:
 
-- **Drag it** to move it, and drag the ring to turn it. Near a wall or another item, it goes against it by itself. While you drag it, `Q` and `E` turn it 15° and `R` a quarter turn; on a touch screen, tap with another finger. It works too with what you bring from the catalogue.
-- **Arrow keys** move it 1 cm at a time in the direction you see on the screen, or 10 cm with `Shift`. It stops just before a wall or another item, and you can leave it as near a wall as you like. A picture goes along its wall, and up and down.
+- **Drag it** to move it, and drag the button of its ring to turn it. Near a wall or another item, it goes against it by itself. While you drag it, `Q` and `E` turn it 15° and `R` a quarter turn; on a touch screen, tap with another finger. It works too with what you bring from the catalogue.
+- **The arrows of its card** move it 1 cm with each tap, in the direction you see on the screen, and go on while you hold them. They stop just before a wall or another item; push again and it goes through, in red.
+- **Arrow keys** move it 1 cm at a time in the direction you see on the screen, or 10 cm with `Shift`. It also stops before what is in the way, and you can leave it as near a wall as you like. A picture goes along its wall and, from inside, up and down.
 - **Group pieces** on its card puts it together with other pieces of the room, to move and turn them as one: tap them and accept. With a keyboard, `Shift` and a tap does the same. **Ungroup** separates them, also a table and the chairs it came with.
+- **What does not fit stays in red** where you leave it, with what it bumps into, and says why. You can go on and put it right later, but the design is not saved while something collides: the button beside **Save** takes you to each thing. Dropped outside the house, it goes back to where it was. Windows, doors, radiators and curtains also go back if they do not fit.
 - On its card, change its colour or material, open it if it is extendable, or remove it. The `Del` key removes it too, unless its padlock is closed.
-- Drag a picture along its wall. The arrows move it up and down.
+- **1st person** and **3rd person** take you in front of the chosen item.
+- Drag a picture, a mirror or anything else on a wall along it. As a dollhouse or as a plan it keeps its height, which is changed on its card, writing it or with **−** and **+**; from inside, dragging it also moves it up and down.
 
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 

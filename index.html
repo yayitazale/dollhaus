@@ -87,6 +87,7 @@
 
   <section class="tile" id="draft" aria-label="Unsaved changes">
     <p role="status"><strong>Unsaved changes</strong><span data-draft></span></p>
+    <button type="button" class="clash" data-clash title="Show what collides" hidden><i data-i="recenter"></i><span></span></button>
     <button type="button" class="link" id="draft-as">Save as…</button>
     <button type="button" class="primary" id="draft-save"><i data-i="mark"></i><span>Save</span></button>
   </section>
@@ -148,8 +149,13 @@
       <label class="rule"><span><span id="card-tall-name">Height</span> <output id="card-tall-cm" for="card-tall"></output></span><input type="range" id="card-tall"></label>
     </div>
     <label id="card-doors" class="rule"><span>Doors <output id="card-doors-n" for="card-doors-range"></output></span><input type="range" id="card-doors-range" step="1"></label>
+    <div id="card-move" class="little"><span id="card-move-name">Move</span><div class="group edge" role="group" aria-labelledby="card-move-name">
+      <button type="button" class="ico" data-way="left" aria-label="Left" title="Left"><i data-i="to-left"></i></button><button type="button" class="ico" data-way="away" aria-label="Away" title="Away"><i data-i="to-top"></i></button><button type="button" class="ico" data-way="near" aria-label="Nearer" title="Nearer"><i data-i="to-bottom"></i></button><button type="button" class="ico" data-way="right" aria-label="Right" title="Right"><i data-i="to-right"></i></button>
+    </div></div>
+    <div id="card-hang" class="little"><label for="card-y">From the floor</label><div class="group edge">
+      <button type="button" class="ico" data-way="lower" aria-label="Lower it" title="Lower it"><i data-i="minus"></i></button><input type="number" id="card-y" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-way="raise" aria-label="Raise it" title="Raise it"><i data-i="plus"></i></button>
+    </div></div>
     <label id="card-turn" class="rule"><span>Turn <output id="card-degrees" for="card-angle"></output></span><input type="range" id="card-angle" min="0" max="359" step="1"></label>
-    <label id="card-hang" class="rule"><span>Height above the floor <output id="card-floor" for="card-y"></output></span><input type="range" id="card-y" step="1"></label>
     <label id="card-size" class="rule"><span>Size <output id="card-long" for="card-scale"></output></span><input type="range" id="card-scale" min="30" max="140" step="5"></label>
     <div class="buttons">
       <button type="button" id="card-fill" title="As wide and as tall as it fits, from wall to wall and up to the ceiling">Fill the gap</button>
@@ -357,6 +363,7 @@
   </div>
   <footer>
     <p class="draft"><strong>Unsaved changes</strong><span data-draft></span></p>
+    <button type="button" class="clash" data-clash title="Show what collides" hidden><i data-i="recenter"></i><span></span></button>
     <button type="button" class="ico edge" id="reset" title="Back to the current house" aria-label="Back to the current house"><i data-i="back"></i></button>
     <button type="button" class="ico edge" id="compare" aria-pressed="false" title="Compare with the current house" aria-label="Compare with the current house"><i data-i="compare"></i></button>
     <button type="button" class="primary" id="panel-save"><i data-i="mark"></i><span>Save</span></button>

@@ -16,7 +16,7 @@ import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
 import { inHouse, seasonDay } from '../src/sun';
 import type { Furniture, Point } from '../src/types';
-import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
+import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, clashes, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
 import { findSpot } from '../src/wall';
 import { obstacles } from '../src/walk';
 
@@ -244,4 +244,17 @@ describe('doors and light', () => {
     expect(JSON.stringify(north)).not.toBe(JSON.stringify(south));
     expect(JSON.stringify(inHouse({ ...v.site, timeZone: 'Asia/Tokyo' }, new Date('2026-01-01T00:00:00Z')))).not.toBe(JSON.stringify(inHouse({ ...v.site, timeZone: 'America/New_York' }, new Date('2026-01-01T00:00:00Z'))));
   });
+});
+
+describe('what collides', () => {
+  const [now] = builtIn(SPACES.home);
+  const on = (goes: Variant, known: Variant[] = [now]) => clashes(goes, known, v, d, proposals);
+  const a = d.furniture.find((m) => m.type === 'round-table' && m.room !== 'terrace')!;
+  const b = d.furniture.find((m) => m.type === 'bed')!;
+  const over: Variant = { ...structuredClone(now), furniture: { ...now.furniture, [a.id]: { ...now.furniture[a.id], center: b.center, room: b.room } } };
+  it('nothing in the home as it is', () => expect(on(now).size).toBe(0));
+  it('says both things that are one on another', () => {
+    expect([...on(over).keys()]).toEqual(expect.arrayContaining([a.id, b.id]));
+  });
+  it('what was already like that does not count', () => expect(on(over, [now, over]).size).toBe(0));
 });

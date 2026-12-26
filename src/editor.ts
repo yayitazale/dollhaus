@@ -24,8 +24,8 @@ import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
-import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withoutProposals, type Variant } from './variant';
-import type { Viewer } from './viewer';
+import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withoutProposals, clashes, type Variant } from './variant';
+import type { Viewer, Way } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
@@ -132,7 +132,7 @@ const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => origina
 });
 
 /** Connects the finishes, chosen item and variants panels to the viewer. */
-export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) => void) {
+export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, item?: boolean) => void) {
   const { data: home, style: BASE, layout: LAYOUT, derived: DERIVED, proposals: PROPOSALS } = space;
   const mainOne = home.rooms[0].id;
   // What was being changed here before moving to the other space
@@ -187,10 +187,34 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const others = align();
     const { style, layout } = shown();
     viewer.dressUp(style, layout);
+    findClashes();
     if (others) viewer.refreshFloors();
     if (chosen) chosen = viewer.item(chosen.id) ?? null;
     paint();
   }
+  /** What collides here by what has been done, which can be looked at but not saved */
+  let clash = new Map<string, string[]>();
+  /** Another floor of the same design where something collides */
+  let clashOn: Space | undefined;
+  /** What was said on the card about it */
+  let clashSaid = '';
+  function findClashes() {
+    const on = (e: Space, goes: Variant, saved: Variant[]) => clashes(goes, [...builtIn(e), ...saved.filter((x) => x.id === goes.id)], e.data, e.layout, e.proposals);
+    clash = VIEW_ONLY ? new Map() : on(space, goes, savedOnes);
+    clashOn = VIEW_ONLY || !isWhole(goes) ? undefined : otherFloors.find((e) => on(e, doingOn(e).goes, savedOn(e)).size);
+    viewer.showClashes(comparing ? [] : [...clash.keys()]);
+  }
+  const clashText = () => (clash.size > 1 ? t('{0} things collide', clash.size) : clash.size ? t('One thing collides') : clashOn ? t('Something collides on another floor: {0}', clashOn.name) : '');
+  /** Goes to what collides, one after another */
+  const showClash = () => {
+    const ids = [...clash.keys()];
+    const id = ids[(ids.indexOf(chosen?.id ?? '') + 1) % ids.length];
+    const m = id && viewer.item(id);
+    if (!m) return;
+    if (chosen?.id !== id) viewer.choose(id);
+    if (viewer.viewMode === 'interior') goTo(m.room, true);
+  };
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clash]')) b.addEventListener('click', showClash);
   function remember() {
     past = [...past.slice(1 - STEPS), structuredClone(goes)];
     future = [];
@@ -836,7 +860,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
     if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
     settle(base, s, beside);
-    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.')));
+    say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it, and the button of the ring to turn it.')));
   }
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
@@ -868,14 +892,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       drop() {
         const r = viewer.leave();
         if (!r) return;
-        if (r.problems.length) return say(reasonText(r.problems));
+        if (!r.stays) return say(reasonText(r.problems));
         const { furniture } = shown().layout;
         const m = isBuiltIn(r.m) ? toCeiling(r.m, furniture, viewer.home) : r.m;
         // A module left by a sofa takes its fabric
         const beside = isModule(m) ? furniture.filter((q) => isModule(q) && sofaOf(m, [...furniture, m]).some((o) => o.id === q.id)).at(-1) : undefined;
         if (where.value) where.value = m.room;
         settle({ ...made, room: m.room }, m, beside);
-        say(t('Added: {0}.', p.credit ? p.name : p.name.toLowerCase()));
+        say(r.problems.length ? reasonText(r.problems) : t('Added: {0}.', p.credit ? p.name : p.name.toLowerCase()));
       },
     };
   }
@@ -1112,26 +1136,52 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   viewer.onRelease = (movedOnes, problems, withKeys) => {
     if (!movedOnes.length) paint();
-    if (problems.length) return notify(reasonText(problems, withKeys ? 'further' : undefined));
+    if (problems.length && !movedOnes.length) return notify(reasonText(problems, withKeys ? 'further' : undefined));
     notify('');
     if (movedOnes.length) place(movedOnes, withKeys ? `${chosen!.id}|keys` : '');
   };
   viewer.onProbe = measure;
+  /** A height is half written */
+  let typing = false;
   /** Updates the turn and height on the card */
   function measure(m: Furniture) {
     const [min, max] = viewer.heights(m);
     const y = $<HTMLInputElement>('card-y');
     [y.min, y.max] = [min, max].map((n) => String(Math.round(n * 100)));
-    y.value = String(Math.round((m.y ?? 0) * 100));
-    $('card-floor').textContent = `${y.value} cm`;
+    if (!typing) y.value = String(Math.round((m.y ?? 0) * 100));
     $<HTMLInputElement>('card-angle').value = String(Math.round(m.turn));
     $('card-degrees').textContent = `${Math.round(m.turn) % 360}°`;
     if (isPart(m) && m.part === 'opening') for (const [k, i] of [['width', 0], ['tall', 2]] as const) $(`card-${k}-cm`).textContent = `${Math.round(m.size[i] * 100)} cm`;
   }
   // Seen at once and settled on release
-  for (const [id, f] of [['card-angle', (n: number) => viewer.probeTurn(n)], ['card-y', (n: number) => viewer.probeHeight(n / 100)]] as const) {
-    $(id).addEventListener('input', (e) => f(Number((e.target as HTMLInputElement).value)));
-    $(id).addEventListener('change', () => viewer.release());
+  $('card-angle').addEventListener('input', (e) => viewer.probeTurn(Number((e.target as HTMLInputElement).value)));
+  $('card-angle').addEventListener('change', () => viewer.release());
+  const height = $<HTMLInputElement>('card-y');
+  height.addEventListener('input', () => (typing = true));
+  height.addEventListener('change', () => {
+    typing = false;
+    if (height.value) viewer.probeHeight(Number(height.value) / 100);
+    viewer.release();
+    if (chosen) measure(chosen);
+  });
+  // They go on while they are held down
+  for (const b of document.querySelectorAll<HTMLElement>('#card [data-way]')) {
+    const way = b.dataset.way as Way;
+    let stop: (() => void) | null = null;
+    const end = () => {
+      stop?.();
+      stop = null;
+    };
+    b.addEventListener('pointerdown', (e) => {
+      if (e.button || stop) return;
+      typing = false;
+      b.setPointerCapture(e.pointerId);
+      stop = viewer.push(way);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) b.addEventListener(type, end);
+    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    // From the keyboard, or with a screen reader
+    b.addEventListener('click', (e) => e.detail || viewer.push(way)());
   }
   $('card-rotate').addEventListener('click', () => {
     viewer.probeTurn(chosen!.turn + 90);
@@ -1591,6 +1641,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   let busy = false;
   async function keep(called: string, before?: Variant) {
     if (busy) return;
+    if (clashText()) return tell(t('{0}. Put it right to save.', clashText()));
     if (!store) return tell(t('Saving is still getting ready. Try again in a few seconds.'));
     const from = goes.id;
     const id = before?.id ?? newId();
@@ -1630,6 +1681,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   }
   /** Saves on the variant on show. If it cannot be changed or it is new, false: it needs a name. */
   const saveNow = () => {
+    // It is said here, before asking for a name
+    if (clashText()) {
+      void keep('');
+      return true;
+    }
     if (!canKeep()) return false;
     const before = savedAs()!;
     if (unsaved()) void keep(before.name, before);
@@ -1767,6 +1823,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     $('card').hidden = !chosen;
     $('card').classList.toggle('gathering', !!gathered);
     $('card-gather').hidden = !gathered;
+    const said = $('card-warn').textContent!;
+    const why = chosen && clash.has(chosen.id) && !comparing ? reasonText(viewer.issuesOf(chosen)) : '';
+    if (why || said === clashSaid) $('card-warn').textContent = why;
+    clashSaid = why;
     if (chosen) {
       const m = chosen;
       $('card-name').textContent = m.name;
@@ -1777,10 +1837,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const ofPlan = isPart(m) || isFixedLamp(m);
       $('card-hint').textContent = locked ? (isOpening(m) ? t('It is part of the plan. Open the padlock to move it or change its type; its material and colour can be changed as it is.') : ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
-          : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
+          : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))
             : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
-              : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');
+              : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it, and the button of the ring to turn it.');
       if (withIt.length) $('card-hint').textContent += ` ${withIt.length > 1 ? t('It goes with {0} more pieces.', withIt.length) : t('It goes with: {0}.', withIt[0].name)}`;
       if (gathered) $('gather-note').textContent = [t('Tap the pieces that go with it, in the house or in the list. Tap one again to leave it out.'), gathered.size ? t('Chosen: {0}.', namesOf(d.furniture.filter((q) => gathered!.has(q.id)))) : ''].join(' ');
       $('card-group').hidden = !groups(m);
@@ -1796,6 +1856,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-remove').hidden = locked || isPart(m);
       $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
+      const ways = viewer.ways(m).map((q) => q.way);
+      for (const b of document.querySelectorAll<HTMLElement>('#card-move [data-way]')) b.hidden = !ways.includes(b.dataset.way as Way);
+      $('card-move').hidden = !ways.length;
       $('card-hang').hidden = like !== 'wall';
       measure(m);
       $('card-size').hidden = m.type !== 'picture' || locked;
@@ -1926,7 +1989,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = goes.name;
     for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
     $('draft-as').hidden = !mine || fixed;
-    $<HTMLButtonElement>('panel-save').disabled = !pending;
+    const collides = clashText();
+    $<HTMLButtonElement>('panel-save').disabled = !pending || !!collides;
+    for (const id of ['draft-save', 'draft-as', 'variant-save']) $<HTMLButtonElement>(id).disabled = !!collides;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clash]')) {
+      b.hidden = !collides;
+      b.disabled = !clash.size;
+      b.querySelector('span')!.textContent = collides;
+    }
     $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new variant is created.') : t('Changes are not saved on their own.');
     const c = $<HTMLButtonElement>('compare');
     c.disabled = !changed;
