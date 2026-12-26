@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Controls, type Handle, type Handles, type Way } from './handles';
+import { Controls, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
 import { driving, underCeiling, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
@@ -176,8 +176,10 @@ interface Spot {
   bob: number;
 }
 
-/** Radius of the ring, and how far beyond it the arrows are, in pixels */
-const [RING, ARROW_GAP] = [40, 24];
+/** Radius of the ring, in pixels */
+const RING = 40;
+/** What the arrows of the card do with the chosen item: to one side of the screen, away or nearer, up or down */
+export type Way = 'right' | 'left' | 'away' | 'near' | 'raise' | 'lower';
 
 export class Viewer {
   readonly scene = new THREE.Scene();
@@ -912,6 +914,30 @@ export class Viewer {
     else if (!this.previousOne) this.onRelease([], why, true);
   }
 
+  /** Moves the chosen item 1 cm and, while it is held, on and on: 20 cm a second and, after one, 40, however long each picture takes. Returns how to stop. */
+  push(way: Way): () => void {
+    const m = this.chosen && this.item(this.chosen);
+    const found = m && !this.moving && this.ways(m).find((q) => q.way === way);
+    if (!m || !found) return () => {};
+    const { to, up } = found;
+    const go = (cm: number, again: boolean) => this.step(m, to.map((n) => (n * cm) / 100) as Point, (up * cm) / 100, again);
+    go(1, false);
+    let [since, last] = [0, 0];
+    const on = () => {
+      if (this.chosen !== m.id || this.moving === 'drag' || this.last.signal.aborted) return;
+      const now = performance.now();
+      since ||= last ||= now - 50;
+      go(THREE.MathUtils.clamp(Math.round((now - last) * (now - since > 1000 ? 0.04 : 0.02)), 1, 10), true);
+      last = now;
+      wait = setTimeout(on, 50);
+    };
+    let wait = setTimeout(on, 350);
+    return () => {
+      clearTimeout(wait);
+      this.endNudge();
+    };
+  }
+
   /** Settles the item where the keys have taken it */
   endNudge() {
     if (this.moving === 'keys') this.release();
@@ -1089,21 +1115,21 @@ export class Viewer {
     return q && [q[0] * this.canvas.clientWidth, q[1] * this.canvas.clientHeight];
   }
 
-  /** Which ways the chosen item can be moved with arrows: in the plan, or up */
-  private ways(m: Furniture): { way: Way; to: Point; up: number }[] {
+  /** Which ways the chosen item can be moved little by little: in the plan, or up */
+  ways(m: Furniture): { way: Way; to: Point; up: number }[] {
     const like = driving(m);
     if (!like || onGlass(m)) return [];
     const back = ([x, z]: Point): Point => [-x || 0, -z || 0];
     const both = (a: Way, b: Way, to: Point) => [{ way: a, to, up: 0 }, { way: b, to: back(to), up: 0 }];
     if (like === 'wall' || like === 'along') {
-      const heights = like === 'wall' && !this.levelOnly ? [{ way: 'raise' as const, to: [0, 0] as Point, up: 1 }, { way: 'lower' as const, to: [0, 0] as Point, up: -1 }] : [];
+      const heights = like === 'wall' ? [{ way: 'raise' as const, to: [0, 0] as Point, up: 1 }, { way: 'lower' as const, to: [0, 0] as Point, up: -1 }] : [];
       return [...both('right', 'left', this.rightAlong(m)), ...heights];
     }
     const [side, away] = this.screenAxes();
     return [...both('right', 'left', side), ...both('away', 'near', away)];
   }
 
-  /** Where the ring and the arrows of the chosen item are drawn. They are always as big on the screen. */
+  /** Where the ring of the chosen item is drawn. It is always as big on the screen. */
   private handles(): Handles | null {
     const m = this.chosen && this.shownNow(this.chosen);
     const like = m && driving(m);
@@ -1126,23 +1152,11 @@ export class Viewer {
     };
     const isVisible = (p: [number, number] | null) => p && p[0] > 24 && p[0] < w - 24 && p[1] > 24 && p[1] < h - 24 && !covered(p);
 
-    const arrows = this.ways(m).flatMap(({ way, to, up }) => {
-      // What hangs has them beyond its edges, and the rest around the ring
-      const far = up ? m.size[2] / 2 : hung ? m.size[0] / 2 : 0;
-      const reach = hung ? far + (ARROW_GAP + 2) / perMetre : (RING + ARROW_GAP) / perMetre;
-      const p = this.onScreen(center.clone().add(new THREE.Vector3(to[0], up, to[1]).multiplyScalar(reach)));
-      if (!p) return [];
-      const [dx, dy] = [p[0] - c[0], p[1] - c[1]];
-      const long = Math.hypot(dx, dy);
-      // Seen almost along it, there is no telling which way it goes
-      if (long < 4) return [];
-      const k = Math.max(long, hung ? 30 : 36) / long;
-      const at: [number, number] = [c[0] + dx * k, c[1] + dy * k];
-      return isVisible(at) ? [{ way, at, points: THREE.MathUtils.radToDeg(Math.atan2(dx, -dy)) }] : [];
-    });
-    const height = before.y !== m.y && !this.levelOnly && like === 'wall' ? { height: m.y } : {};
     // What hangs is not turned, nor what is the same on every side
-    if (hung || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light')) return arrows.length ? { arrows, wrong, ...height } : null;
+    if (hung || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light')) {
+      const top = before.y !== m.y ? this.onScreen(new THREE.Vector3(m.center[0], y + m.size[2], m.center[1])) : null;
+      return top && like === 'wall' ? { height: { at: top, value: m.y! }, wrong } : null;
+    }
 
     const radius = RING / perMetre;
     const at = (degrees: number) => {
@@ -1155,9 +1169,9 @@ export class Viewer {
       if (p) stretches[stretches.length - 1].push(p);
       else if (stretches[stretches.length - 1].length) stretches.push([]);
     }
-    // The knob goes between two arrows, beside the front of the item, or in the nearest visible spot
-    const knob = Array.from({ length: 25 }, (_, i) => [i * 7.5, -i * 7.5]).flat().map((g) => at(m.turn + 45 + g)).find(isVisible) ?? null;
-    return { ring: { stretches: stretches.filter((t) => t.length > 1), knob, ...(before.turn !== m.turn && { turn: m.turn }) }, arrows, wrong };
+    // The knob goes at the front of the item or in the nearest visible spot
+    const knob = Array.from({ length: 25 }, (_, i) => [i * 7.5, -i * 7.5]).flat().map((g) => at(m.turn + g)).find(isVisible) ?? null;
+    return { ring: { stretches: stretches.filter((t) => t.length > 1), knob, ...(before.turn !== m.turn && { turn: m.turn }) }, wrong };
   }
 
   /**
@@ -2531,9 +2545,9 @@ export class Viewer {
   }
 
   /** Moves the chosen item with finger or mouse. Registered before the orbit so that it can stop it. Returns what happens when a control is grabbed. */
-  private dragFurniture(): (e: PointerEvent, handle: Handle) => void {
+  private dragFurniture(): (e: PointerEvent) => void {
     const el = this.canvas;
-    let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean; last?: PointerEvent; /** An arrow that is held down, moving the item by itself */ held?: boolean; wait?: ReturnType<typeof setTimeout> } | null = null;
+    let a: { id: number; x: number; y: number; m: Furniture; move: (e: PointerEvent) => void; onTap?: () => void; moved: boolean; last?: PointerEvent } | null = null;
     const beam = (e: PointerEvent) => this.beam(e.clientX, e.clientY).ray;
     const ownerPiece = (o: THREE.Object3D | null): string | null => (o ? (this.own(o.name) ? o.name : ownerPiece(o.parent)) : null);
     const grab = (e: PointerEvent, m: Furniture, move: (e: PointerEvent) => void, onTap?: () => void) => {
@@ -2621,55 +2635,11 @@ export class Viewer {
       return true;
     };
 
-    const joystick = (e: PointerEvent, handle: Handle) => {
+    const joystick = (e: PointerEvent) => {
       this.endNudge();
       const m = this.chosen && this.item(this.chosen);
       if (!m || a || e.button > 0) return;
       e.stopPropagation();
-      if (handle !== 'rotate') {
-        const arrow = this.ways(m).find((q) => q.way === handle);
-        if (!arrow) return;
-        const { to, up } = arrow;
-        // Point nearest to the cursor's ray on the line the arrow goes along
-        const line = new THREE.Vector3(to[0], up, to[1]);
-        const from = new THREE.Vector3(m.center[0], this.level(m.room) + (m.y ?? 0) + (up ? 0 : m.size[2] / 2), m.center[1]);
-        const along = (q: PointerEvent) => {
-          const { origin, direction } = beam(q);
-          const w = from.clone().sub(origin);
-          const b = line.dot(direction);
-          return 1 - b * b < 0.01 ? null : (b * direction.dot(w) - line.dot(w)) / (1 - b * b);
-        };
-        const push = (cm: number, again: boolean) => this.step(m, to.map((n) => (n * cm) / 100) as Point, (up * cm) / 100, again);
-        const start = along(e);
-        grab(e, m, (q) => {
-          const now = along(q);
-          if (now === null || start === null) return;
-          const d = Math.round((now - start) * 100) / 100;
-          if (up) return this.probeHeight(m.y! + up * d);
-          const center = m.center.map((n, i) => Math.round((n + to[i] * d) * 1000) / 1000) as Point;
-          const free = isPart(m) || ['floor', 'ceiling'].includes(driving(m)!);
-          // What goes on a wall or on something does not leave it
-          const trial = free ? this.tryOut(m, { ...m, center, room: isPart(m) ? m.room : (zoneAt(center, this.home)?.id ?? m.room) })
-            : d ? nudged(m, m, to.map((n) => n * d) as Point, 0, this.layout.furniture, this.home, this.name, this.wholeSofa).trial : this.tryOut(m, m);
-          if (trial) this.probe(trial);
-        }, () => {
-          push(1, false);
-          this.endNudge();
-        });
-        // Held down it goes on by itself: 20 cm a second and, after one, 40, however long each picture takes
-        let [since, last] = [0, 0];
-        const go = () => {
-          if (!a || a.moved || this.chosen !== m.id || this.last.signal.aborted) return;
-          a.held = true;
-          const now = performance.now();
-          since ||= last ||= now - 50;
-          push(THREE.MathUtils.clamp(Math.round((now - last) * (now - since > 1000 ? 0.04 : 0.02)), 1, 10), true);
-          last = now;
-          a.wait = setTimeout(go, 50);
-        };
-        a!.wait = setTimeout(go, 350);
-        return;
-      }
       const y = this.level(m.room) + (m.y ?? 0);
       const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
       const bearing = (q: PointerEvent) => {
@@ -2690,8 +2660,7 @@ export class Viewer {
       if (!a || e.pointerId !== a.id) return;
       e.stopImmediatePropagation();
       // A finger tap always shakes a little
-      if (a.held || (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4)) return;
-      clearTimeout(a.wait);
+      if (!a.moved && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4) return;
       a.moved = true;
       a.last = e;
       if (this.chosen === a.m.id) a.move(e);
@@ -2699,16 +2668,12 @@ export class Viewer {
     const last = (e: PointerEvent) => {
       if (!a || e.pointerId !== a.id) return;
       e.stopImmediatePropagation();
-      const { moved, held, wait, onTap } = a;
-      clearTimeout(wait);
+      const { moved, onTap } = a;
       this.spinnable(null);
       a = this.moving = null;
       if (e.type === 'pointercancel') {
         this.discard();
         this.onRelease([], []);
-      } else if (held) {
-        this.moving = 'keys';
-        this.endNudge();
       } else if (moved) this.release();
       else onTap?.();
     };

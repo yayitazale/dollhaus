@@ -660,9 +660,9 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Change or move an item'), '', t('tap it and drag')],
       [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
       [t('Turn an item'), '', t('tap it and drag the button of its ring')],
-      [t('Move an item little by little'), '', t('tap it and hold one of its arrows')],
+      [t('Move an item little by little'), '', t('tap it and hold an arrow of its card')],
       [t('Remove the chosen item'), t('Del'), ''],
-      [t('Move a picture up or down'), '', t('tap it and use the arrows')],
+      [t('Move a picture up or down'), '', t('tap it and use the − and + of its card')],
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
       [t('Group with the chosen item'), t('Shift'), t('and a tap')],
@@ -739,7 +739,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         e.preventDefault();
         return VIEW_ONLY ? undefined : save();
       }
-      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search'].includes(e.target.type));
+      const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search', 'number'].includes(e.target.type));
       if (typing) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
