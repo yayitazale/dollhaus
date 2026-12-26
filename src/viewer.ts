@@ -277,6 +277,9 @@ export class Viewer {
   onRelease: (movedOnes: Furniture[], problems: string[], withKeys?: boolean) => void = () => {};
   /** How the chosen item is being moved */
   private moving: 'drag' | 'keys' | null = null;
+  get dragging() {
+    return this.moving === 'drag';
+  }
   /** Where to walk: forward, right and turn, from -1 to 1 */
   gait = { forward: 0, right: 0, turn: 0, hurry: false };
   /** Points still to pass when walking somewhere, and where to look on arrival */
