@@ -1,5 +1,6 @@
 name: Something does not work
 description: The web, the server, the checker or the guide for the AI
+type: Bug
 labels: [bug]
 body:
   - type: markdown
