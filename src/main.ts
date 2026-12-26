@@ -190,7 +190,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
       if (!view) return;
-      const { clientWidth: W, clientHeight: H } = $('tags');
+      const { clientWidth: W, clientHeight: H } = $('canvas');
       const placedSet: number[][] = [];
       // From the largest room to the smallest; labels that do not fit are hidden rather than overlapped
       for (const { b, c } of tags) {
