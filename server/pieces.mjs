@@ -10,6 +10,9 @@ export const MAX_PICTURE = 500_000;
 /** What says where a piece is and what has been done to it, which is of each design */
 export const NOT_OF_A_PIECE = ['id', 'room', 'center', 'turn', 'locked', 'group', 'removed', 'cluster', 'like'];
 
+/** What can be told about a piece, and how long it may be. Nothing is drawn from it. */
+export const DETAILS = { description: 600, maker: 80, web: 300 };
+
 export const isText = (x) => typeof x === 'string' && x.trim() !== '';
 export const isObject = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
 
@@ -19,6 +22,8 @@ export function faults(p) {
   const r = [];
   for (const k of ['name', 'type', ...(p.type === 'picture' ? [] : ['category'])]) if (!isText(p[k])) r.push(`“${k}” has to be a text`);
   if (!Array.isArray(p.size) || p.size.length !== 3 || !p.size.every((n) => Number.isFinite(n) && n > 0 && n < 5)) r.push('“size” has to be [width, depth, height] in metres, each of less than 5');
+  for (const [k, most] of Object.entries(DETAILS)) if (p[k] !== undefined && (!isText(p[k]) || p[k].length > most)) r.push(`“${k}” has to be a text of up to ${most} letters`);
+  if (isText(p.web) && !/^https?:\/\/\S+$/.test(p.web)) r.push('“web” has to be a link');
   for (const k of NOT_OF_A_PIECE) if (p[k] !== undefined) r.push(k === 'id' ? 'its id is the name of the file: remove “id”' : `“${k}” belongs to a design, not to a piece of the catalogue`);
   if (p.image !== undefined) {
     if (p.type !== 'picture') r.push('only a “picture” can have “image”');

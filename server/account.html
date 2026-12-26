@@ -176,8 +176,61 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .part .row .link { font-weight: 600; text-align: start; border-radius: 6px; }
 .part .row .link:hover { text-decoration: underline; }
 .part > .search { margin: 4px 0 10px; }
-.part > .buttons { margin: 4px 0 12px; }
-.swatch { width: 24px; height: 24px; flex: none; border: var(--border); border-radius: 6px; background: var(--tint); }
+.card.wide { max-width: none; }
+.on-switch { flex: none; height: 32px; padding: 2px 4px; display: grid; place-items: center; }
+.on-switch i, .switch-row i { width: 46px; height: 28px; flex: none; border-radius: 14px; background: color-mix(in srgb, var(--ink) 24%, transparent); position: relative; transition: background 0.15s; }
+.on-switch i { width: 40px; height: 24px; }
+.on-switch i::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: translate 0.15s; }
+.on-switch[aria-checked='true'] i { background: var(--action); }
+.on-switch[aria-checked='true'] i::after { translate: 16px 0; }
+.state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.shelf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.shelf-tools .search { width: 210px; }
+.shelf-tools select { min-height: 44px; width: 168px; padding: 0 10px; }
+.shelf-tools .strip { width: 180px; margin-left: auto; }
+.button[aria-pressed='true'] { background: var(--tint); color: var(--action); }
+select, textarea { font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
+label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 12px; font-weight: 400; font-size: 16px; resize: vertical; }
+.marks { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; padding: 6px 0; background: var(--panel); border-bottom: 1px solid var(--line); }
+.marks > label { min-width: 150px; min-height: 40px; display: flex; align-items: center; gap: 12px; padding-left: 8px; font-weight: 600; cursor: pointer; }
+.marks .button { min-height: 40px; padding: 0 12px; font-size: 15px; }
+.shelf input[type=checkbox] { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--action); }
+.halves { display: grid; gap: 24px; align-items: start; }
+.list .halves { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid.with-piece .halves { grid-template-columns: minmax(0, 1fr) 400px; }
+.grid:not(.with-piece) .side { display: none; }
+.pieces h3 { padding: 16px 8px 8px; font-size: 16px; font-weight: 600; }
+.pieces h3 label { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.item .photo { flex: none; background: var(--tint); }
+.photo { position: relative; display: grid; place-items: center; overflow: hidden; border: var(--border); border-radius: 8px; color: var(--muted); }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.photo .lozenge { object-fit: contain; transform: rotate(-45deg) scale(0.66); }
+.item .text { flex: 1; }
+.item strong { display: block; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.item .note { display: block; }
+.item .see { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.item.off :is(.photo, .text) { opacity: 0.5; }
+.item.open { background: var(--tint); }
+.list .item { display: flex; align-items: center; gap: 12px; padding: 8px; border-top: 1px solid var(--line); }
+.list .item .photo { width: 68px; height: 51px; }
+.grid .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 4px 4px 4px 0; }
+.grid .item { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 8px; align-content: start; padding: 10px; border: var(--border); border-radius: 10px; }
+.grid .item > input { position: absolute; left: 18px; top: 18px; }
+.grid .item :is(.photo, .text) { grid-column: 1 / -1; }
+.grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
+.grid .item .see { justify-self: end; }
+.grid .item .on-switch { align-self: center; }
+.side { position: sticky; top: 72px; padding: 16px 4px 4px 0; }
+.piece { max-height: calc(100dvh - 130px); overflow-y: auto; overscroll-behavior: contain; padding: 0 18px 20px; display: grid; grid-auto-rows: max-content; gap: 14px; }
+.piece header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; margin: 0 -18px; padding: 10px 8px 6px 18px; background: var(--panel); }
+.piece h2 { flex: 1; overflow-wrap: anywhere; }
+.piece h3 { font-size: 17px; font-weight: 600; }
+.piece > .photo { height: 240px; background: #efe9e0; }
+.piece > .photo img { object-fit: contain; }
+.piece .told { white-space: pre-wrap; overflow-wrap: anywhere; }
+.piece dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 16px; }
+.piece dt { color: var(--muted); }
+.piece dd { margin: 0; overflow-wrap: anywhere; }
 .uses { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
 .link-text { overflow-wrap: anywhere; }
 dialog h3 { font-size: 17px; font-weight: 600; }
@@ -236,13 +289,28 @@ label.language { display: flex; align-items: center; gap: 10px; margin-top: 28px
 label.language select { min-height: 38px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
 
 #done { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50% 0; max-width: calc(100vw - 24px); width: max-content; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--ink); color: var(--panel); border-radius: 10px; min-height: 52px; }
-#done button { min-height: 38px; padding: 0 14px; font-weight: 600; background: color-mix(in srgb, var(--panel) 18%, transparent); }
+#done button { flex: none; min-height: 38px; padding: 0 14px; font-weight: 600; background: color-mix(in srgb, var(--panel) 18%, transparent); }
 #done.error { background: var(--warn); }
 
 @media (max-width: 1080px) {
   .columns { grid-template-columns: minmax(0, 1fr); }
 }
+@media (max-width: 1080px) {
+  .list .item .see { padding: 0 8px; }
+  .grid.with-piece .halves { grid-template-columns: minmax(0, 1fr) 320px; }
+}
 @media (max-width: 820px) {
+  .halves, .list .halves, .grid.with-piece .halves { grid-template-columns: minmax(0, 1fr); }
+  .shelf-tools > :is(.search, select, .strip) { width: 100%; max-width: none; margin: 0; }
+  .shelf:not(.with-piece) .side { display: none; }
+  .side { position: fixed; inset: 0; z-index: 15; padding: 0; }
+  .piece { height: 100%; max-height: none; align-content: start; border: 0; border-radius: 0; box-shadow: none; }
+  .list .item { flex-wrap: wrap; }
+  .list .item .text { min-width: 130px; }
+  .list .item .on-switch { margin-left: 30px; }
+  .list .item .see { margin-left: auto; }
+  .grid .items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .grid .item .see { padding: 0 8px; }
   .panel { grid-template-columns: minmax(0, 1fr); }
   .opens-menu { display: grid; margin-left: -10px; }
   .menu { display: none; position: fixed; inset: 0 auto 0 0; z-index: 21; width: min(290px, 84vw); background: var(--bg); border-right: var(--border); }
@@ -564,7 +632,7 @@ const SUB = {
   houses: (c) => countOf(whoEnters(c).length, 'person', 'people'),
   users: (u) => (u.admin ? t('Administrator') : housesOf('users', u).length ? countOf(housesOf('users', u).length, 'house', 'houses') : t('No houses')) + (u.id === D.me.id ? t(' · You') : ''),
   invitations: deadline,
-  catalogs: (p) => [p.author, p.license, p.version, t('pieces: {0}', p.pieces.length)].filter(Boolean).join(' · '),
+  catalogs: (p) => [p.off && t('Off'), p.author, p.license, p.version, t('pieces: {0}', p.pieces.length)].filter(Boolean).join(' · '),
   groups: (g) => `${countOf(members(g).length, 'person', 'people')} · ${countOf(housesOf('groups', g).length, 'house', 'houses')}`,
 };
 const veneer = (textContent, kind = '') => el('span', { className: `veneer ${kind}`, textContent });
@@ -615,12 +683,16 @@ const SECTIONS = {
     name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, text: (p) => p.author ?? '',
     columns: [
       { title: t('Pieces'), cell: (p) => p.pieces.length, order: (p) => p.pieces.length, kind: 'number' },
+      { title: t('Used'), cell: (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0), order: (p) => p.uses.length, kind: 'number' },
       { title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
       { title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
-      { title: t('Status'), cell: (p) => (p.mistakes.length ? veneer(t('With mistakes'), 'warn') : !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source ? veneer(t('From a link')) : null), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
+      { title: t('Status'), cell: (p) => [p.off && veneer(t('Off'), 'warn'), p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.off ? 0 : p.mistakes.length ? 1 : p.own ? 3 : 2) },
     ],
+    filters: [{ name: t('On'), passes: (p) => !p.off }, { name: t('Off'), passes: (p) => p.off }],
     action: [t('Import'), () => importCatalog()],
-    card: { catalogs: [['', catalogCard]] },
+    batch: [[t('Disable'), (l) => turn(true, { packs: l.map((p) => p.id) }, l.map((p) => p.name).join(', '))], [t('Enable'), (l) => turn(false, { packs: l.map((p) => p.id) }, l.map((p) => p.name).join(', '))],
+      [t('Remove'), (l) => (l.some((p) => p.own) ? removeFromCatalog(l.filter((p) => p.own)) : say(t('The one that comes with {0} cannot be removed. Turn it off instead.', NAME)))]],
+    card: { catalogs: [[t('Pieces'), piecesOf], [t('About the catalogue'), aboutCatalog]] },
   },
 };
 // Whoever administers only some houses sees the people in them, and does not touch the groups, which may give other houses
@@ -713,14 +785,14 @@ function card(x) {
   const type = typeAt(x);
   const tabs = s.card[type];
   const [, paints] = tabs[E.tab] ?? tabs[0];
-  return el('div', { className: 'card' },
+  return el('div', { className: `card ${type === 'catalogs' ? 'wide' : ''}` },
     el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, menuButton(), el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), x.name),
     head(type, x),
     tabs.length > 1 && el('div', { className: 'tabs', role: 'tablist' }, tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, keyOf(x), i) }))),
     paints(x, type));
 }
 const columns = (wide, side) => el('div', { className: 'columns' }, el('div', {}, ...wide.filter(Boolean)), el('div', {}, ...side.filter(Boolean)));
-const ACTION = { houses: (c) => el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')) };
+const ACTION = { houses: (c) => el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), catalogs: (p) => el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On')) };
 const SUBTITLE = { houses: (c) => t('{0} can enter', SUB.houses(c)), users: (u) => t('Username {0}', u.id) };
 const head = (type, x) => el('header', { className: 'head' }, badge(type, x), el('div', { className: 'text' }, el('h1', { textContent: x.name }), el('p', { className: 'note', textContent: (SUBTITLE[type] ?? SUB[type])(x) })), ACTION[type]?.(x));
 
@@ -931,20 +1003,26 @@ async function exportCatalog(p, pieces) {
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
   say(t('Exported: {0}', name));
 }
-/** Which designs would be left without them, said before removing */
-function removeFromCatalog(p, pieces) {
-  const uses = p.uses.filter((u) => !pieces || u.pieces.some((x) => pieces.includes(x)));
-  const what = pieces ? t('Remove pieces: {0}', pieces.length) : t('Remove the catalogue');
+/** Whole catalogues, or some pieces of one. Which designs would be left without them is said before. */
+function removeFromCatalog(l, pieces) {
+  const uses = l.flatMap((p) => p.uses).filter((u) => !pieces || pieces.some((x) => u.pieces[x]));
+  const what = pieces ? t('Remove pieces: {0}', pieces.length) : l.length > 1 ? t('Remove catalogues: {0}', l.length) : t('Remove the catalogue');
   const yes = el('button', { className: 'button remove', textContent: what });
   const d = openDialog(what, el('div', { className: 'body fields' },
+    !pieces && l.length > 1 && el('p', { textContent: l.map((p) => p.name).join(', ') }),
     el('p', { textContent: uses.length ? t('These designs use them, and will open without them:') : t('No saved design uses them.') }),
     uses.length > 0 && el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.design)} · ${t(u.house)}` }))),
-    el('p', { className: 'note', textContent: t('If you import them again, they come back to the designs. Export them first if you have no other copy.') })),
+    el('p', { className: 'note', textContent: uses.length ? t('To stop offering them and keep them in those designs, turn them off instead. If you import them again, they come back.') : t('If you import them again, they come back to the designs. Export them first if you have no other copy.') })),
   el('footer', {}, el('div', { className: 'buttons' }, yes, el('button', { className: 'button', textContent: t('Cancel'), onclick: () => d.close() }))));
   yes.onclick = async () => {
     yes.disabled = true;
-    if (!pieces) navigate('catalogs');
-    await (pieces ? perform('POST', `${pathOf('catalogs', p.id)}/remove`, { pieces }, t('Pieces removed: {0}', pieces.length)) : perform('DELETE', pathOf('catalogs', p.id), null, t('{0}: deleted.', t(p.name))));
+    if (pieces) await perform('POST', `${pathOf('catalogs', l[0].id)}/remove`, { pieces }, t('Pieces removed: {0}', pieces.length));
+    else {
+      if (E.id) navigate('catalogs');
+      for (const p of l) if (!(await perform('DELETE', pathOf('catalogs', p.id), null, t('{0}: deleted.', l.map((q) => q.name).join(', '))))) break;
+      E.markedOnes.clear();
+      paint();
+    }
     d.close();
   };
 }
@@ -1020,34 +1098,223 @@ function importCatalog(link = '') {
     };
   }
 }
-function catalogCard(p) {
-  const marked = (E.inside.marked ??= new Set());
-  const bar = el('div', { className: 'buttons' });
-  const count = () => {
-    const n = marked.size;
-    bar.replaceChildren(...[
-      p.pieces.length > 0 && el('button', { className: 'button', textContent: n ? t('Export: {0}', n) : t('Export it all'), onclick: () => exportCatalog(p, n ? [...marked] : undefined) }),
-      n > 0 && p.own && el('button', { className: 'button remove', textContent: t('Remove: {0}', n), onclick: () => removeFromCatalog(p, [...marked]) }),
-      n > 0 && el('button', { className: 'button', textContent: t('Untick them'), onclick: () => { marked.clear(); paint(); } }),
-    ].filter(Boolean));
-  };
-  for (const id of marked) if (!p.pieces.some((x) => x.id === id)) marked.delete(id);
-  count();
-  const rows = p.pieces.map((x) => {
-    const name = t(x.name);
-    const kind = x.type === 'picture' ? t('Pictures') : t(x.category);
-    const swatch = el('span', { className: 'swatch' });
-    if (x.color) swatch.style.background = x.color;
-    return { text: `${name} ${kind}`, e: el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: marked.has(x.id), onchange: (e) => { if (e.target.checked) marked.add(x.id); else marked.delete(x.id); count(); } }), swatch, el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: `${kind} · ${metres(x.size)} m` }))) };
+// The pictures of the pieces are taken by the program of the houses, in a page of its own that is out of sight
+const pictures = new Map();
+let studio = null;
+function openStudio() {
+  const frame = el('iframe', { src: '/admin/studio', hidden: true, title: '' });
+  const asked = new Map();
+  let [ready, waiting, n] = [false, [], 0];
+  addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    if (e.data.ready) {
+      ready = true;
+      for (const x of waiting) frame.contentWindow.postMessage(x, location.origin);
+      waiting = [];
+    } else {
+      asked.get(e.data.n)?.(e.data.url);
+      asked.delete(e.data.n);
+    }
   });
-  const list = part(t('Pieces'), null, rows, t('It has no pieces.'));
-  list.firstChild.after(bar);
-  return columns([list], [
+  document.body.append(frame);
+  return (piece, scale) => new Promise((done) => {
+    const x = { n: ++n, scale, piece: { ...piece, room: '', center: [0, 0], turn: 0 } };
+    asked.set(x.n, done);
+    if (ready) frame.contentWindow.postMessage(x, location.origin); else waiting.push(x);
+  });
+}
+/** Only what is being seen is asked for */
+const seen = new IntersectionObserver((l) => {
+  for (const { target, isIntersecting } of l) if (isIntersecting) {
+    seen.unobserve(target);
+    target.take();
+  }
+}, { rootMargin: '200px' });
+/** The picture of a piece. The colour is there until it comes, and stays if this version cannot draw it. */
+function photo(x, scale = 1) {
+  const box = el('span', { className: 'photo' });
+  const put = (src) => box.replaceChildren(src ? el('img', { src, alt: '', className: x.lozenge ? 'lozenge' : '' }) : icon('no'));
+  if (x.image) return put(x.image), box;
+  if (x.color) box.style.background = x.color;
+  const { id: _, name: _n, off: _o, description: _d, maker: _m, web: _w, ...looks } = x;
+  const key = `${scale} ${JSON.stringify(looks)}`;
+  if (pictures.has(key)) return put(pictures.get(key)), box;
+  box.take = async () => {
+    studio ??= openStudio();
+    const url = await studio(x, scale);
+    pictures.set(key, url);
+    put(url);
+  };
+  seen.observe(box);
+  return box;
+}
+
+const SEEN_AS = 'dollhaus:catalogues';
+/** How each one likes to see them, in this device */
+const LOOKS = { grid: false, grouped: true, ...JSON.parse(saved(SEEN_AS) ?? '{}') };
+const setLooks = (x) => {
+  Object.assign(LOOKS, x);
+  try { localStorage.setItem(SEEN_AS, JSON.stringify(LOOKS)); } catch { /* Without storage it is not remembered */ }
+};
+const kindOf = (x) => (x.type === 'picture' ? t('Pictures') : t(x.category));
+/** How many times a piece is in the saved designs, all together */
+const timesUsed = (p, x) => p.uses.reduce((n, u) => n + (u.pieces[x.id] ?? 0), 0);
+/** Turns packs or pieces off, or on. What is off is not offered in the houses, and stays where it already is. */
+function turn(off, { packs = [], pieces = [] }, name) {
+  const ask = (x, text, undo) => perform('PUT', '/api/admin/catalogs', { off: x, packs, pieces }, text, undo);
+  const text = off ? t('{0}: off. It is no longer offered in Add.', name) : t('{0}: on.', name);
+  // Turning a pack on again also turns its pieces on, and that cannot be undone from here
+  return ask(off, text, off || !packs.length ? () => ask(!off, t('Undone.')) : undefined);
+}
+const onSwitch = (on, name, f) => el('button', { type: 'button', className: 'on-switch', role: 'switch', 'aria-checked': String(on), 'aria-label': name, title: on ? t('Disable') : t('Enable'), onclick: f }, el('i'));
+
+/** What a piece is, and what is told about it */
+function pieceCard(p, x, close) {
+  const name = t(x.name);
+  const uses = p.uses.filter((u) => u.pieces[x.id]);
+  const facts = [
+    [t('Kind'), kindOf(x)], [t('Size'), `${metres(x.size)} m`], [t('Whose design it is'), x.maker], [t('Image'), x.credit],
+    [t('Catalogue'), p.name], [t('Its name in designs'), x.id], [t('What draws it'), x.type],
+  ].filter(([, v]) => v);
+  const box = el('div', { className: 'fields' });
+  const read = () => box.replaceChildren(...[
+    x.description ? el('p', { className: 'told', textContent: x.description }) : el('p', { className: 'note', textContent: t('It has no description yet.') }),
+    x.web && /^https?:\/\//.test(x.web) && el('a', { href: x.web, target: '_blank', rel: 'noopener noreferrer', className: 'link-text', textContent: x.web }),
+    el('div', { className: 'buttons' }, el('button', { id: 'edit-piece', className: 'button', textContent: t('Edit'), onclick: write }),
+      el('button', { className: 'button', textContent: t('Export'), onclick: () => exportCatalog(p, [x.id]) }),
+      p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], [x.id]) })),
+    el('dl', {}, facts.map(([k, v]) => [el('dt', { textContent: k }), el('dd', { textContent: v })]).flat()),
+    el('h3', { textContent: t('Where it is used: {0}', timesUsed(p, x)) }),
+    uses.length ? el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.house)} · ${t(u.design)}${u.pieces[x.id] > 1 ? ` (${u.pieces[x.id]})` : ''}` }))) : el('p', { className: 'note', textContent: t('No saved design uses it.') }),
+  ].filter(Boolean));
+  const write = () => {
+    const kinds = [...new Set(D.catalogs.flatMap((c) => c.pieces).map((q) => q.category).filter(Boolean))].map((k) => [k, t(k)]).sort((a, b) => a[1].localeCompare(b[1], LANG));
+    const kind = x.type !== 'picture' && el('label', { className: 'field' }, t('Kind'), el('select', { name: 'category' }, kinds.map(([value, textContent]) => el('option', { value, textContent, selected: value === x.category }))));
+    const about = el('label', { className: 'field' }, t('Description'), el('textarea', { name: 'description', rows: 4, maxLength: 600, value: x.description ?? '' }));
+    const f = form([field(t('Name'), 'name', { value: name, maxLength: 60, autocomplete: 'off' }), kind, about,
+      field(t('Whose design it is'), 'maker', { value: x.maker ?? '', maxLength: 80, autocomplete: 'off', required: false }),
+      field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false })].filter(Boolean), t('Save'), async (v) => {
+      // Only what changes: the name of a piece of the program is translated, and stays so
+      const before = { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' };
+      const changes = Object.fromEntries(Object.entries(v).filter(([k, y]) => y.replaceAll('\r\n', '\n').trim() !== before[k]));
+      if (!Object.keys(changes).length) return read();
+      Object.assign(D, await request('PUT', `${pathOf('catalogs', p.id)}/piece`, { piece: x.id, ...changes }));
+      say(t('Saved.'));
+      paint();
+    });
+    f.querySelector('.buttons').append(el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: read }));
+    box.replaceChildren(f);
+    f.elements.name.focus();
+  };
+  read();
+  return el('section', { className: 'tile piece', 'aria-label': name }, el('header', {}, el('h2', { textContent: name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
+    photo(x, 2.5),
+    el('div', { className: 'state' }, onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name)), el('span', { textContent: x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add') })),
+    box);
+}
+
+/** The pieces of a catalogue: found, grouped, as a list or as a grid, and the card of the chosen one beside them */
+function piecesOf(p) {
+  const I = E.inside;
+  I.marked ??= new Set();
+  for (const id of I.marked) if (!p.pieces.some((x) => x.id === id)) I.marked.delete(id);
+  const [tools, bar, list, side] = ['shelf-tools', 'marks', 'pieces', 'side'].map((className) => el('div', { className }));
+  const shelf = el('div', {}, tools, bar, el('div', { className: 'halves' }, list, side));
+  const items = new Map();
+  const found = () => p.pieces.filter((x) => matchesQuery(I.q ?? '', t(x.name), kindOf(x), x.maker ?? '', x.description ?? '') && (!I.kind || kindOf(x) === I.kind) && (!I.state || { on: !x.off, off: x.off, used: timesUsed(p, x) > 0, unused: !timesUsed(p, x) }[I.state]));
+  const markAs = (l, yes) => {
+    for (const x of l) {
+      if (yes) I.marked.add(x.id); else I.marked.delete(x.id);
+      const box = items.get(x.id)?.querySelector('input');
+      if (box) box.checked = yes;
+    }
+    count();
+  };
+  const several = (name, l) => el('input', { type: 'checkbox', 'aria-label': name, onchange: (e) => markAs(l, e.target.checked) });
+  const boxes = [];
+  const count = () => {
+    for (const [box, l] of boxes) {
+      const n = l.filter((x) => I.marked.has(x.id)).length;
+      box.checked = n > 0 && n === l.length;
+      box.indeterminate = n > 0 && n < l.length;
+    }
+    const some = p.pieces.filter((x) => I.marked.has(x.id));
+    const n = some.length;
+    const l = found();
+    const everything = several(t('Select all'), l);
+    everything.checked = l.length > 0 && l.every((x) => I.marked.has(x.id));
+    everything.indeterminate = n > 0 && !everything.checked;
+    everything.id = 'mark-all';
+    const again = document.activeElement?.id === 'mark-all';
+    const what = n === 1 ? t(some[0].name) : t('{0} pieces', n);
+    bar.replaceChildren(...[
+      el('label', {}, everything, n ? t('{0} selected', n) : t('Select all ({0})', l.length)),
+      n > 0 && el('div', { className: 'buttons' },
+        some.some((x) => !x.off) && el('button', { className: 'button', textContent: t('Disable'), onclick: () => turn(true, { pieces: some.filter((x) => !x.off).map((x) => x.id) }, what) }),
+        some.some((x) => x.off) && el('button', { className: 'button', textContent: t('Enable'), onclick: () => turn(false, { pieces: some.filter((x) => x.off).map((x) => x.id) }, what) }),
+        el('button', { className: 'button', textContent: t('Export'), onclick: () => exportCatalog(p, some.map((x) => x.id)) }),
+        p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], some.map((x) => x.id)) }),
+        el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => markAs(some, false) })),
+    ].filter(Boolean));
+    if (again) document.getElementById('mark-all')?.focus();
+  };
+  const show = (id) => {
+    items.get(I.piece)?.classList.remove('open');
+    const last = I.piece;
+    I.piece = id;
+    const x = p.pieces.find((q) => q.id === id);
+    items.get(id)?.classList.add('open');
+    shelf.classList.toggle('with-piece', !!x);
+    side.replaceChildren(x ? pieceCard(p, x, () => { show(null); items.get(last ?? id)?.querySelector('.see')?.focus(); }) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a piece to see it here.') }));
+  };
+  const item = (x) => {
+    const name = t(x.name);
+    const n = timesUsed(p, x);
+    const e = el('div', { className: `item ${x.off ? 'off' : ''}` },
+      el('input', { type: 'checkbox', checked: I.marked.has(x.id), 'aria-label': t('Select {0}', name), onchange: (ev) => markAs([x], ev.target.checked) }),
+      photo(x),
+      el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: [LOOKS.grouped ? null : kindOf(x), LOOKS.grid ? null : `${metres(x.size)} m`, n ? t('used: {0}', n) : t('not used')].filter(Boolean).join(' · ') })),
+      onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name)),
+      el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', name), onclick: () => show(x.id) }));
+    items.set(x.id, e);
+    return e;
+  };
+  const draw = () => {
+    const l = found();
+    items.clear();
+    boxes.length = 0;
+    shelf.className = `shelf ${LOOKS.grid ? 'grid' : 'list'}`;
+    const groups = LOOKS.grouped ? Object.entries(Object.groupBy(l, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG)) : [['', l]];
+    list.replaceChildren(...(l.length ? groups.map(([kind, some]) => {
+      const box = kind && several(t('Select {0}', kind), some);
+      if (box) boxes.push([box, some]);
+      return el('section', {}, kind && el('h3', {}, el('label', {}, box, `${kind} (${some.length})`)), el('div', { className: 'items' }, some.map(item)));
+    }) : [el('p', { className: 'note no-nothing', textContent: p.pieces.length ? t('Nothing matches that search.') : t('It has no pieces.') })]));
+    count();
+    show(I.piece ?? null);
+  };
+  const choice = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => { f(e.target.value); draw(); } }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
+  const kinds = Object.entries(Object.groupBy(p.pieces, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG));
+  const looks = strip([['', t('List')], ['grid', t('Grid')]], LOOKS.grid ? 'grid' : '', (v) => { setLooks({ grid: !!v }); draw(); }, t('How to see them'));
+  const grouped = el('button', { type: 'button', className: 'button', 'aria-pressed': String(LOOKS.grouped), textContent: t('Group by kind'), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-pressed', String(LOOKS.grouped)); draw(); } });
+  tools.append(searchBox(t('Search in: {0}', p.name), I.q ?? '', (v) => { I.q = v; draw(); }, { id: 'search' }),
+    choice(t('Kind'), [['', t('Every kind')], ...kinds.map(([k, l]) => [k, `${k} (${l.length})`])], I.kind, (v) => (I.kind = v)),
+    choice(t('Status'), [['', t('On and off')], ['on', t('Only those on')], ['off', t('Only those off')], ['used', t('Only those used')], ['unused', t('Only those not used')]], I.state, (v) => (I.state = v)),
+    grouped, looks);
+  draw();
+  return shelf;
+}
+/** What a catalogue says of itself, and what can be done with all of it */
+function aboutCatalog(p) {
+  return columns([
+    p.own && part(t('Designs that use it'), null, p.uses.map((u) => ({ text: `${u.design} ${u.house}`, e: el('div', { className: 'row' }, badge('designs', u), el('span', { className: 'text' }, el('strong', { textContent: t(u.design) }), el('span', { className: 'note', textContent: `${t(u.house)} · ${t('pieces: {0}', Object.keys(u.pieces).length)}` }))) })), t('No saved design uses it.')),
     p.mistakes.length > 0 && el('section', { className: 'part' }, el('header', {}, el('h3', { className: 'error', textContent: t('With mistakes') })), el('ul', { className: 'uses' }, p.mistakes.map((x) => el('li', { textContent: mistake(x) })))),
-    !p.own && el('p', { className: 'note', textContent: t('It comes with {0} and is updated with it. It cannot be changed here, but you can export its pieces to start others from them.', NAME) }),
+    !p.own && el('p', { className: 'note', textContent: t('It comes with {0} and is updated with it. It cannot be removed, but you can turn it off, whole or piece by piece, change what its pieces say, and export them to start others from them.', NAME) }),
+  ], [
+    switchRow(t('On'), t('Its pieces are offered in Add, in every house. Off, they stay in the designs that already have them.'), !p.off, () => turn(!p.off, { packs: [p.id] }, p.name)),
     p.source && el('section', { className: 'part' }, el('header', {}, el('h3', { textContent: t('Where it comes from') })), el('p', { className: 'note link-text', textContent: p.source }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('See if there is anything new'), onclick: () => importCatalog(p.source) }))),
-    p.own && part(t('Designs that use it'), null, p.uses.map((u) => ({ text: `${u.design} ${u.house}`, e: el('div', { className: 'row' }, badge('designs', u), el('span', { className: 'text' }, el('strong', { textContent: t(u.design) }), el('span', { className: 'note', textContent: `${t(u.house)} · ${t('pieces: {0}', u.pieces.length)}` }))) })), t('No saved design uses it.')),
-    p.own && el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Change its details'), onclick: () => editCatalog(p) }), el('button', { className: 'button remove', textContent: t('Remove the catalogue'), onclick: () => removeFromCatalog(p) })),
+    el('div', { className: 'buttons' }, p.pieces.length > 0 && el('button', { className: 'button', textContent: t('Export it all'), onclick: () => exportCatalog(p) }),
+      p.own && el('button', { className: 'button', textContent: t('Change its details'), onclick: () => editCatalog(p) }), p.own && el('button', { className: 'button remove', textContent: t('Remove the catalogue'), onclick: () => removeFromCatalog([p]) })),
   ]);
 }
 
@@ -1156,11 +1423,11 @@ function languagePicker() {
 function paint() {
   const where = `${E.type}/${E.id}/${E.tab}`;
   const height = body.dataset.where === where ? document.querySelector('.leaf')?.scrollTop : 0;
-  const inSearch = document.activeElement?.id === 'search';
+  const focused = document.activeElement?.id;
   body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
   body.dataset.where = where;
   if (height) document.querySelector('.leaf').scrollTop = height;
-  if (inSearch) document.getElementById('search')?.focus();
+  if (focused) document.getElementById(focused)?.focus();
 }
 if (D.view === 'admin') {
   readRoute();

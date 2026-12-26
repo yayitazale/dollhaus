@@ -121,29 +121,39 @@ export async function readData({ house, libraries, leaveOut = ({ file, what }) =
   const floors = card.spaces.filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).map((e) => e.id);
   const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)])));
 
-  const first = async (name) => {
-    for (const b of libraries) {
-      const thereIs = await readdir(join(b, name, '..')).catch(() => []);
-      if (thereIs.includes(name.split('/').at(-1))) return join(b, name);
-    }
-    return null;
-  };
-  const library = Object.fromEntries(await Promise.all(Object.entries(LIBRARY).map(async ([k, keys]) => {
-    const file = (await first(`${k}.json`)) ?? join(libraries.at(-1), `${k}.json`);
-    return [k, requireId(await readJson(file), keys, file)];
-  })));
-
+  const library = await readLibrary(libraries);
   library.catalog = await readCatalog(libraries, leaveOut);
   if (!library.catalog.furniture.length) wrong(join(libraries.at(-1), 'packs'), 'there is no catalogue');
 
   // Meshes are heavy: only those of the furniture in the house are sent
   const furniture = Object.values(spaces).flatMap((e) => [e.layout, ...e.proposals].flatMap((d) => [...(d.base ? [] : d.furniture), ...(d.added ?? []), ...(d.retired ?? [])]));
+  return { spaces, ...library, models: await readModels(libraries, [...furniture, ...library.catalog.furniture]) };
+}
+
+/** What the web needs to take the pictures of some pieces, without any house */
+export async function readStudio(libraries, pieces) {
+  const home = { id: 'home', data: { rooms: [], terraces: [], fixtures: [], clearHeight: 2.5 }, style: { materials: {} }, layout: { furniture: [] }, derived: [], proposals: [] };
+  return { studio: true, spaces: { home }, ...(await readLibrary(libraries)), catalog: { furniture: [], pictures: [] }, models: await readModels(libraries, pieces) };
+}
+
+/** The first of some libraries that has a file */
+async function firstIn(libraries, name) {
+  for (const b of libraries) if ((await readdir(join(b, name, '..')).catch(() => [])).includes(name.split('/').at(-1))) return join(b, name);
+  return null;
+}
+async function readLibrary(libraries) {
+  return Object.fromEntries(await Promise.all(Object.entries(LIBRARY).map(async ([k, keys]) => {
+    const file = (await firstIn(libraries, `${k}.json`)) ?? join(libraries.at(-1), `${k}.json`);
+    return [k, requireId(await readJson(file), keys, file)];
+  })));
+}
+async function readModels(libraries, pieces) {
   const models = {};
-  for (const type of new Set([...furniture, ...library.catalog.furniture].map((m) => m.type))) {
-    const file = /^[\w-]+$/.test(type) && (await first(`models/${type}.json`));
+  for (const type of new Set(pieces.map((m) => m.type))) {
+    const file = /^[\w-]+$/.test(type) && (await firstIn(libraries, `models/${type}.json`));
     if (file) models[type] = requireId(await readJson(file), ['data', 'unit', 'parts'], file);
   }
-  return { spaces, ...library, models };
+  return models;
 }
 
 /**

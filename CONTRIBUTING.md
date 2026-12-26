@@ -59,7 +59,7 @@ By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `wet-room.ts` and `wet-shapes.ts` (screens on their trays), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `surfaces.ts` (single walls, skirting boards, and what doors and windows are made of), `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts`, `packs.ts` (saving pieces in a pack) |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
-| Screen | `main.ts`, `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |
+| Screen | `start.ts` (what the page is for), `main.ts`, `studio.ts` (the pictures of the pieces, for the administration), `viewer.ts`, `editor.ts`, `handles.ts`, `gallery.ts`, `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `icons.ts`, `theme.ts`, `notices.ts` |
 | Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |
 
 ## A new kind of furniture

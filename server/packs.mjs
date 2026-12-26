@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { BASE, cardFaults, faults, ID, isObject, isText, MAX_PICTURE, PICTURE, written } from './pieces.mjs';
+import { BASE, cardFaults, DETAILS, faults, ID, isObject, isText, MAX_PICTURE, PICTURE, written } from './pieces.mjs';
 import { BadZip, unzip, zip } from './zip.mjs';
 
 /** Before there were packs, those of a catalog.json could be anything */
@@ -79,12 +79,35 @@ async function readPack(id, libraries) {
   return { id, card: { name, author, license, version }, source, pieces: named || id === BASE ? sorted : [], mistakes };
 }
 
+/** What the administration changes without touching the files of the packs: what is turned off, and what is told about the pieces of the program */
+const SHELF = 'shelf.json';
+async function readShelf(libraries) {
+  for (const l of libraries) if ((await list(l)).includes(SHELF)) {
+    const x = await readJson(join(l, SHELF)).catch((err) => void console.error(`${join(l, SHELF)}: ${err.message}`));
+    const texts = (y) => new Set(Array.isArray(y) ? y.filter(isText) : []);
+    return { packs: texts(x?.off?.packs), pieces: texts(x?.off?.pieces), details: isObject(x?.details) ? x.details : {} };
+  }
+  return { packs: new Set(), pieces: new Set(), details: {} };
+}
+const isOff = (shelf, pack, piece) => shelf.packs.has(pack) || shelf.pieces.has(piece);
+/** What can be said of a piece from the administration */
+const SAYS = ['name', 'category', ...Object.keys(DETAILS)];
+/** A piece with some of what it says changed. An empty text removes it. */
+const told = (p, x) => {
+  const r = { ...p, ...Object.fromEntries(SAYS.filter((k) => typeof x?.[k] === 'string').map((k) => [k, x[k].trim() || undefined])) };
+  return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
+};
+
 /** All the packs of some libraries, the one of the program first */
 export async function readPacks(libraries) {
   const found = await Promise.all(libraries.map((l) => readdir(join(l, 'packs'), { withFileTypes: true }).catch(() => [])));
   const names = found.flat().filter((d) => (d.isDirectory() || d.isSymbolicLink()) && !d.name.startsWith('.')).map((d) => d.name);
   const ids = [...new Set([BASE, ...names.sort()])];
-  return Promise.all(ids.map((id) => (ID.test(id) ? readPack(id, libraries) : { id, card: {}, pieces: [], mistakes: [{ file: `packs/${id}`, what: 'the name of a pack can only have lowercase letters, numbers and hyphens, up to 40' }] })));
+  const { details } = await readShelf(libraries);
+  const packs = await Promise.all(ids.map((id) => (ID.test(id) ? readPack(id, libraries) : { id, card: {}, pieces: [], mistakes: [{ file: `packs/${id}`, what: 'the name of a pack can only have lowercase letters, numbers and hyphens, up to 40' }] })));
+  // Those of the program are told with something else on top, so that they are still updated with it
+  packs[0].pieces = packs[0].pieces.map((p) => (Object.hasOwn(details, p.id) ? told(p, details[p.id]) : p));
+  return packs;
 }
 
 /** The catalogue as the web wants it. `leaveOut` hears what is wrong with each piece that does not come. */
@@ -92,10 +115,13 @@ export async function readCatalog(libraries, leaveOut) {
   const packs = await readPacks(libraries);
   for (const m of packs.flatMap((p) => p.mistakes)) leaveOut(m);
   const all = packs.flatMap((p) => p.pieces);
+  const shelf = await readShelf(libraries);
+  const off = packs.flatMap((p) => p.pieces.filter((q) => isOff(shelf, p.id, q.id)).map((q) => q.id));
   return {
     furniture: all.filter((p) => p.type !== 'picture'), pictures: all.filter((p) => p.type === 'picture'),
     // Whose the pieces of the others are. The one of the program is in the credits.
-    packs: packs.filter((p) => p.id !== BASE && p.pieces.length).map(({ id, card }) => ({ id, ...card })),
+    packs: packs.filter((p) => p.id !== BASE && p.pieces.length).map(({ id, card }) => ({ id, ...card, ...(shelf.packs.has(id) && { off: true }) })),
+    ...(off.length && { off }),
   };
 }
 
@@ -237,11 +263,61 @@ export async function editPack(libraries, id, { name, author, license, version }
   const { source, order } = await readJson(join(folder, 'pack.json')).catch(() => ({}));
   await put(folder, 'pack.json', written({ ...card, source, order }));
 }
+async function writeShelf([library], { packs, pieces, details }) {
+  await mkdir(library, { recursive: true });
+  await put(library, SHELF, `${JSON.stringify({ off: { packs: [...packs].sort(), pieces: [...pieces].sort() }, details }, null, 2)}\n`);
+}
+/** Turns packs and pieces off, or on again. A piece that is turned on takes its pack with it: the rest of the pack stays off. */
+export async function turnOff(libraries, { off, packs = [], pieces = [] }) {
+  const [shelf, all] = [await readShelf(libraries), await readPacks(libraries)];
+  if (typeof off !== 'boolean' || !Array.isArray(packs) || !Array.isArray(pieces)) wrong('there are no pieces');
+  for (const p of all) {
+    const some = p.pieces.filter((q) => pieces.includes(q.id));
+    if (packs.includes(p.id)) {
+      if (off) shelf.packs.add(p.id);
+      else {
+        shelf.packs.delete(p.id);
+        // Turning a whole pack on turns on everything in it
+        for (const q of p.pieces) shelf.pieces.delete(q.id);
+      }
+    } else if (!off && some.length && shelf.packs.delete(p.id)) for (const q of p.pieces) shelf.pieces.add(q.id);
+    for (const q of some) if (off) shelf.pieces.add(q.id); else shelf.pieces.delete(q.id);
+  }
+  await writeShelf(libraries, shelf);
+}
+/** Changes what a piece says of itself: in its file or, if it comes with the program, apart */
+export async function editPiece(libraries, id, x) {
+  const piece = (await readPacks(libraries)).find((p) => p.id === id)?.pieces.find((p) => p.id === x.piece);
+  if (!piece) wrong('That piece is not there');
+  const { id: _, image, ...rest } = told(piece, x);
+  const [bad] = faults({ ...rest, ...(image && { image: 'a.jpg' }) });
+  if (bad) wrong(bad);
+  if (id === BASE) {
+    const shelf = await readShelf(libraries);
+    const said = Object.fromEntries(SAYS.filter((k) => typeof x[k] === 'string').map((k) => [k, x[k].trim()]));
+    shelf.details = { ...shelf.details, [piece.id]: { ...shelf.details[piece.id], ...said } };
+    return writeShelf(libraries, shelf);
+  }
+  const folder = await ownFolder(libraries, id);
+  const file = `pieces/${piece.id.split('/')[1]}.json`;
+  await put(folder, file, written(told(await readJson(join(folder, file)), x)));
+}
+/** The image of a picture, for the administration */
+export async function imageOf(libraries, id, key) {
+  const image = (await readPacks(libraries)).find((p) => p.id === id)?.pieces.find((p) => p.id === (id === BASE ? key : `${id}/${key}`))?.image;
+  return image ? Buffer.from(image.slice(image.indexOf(',') + 1), 'base64') : null;
+}
+
 /** Removes a pack, or only some of its pieces with the images nobody else uses */
 export async function removePack(libraries, id, only) {
   const folder = await ownFolder(libraries, id);
+  if (only && !Array.isArray(only)) wrong('there are no pieces');
+  // If they come back some day, they come back on
+  const shelf = await readShelf(libraries);
+  const forgotten = [...shelf.pieces].filter((p) => (only ? only.includes(p) : p.startsWith(`${id}/`)));
+  for (const p of forgotten) shelf.pieces.delete(p);
+  if ((!only && shelf.packs.delete(id)) || forgotten.length) await writeShelf(libraries, shelf);
   if (!only) return rm(folder, { recursive: true, force: true });
-  if (!Array.isArray(only)) wrong('there are no pieces');
   const names = (await list(join(folder, 'pieces'))).filter((n) => n.endsWith('.json'));
   const gone = names.filter((n) => only.includes(`${id}/${n.slice(0, -5)}`));
   const card = await readJson(join(folder, 'pack.json')).catch(() => null);
@@ -253,12 +329,12 @@ export async function removePack(libraries, id, only) {
   for (const image of images) if (typeof image === 'string' && PICTURE.test(image) && !used.includes(image)) await rm(join(folder, 'pictures', image), { force: true });
 }
 
-/** Everything there is, for whoever manages it: without the images, and with what is wrong */
+/** Everything there is, for whoever manages it: the images by their link, and with what is wrong */
 export async function listPacks(libraries) {
-  const own = await list(join(libraries[0], 'packs'));
+  const [own, shelf] = await Promise.all([list(join(libraries[0], 'packs')), readShelf(libraries)]);
   return (await readPacks(libraries)).map(({ id, card, source, pieces, mistakes }) => ({
-    id, ...card, name: isText(card.name) ? card.name : id, own: id !== BASE && own.includes(id), ...(isText(source) && { source }),
-    pieces: pieces.map(({ id: piece, name, category, type, size, color }) => ({ id: piece, name, category, type, size, color })),
+    id, ...card, name: isText(card.name) ? card.name : id, own: id !== BASE && own.includes(id), off: shelf.packs.has(id), ...(isText(source) && { source }),
+    pieces: pieces.map((p) => ({ ...p, off: isOff(shelf, id, p.id), ...(p.image && { image: `/api/admin/catalogs/${id}/${p.id.split('/').at(-1)}.jpg` }) })),
     mistakes: mistakes.map(({ file, what }) => `${basename(file)}: ${what}`),
   }));
 }

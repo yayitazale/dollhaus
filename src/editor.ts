@@ -912,7 +912,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     photo.append(thumbnailOf(m));
     const b = option(() => add(p), photo, text('span', p.name));
     bringable(b, viewer.isHere, () => bring(p));
-    b.title = t('Add: {0}', p.name);
+    b.title = [t('Add: {0}', p.name), p.maker, p.description].filter(Boolean).join('\n');
     return b;
   };
   const category = $<HTMLSelectElement>('category');
@@ -921,7 +921,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   // Everything is offered everywhere, since a home can have its garage on the same floor. In the garage, its things come first.
   const first = space.id === 'garage' ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
-  category.value = first;
+  category.value = categories.includes(first) ? first : categories[0];
   const search = $<HTMLInputElement>('search');
   const searchNow = () => searcher([...FURNITURE_CATALOG, ...PICTURE_CATALOG.map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
   let found = searchNow();

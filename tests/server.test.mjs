@@ -607,7 +607,7 @@ describe('the house is read from its files', () => {
     expect((await post(ana, `/${brought.token}`, { packs: ['mine'] })).status).toBe(200);
     expect((await post(ana, `/${brought.token}`, { packs: ['mine'] })).status).toBe(410);
     await save(ana, 'one', 'a', { id: 'a', name: 'With mine', added: [{ id: 'n-1', from: 'mine/pouf' }, { id: 'n-2', from: 'pouf' }] });
-    expect(await mine()).toMatchObject({ own: true, mistakes: [], pieces: [{ id: 'mine/pouf', name: 'My pouf' }, { id: 'mine/sheet' }], uses: [{ design: 'With mine', pieces: ['mine/pouf'] }] });
+    expect(await mine()).toMatchObject({ own: true, mistakes: [], pieces: [{ id: 'mine/pouf', name: 'My pouf' }, { id: 'mine/sheet' }], uses: [{ design: 'With mine', pieces: { 'mine/pouf': 1 } }] });
     expect((await (await post(ana, '', file)).json()).brought.packs[0].before).toEqual({ author: 'Ana', again: 2, had: 2 });
 
     // What is exported is what is imported
@@ -639,6 +639,52 @@ describe('the house is read from its files', () => {
     expect((await post(ana, `/${from.token}`, { packs: ['mine'] })).status).toBe(200);
     expect((await mine()).source).toBe('https://github.com/eva/shop');
     for (const x of [{}, { url: 'http://github.com/eva/shop' }, { url: 'https://localhost/a.zip' }, { name: 'a.zip', file: 'AAAA' }]) expect((await post(ana, '', x)).status, JSON.stringify(x)).toBe(400);
+  });
+  it('pieces and packs are turned off without being removed, and say what they are', async () => {
+    const put = (path, x) => request(ana, 'PUT', `/api/admin/catalogs${path}`, x);
+    const catalog = async (id) => (await dataOf(await request(ana, 'GET', '/admin'))).catalogs.find((p) => p.id === id);
+    const offered = async () => (await dataOf(await request(ana, 'GET', '/houses/one/'))).catalog;
+    const pouf = { name: 'My pouf', category: 'Seating', type: 'pouf', size: [0.5, 0.5, 0.4] };
+    expect((await request(ana, 'PUT', '/api/catalog/mine', { card: { name: 'Mine', author: 'Ana', license: 'CC0-1.0' }, pieces: { pouf, seat: pouf } })).status).toBe(204);
+    expect((await offered()).off).toBeUndefined();
+
+    expect((await put('', { off: true, pieces: ['mine/pouf', 'pouf', 'none'] })).status).toBe(200);
+    const { off, furniture } = await offered();
+    // The page still brings them: the designs that have them need them
+    expect([off, furniture.filter((p) => off.includes(p.id)).length]).toEqual([['pouf', 'mine/pouf'], 2]);
+    await put('', { off: true, packs: ['dollhaus', 'mine'] });
+    expect((await offered()).off).toHaveLength(furniture.length + (await offered()).pictures.length);
+    // One of a pack that is off comes back alone, and the whole pack brings back everything
+    await put('', { off: false, pieces: ['mine/pouf'] });
+    expect([(await catalog('mine')).off, (await catalog('mine')).pieces.map((p) => p.off)]).toEqual([false, [false, true]]);
+    await put('', { off: false, packs: ['dollhaus', 'mine'] });
+    expect((await offered()).off).toBeUndefined();
+    expect((await put('', { pieces: ['pouf'] })).status).toBe(400);
+
+    // What a piece says: in its file, or apart if it comes with the program
+    expect((await put('/mine/piece', { piece: 'mine/pouf', description: ' Of the corner ', maker: 'Eva' })).status).toBe(200);
+    expect(JSON.parse(await readFile(join(data, 'library', 'packs', 'mine', 'pieces', 'pouf.json'), 'utf8'))).toEqual({ ...pouf, description: 'Of the corner', maker: 'Eva' });
+    await put('/mine/piece', { piece: 'mine/pouf', maker: '' });
+    expect((await catalog('mine')).pieces[0]).not.toHaveProperty('maker');
+    expect((await put('/dollhaus/piece', { piece: 'pouf', name: 'Our pouf', web: 'https://example.com/pouf', type: 'car' })).status).toBe(200);
+    expect((await offered()).furniture.find((p) => p.id === 'pouf')).toMatchObject({ name: 'Our pouf', web: 'https://example.com/pouf', type: 'pouf' });
+    expect(await readdir(join(data, 'library', 'packs'))).toEqual(['mine']);
+    for (const [id, x] of [['mine', { piece: 'mine/none', name: 'x' }], ['mine', { piece: 'pouf', name: 'x' }], ['mine', { piece: 'mine/pouf', name: ' ' }], ['dollhaus', { piece: 'pouf', web: 'javascript:alert(1)' }], ['dollhaus', { piece: 'pouf', description: 'x'.repeat(601) }]]) expect((await put(`/${id}/piece`, x)).status, JSON.stringify(x).slice(0, 80)).toBe(400);
+
+    // Gone and brought back, it is on
+    await put('', { off: true, packs: ['mine'] });
+    await request(ana, 'DELETE', '/api/admin/catalogs/mine');
+    expect(JSON.parse(await readFile(join(data, 'library', 'shelf.json'), 'utf8')).off).toEqual({ packs: [], pieces: [] });
+
+    const image = await request(ana, 'GET', (await catalog('dollhaus')).pieces.find((p) => p.image).image);
+    expect([image.status, image.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
+    // The page that draws them has no house in it, and is only for administrators
+    const studio = await dataOf(await request(ana, 'GET', '/admin/studio'));
+    expect([studio.studio, studio.spaces.home.data.rooms, studio.session]).toEqual([true, [], undefined]);
+    await signUp(ana, 'eva', { houses: { one: 'admin' } });
+    const eva = await enter('eva');
+    expect((await dataOf(await request(eva, 'GET', '/admin/studio'))).studio).toBeUndefined();
+    for (const [method, path] of [['PUT', ''], ['PUT', '/mine/piece'], ['GET', '/dollhaus/great-wave.jpg']]) expect(await state(eva, method, `/api/admin/catalogs${path}`, method === 'GET' ? undefined : {}), path).toBe(403);
   });
   it('a pack in the data folder adds to the catalogue, and a broken piece of it closes no home', async () => {
     const pack = join(data, 'library', 'packs', 'mine');

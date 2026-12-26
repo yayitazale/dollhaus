@@ -10,17 +10,19 @@ export interface Color { name: string; color: string }
 export interface MeshData { credit?: string; data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
 
 /** Whose the pieces with its name in front are */
-export interface Pack { id: string; name: string; author: string; license: string; version?: string }
+export interface Pack { id: string; name: string; author: string; license: string; version?: string; off?: boolean }
 
 /** The house and the library, as `server/house.mjs` reads them from their files */
 export interface Data {
   spaces: Spaces;
   finishes: { walls: Color[]; woods: Color[]; stones: Color[]; /** A library from before there were carpets does not have them */ carpets?: Color[]; /** Nor those of doors, windows and skirting boards */ joinery?: Color[] };
-  catalog: { furniture: CatalogPiece[]; pictures: CatalogPiece[]; /** The packs besides that of the program */ packs?: Pack[] };
+  catalog: { furniture: CatalogPiece[]; pictures: CatalogPiece[]; /** The packs besides that of the program */ packs?: Pack[]; /** Pieces an administrator has turned off: they are drawn where they already are, and not offered */ off?: string[] };
   materials: Material[];
   palettes: Palette[];
   /** By type of furniture. Only those the house uses. */
   models: Record<string, MeshData>;
+  /** Only the pictures of the pieces are wanted: `src/studio.ts` */
+  studio?: boolean;
   /** By language code, those in `locales/` */
   locales?: Record<string, { name: string; texts: Record<string, string>; search?: Partial<SearchWords> }>;
   /**

@@ -13,15 +13,28 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 
 ## Manage the catalogues
 
-**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, whose it is, its license, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Open one to:
+**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, how many times they are used, whose it is, its license, whether it is on, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Tick several to turn them off, on, or remove them at once.
 
-- see its pieces, search them and tick some of them;
-- **Export** it whole, or only what is ticked, as a `.zip`;
-- **Remove** the ticked pieces or the whole catalogue. Before doing it, it says which saved designs use them;
-- **Change its details**: name, author, license and version;
-- see where it comes from and, if it was a link, whether there is anything new in it.
+Open one to see its **pieces**:
 
-The catalogue of Dollhaus cannot be changed there. Its pieces can be exported, to start others from them: they come out as `dollhaus-copy`.
+- as a **list** or as a **grid** with their pictures, grouped by kind or not, whichever you prefer: this device remembers it;
+- search them, and filter them by kind, by whether they are on, and by whether any design uses them;
+- tick them one by one, by kind or **all** of those found, to turn them off or on, export them as a `.zip` or remove them.
+
+**See card** opens the card of a piece on the right: its picture, its measurements, whose design it is, and in which homes and designs it is used, and how many times. **Edit** changes its name, its kind, its description, whose design it is and the link of its page.
+
+**About the catalogue** has what is done with all of it: turn it off, export it, change its details or remove it, and see where it comes from and, if it was a link, whether there is anything new in it.
+
+### Turn off or remove
+
+| | In **Add** | In the designs that already have it |
+|---|---|---|
+| **Off** | It is not offered, in any home | It stays, and can be changed as always |
+| **Removed** | It is not there | They open without it, and it comes back if it is imported again. Before removing, it says which ones they are |
+
+The catalogue of Dollhaus cannot be removed, but it can be turned off, whole or piece by piece. What is already in a home today is still offered in that home, whatever is off. What you change in the cards of the pieces of Dollhaus is kept apart, in `data/library/shelf.json` with what is off, so the pieces are still updated with each version. They can also be exported, to start others from them: they come out as `dollhaus-copy`.
+
+The times used are counted in the saved designs, not in those that come in the files of a home.
 
 To make a piece without writing files, an administrator chooses an item in a home and uses **Save in the catalogue**, on its card. It keeps the size and the colours it has at that moment.
 
@@ -121,6 +134,7 @@ The name of the folder tells your pack from others. It has up to 40 lowercase le
 - `size` is `[width, depth, height]` in metres, each of less than 5.
 - `category` is where it is in **Add**. Use one that is already there, in English, for it to be translated; a new one makes a new category.
 - `againstWall` puts its back against a wall when it is added. `y` is its height, if it hangs.
+- `description`, `maker` (whose design it is) and `web` (the link of its page) are optional. They are seen in its card.
 - The rest depends on the type. The quickest way is to copy a piece of the same type from [`library/packs/dollhaus/pieces`](https://github.com/yayitazale/dollhaus/tree/main/library/packs/dollhaus/pieces).
 
 ### A picture

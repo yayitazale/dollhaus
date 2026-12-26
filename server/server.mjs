@@ -6,9 +6,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
-import { BadPack, editPack, exportPack, listPacks, packsIn, removePack, writePack } from './packs.mjs';
+import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, removePack, turnOff, writePack } from './packs.mjs';
+import { BASE } from './pieces.mjs';
 import { archiveOf, BadLink, download } from './remote.mjs';
-import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, listHouses, planOf } from './house.mjs';
+import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
 /** Of a pack of the catalogue, with its images */
@@ -102,7 +103,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
 
   const sendAccountPage = async (res, code, x, page = account) => {
     const nonce = randomBytes(16).toString('base64');
-    res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
+    res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; frame-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
     res.end(withData(page, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
   };
   const goTo = (res, a) => res.writeHead(302, { location: a, 'cache-control': 'no-store' }).end();
@@ -181,12 +182,17 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     })];
   }
 
-  /** The designs that use pieces of each pack, to say so before removing them */
+  /** The designs that use pieces of each pack, and how many times each one */
   async function usesOf() {
     const uses = new Map();
     for (const { id: house, name } of await all()) for (const v of await readVariants(join(data, 'variants', house))) {
-      const pieces = [...new Set([...JSON.stringify(v).matchAll(/"from":"([a-z0-9-]+)\/([a-z0-9-]+)"/g)].map(([, pack, key]) => `${pack}/${key}`))];
-      for (const pack of new Set(pieces.map((p) => p.split('/')[0]))) uses.set(pack, [...(uses.get(pack) ?? []), { house: name, design: String(v.name ?? v.id), pieces: pieces.filter((p) => p.startsWith(`${pack}/`)) }]);
+      const packs = new Map();
+      for (const [, piece] of JSON.stringify(v).matchAll(/"from":"([\w./-]+)"/g)) {
+        const pack = piece.includes('/') ? piece.split('/')[0] : BASE;
+        const times = packs.get(pack) ?? packs.set(pack, {}).get(pack);
+        times[piece] = (times[piece] ?? 0) + 1;
+      }
+      for (const [pack, pieces] of packs) uses.set(pack, [...(uses.get(pack) ?? []), { house: name, design: String(v.name ?? v.id), pieces }]);
     }
     return uses;
   }
@@ -245,6 +251,14 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     // The catalogues: importing is asking what a file or a link has, and then saying yes
     'POST catalogs': (_, x, me) => bring(me, x),
     'POST catalogs :id': (token, x, me) => accept(me, token, x),
+    'PUT catalogs': async (_, x) => {
+      await inTurn(() => turnOff(libraries, x));
+      return { catalogs: await catalogs() };
+    },
+    'PUT catalogs :id piece': async (id, x) => {
+      await inTurn(() => editPiece(libraries, id, x));
+      return { catalogs: await catalogs() };
+    },
     'PUT catalogs :id': async (id, x) => {
       await inTurn(() => editPack(libraries, id, x));
       return { catalogs: await catalogs() };
@@ -344,6 +358,12 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return json(res, 200, await designsOf(id));
     }
     if (req.method === 'GET' && what === 'links' && !more) return json(res, 200, await access.secretOf(id, scope));
+    if (req.method === 'GET' && what === 'catalogs' && more.endsWith('.jpg')) {
+      if (!me.admin) throw new Failure(403, 'Only for administrators');
+      const image = await imageOf(libraries, id, more.slice(0, -4));
+      if (!image) throw new Failure(404, 'It does not exist');
+      return res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(image);
+    }
     if (req.method === 'POST' && what === 'catalogs' && more === 'export') {
       if (!me.admin) throw new Failure(403, 'Only for administrators');
       const { pieces } = (await body(req)) ?? {};
@@ -372,7 +392,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (path === '/invitation' && read) return sendAccountPage(res, 200, { view: 'link' });
 
     const [, house, inside] = /^\/houses\/([a-z0-9-]+)(\/.*)?$/.exec(path) ?? [];
-    const isPage = ['/', '/account', '/admin'].includes(path) || (house && (!inside || inside === '/'));
+    const isPage = ['/', '/account', '/admin', '/admin/studio'].includes(path) || (house && (!inside || inside === '/'));
     const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
     if (!isPage && rest === undefined) throw new Failure(404, 'It does not exist');
     if (isPage && !read) throw new Failure(405, 'Method not allowed');
@@ -402,6 +422,10 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       }
     }
     if (path === '/' && myHouses.length === 1) return goTo(res, `/houses/${myHouses[0].id}/${search}`);
+    if (path === '/admin/studio' && me.admin) {
+      const pieces = (await listPacks(libraries)).flatMap((p) => p.pieces);
+      return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(withData(html, await readStudio(libraries, pieces)));
+    }
     if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
     const scope = await scopeOf(me);
     if (scope && !scope.length) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));

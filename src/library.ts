@@ -77,9 +77,9 @@ export function setUpLibrary({ onChange, say }: { onChange(): void; say(x: strin
     keep(p: CatalogPiece) {
       kept = p;
       name.value = p.name;
-      which.replaceChildren(...PACKS.map((x) => new Option(x.name, x.id)), new Option(t('A new catalogue'), ''));
+      which.replaceChildren(...PACKS.filter((x) => !x.off).map((x) => new Option(x.name, x.id)), new Option(t('A new catalogue'), ''));
       which.selectedIndex = 0;
-      packName.value = PACKS.length ? '' : t('My pieces');
+      packName.value = which.options.length > 1 ? '' : t('My pieces');
       author.value ||= DATA.session?.me?.name ?? '';
       look();
       dialog('keep-piece').showModal();
