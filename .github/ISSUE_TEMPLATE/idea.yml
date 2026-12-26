@@ -1,5 +1,6 @@
 name: An idea
 description: Something you miss, such as a kind of furniture, a material or a function
+type: Feature
 labels: [enhancement]
 body:
   - type: textarea

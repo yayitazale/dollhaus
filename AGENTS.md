@@ -7,3 +7,4 @@ Notes for AI assistants working in this repository.
 - Plans, photos and real homes are never committed, uploaded or used as pictures or textures.
 - After changing data: `npm run check -- <name>`. After changing code: `npm test` and `npm run build`.
 - The version, `CHANGELOG.md` and `.release-please-manifest.json` are not changed by hand.
+- Every issue has a type and at least one `area:` label, always: see [Issues](CONTRIBUTING.md#issues).
