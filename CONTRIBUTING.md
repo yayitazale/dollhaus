@@ -28,6 +28,26 @@ To try the server: `npm start`, and the code to create the first user is shown i
 
 By sending a change you agree to publish it under the [AGPL-3.0](LICENSE).
 
+## Issues
+
+What is left for later is written down as an issue. Every issue has a **type** and at least one label of **area**. If none fits, create the area and add it to this table.
+
+| Type | For | Label |
+|---|---|---|
+| `Bug` | Something that does not work as it should | `bug` |
+| `Feature` | Something new in the web or the container | `enhancement` |
+| `Task` | Work that is not noticed when using the web | `documentation`, if it is that |
+
+| Area | For |
+|---|---|
+| `area: home` | Walls, openings, floors, stairs, roofs and garages |
+| `area: furniture` | Furniture, fixtures and the catalogue |
+| `area: designs` | Redesigning, layouts, finishes and comparing |
+| `area: administration` | Users, permissions, homes and catalogues in the administration |
+| `area: deployment` | Repository, releases, Docker and the documentation website |
+
+The templates put the type and its label; the area is added by whoever looks after the repository.
+
 ## How it is organised
 
 **Data**: `houses/` (the examples), `tests/houses/` (small ones that try one thing each), `library/`, `locales/`. What each file has: [the files of a home](docs/house-format.md) and [the packs of the catalogue](docs/catalogue.md).
