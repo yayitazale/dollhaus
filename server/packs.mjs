@@ -1,8 +1,9 @@
 // The catalogue: packs of pieces, one file each, that add up. The server, Vite, the checker and the tests use it.
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, rename, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
-import { BASE, cardFaults, faults, ID, isObject, MAX_PICTURE, PICTURE, written } from './pieces.mjs';
+import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
+import { BASE, cardFaults, faults, ID, isObject, isText, MAX_PICTURE, PICTURE, written } from './pieces.mjs';
+import { BadZip, unzip, zip } from './zip.mjs';
 
 /** Before there were packs, those of a catalog.json could be anything */
 const OLD_ID = /^[\w.-]{1,80}$/;
@@ -74,8 +75,8 @@ async function readPack(id, libraries) {
   }));
   // What “order” does not say goes at the end, by its name
   const sorted = [...new Set([...order.filter((k) => pieces.has(k)), ...pieces.keys()])].map((k) => pieces.get(k));
-  const { name, author, license, version } = card;
-  return { id, card: { name, author, license, version }, pieces: named || id === BASE ? sorted : [], mistakes };
+  const { name, author, license, version, source } = card;
+  return { id, card: { name, author, license, version }, source, pieces: named || id === BASE ? sorted : [], mistakes };
 }
 
 /** All the packs of some libraries, the one of the program first */
@@ -102,14 +103,19 @@ export async function readCatalog(libraries, leaveOut) {
 export class BadPack extends Error {}
 const MOST_PIECES = 1000;
 
-/**
- * Writes pieces in a pack of `library`, on top of those of the same name; the rest of the pack stays. Nothing is written if anything is wrong.
- * `card` is its `pack.json`, needed if the pack is new. `pictures` are the images, in base64, by the name of their file.
- */
-export async function writePack(library, libraries, id, { card, pieces, pictures = {} } = {}) {
-  const wrong = (what) => {
-    throw new BadPack(what);
-  };
+const wrong = (what) => {
+  throw new BadPack(what);
+};
+const foldersOf = (libraries, id) => libraries.map((l) => join(l, 'packs', id));
+/** What each file of a pack is replaced with: written separately and renamed, so that a power cut does not leave it half done */
+async function put(folder, file, data) {
+  const temporary = join(folder, `.${randomUUID()}.tmp`);
+  await writeFile(temporary, data);
+  await rename(temporary, join(folder, file));
+}
+
+/** Checks a pack before writing it, and gives its images. `pictures` has them by the name of their file, in base64 or as they are. */
+async function check(libraries, id, { card, pieces, pictures = {} } = {}) {
   if (!ID.test(id) || id === BASE) wrong(`a pack cannot be called “${id}”`);
   if (!isObject(pieces) || !Object.keys(pieces).length || !isObject(pictures)) wrong('there are no pieces');
   if (Object.keys(pieces).length > MOST_PIECES) wrong(`there are more than ${MOST_PIECES} pieces`);
@@ -117,33 +123,142 @@ export async function writePack(library, libraries, id, { card, pieces, pictures
     const [what] = ID.test(key) ? faults(p) : ['the name can only have lowercase letters, numbers and hyphens, up to 40'];
     if (what) wrong(`${key}: ${what}`);
   }
-  const folders = libraries.map((l) => join(l, 'packs', id));
   if (card !== undefined) cardFaults(card).forEach(wrong);
-  else if (!(await Promise.all(folders.map(list))).flat().includes('pack.json')) wrong('“pack.json” missing: it says the name of the pack, its author and its license');
-  const images = [...new Set(Object.values(pieces).flatMap((p) => p.image ?? []))].map((name) => {
-    const data = Object.hasOwn(pictures, name) && typeof pictures[name] === 'string' ? Buffer.from(pictures[name], 'base64') : wrong(`there is no “${name}” in its folder “pictures”`);
+  else if (!(await Promise.all(foldersOf(libraries, id).map(list))).flat().includes('pack.json')) wrong('“pack.json” missing: it says the name of the pack, its author and its license');
+  return [...new Set(Object.values(pieces).flatMap((p) => p.image ?? []))].map((name) => {
+    const x = Object.hasOwn(pictures, name) ? pictures[name] : null;
+    const data = Buffer.isBuffer(x) ? x : typeof x === 'string' ? Buffer.from(x, 'base64') : wrong(`there is no “${name}” in its folder “pictures”`);
     if (data.length > MAX_PICTURE) wrong(`“${name}” takes up ${Math.round(data.length / 1000)} kB, and the most is ${MAX_PICTURE / 1000}`);
     // How every JPEG starts
     if (!PICTURE.test(name) || data[0] !== 0xff || data[1] !== 0xd8) wrong(`“${name}” is not a JPEG`);
     return [name, data];
   });
+}
 
-  const folder = join(library, 'packs', id);
+/**
+ * Writes pieces in a pack of the first library, on top of those of the same name; the rest of the pack stays. Nothing is written if
+ * anything is wrong. `card` is its `pack.json`, needed if the pack is new. `source` is the link it comes from.
+ */
+export async function writePack(libraries, id, parcel, source) {
+  const images = await check(libraries, id, parcel);
+  const { card, pieces } = parcel;
+  const folders = foldersOf(libraries, id);
+  const [folder] = folders;
   for (const f of ['pieces', 'pictures']) await mkdir(join(folder, f), { recursive: true });
-  const put = async (file, data) => {
-    const temporary = join(folder, `.${randomUUID()}.tmp`);
-    await writeFile(temporary, data);
-    await rename(temporary, join(folder, file));
-  };
   // The images first: that way no piece is ever without its own
-  for (const [name, data] of images) await put(`pictures/${name}`, data);
-  for (const [key, p] of Object.entries(pieces)) await put(`pieces/${key}.json`, written(p));
+  for (const [name, data] of images) await put(folder, `pictures/${name}`, data);
+  for (const [key, p] of Object.entries(pieces)) await put(folder, `pieces/${key}.json`, written(p));
   if (card !== undefined) {
     const { name, author, license, version, order } = card;
     const there = new Set([...Object.keys(pieces), ...(await Promise.all(folders.map((f) => list(join(f, 'pieces'))))).flat().map((n) => n.slice(0, -5))]);
     // A few pieces of a pack bring only their order: the rest stay behind them, in the one they had
     const had = (await readJson(join(folder, 'pack.json')).catch(() => null))?.order;
     const sorted = [...new Set([order, had].filter(Array.isArray).flat())].filter((k) => there.has(k));
-    await put('pack.json', written({ name, author, license, version, order: sorted.length ? sorted : undefined }));
+    await put(folder, 'pack.json', written({ name, author, license, version, source, order: sorted.length ? sorted : undefined }));
   }
+}
+
+const PART = /^(.*\/)?(?:pack\.json|pieces\/[^/]+\.json|pictures\/[^/]+\.jpg)$/;
+/** Name of a pack from any text */
+const idFrom = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-/, '').slice(0, 40).replace(/-$/, '');
+/**
+ * The packs of a .zip, which can be that of a whole repository: each folder with a `pack.json`. `name` is for one that is not in a
+ * folder of its own, and `under` leaves out what is not in that folder of the repository. What is wrong with the others is in `mistakes`.
+ */
+export async function packsIn(file, libraries, { name, under = '', repository = false }) {
+  const files = await unzip(file, (n) => PART.test(n) && !n.startsWith('__MACOSX/')).catch((err) => (err instanceof BadZip ? wrong(err.message) : Promise.reject(err)));
+  const [packs, mistakes] = [new Map(), []];
+  for (const at of [...files.keys()].filter((n) => /(^|\/)pack\.json$/.test(n)).sort()) {
+    const root = at.slice(0, -'pack.json'.length);
+    // The .zip of a repository has everything inside a folder, called after it and its branch
+    const inside = repository ? root.slice(root.indexOf('/') + 1) : root;
+    if (under && !inside.startsWith(`${under}/`)) continue;
+    const id = inside ? inside.split('/').at(-2) : idFrom(name);
+    try {
+      if (packs.has(id)) wrong(`there are two packs called “${id}”`);
+      const read = (n) => {
+        try {
+          return JSON.parse(files.get(n).toString('utf8'));
+        } catch {
+          return wrong(`${n.slice(root.length)} is not valid JSON`);
+        }
+      };
+      const parcel = { card: read(at), pieces: {}, pictures: {} };
+      for (const [n, data] of files) {
+        if (!n.startsWith(root)) continue;
+        const [folder, file, more] = n.slice(root.length).split('/');
+        if (more !== undefined) continue;
+        if (folder === 'pieces') parcel.pieces[file.slice(0, -5)] = read(n);
+        else if (folder === 'pictures') parcel.pictures[file] = data;
+      }
+      await check(libraries, id, parcel);
+      packs.set(id, parcel);
+    } catch (err) {
+      if (!(err instanceof BadPack)) throw err;
+      mistakes.push(`${id}: ${err.message}`);
+    }
+  }
+  if (!packs.size && !mistakes.length) wrong('There is no pack there: “pack.json” is missing');
+  return { packs, mistakes };
+}
+
+/** A pack, or only some of its pieces, in a .zip like those that are imported */
+export async function exportPack(libraries, id, only) {
+  const pack = (await readPacks(libraries)).find((p) => p.id === id);
+  const pieces = pack?.pieces.filter((p) => !only || only.includes(p.id)) ?? [];
+  if (!pieces.length) wrong('there are no pieces');
+  // The one of the program cannot be replaced: it goes with another name, to start one from it
+  const folder = id === BASE ? `${BASE}-copy` : id;
+  const keyOf = (p) => p.id.slice(p.id.indexOf('/') + 1);
+  return {
+    name: `${pieces.length === 1 ? `${folder}-${keyOf(pieces[0])}` : folder}.zip`,
+    data: zip([
+      [`${folder}/pack.json`, Buffer.from(written({ ...pack.card, order: pieces.map(keyOf) }))],
+      ...pieces.flatMap(({ id: _, ...p }, i) => {
+        const key = keyOf(pieces[i]);
+        const image = p.image && `${key}.jpg`;
+        return [[`${folder}/pieces/${key}.json`, Buffer.from(written({ ...p, image }))], ...(image ? [[`${folder}/pictures/${image}`, Buffer.from(p.image.slice(p.image.indexOf(',') + 1), 'base64')]] : [])];
+      }),
+    ]),
+  };
+}
+
+/** Its folder in the first library, which is the only one written in. What comes with the program is not touched. */
+async function ownFolder(libraries, id) {
+  const [folder] = foldersOf(libraries, id);
+  if (!ID.test(id) || id === BASE || !(await list(folder)).includes('pack.json')) wrong('That catalogue cannot be changed');
+  return folder;
+}
+/** Changes what a pack says of itself */
+export async function editPack(libraries, id, { name, author, license, version }) {
+  const folder = await ownFolder(libraries, id);
+  const card = { name, author, license, version: isText(version) ? version : undefined };
+  cardFaults(card).forEach(wrong);
+  const { source, order } = await readJson(join(folder, 'pack.json')).catch(() => ({}));
+  await put(folder, 'pack.json', written({ ...card, source, order }));
+}
+/** Removes a pack, or only some of its pieces with the images nobody else uses */
+export async function removePack(libraries, id, only) {
+  const folder = await ownFolder(libraries, id);
+  if (!only) return rm(folder, { recursive: true, force: true });
+  if (!Array.isArray(only)) wrong('there are no pieces');
+  const names = (await list(join(folder, 'pieces'))).filter((n) => n.endsWith('.json'));
+  const gone = names.filter((n) => only.includes(`${id}/${n.slice(0, -5)}`));
+  const card = await readJson(join(folder, 'pack.json')).catch(() => null);
+  if (Array.isArray(card?.order)) await put(folder, 'pack.json', written({ ...card, order: card.order.filter((k) => !gone.includes(`${k}.json`)) }));
+  const imageOf = async (n) => (await readJson(join(folder, 'pieces', n)).catch(() => null))?.image;
+  const images = await Promise.all(gone.map(imageOf));
+  for (const n of gone) await rm(join(folder, 'pieces', n), { force: true });
+  const used = await Promise.all(names.filter((n) => !gone.includes(n)).map(imageOf));
+  for (const image of images) if (typeof image === 'string' && PICTURE.test(image) && !used.includes(image)) await rm(join(folder, 'pictures', image), { force: true });
+}
+
+/** Everything there is, for whoever manages it: without the images, and with what is wrong */
+export async function listPacks(libraries) {
+  const own = await list(join(libraries[0], 'packs'));
+  return (await readPacks(libraries)).map(({ id, card, source, pieces, mistakes }) => ({
+    id, ...card, name: isText(card.name) ? card.name : id, own: id !== BASE && own.includes(id), ...(isText(source) && { source }),
+    pieces: pieces.map(({ id: piece, name, category, type, size, color }) => ({ id: piece, name, category, type, size, color })),
+    mistakes: mistakes.map(({ file, what }) => `${basename(file)}: ${what}`),
+  }));
 }

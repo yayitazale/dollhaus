@@ -4,13 +4,18 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readCatalog } from '../server/packs.mjs';
 import { LIBRARY, LOCALES, folderOf } from '../scripts/folders.mjs';
+import { BadLink } from '../server/remote.mjs';
 import { createApp } from '../server/server.mjs';
+import { unzip, zip } from '../server/zip.mjs';
 
 const CODE = 'abc123';
 let dir, data, server, url, notices;
+/** What there is on the internet, by its link */
+let link = {};
+const fetchLink = async (x) => link[x] ?? Promise.reject(new BadLink('There is nothing at that link, or it is private'));
 const launchServer = async () => {
   notices = [];
-  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, notify: (t) => notices.push(t) });
+  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, fetchLink, notify: (t) => notices.push(t) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${server.address().port}`;
 };
@@ -577,6 +582,63 @@ describe('the house is read from its files', () => {
     ]) expect((await put(ana, id, x)).status, JSON.stringify([id, x])).toBe(400);
     expect(await files()).toEqual(before);
     expect((await request(ana, 'GET', '/api/catalog/mine')).status).toBe(405);
+  });
+  it('the catalogues are managed from the administration', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'admin' } });
+    const eva = await enter('eva');
+    const card = { name: 'Mine', author: 'Ana', license: 'CC0-1.0' };
+    const pouf = { name: 'My pouf', category: 'Seating', type: 'pouf', size: [0.5, 0.5, 0.4], color: '#112233' };
+    const sheet = { name: 'Sheet', type: 'picture', size: [0.5, 0.03, 0.7], frame: '#1b1b1b', image: 'sheet.jpg', credit: 'Ana (CC0)' };
+    const packed = (root, x = card) => zip([[`${root}pack.json`, Buffer.from(JSON.stringify(x))], [`${root}pieces/pouf.json`, Buffer.from(JSON.stringify(pouf))], [`${root}pieces/sheet.json`, Buffer.from(JSON.stringify(sheet))], [`${root}pictures/sheet.jpg`, Buffer.from([0xff, 0xd8, 1])]]);
+    const post = (who, path, x) => request(who, 'POST', `/api/admin/catalogs${path}`, x);
+    const file = { name: 'mine.zip', file: packed('mine/').toString('base64') };
+    const mine = async () => (await dataOf(await request(ana, 'GET', '/admin'))).catalogs.find((p) => p.id === 'mine');
+
+    // Whoever administers only a house neither sees them nor touches them
+    expect(await dataOf(await request(eva, 'GET', '/admin'))).not.toHaveProperty('catalogs');
+    for (const [method, path] of [['POST', ''], ['POST', '/x'], ['PUT', '/mine'], ['DELETE', '/mine'], ['POST', '/mine/remove'], ['POST', '/dollhaus/export']]) expect(await state(eva, method, `/api/admin/catalogs${path}`, method === 'DELETE' ? undefined : {}), path).toBe(403);
+
+    // Looking writes nothing, and what one brings is not for another
+    const { brought } = await (await post(ana, '', file)).json();
+    expect(brought).toMatchObject({ mistakes: [], packs: [{ id: 'mine', ...card, pieces: 2 }] });
+    expect(await mine()).toBeUndefined();
+    expect((await post(ana, '/other', { packs: ['mine'] })).status).toBe(410);
+    expect((await post(ana, `/${brought.token}`, { packs: [] })).status).toBe(400);
+    expect((await post(ana, `/${brought.token}`, { packs: ['mine'] })).status).toBe(200);
+    expect((await post(ana, `/${brought.token}`, { packs: ['mine'] })).status).toBe(410);
+    await save(ana, 'one', 'a', { id: 'a', name: 'With mine', added: [{ id: 'n-1', from: 'mine/pouf' }, { id: 'n-2', from: 'pouf' }] });
+    expect(await mine()).toMatchObject({ own: true, mistakes: [], pieces: [{ id: 'mine/pouf', name: 'My pouf' }, { id: 'mine/sheet' }], uses: [{ design: 'With mine', pieces: ['mine/pouf'] }] });
+    expect((await (await post(ana, '', file)).json()).brought.packs[0].before).toEqual({ author: 'Ana', again: 2, had: 2 });
+
+    // What is exported is what is imported
+    const out = await post(ana, '/mine/export', { pieces: ['mine/sheet'] });
+    expect(out.headers.get('content-disposition')).toContain('mine-sheet.zip');
+    const files = await unzip(Buffer.from(await out.arrayBuffer()));
+    expect([...files.keys()]).toEqual(['mine/pack.json', 'mine/pieces/sheet.json', 'mine/pictures/sheet.jpg']);
+    expect(JSON.parse(files.get('mine/pieces/sheet.json'))).toEqual(sheet);
+    // The one of the program goes out, and is not touched
+    expect([...(await unzip(Buffer.from(await (await post(ana, '/dollhaus/export', { pieces: ['pouf'] })).arrayBuffer()))).keys()]).toEqual(['dollhaus-copy/pack.json', 'dollhaus-copy/pieces/pouf.json']);
+    for (const id of ['dollhaus', '..%2Faccess', 'none']) expect([await state(ana, 'DELETE', `/api/admin/catalogs/${id}`), await state(ana, 'PUT', `/api/admin/catalogs/${id}`, card)], id).toEqual([400, 400]);
+
+    expect(await state(ana, 'PUT', '/api/admin/catalogs/mine', { ...card, name: '' })).toBe(400);
+    expect(await state(ana, 'PUT', '/api/admin/catalogs/mine', { ...card, name: 'Ours', version: '2' })).toBe(200);
+    // Saying no pieces removes none
+    expect((await post(ana, '/mine/remove', {})).status).toBe(200);
+    expect(await mine()).toMatchObject({ name: 'Ours', version: '2', pieces: [{}, {}] });
+    expect((await post(ana, '/mine/remove', { pieces: ['mine/sheet', 'mine/../pack'] })).status).toBe(200);
+    expect((await mine()).pieces.map((p) => p.id)).toEqual(['mine/pouf']);
+    expect(await readdir(join(data, 'library', 'packs', 'mine', 'pictures'))).toEqual([]);
+    expect(await state(ana, 'DELETE', '/api/admin/catalogs/mine')).toBe(200);
+    expect(await mine()).toBeUndefined();
+    // The design keeps what it had
+    expect((await list(ana, 'one'))[0].added).toHaveLength(2);
+
+    // From a link, it remembers which one
+    link = { 'https://github.com/eva/shop/archive/HEAD.zip': packed('shop-HEAD/packs/mine/') };
+    const from = (await (await post(ana, '', { url: 'https://github.com/eva/shop' })).json()).brought;
+    expect((await post(ana, `/${from.token}`, { packs: ['mine'] })).status).toBe(200);
+    expect((await mine()).source).toBe('https://github.com/eva/shop');
+    for (const x of [{}, { url: 'http://github.com/eva/shop' }, { url: 'https://localhost/a.zip' }, { name: 'a.zip', file: 'AAAA' }]) expect((await post(ana, '', x)).status, JSON.stringify(x)).toBe(400);
   });
   it('a pack in the data folder adds to the catalogue, and a broken piece of it closes no home', async () => {
     const pack = join(data, 'library', 'packs', 'mine');

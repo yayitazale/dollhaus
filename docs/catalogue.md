@@ -1,6 +1,6 @@
 # Your own catalogue
 
-The furniture and pictures of **Add** come in **packs**. Dollhaus brings one, and yours are added to it: they never replace it, so you still get the new pieces of each version. A pack is a folder. To share it, send the folder, put it in a repository or [send it to Dollhaus](#send-a-pack-to-dollhaus).
+The furniture and pictures of **Add** come in **catalogues**. Dollhaus brings one, and yours are added to it: they never replace it, so you still get the new pieces of each version. Each catalogue is a folder, called a *pack* in the files. To share it, export it, put it in a repository or [send it to Dollhaus](#send-a-pack-to-dollhaus).
 
 ```
 packs/my-pieces/
@@ -11,17 +11,68 @@ packs/my-pieces/
 
 A pack has only data, never code: using somebody else's runs nothing on your server.
 
-## From the web
+## Manage the catalogues
 
-An administrator can do all this without touching files, in **Redesign**:
+**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, whose it is, its license, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Open one to:
 
-- **Save in the catalogue**, on the card of an item, makes a piece with the size and the colours it has now. Say what to call it and in which pack, or make a new one. Saving it again with the same name, in the same pack, replaces it.
-- **Add → Packs: import and export** has the packs there are. Open one and **Export** saves it as a `.zip`; untick what you do not want to take only some pieces.
-- **Import a pack** puts in the `.zip` someone gave you. Before writing anything it says whose it is, its license and how many pieces of yours it would replace.
+- see its pieces, search them and tick some of them;
+- **Export** it whole, or only what is ticked, as a `.zip`;
+- **Remove** the ticked pieces or the whole catalogue. Before doing it, it says which saved designs use them;
+- **Change its details**: name, author, license and version;
+- see where it comes from and, if it was a link, whether there is anything new in it.
 
-The `.zip` is the folder of the pack, just as described below: unzip it in a repository to publish it, or zip a folder of yours to import it. Whoever can redesign but is not an administrator can export, and not save or import.
+The catalogue of Dollhaus cannot be changed there. Its pieces can be exported, to start others from them: they come out as `dollhaus-copy`.
 
-**An exported design takes its pieces with it.** Another server draws them even without the pack, and they stay in the design when it is saved there. They are not offered in **Add** until the pack is imported.
+To make a piece without writing files, an administrator chooses an item in a home and uses **Save in the catalogue**, on its card. It keeps the size and the colours it has at that moment.
+
+## Import a catalogue
+
+In **Administration → Catalogues**, click **Import**. There are two ways:
+
+| | |
+|---|---|
+| **From a file** | The `.zip` of a pack: the one the web exports, or a folder like the one above, zipped by hand |
+| **From a link** | A public repository of GitHub or GitLab, one of its folders, or a `.zip` anywhere else |
+
+First it shows what is there, with its author, its license and how many pieces of yours it would replace. Nothing is written until you accept, and you can leave out the ones you do not want. A pack with a mistake is not imported, and it says why.
+
+Importing a pack you already have replaces the pieces with the same name and adds the new ones. Those that are no longer in it stay: remove them by hand if you do not want them.
+
+These links work:
+
+| Link | What it takes |
+|---|---|
+| `https://github.com/ada/furniture` | Every pack of the repository, from its main branch |
+| `https://github.com/ada/furniture/tree/main/packs/my-pieces` | Only what is in that folder, from that branch |
+| `https://gitlab.com/ada/furniture`, `https://gitlab.com/ada/furniture/-/tree/main/packs` | The same, in GitLab |
+| `https://example.com/my-pieces.zip` | That file |
+
+- For a branch with a `/` in its name, use the main one or import the `.zip`.
+- For a private repository, or one inside your home network, download its `.zip` and import it as a file. The server only goes to public addresses, over `https://`, and does not ask for passwords.
+- The download can be up to 32 MB, with everything else in the repository.
+
+## Publish a catalogue
+
+1. Export it from **Administration → Catalogues** and unzip it. You get its folder.
+2. Put that folder in a public repository. The usual place is `packs/<name>/`, and there can be several. The rest of the repository does not matter: a `README.md` with a picture helps.
+3. Give people the link of the repository. They import it as above, and **See if there is anything new** brings what you change later.
+
+```
+furniture/                 the repository
+  README.md
+  packs/
+    my-pieces/
+      pack.json
+      pieces/…
+      pictures/…
+    garden/
+      pack.json
+      pieces/…
+```
+
+A repository can also be a single pack, with `pack.json` at the top. It is then called as the repository when it is imported from its link, and as the file when it is imported from a `.zip`: with a folder of its own it is always the same one.
+
+**An exported design takes its pieces with it.** Another server draws them even without the catalogue, and they stay in the design when it is saved there. They are not offered in **Add** until the catalogue is imported.
 
 ## Where it goes
 
@@ -45,6 +96,7 @@ Reload the page to see it. **Every home of the server sees every pack**, also in
 
 - `name`, `author` and `license` are required: without them nobody else could use it. `license` is its [short name](https://spdx.org/licenses/), such as `CC0-1.0` (do what you like with it) or `CC-BY-4.0` (say whose it is).
 - `version` is a note for people. The web does not read it.
+- `source` is the link it was imported from. The server writes it.
 - `order` is a list with the names of the pieces, in the order you want them in the catalogue. Those it does not name go after, by the name of their file. You can leave it out.
 
 The name of the folder tells your pack from others. It has up to 40 lowercase letters, numbers and hyphens.
@@ -95,7 +147,7 @@ npm run views -- --pieces my-pieces/green-sofa
 
 The first one says what is wrong and in which file. The second one takes its picture and compares the drawn size with the one it says.
 
-On a server, a piece with something wrong is left out, and the logs say why. The rest of the catalogue and the homes still open.
+On a server, a piece with something wrong is left out, and **Administration → Catalogues** and the logs say why. The rest of the catalogue and the homes still open.
 
 ## If a piece goes away
 

@@ -1,59 +1,19 @@
-import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { asPiece, filesOf, idFrom, parcelOf, piecesIn, readParcel } from '../src/packs';
+import { asPiece, idFrom, parcelOf, piecesIn } from '../src/packs';
 import { SPACES } from '../src/spaces';
 import type { CatalogPiece, Point } from '../src/types';
 import { addToCatalog, apply, FURNITURE_CATALOG, mount, originalOf, sanitize, withPieces } from '../src/variant';
-import { unzip, zip } from '../src/zip';
 
 const { data: v, layout, style, derived, proposals } = SPACES.home;
 const pouf = { id: 'theirs/pouf', name: 'Their pouf', category: 'Seating', type: 'pouf', size: [0.5, 0.5, 0.4], color: '#112233' } as CatalogPiece;
 const sheet = { id: 'theirs/sheet', name: 'Sheet', type: 'picture', size: [0.5, 0.03, 0.7], frame: '#1b1b1b', image: 'data:image/jpeg;base64,/9gB', credit: 'Eva (CC0-1.0)' } as CatalogPiece;
-const pack = { id: 'theirs', name: 'Theirs', author: 'Eva', license: 'CC0-1.0' };
-const asFile = async (files: { name: string; data: Blob }[], name = 'theirs.zip') => new File([await zip(files)], name);
 const at = { room: 'study', center: [7, 2] as Point, turn: 0 };
 
-describe('a pack in a .zip', () => {
-  it('comes back as it went', async () => {
-    const files = filesOf(pack, parcelOf([pouf, sheet]));
-    expect(files.map((f) => f.name)).toEqual(['theirs/pack.json', 'theirs/pieces/pouf.json', 'theirs/pieces/sheet.json', 'theirs/pictures/sheet.jpg']);
-    const { id, parcel } = await readParcel(await asFile(files));
-    expect([id, parcel.card]).toEqual(['theirs', { name: 'Theirs', author: 'Eva', license: 'CC0-1.0', order: ['pouf', 'sheet'] }]);
-    expect(piecesIn(id, parcel)).toEqual([pouf, sheet]);
-  });
-  it('can be zipped by hand, with or without its folder', async () => {
-    const files = filesOf(pack, parcelOf([pouf]));
-    const loose = await readParcel(await asFile(files.map((f) => ({ ...f, name: f.name.replace('theirs/', '') })), 'Their pack (1).zip'));
-    expect([loose.id, Object.keys(loose.parcel.pieces)]).toEqual(['their-pack', ['pouf']]);
-    const inside = await readParcel(await asFile([{ name: '__MACOSX/theirs/pack.json', data: new Blob(['x']) }, ...files.map((f) => ({ ...f, name: `repo/packs/${f.name}` }))]));
-    expect([inside.id, Object.keys(inside.parcel.pieces)]).toEqual(['theirs', ['pouf']]);
-  });
-  it('is read when it is compressed', async () => {
-    // One file, written as any program would
-    const [name, raw] = [Buffer.from('a.txt'), Buffer.from('hello '.repeat(50))];
-    const packed = deflateRawSync(raw);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(name.length, 26);
-    const index = Buffer.alloc(46);
-    index.writeUInt32LE(0x02014b50, 0);
-    index.writeUInt16LE(8, 10);
-    index.writeUInt32LE(packed.length, 20);
-    index.writeUInt16LE(name.length, 28);
-    const end = Buffer.alloc(22);
-    end.writeUInt32LE(0x06054b50, 0);
-    end.writeUInt16LE(1, 10);
-    end.writeUInt32LE(30 + name.length + packed.length, 16);
-    const files = await unzip(new Blob([Buffer.concat([local, name, packed, index, name, end])]));
-    expect(new TextDecoder().decode(files.get('a.txt'))).toBe(raw.toString());
-  });
-  it('says what is wrong with it', async () => {
-    const files = filesOf(pack, parcelOf([pouf, sheet]));
-    const change = (name: string, x: string | null) => files.flatMap((f) => (f.name !== name ? [f] : x === null ? [] : [{ name, data: new Blob([x]) }]));
-    for (const [f, why] of [
-      [new File(['nothing at all, but long enough'], 'a.zip'), 'not a .zip'], [await asFile(change('theirs/pack.json', null)), 'pack.json'], [await asFile(change('theirs/pack.json', '{}')), 'name'],
-      [await asFile(change('theirs/pieces/pouf.json', '{')), 'JSON'], [await asFile(change('theirs/pieces/pouf.json', '{}')), 'pouf.json'], [await asFile(change('theirs/pictures/sheet.jpg', null)), 'sheet.jpg'], [await asFile(files.slice(0, 1)), 'no pieces'],
-    ] as [File, string][]) await expect(readParcel(f), why).rejects.toThrow(why);
+describe('pieces to write in a pack', () => {
+  it('take their images apart, and come back as they went', () => {
+    const parcel = parcelOf([pouf, sheet]);
+    expect([Object.keys(parcel.pieces), parcel.pieces.sheet.image, parcel.pictures]).toEqual([['pouf', 'sheet'], 'sheet.jpg', { 'sheet.jpg': '/9gB' }]);
+    expect(piecesIn('theirs', parcel)).toEqual([pouf, sheet]);
   });
 });
 

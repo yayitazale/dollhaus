@@ -176,6 +176,11 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .part .row .link { font-weight: 600; text-align: start; border-radius: 6px; }
 .part .row .link:hover { text-decoration: underline; }
 .part > .search { margin: 4px 0 10px; }
+.part > .buttons { margin: 4px 0 12px; }
+.swatch { width: 24px; height: 24px; flex: none; border: var(--border); border-radius: 6px; background: var(--tint); }
+.uses { margin: 0; padding-left: 20px; overflow-wrap: anywhere; }
+.link-text { overflow-wrap: anywhere; }
+dialog h3 { font-size: 17px; font-weight: 600; }
 .empty { padding: 16px 0; border-top: 1px solid var(--line); }
 .permission { min-width: 124px; min-height: 40px; flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; font-weight: 600; font-size: 15px; border: var(--border); border-radius: 8px; }
 .permission .icon { width: 18px; height: 18px; }
@@ -279,7 +284,7 @@ const saved = (k) => { try { return localStorage.getItem(k); } catch { return nu
 const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
-for (const c of D.houses ?? []) c.name = t(c.name);
+for (const c of [...(D.houses ?? []), ...(D.catalogs ?? [])]) c.name = t(c.name);
 document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
@@ -311,6 +316,7 @@ const STROKES = {
   group: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-3.4 2.5-5.5 6-5.5s6 2.1 6 5.5M16 5.3a3 3 0 0 1 0 5.5M17.5 13.8c2.2.6 3.5 2.4 3.5 5.2',
   house: 'M4 11l8-6.5L20 11v8.500a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5zM10 20v-6h4v6', person: 'M12 4.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c0-3.6 3-6 7-6s7 2.4 7 6', menu: 'M4 7h16M4 12h16M4 17h16',
   chain: 'M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700',
+  box: 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500',
   no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
 };
 const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
@@ -389,7 +395,7 @@ const face = (u) => {
   e.style.setProperty('--c', COLORS[[...u.id].reduce((t, c) => t + c.charCodeAt(0), 0) % COLORS.length]);
   return e;
 };
-const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house' }[type])) : el('span', { className: 'slot' }, plan(x)));
+const badge = (type, x) => (type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' || type === 'catalogs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house', catalogs: 'box' }[type])) : el('span', { className: 'slot' }, plan(x)));
 const plainText = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = (t) => plainText(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '');
 /** Every word searched for has to be somewhere */
@@ -558,6 +564,7 @@ const SUB = {
   houses: (c) => countOf(whoEnters(c).length, 'person', 'people'),
   users: (u) => (u.admin ? t('Administrator') : housesOf('users', u).length ? countOf(housesOf('users', u).length, 'house', 'houses') : t('No houses')) + (u.id === D.me.id ? t(' · You') : ''),
   invitations: deadline,
+  catalogs: (p) => [p.author, p.license, p.version, t('pieces: {0}', p.pieces.length)].filter(Boolean).join(' · '),
   groups: (g) => `${countOf(members(g).length, 'person', 'people')} · ${countOf(housesOf('groups', g).length, 'house', 'houses')}`,
 };
 const veneer = (textContent, kind = '') => el('span', { className: `veneer ${kind}`, textContent });
@@ -604,10 +611,22 @@ const SECTIONS = {
     batch: [[t('Give houses'), (l) => giveHouses(l)]],
     card: { groups: [[t('Access'), groupCard]] },
   },
+  catalogs: {
+    name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, text: (p) => p.author ?? '',
+    columns: [
+      { title: t('Pieces'), cell: (p) => p.pieces.length, order: (p) => p.pieces.length, kind: 'number' },
+      { title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
+      { title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
+      { title: t('Status'), cell: (p) => (p.mistakes.length ? veneer(t('With mistakes'), 'warn') : !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source ? veneer(t('From a link')) : null), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
+    ],
+    action: [t('Import'), () => importCatalog()],
+    card: { catalogs: [['', catalogCard]] },
+  },
 };
 // Whoever administers only some houses sees the people in them, and does not touch the groups, which may give other houses
 if (D.view === 'admin' && !D.me.admin) {
   delete SECTIONS.groups;
+  delete SECTIONS.catalogs;
   const { users } = SECTIONS;
   users.batch.length = 1;
   users.filters.length = 1;
@@ -894,6 +913,141 @@ function groupCard(g) {
     part(t('People'), [t('Add'), () => pickMany(t('People for {0}', g.name), all().filter((u) => !u.groups?.includes(g.id)).map((x) => ({ type: typeOf(x), x, sub: SUB[typeOf(x)](x) })), false, (n) => (n ? t('Add {0}', countOf(n, 'person', 'people')) : t('Choose someone')), (l) => change(l.map((o) => ({ type: o.type, id: o.x.id, group: g.id, here: true })), t('{0} in {1}.', countOf(l.length, t('more person'), t('more people')), g.name)))],
       members(g).map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : u.admin && t('Administrator: can already enter them all'), extract(t('Take {0} out', u.name), () => insert(g, u, false)))), t('There is nobody yet.')),
     el('div', { className: 'buttons' }, renameItem('groups', g), erase('groups', g, t('Delete the group'))),
+  ]);
+}
+
+// ---------- Catalogues: the packs of pieces of the server ----------
+const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'AGPL-3.0-only'];
+const metres = (size) => size.map((n) => n.toLocaleString(LANG, { maximumFractionDigits: 2 })).join(' × ');
+/** What is wrong comes as “where: what” */
+const mistake = (x) => x.split(': ').map((part) => translateAnswer(t, TEXTS, part)).join(': ');
+/** Saves in this device the .zip of a pack, or of some of its pieces */
+async function exportCatalog(p, pieces) {
+  const r = await fetch(`${pathOf('catalogs', p.id)}/export`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pieces }) }).catch(() => null);
+  if (!r?.ok) return say(t('It could not be exported'), null, true);
+  const name = /filename="([^"]+)"/.exec(r.headers.get('content-disposition'))[1];
+  const a = el('a', { href: URL.createObjectURL(await r.blob()), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  say(t('Exported: {0}', name));
+}
+/** Which designs would be left without them, said before removing */
+function removeFromCatalog(p, pieces) {
+  const uses = p.uses.filter((u) => !pieces || u.pieces.some((x) => pieces.includes(x)));
+  const what = pieces ? t('Remove pieces: {0}', pieces.length) : t('Remove the catalogue');
+  const yes = el('button', { className: 'button remove', textContent: what });
+  const d = openDialog(what, el('div', { className: 'body fields' },
+    el('p', { textContent: uses.length ? t('These designs use them, and will open without them:') : t('No saved design uses them.') }),
+    uses.length > 0 && el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.design)} · ${t(u.house)}` }))),
+    el('p', { className: 'note', textContent: t('If you import them again, they come back to the designs. Export them first if you have no other copy.') })),
+  el('footer', {}, el('div', { className: 'buttons' }, yes, el('button', { className: 'button', textContent: t('Cancel'), onclick: () => d.close() }))));
+  yes.onclick = async () => {
+    yes.disabled = true;
+    if (!pieces) navigate('catalogs');
+    await (pieces ? perform('POST', `${pathOf('catalogs', p.id)}/remove`, { pieces }, t('Pieces removed: {0}', pieces.length)) : perform('DELETE', pathOf('catalogs', p.id), null, t('{0}: deleted.', t(p.name))));
+    d.close();
+  };
+}
+function editCatalog(p) {
+  const license = field(t('License'), 'license', { value: p.license ?? '', maxLength: 60, autocomplete: 'off' });
+  license.querySelector('input').setAttribute('list', 'licenses');
+  license.append(el('datalist', { id: 'licenses' }, LICENSES.map((value) => el('option', { value }))));
+  const d = openDialog(t('Change its details'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { value: p.name, maxLength: 60, autocomplete: 'off' }), field(t('Whose it is'), 'author', { value: p.author ?? '', maxLength: 60, autocomplete: 'off' }), license,
+    field(t('Version, if you want'), 'version', { value: p.version ?? '', maxLength: 20, autocomplete: 'off', required: false })], t('Save'), async (x) => {
+    Object.assign(D, await request('PUT', pathOf('catalogs', p.id), x));
+    d.close();
+    say(t('Saved.'));
+    paint();
+  })));
+}
+/** Two steps: what a file or a link has, and yes. Nothing is written until then. */
+function importCatalog(link = '') {
+  const body = el('div', { className: 'body fields' });
+  const footer = el('footer', { hidden: true });
+  const state = el('p', { className: 'error', role: 'status', hidden: true });
+  const fail = (text) => { state.textContent = text; state.hidden = !text; };
+  const look = async (x) => {
+    const { brought } = await request('POST', '/api/admin/catalogs', x);
+    show(brought);
+  };
+  const file = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true, onchange: async () => {
+    const [f] = file.files;
+    file.value = '';
+    if (!f) return;
+    fail('');
+    choose.disabled = true;
+    try {
+      const url = await new Promise((done, no) => { const r = new FileReader(); r.onload = () => done(r.result); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+      await look({ name: f.name, file: url.slice(url.indexOf(',') + 1) });
+    } catch (err) {
+      fail(err.message);
+    }
+    choose.disabled = false;
+  } });
+  const choose = el('button', { className: 'button', textContent: t('Choose a .zip'), onclick: () => file.click() });
+  const byLink = form([field(t('Link'), 'url', { type: 'url', value: link, placeholder: 'https://github.com/…', autocomplete: 'off', maxLength: 500 })], t('See what it has'), look);
+  body.append(
+    el('div', { className: 'fields' }, el('h3', { textContent: t('From a file') }), el('p', { className: 'note', textContent: t('The .zip of a catalogue, as this same page exports it.') }), el('div', { className: 'buttons' }, choose, file), state),
+    el('div', { className: 'fields' }, el('h3', { textContent: t('From a link') }), el('p', { className: 'note', textContent: t('A public repository of GitHub or GitLab, one of its folders, or a .zip.') }), byLink));
+  const d = openDialog(t('Import catalogues'), body, footer);
+  function show({ token, packs, mistakes }) {
+    const marks = packs.map((p) => [p, el('input', { type: 'checkbox', checked: true, onchange: () => count() })]);
+    const yes = el('button', { className: 'button primary' });
+    const wrong = el('p', { className: 'error', role: 'status', hidden: true });
+    const chosen = () => marks.filter(([, m]) => m.checked).map(([p]) => p);
+    const count = () => { yes.disabled = !chosen().length; yes.textContent = t('Import: {0}', chosen().length); };
+    const about = ({ before, author, pieces }) => before && [before.author === author ? t('You already have it.') : t('You already have another one with the same name, by {0}: they will be put together.', before.author), t('Pieces replaced: {0}. New: {1}.', before.again, pieces - before.again), before.had > before.again && t('The rest of those you had stay.')].filter(Boolean).join(' ');
+    body.replaceChildren(...[
+      packs.length > 0 && el('div', {}, marks.map(([p, m]) => el('label', { className: 'row' }, m, badge('catalogs', p), el('span', { className: 'text' }, el('strong', { textContent: p.name }), el('span', { className: 'note', textContent: [p.author, p.license, p.version, t('pieces: {0}', p.pieces)].filter(Boolean).join(' · ') }), p.before && el('span', { className: 'note', textContent: about(p) }))))),
+      mistakes.length > 0 && el('div', { className: 'fields' }, el('p', { className: 'error', textContent: t('These cannot be imported:') }), el('ul', { className: 'uses' }, mistakes.map((x) => el('li', { textContent: mistake(x) })))),
+      packs.length > 0 && el('p', { className: 'note', textContent: t('Every house of this server will have them in Add.') }), wrong].filter(Boolean));
+    footer.replaceChildren(el('div', { className: 'buttons' }, packs.length > 0 && yes, el('button', { className: 'button', textContent: t('Cancel'), onclick: () => d.close() })));
+    footer.hidden = false;
+    count();
+    yes.onclick = async () => {
+      yes.disabled = true;
+      try {
+        const some = chosen();
+        Object.assign(D, await request('POST', pathOf('catalogs', token), { packs: some.map((p) => p.id) }));
+        d.close();
+        if (some.length === 1) navigate('catalogs', some[0].id); else navigate('catalogs');
+        say(t('Imported: {0}. It is in Add, in every house.', some.map((p) => p.name).join(', ')));
+      } catch (err) {
+        wrong.textContent = err.message;
+        wrong.hidden = false;
+        yes.disabled = false;
+      }
+    };
+  }
+}
+function catalogCard(p) {
+  const marked = (E.inside.marked ??= new Set());
+  const bar = el('div', { className: 'buttons' });
+  const count = () => {
+    const n = marked.size;
+    bar.replaceChildren(...[
+      p.pieces.length > 0 && el('button', { className: 'button', textContent: n ? t('Export: {0}', n) : t('Export it all'), onclick: () => exportCatalog(p, n ? [...marked] : undefined) }),
+      n > 0 && p.own && el('button', { className: 'button remove', textContent: t('Remove: {0}', n), onclick: () => removeFromCatalog(p, [...marked]) }),
+      n > 0 && el('button', { className: 'button', textContent: t('Untick them'), onclick: () => { marked.clear(); paint(); } }),
+    ].filter(Boolean));
+  };
+  for (const id of marked) if (!p.pieces.some((x) => x.id === id)) marked.delete(id);
+  count();
+  const rows = p.pieces.map((x) => {
+    const name = t(x.name);
+    const kind = x.type === 'picture' ? t('Pictures') : t(x.category);
+    const swatch = el('span', { className: 'swatch' });
+    if (x.color) swatch.style.background = x.color;
+    return { text: `${name} ${kind}`, e: el('label', { className: 'row' }, el('input', { type: 'checkbox', checked: marked.has(x.id), onchange: (e) => { if (e.target.checked) marked.add(x.id); else marked.delete(x.id); count(); } }), swatch, el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: `${kind} · ${metres(x.size)} m` }))) };
+  });
+  const list = part(t('Pieces'), null, rows, t('It has no pieces.'));
+  list.firstChild.after(bar);
+  return columns([list], [
+    p.mistakes.length > 0 && el('section', { className: 'part' }, el('header', {}, el('h3', { className: 'error', textContent: t('With mistakes') })), el('ul', { className: 'uses' }, p.mistakes.map((x) => el('li', { textContent: mistake(x) })))),
+    !p.own && el('p', { className: 'note', textContent: t('It comes with {0} and is updated with it. It cannot be changed here, but you can export its pieces to start others from them.', NAME) }),
+    p.source && el('section', { className: 'part' }, el('header', {}, el('h3', { textContent: t('Where it comes from') })), el('p', { className: 'note link-text', textContent: p.source }), el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('See if there is anything new'), onclick: () => importCatalog(p.source) }))),
+    p.own && part(t('Designs that use it'), null, p.uses.map((u) => ({ text: `${u.design} ${u.house}`, e: el('div', { className: 'row' }, badge('designs', u), el('span', { className: 'text' }, el('strong', { textContent: t(u.design) }), el('span', { className: 'note', textContent: `${t(u.house)} · ${t('pieces: {0}', u.pieces.length)}` }))) })), t('No saved design uses it.')),
+    p.own && el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Change its details'), onclick: () => editCatalog(p) }), el('button', { className: 'button remove', textContent: t('Remove the catalogue'), onclick: () => removeFromCatalog(p) })),
   ]);
 }
 

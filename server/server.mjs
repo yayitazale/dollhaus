@@ -6,12 +6,15 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
-import { BadPack, writePack } from './packs.mjs';
+import { BadPack, editPack, exportPack, listPacks, packsIn, removePack, writePack } from './packs.mjs';
+import { archiveOf, BadLink, download } from './remote.mjs';
 import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
 /** Of a pack of the catalogue, with its images */
 const MAX_PACK = 32 * 1024 * 1024;
+/** How long what was brought waits for whoever brought it to say yes */
+const WAIT = 15 * 60_000;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
 const EMPTY = 'empty';
 
@@ -72,7 +75,7 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
  * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
  * have `library` and `locales` files, which replace those of the image one by one. The packs of `library/packs` add to its catalogue.
  */
-export async function createApp({ web, data, houses, library, locales, ...options }) {
+export async function createApp({ web, data, houses, library, locales, fetchLink = download, ...options }) {
   const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
   const html = withHead(await readFile(join(web, 'index.html'), 'utf8'));
   const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
@@ -178,6 +181,50 @@ export async function createApp({ web, data, houses, library, locales, ...option
     })];
   }
 
+  /** The designs that use pieces of each pack, to say so before removing them */
+  async function usesOf() {
+    const uses = new Map();
+    for (const { id: house, name } of await all()) for (const v of await readVariants(join(data, 'variants', house))) {
+      const pieces = [...new Set([...JSON.stringify(v).matchAll(/"from":"([a-z0-9-]+)\/([a-z0-9-]+)"/g)].map(([, pack, key]) => `${pack}/${key}`))];
+      for (const pack of new Set(pieces.map((p) => p.split('/')[0]))) uses.set(pack, [...(uses.get(pack) ?? []), { house: name, design: String(v.name ?? v.id), pieces: pieces.filter((p) => p.startsWith(`${pack}/`)) }]);
+    }
+    return uses;
+  }
+  const catalogs = async () => {
+    const uses = await usesOf();
+    return (await listPacks(libraries)).map((p) => ({ ...p, uses: uses.get(p.id) ?? [] }));
+  };
+  /** What each administrator has brought and not yet said yes to: { token, packs, source, end } */
+  const brought = new Map();
+  async function bring(me, { url, name, file }) {
+    const from = typeof url === 'string' ? archiveOf(url) : null;
+    if (!from && typeof file !== 'string') throw new Failure(400, 'Choose a file or write a link');
+    const zipped = from ? await fetchLink(from.url) : Buffer.from(file, 'base64');
+    const { packs, mistakes } = await packsIn(zipped, libraries, from ?? { name: String(name ?? '').replace(/\.zip$/i, '').replace(/ ?\(\d+\)$/, '') });
+    const token = randomUUID();
+    for (const [k, x] of brought) if (x.end < Date.now()) brought.delete(k);
+    brought.set(me.id, { token, packs, source: from ? url.trim() : undefined, end: Date.now() + WAIT });
+    const there = new Map((await listPacks(libraries)).map((p) => [p.id, p]));
+    return { brought: { token, mistakes, packs: [...packs].map(([id, { card, pieces }]) => {
+      const before = there.get(id);
+      const had = new Set(before?.pieces.map((p) => p.id));
+      const keys = Object.keys(pieces);
+      const { name: called, author, license, version } = card;
+      return { id, name: called, author, license, version, pieces: keys.length, ...(before && { before: { author: before.author, again: keys.filter((k) => had.has(`${id}/${k}`)).length, had: had.size } }) };
+    }) } };
+  }
+  async function accept(me, token, { packs: chosen }) {
+    const x = brought.get(me.id);
+    if (!x || x.token !== token || x.end < Date.now()) throw new Failure(410, 'It has been waiting for too long. Import it again.');
+    const some = [...x.packs].filter(([id]) => Array.isArray(chosen) && chosen.includes(id));
+    if (!some.length) throw new Failure(400, 'Choose at least one catalogue');
+    brought.delete(me.id);
+    await inTurn(async () => {
+      for (const [id, parcel] of some) await writePack(libraries, id, parcel, x.source);
+    });
+    return { catalogs: await catalogs() };
+  }
+
   /** What administrators of a house do in it. `scope` says which are theirs; whoever administers everything has none. */
   const HOUSE_ADMIN = {
     'POST invitations': (_, x, me, scope) => access.invite(me.id, x, scope),
@@ -195,6 +242,21 @@ export async function createApp({ web, data, houses, library, locales, ...option
     'POST users :id link': (id) => access.passwordLink(id),
     'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x)),
     'DELETE groups :id': async (id) => void (await access.removeGroup(id)),
+    // The catalogues: importing is asking what a file or a link has, and then saying yes
+    'POST catalogs': (_, x, me) => bring(me, x),
+    'POST catalogs :id': (token, x, me) => accept(me, token, x),
+    'PUT catalogs :id': async (id, x) => {
+      await inTurn(() => editPack(libraries, id, x));
+      return { catalogs: await catalogs() };
+    },
+    'DELETE catalogs :id': async (id) => {
+      await inTurn(() => removePack(libraries, id));
+      return { catalogs: await catalogs() };
+    },
+    'POST catalogs :id remove': async (id, x) => {
+      await inTurn(() => removePack(libraries, id, x.pieces ?? []));
+      return { catalogs: await catalogs() };
+    },
   };
 
   /** The houses someone administers without administering everything, or undefined if they do administer everything */
@@ -270,7 +332,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
       // Every home sees every pack
       if (!me.admin) throw new Failure(403, 'Only for administrators');
       const x = await body(req, MAX_PACK, 'The pack is too big');
-      await inTurn(() => writePack(libraries[0], libraries, pack, x ?? {}));
+      await inTurn(() => writePack(libraries, pack, x ?? {}));
       return res.writeHead(204).end();
     }
     if (!path.startsWith('/api/admin/')) throw new Failure(404, 'It does not exist');
@@ -282,11 +344,17 @@ export async function createApp({ web, data, houses, library, locales, ...option
       return json(res, 200, await designsOf(id));
     }
     if (req.method === 'GET' && what === 'links' && !more) return json(res, 200, await access.secretOf(id, scope));
+    if (req.method === 'POST' && what === 'catalogs' && more === 'export') {
+      if (!me.admin) throw new Failure(403, 'Only for administrators');
+      const { pieces } = (await body(req)) ?? {};
+      const out = await exportPack(libraries, id, Array.isArray(pieces) ? pieces : undefined);
+      return res.writeHead(200, { 'content-type': 'application/zip', 'content-disposition': `attachment; filename="${out.name}"`, 'cache-control': 'no-store' }).end(out.data);
+    }
     const key = [req.method, what, id && ':id', more].filter(Boolean).join(' ');
     const perform = HOUSE_ADMIN[key] ?? ADMIN[key];
     if (perform && scope && !HOUSE_ADMIN[key]) throw new Failure(403, 'Only for administrators');
     if (!perform) throw new Failure(404, 'It does not exist');
-    const x = req.method === 'DELETE' ? null : ((await body(req)) ?? {});
+    const x = req.method === 'DELETE' ? null : ((await (key === 'POST catalogs' ? body(req, MAX_PACK, 'The file is too big') : body(req))) ?? {});
     return json(res, 200, { ...(await perform(id, x, me, scope)), ...(await access.listAll(scope)) });
   }
 
@@ -337,13 +405,13 @@ export async function createApp({ web, data, houses, library, locales, ...option
     if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
     const scope = await scopeOf(me);
     if (scope && !scope.length) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));
-    const { houses, ...x } = await withAccount({ view: 'admin', ...(await access.listAll(scope)) });
+    const { houses, ...x } = await withAccount({ view: 'admin', ...(await access.listAll(scope)), ...(me.admin && { catalogs: await catalogs() }) });
     return sendAccountPage(res, 200, { ...x, houses: scope ? houses.filter((c) => scope.includes(c.id)) : houses });
   }
 
   return createServer((req, res) => {
     attend(req, res).catch((err) => {
-      if (err instanceof BadPack) err = new Failure(400, err.message);
+      if (err instanceof BadPack || err instanceof BadLink) err = new Failure(400, err.message);
       const ours = err instanceof Failure || err instanceof BadData;
       if (!(err instanceof Failure)) console.error(err);
       if (res.headersSent) return res.destroy();
