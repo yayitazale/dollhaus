@@ -134,6 +134,7 @@ body:not(.unsaved) :is(#draft, .draft), .redesigning #draft { display: none; }
 #map .here circle { fill: var(--action); stroke: var(--panel); stroke-width: 0.16; }
 #side { position: absolute; right: 20px; top: 50%; translate: 0 -50%; display: grid; }
 #side button { border-radius: 0; }
+#side span { display: none; }
 #side button + button { border-top: var(--border); }
 #side hr { width: 100%; margin: 0; border-top: 4px solid var(--edge); }
 hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto; }
@@ -146,6 +147,7 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 /* Popovers */
 .popover { background: var(--panel); position: absolute; z-index: 3; width: 290px; max-height: calc(100% - 110px); overflow-y: auto; padding: 16px; }
 .popover h2 { margin-bottom: 8px; }
+.popover header.low, .popover [data-shut], #open-rooms .i-close { display: none; }
 #with-windows { margin-top: 18px; }
 #p-houses { left: 20px; top: 88px; padding: 8px; }
 #p-houses .menu { margin: 0; }
@@ -458,9 +460,16 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 }
 @media (max-width: 760px) {
   body { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
-  #above { inset: 10px 10px auto; grid-template-columns: 1fr auto; gap: 8px; }
+  /* What is always there is fixed: a bar above with the home and another below with its buttons */
+  #above { inset: 0 0 auto; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; padding: 0 10px; }
+  #above::before { content: ''; position: absolute; inset: 0 0 auto; height: 58px; background: var(--panel); border-bottom: var(--border); }
+  #open-houses, #tools { position: relative; height: 56.5px; align-items: center; }
+  #open-houses, #tools .group { border: 0; background: none; box-shadow: none; }
+  #tools .ico { height: 46px; border-radius: 10px; }
+  #tools .group button + button { border-left: 0; }
+  #redesign { height: 42px; }
   .logo { display: none; }
-  #open-houses { padding: 0 10px 0 14px; gap: 6px; }
+  #open-houses { padding: 0 6px; gap: 6px; }
   #place { display: contents; }
   #spaces { grid-row: 2; grid-column: 1; justify-self: start; }
   #modes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
@@ -468,29 +477,37 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   .redesigning #modes button[aria-pressed='true'] span { display: inline; }
   #redesign { padding: 0 14px; }
   #redesign .icon { display: none; }
-  #map, .inside #map { left: 10px; top: 124px; bottom: auto; width: 214px; max-height: calc(100% - 190px); }
+  /* Within reach of the thumb: the buttons in a row, and the rooms over it, opening upwards */
+  main { --foot: calc(60px + env(safe-area-inset-bottom)); --row: calc(var(--foot) + 12px); }
+  #map, .inside #map { left: 10px; top: auto; bottom: var(--row); width: 214px; }
   #map:has(#rooms[hidden]) #mini-plan { display: none; }
-  #draft { left: 10px; right: 10px; top: 178px; max-width: none; }
+  #draft { left: 10px; right: 10px; top: 126px; max-width: none; }
   #draft p { flex: 1; }
   #draft .primary { padding: 0 16px; }
   #draft .primary .icon { display: none; }
-  #side { right: 10px; top: 46%; }
-  #foot { right: 10px; bottom: max(10px, env(safe-area-inset-bottom)); }
-  #joystick { left: 14px; bottom: max(14px, env(safe-area-inset-bottom)); }
-  body:has(> #panel:not([hidden])) canvas { --beside: 0px; --below: 14px; }
-  #panel { grid-row: 2; width: auto; height: 50dvh; margin: 0; border-width: 1.5px 0 0; border-radius: 12px 12px 0 0; box-shadow: none; }
-  #panel > header { padding: 8px 8px 4px 18px; }
+  #side { inset: auto 0 0; translate: none; display: flex; justify-content: space-around; height: var(--foot); padding: 0 4px env(safe-area-inset-bottom); border-width: 1.5px 0 0; border-radius: 0; box-shadow: none; }
+  #side .ico { flex: 1 1 0; max-width: 72px; width: auto; height: auto; min-width: 0; place-content: center; gap: 3px; color: var(--muted); }
+  #side .ico:is([aria-expanded='true'], [aria-pressed='true']) { background: none; color: var(--action); }
+  #side span { display: block; font-size: 12px; font-weight: 500; line-height: 1.2; }
+  #side button + button { border-top: 0; }
+  /* On a phone it is zoomed with two fingers */
+  :is(#side hr, #zoom-in, #zoom-out, #foot) { display: none; }
+  /* Over the panel there is only room for those of the light and the doors */
+  .redesigning main { --foot: 60px; }
+  .redesigning #side { left: 10px; right: auto; bottom: 10px; height: 49px; padding: 0; border-width: 1.5px; border-radius: 10px; box-shadow: var(--shadow); }
+  .redesigning #side .ico { flex: none; width: 46px; }
+  .redesigning #side button + button { border-left: var(--border); }
+  .redesigning #side :is(span, hr ~ *) { display: none; }
+  #joystick { left: 14px; bottom: var(--row); }
+  body:has(> #panel:not([hidden])) canvas { --beside: 0px; --below: 20px; }
+  #panel { grid-row: 2; height: 50dvh; margin: 0; }
+  #panel > header { padding: 20px 8px 4px 18px; }
   .tabs button { padding: 5px 2px; }
   .body { padding: 12px 16px; }
-  .redesigning #foot, .redesigning #side hr ~ * , .redesigning #side hr { display: none; }
-  .redesigning #joystick { bottom: 14px; }
-  .popover, #p-houses, #p-variants, #p-more, #p-view, #p-light, #p-lamps, #p-doors, #p-help { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; translate: none; max-height: 62%; }
-  #p-more { max-height: 80%; }
-  main > #card { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; z-index: 3; background: var(--panel); }
   #card-hint { display: none; }
   #card-colors { display: flex; flex-wrap: wrap; column-gap: 24px; }
   #spin { bottom: auto; top: 176px; }
-  #warn { bottom: auto; top: 128px; padding: 8px 14px; font-size: 14px; }
+  #warn { z-index: 7; bottom: auto; top: 130px; padding: 8px 14px; font-size: 14px; }
   #tags button { font-size: 12px; padding: 3px 7px; }
   #tags small { display: none; }
   dialog { width: 100vw; height: 100dvh; border-radius: 0; padding: 0 12px 12px; }
@@ -501,4 +518,43 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #compare-how, #compare-view { order: 2; }
   #compare-view { flex: 1; }
   label { min-height: 44px; }
+}
+/* On a phone, everything that opens comes up from the bottom in the same way: `src/sheets.ts` */
+@media (max-width: 760px) {
+  :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])) { width: 100%; max-width: none; border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; animation: rise 0.22s ease-out; }
+  :is(.popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])) { position: fixed; z-index: 6; inset: auto 0 0; translate: none; height: auto; max-height: 88dvh; margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
+  /* The home is still in sight while its light or what is chosen changes */
+  :is(#p-light, #p-lamps, #p-doors, #p-view, main > #card) { max-height: 50dvh; }
+  :is(.popover, #panel, main > #card) > header, #map:has(#rooms:not([hidden])) #open-rooms { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; background: var(--panel); touch-action: none; }
+  .popover { padding: 0 16px 16px; }
+  .popover > header { margin: 0 -8px 6px 0; padding-top: 20px; }
+  .popover > header h2 { flex: 1; margin: 0; font-size: 20px; }
+  .popover [data-shut] { display: grid; width: 44px; height: 44px; }
+  main > #card { padding-top: 0; }
+  main > #card > header { padding-top: 20px; }
+  :is(.popover, #panel, main > #card) > header::before, #map:has(#rooms:not([hidden])) #open-rooms::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  #map:has(#rooms:not([hidden])) #open-rooms { min-height: 64px; padding: 20px 20px 0 16px; font-size: 20px; }
+  #map:has(#rooms:not([hidden])) #open-rooms .i-below { display: none; }
+  #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
+  #rooms { flex: none; border-top: 0; }
+  body:has(:is(#p-houses, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])), body::before { animation: none !important; }
+}
+@keyframes rise { from { translate: 0 100%; } }
+/* The stick takes the left while walking */
+@media (max-width: 760px) and (pointer: coarse) {
+  .inside #map:has(#rooms[hidden]) { left: auto; right: 10px; }
+}
+@media (max-width: 480px) {
+  #draft { gap: 8px; }
+  #draft p strong { font-size: 15px; white-space: normal; line-height: 1.15; }
+  #draft p span { display: none; }
+  #draft .primary { padding: 0 12px; }
+  #draft .link { padding: 0 4px; font-size: 14px; }
+}
+@media (max-width: 380px) {
+  #modes button, .redesigning #modes button { padding: 0 8px; }
+  #spaces button { padding: 0 12px; }
 }

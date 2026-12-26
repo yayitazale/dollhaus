@@ -16,7 +16,7 @@ The button at the top left, with the name of the home, lists the rooms. Tap one 
 If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
 
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
-- **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right, separates them to look inside.
+- **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right (at the bottom on a phone), separates them to look inside.
 
 Designs, layouts and the 3D model are of the floor you are on. Those of the other floors are in the same lists, greyed out: go to their floor to use them. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
 
@@ -28,7 +28,7 @@ If the home has a roof, the house button puts it on or takes it off, here and in
 
 ![The floor plan view of the sample house](images/plan.jpg)
 
-The box at the bottom left has the plan and, under it, the rooms with their surface. Click a room to go into it, or its footprints to walk there:
+The box at the bottom left has the plan (not on a phone, where you tap the box to open it) and, under it, the rooms with their surface. Click a room to go into it, or its footprints to walk there:
 
 ![Going from the living room to the bedroom on foot](images/walk.gif)
 
@@ -49,13 +49,13 @@ The box at the bottom left has the plan and, under it, the rooms with their surf
 | Hide the controls | `H` | Menu |
 | Go back | `Esc` | |
 
-The **?** at the bottom right shows them at any time.
+The **?** at the bottom right shows them at any time. On a phone, they are in **Menu → Controls**.
 
 ## Light, doors and blinds
 
 ![The sun going round the house on a summer day](images/light.gif)
 
-The buttons on the right change what is around you:
+The buttons on the right, or in the bar at the bottom on a phone, change what is around you. On a phone, everything that opens comes up from the bottom: close it with its cross, by dragging it down or by tapping outside.
 
 - **Time, season and blinds.** You arrive with the light there is now at the home. Move the time, or choose a season, to see where the sun comes in. Blinds go up and down there too.
 - **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off. Their colour and brightness are changed [while you redesign](redesign.md#colour-and-brightness-of-a-light).
