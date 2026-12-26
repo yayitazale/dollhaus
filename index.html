@@ -35,7 +35,7 @@
     #loading .l-tools { right: 0; top: 0; width: 204px; border: 0; background: none; box-shadow: none; }
     #loading .l-modes { left: auto; right: 10px; top: 68px; width: 204px; translate: none; }
     #loading .l-map { left: 10px; top: auto; bottom: 72px; width: 214px; height: 45px; }
-    #loading .l-map i:nth-child(n + 2) { display: none; }
+    #loading .l-map i:nth-child(n + 2), #loading .l-side i:nth-child(n + 5) { display: none; }
     #loading .l-side { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 60px; translate: none; flex-direction: row; padding: 0 14px; border-width: 1.5px 0 0; border-radius: 0; box-shadow: none; }
   }
   @media (prefers-reduced-motion: reduce) { #loading * { animation: none; } }
@@ -105,8 +105,8 @@
     <hr>
     <button type="button" class="ico" id="separate" title="Separate the floors" aria-label="Separate the floors" aria-pressed="false" hidden><i data-i="apart"></i><span aria-hidden="true">Separate</span></button>
     <button type="button" class="ico" id="show-roof" title="Show the roof" aria-label="Show the roof" aria-pressed="false" hidden><i data-i="roof"></i><span aria-hidden="true">Roof</span></button>
-    <button type="button" class="ico" id="zoom-in" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i><span aria-hidden="true">Closer</span></button>
-    <button type="button" class="ico" id="zoom-out" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i><span aria-hidden="true">Further</span></button>
+    <button type="button" class="ico" id="zoom-in" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
+    <button type="button" class="ico" id="zoom-out" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
     <button type="button" class="ico" id="recenter" title="Fit to screen" aria-label="Fit to screen"><i data-i="recenter"></i><span aria-hidden="true">Centre</span></button>
   </div>
 

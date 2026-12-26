@@ -684,7 +684,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Walk to a room'), '', t('footprints in the list')],
       [t('Look around or turn'), 'Q E', t('drag')],
       [t('Go faster'), t('Shift'), ''],
-      [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : t('pinch or + and −')],
+      [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : LOW.matches ? t('pinch') : t('pinch or + and −')],
       [t('Go into a room'), '', t('the list of rooms or its name')],
       [t('Open a door, a window, a cupboard or an appliance, turn on a lamp'), '', t('tap')],
       [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
