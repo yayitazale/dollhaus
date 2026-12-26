@@ -13,7 +13,7 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 
 ## Manage the catalogues
 
-**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, how many times they are used, whose it is, its license, whether it is on, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Tick several to turn them off, on, or remove them at once.
+**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, how many times they are used, whose it is, its license, whether it is on, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Each one has its switch, to turn it off or on whole. Tick several to do it at once, or to remove them.
 
 Open one to see its **pieces**:
 
@@ -33,7 +33,7 @@ Open one to see its **pieces**:
 | **Off** | It is not offered, in any home | It stays, and can be changed as always |
 | **Removed** | It is not there | They open without it, and it comes back if it is imported again. Before removing, it says which ones they are |
 
-The catalogue of Dollhaus cannot be removed, but it can be turned off, whole or piece by piece. What is already in a home today is still offered in that home, whatever is off. What you change in the cards of the pieces of Dollhaus is kept apart, in `data/library/shelf.json` with what is off, so the pieces are still updated with each version. It is not exported, since everybody already has it.
+The catalogue of Dollhaus, **Dollhaus Basics**, cannot be removed, but it can be turned off, whole or piece by piece. What is already in a home today is still offered in that home, whatever is off. What you change in the cards of the pieces of Dollhaus is kept apart, in `data/library/shelf.json` with what is off, so the pieces are still updated with each version. It is not exported, since everybody already has it.
 
 The times used are counted in the saved designs, not in those that come in the files of a home.
 

@@ -117,6 +117,8 @@ th[aria-sort='descending'] .icon { rotate: 180deg; }
 td { overflow-wrap: anywhere; padding: 8px 12px; height: 56px; border-bottom: 1px solid var(--line); }
 th:first-child, td:first-child { padding-left: 28px; }
 th:last-child, td:last-child { padding-right: 28px; }
+td.switch, th.switch { width: 116px; }
+td.switch .on-switch { margin-left: -4px; }
 td.number, th.number { width: 100px; font-variant-numeric: tabular-nums; }
 .check-cell { width: 58px; }
 .check-cell + * { padding-left: 4px; }
@@ -390,6 +392,7 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .only-mobile { display: block !important; }
   th:first-child, td:first-child { padding-left: 16px; }
   .check-cell { width: 44px; }
+  td.switch, th.switch { width: 92px; }
   .card { padding: 12px 16px 32px; }
   .head { gap: 12px; margin: 8px 0 18px; }
   .head .slot { width: 76px; height: 60px; }
@@ -752,7 +755,8 @@ const SECTIONS = {
       { title: t('Used'), cell: (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0), order: (p) => p.uses.length, kind: 'number' },
       { title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
       { title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
-      { title: t('Status'), cell: (p) => [p.off && veneer(t('Off'), 'warn'), p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.off ? 0 : p.mistakes.length ? 1 : p.own ? 3 : 2) },
+      { title: t('Status'), cell: (p) => [p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
+      { title: t('On'), cell: (p) => onSwitch(!p.off, p.name, (e) => { e.stopPropagation(); turn(!p.off, { packs: [p.id] }, p.name); }), order: (p) => (p.off ? 1 : 0), kind: 'switch', always: true },
     ],
     filters: [{ name: t('On'), passes: (p) => !p.off }, { name: t('Off'), passes: (p) => p.off }],
     action: [t('Import'), () => importCatalog()],
@@ -836,13 +840,13 @@ function table(rows, s, set) {
   };
   return el('table', {}, el('thead', {}, el('tr', {}, s.batch && el('th', { className: 'check-cell' }, checkboxFor(t('Select all'), rows)), columns.map((c, i) => {
     const placed = (E.order?.[0] ?? -1) === i - 1;
-    const th = el('th', { className: `${c.kind ?? ''} ${i ? 'extra-col' : ''}`, scope: 'col' }, c.order ? el('button', { onclick: () => { E.order = [i - 1, placed && !E.order?.[1]]; set(); } }, c.title, icon('below')) : c.title);
+    const th = el('th', { className: `${c.kind ?? ''} ${i && !c.always ? 'extra-col' : ''}`, scope: 'col' }, c.order ? el('button', { onclick: () => { E.order = [i - 1, placed && !E.order?.[1]]; set(); } }, c.title, icon('below')) : c.title);
     if (placed) th.setAttribute('aria-sort', E.order?.[1] ? 'descending' : 'ascending');
     return th;
   }))), el('tbody', {}, rows.map((x) => el('tr', { className: E.markedOnes.has(keyOf(x)) ? 'chosen' : '', onclick: () => (s.open ? s.open(x) : navigate(E.type, keyOf(x))) },
     s.batch && el('td', { className: 'check-cell', onclick: (e) => e.stopPropagation() }, checkboxFor(t('Select {0}', x.name), [x])),
     el('td', {}, el('div', { className: 'who' }, s.badge?.(x) ?? badge(typeAt(x), x), el('span', {}, el('button', { textContent: x.name }), el('span', { className: 'note only-mobile', textContent: s.sub?.(x) ?? SUB[typeAt(x)]?.(x) ?? '' })))),
-    s.columns.map((c) => el('td', { className: `${c.kind ?? ''} extra-col` }, c.cell(x)))))));
+    s.columns.map((c) => el('td', { className: `${c.kind ?? ''} ${c.always ? '' : 'extra-col'}` }, c.cell(x)))))));
 }
 
 /** The card of a house, a person or a group */
