@@ -515,10 +515,16 @@ export class Viewer {
   private measure() {
     const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
     this.render.setPixelRatio(this.realism.density);
-    this.render.setSize(w, h, false);
+    this.render.setSize(this.canvas.clientWidth, this.canvas.clientHeight, false);
     this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
+    this.widen();
     this.paint();
+  }
+
+  /** The canvas goes on under the redesign panel. The camera aims at the middle of what is in sight, and what is beyond is only more of the same view. */
+  private widen() {
+    const { clientWidth: w, clientHeight: h } = this.canvas.parentElement!;
+    this.camera.setViewOffset(w, h, 0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
   }
 
   /** Whether there is a roof to show, and it can be shown in this view: that of the whole house or, with a single floor, that of the floor */
@@ -2170,6 +2176,7 @@ export class Viewer {
     this.render.setPixelRatio(1);
     this.render.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.camera.clearViewOffset();
     this.marginBox = { above: 0, below: 0 };
     // The other floors are not cut, so none is
     if (this.floors.length > 1 && cutaway) {
@@ -2247,7 +2254,10 @@ export class Viewer {
   photo(): Promise<Blob | null> {
     const frames = [this.frame, ...this.moreFrames].filter((f) => f.visible);
     for (const f of frames) f.visible = false;
-    const [w, h] = [this.canvas.width, this.canvas.height];
+    // Only what is in sight, not what is under the panel
+    const { clientWidth, clientHeight } = this.canvas.parentElement!;
+    const [w, h] = [clientWidth, clientHeight].map((n) => n * this.render.getPixelRatio());
+    this.camera.clearViewOffset();
     // At least 2400 pixels wide, even if the screen is small
     const k = Math.max(1, 2400 / Math.max(w, h));
     this.render.setPixelRatio(1);
@@ -2270,7 +2280,8 @@ export class Viewer {
     const dir = heading.normalize();
     const goal = this.center.clone();
     let d = 40;
-    const height = this.canvas.clientHeight || 1;
+    const height = this.canvas.parentElement!.clientHeight || 1;
+    this.camera.clearViewOffset();
     const [lidAbove, lidBelow] = [this.marginBox.above / height, this.marginBox.below / height];
     for (let i = 0; i < 6; i++) {
       this.camera.position.copy(goal).addScaledVector(dir, d);
@@ -2292,6 +2303,7 @@ export class Viewer {
       // A house with its roof on is tall enough for that to leave the camera too close
       if (this.showsRoof()) d += down;
     }
+    if (!this.posing) this.widen();
     this.orbit.maxDistance = Math.max(45, d * 1.5);
     this.orbit.target.copy(goal);
     this.camera.position.copy(goal).addScaledVector(dir, d);
