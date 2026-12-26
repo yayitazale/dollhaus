@@ -22,7 +22,7 @@ An item cannot go through a wall or another item, or keep a door from opening. W
 
 **Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
 
-You can add pieces of your own, or those someone gives you: see [Your own catalogue](catalogue.md).
+You can save pieces of your own, and import and export them: see [Your own catalogue](catalogue.md).
 
 **Search the catalogue** looks in every category at once. Write as you would say it: accents, plurals, a slip or half a word do not matter, and neither does another name for the same thing (*couch*, *tv stand*). It also understands what something is for (*sleep*, *work*). If nothing has everything you wrote, it shows the closest. **Esc** empties it.
 

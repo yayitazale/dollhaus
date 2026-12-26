@@ -9,11 +9,14 @@ export interface Color { name: string; color: string }
 /** Mesh stored as integers, in base64, with where each part starts */
 export interface MeshData { credit?: string; data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
 
+/** Whose the pieces with its name in front are */
+export interface Pack { id: string; name: string; author: string; license: string; version?: string }
+
 /** The house and the library, as `server/house.mjs` reads them from their files */
 export interface Data {
   spaces: Spaces;
   finishes: { walls: Color[]; woods: Color[]; stones: Color[]; /** A library from before there were carpets does not have them */ carpets?: Color[]; /** Nor those of doors, windows and skirting boards */ joinery?: Color[] };
-  catalog: { furniture: CatalogPiece[]; pictures: CatalogPiece[] };
+  catalog: { furniture: CatalogPiece[]; pictures: CatalogPiece[]; /** The packs besides that of the program */ packs?: Pack[] };
   materials: Material[];
   palettes: Palette[];
   /** By type of furniture. Only those the house uses. */

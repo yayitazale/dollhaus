@@ -11,6 +11,18 @@ packs/my-pieces/
 
 A pack has only data, never code: using somebody else's runs nothing on your server.
 
+## From the web
+
+An administrator can do all this without touching files, in **Redesign**:
+
+- **Save in the catalogue**, on the card of an item, makes a piece with the size and the colours it has now. Say what to call it and in which pack, or make a new one. Saving it again with the same name, in the same pack, replaces it.
+- **Add → Packs: import and export** has the packs there are. Open one and **Export** saves it as a `.zip`; untick what you do not want to take only some pieces.
+- **Import a pack** puts in the `.zip` someone gave you. Before writing anything it says whose it is, its license and how many pieces of yours it would replace.
+
+The `.zip` is the folder of the pack, just as described below: unzip it in a repository to publish it, or zip a folder of yours to import it. Whoever can redesign but is not an administrator can export, and not save or import.
+
+**An exported design takes its pieces with it.** Another server draws them even without the pack, and they stay in the design when it is saved there. They are not offered in **Add** until the pack is imported.
+
 ## Where it goes
 
 | | |
@@ -18,7 +30,7 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 | On your server | `data/library/packs/<name>/` |
 | On your computer, in a copy of the repository | `my-library/packs/<name>/`, which is left out of git and of the image |
 
-Reload the page to see it. For now, **every home of the server sees every pack**, also in its view-only links: do not put in a pack what only some people may know.
+Reload the page to see it. **Every home of the server sees every pack**, also in its view-only links: do not put in a pack what only some people may know.
 
 ## pack.json
 
@@ -89,7 +101,7 @@ On a server, a piece with something wrong is left out, and the logs say why. The
 
 A design that uses a piece that is no longer in the catalogue opens without it, and says which one is missing. The piece is kept in the design with its place and its colours, and comes back when its pack does. To forget it, use **Remove them from the design**, in **Add**.
 
-The same happens when you open a design from another server: put its pack in yours first.
+The same happens with a design exported before designs took their pieces with them: put its pack in your server first.
 
 ## Change a piece of the main pack
 

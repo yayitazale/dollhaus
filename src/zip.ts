@@ -8,6 +8,42 @@ const crc = (b: Uint8Array) => {
   return (c ^ 0xffffffff) >>> 0;
 };
 
+/** What a .zip may take up once open: one made on purpose could fill the memory */
+const MOST = 64 * 1024 * 1024;
+/** The files of a .zip, with their path. It throws if it is not one, or if it is too big. */
+export async function unzip(file: Blob): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
+  const b = new Uint8Array(await file.arrayBuffer());
+  const v = new DataView(b.buffer);
+  // Its index is at the end, before a comment nobody writes
+  let end = b.length - 22;
+  while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
+  if (end < 0) throw new Error('It is not a .zip');
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  let [at, room] = [v.getUint32(end + 16, true), MOST];
+  for (let n = v.getUint16(end + 10, true); n > 0; n--) {
+    if (v.getUint32(at, true) !== 0x02014b50) throw new Error('The .zip is broken');
+    const [how, packed, name, extra, comment, place] = [v.getUint16(at + 10, true), v.getUint32(at + 20, true), v.getUint16(at + 28, true), v.getUint16(at + 30, true), v.getUint16(at + 32, true), v.getUint32(at + 42, true)];
+    const path = new TextDecoder().decode(b.subarray(at + 46, at + 46 + name)).replaceAll('\\', '/');
+    at += 46 + name + extra + comment;
+    if (path.endsWith('/')) continue;
+    if (how !== 0 && how !== 8) throw new Error('The .zip is compressed in a way that cannot be read');
+    const from = place + 30 + v.getUint16(place + 26, true) + v.getUint16(place + 28, true);
+    const data = new Blob([b.subarray(from, from + packed)]).stream();
+    const reader = (how ? data.pipeThrough(new DecompressionStream('deflate-raw')) : data).getReader();
+    const parts: Uint8Array<ArrayBuffer>[] = [];
+    for (let r = await reader.read(); !r.done; r = await reader.read()) {
+      room -= r.value.length;
+      if (room < 0) {
+        await reader.cancel();
+        throw new Error('The .zip is too big');
+      }
+      parts.push(r.value as Uint8Array<ArrayBuffer>);
+    }
+    files.set(path, new Uint8Array(await new Blob(parts).arrayBuffer()));
+  }
+  return files;
+}
+
 /** An uncompressed .zip: the images already are */
 export async function zip(filePaths: { name: string; data: Blob }[]): Promise<Blob> {
   const parts: Uint8Array<ArrayBuffer>[] = [];

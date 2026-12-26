@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIBRARY } from '../scripts/folders.mjs';
-import { BASE, readCatalog, readPacks } from '../server/packs.mjs';
+import { readCatalog, readPacks } from '../server/packs.mjs';
+import { BASE } from '../server/pieces.mjs';
 import { checkPieces } from '../src/check';
 import type { CatalogPiece } from '../src/types';
 

@@ -56,6 +56,13 @@ function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean
   return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
+/** An item of a home as a piece of the catalogue, without where it is */
+export function pieceOf(m: Furniture, e: Space): CatalogPiece {
+  const { room: _r, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
+  const held = driving(m) !== 'floor' && m.type !== 'picture';
+  return { ...rest, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) };
+}
+
 /**
  * The furniture, plants and pictures in the house today, as catalogue pieces. They come from the current layout, except what is
  * built in or hangs from the ceiling, so an item changed there changes here. Repeats, or what `others` already draws, come up once.
@@ -68,11 +75,9 @@ export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiec
       const key = look(m);
       if ((PINNED.has(m.type) && !isEnclosure(m)) || views.has(key)) continue;
       views.add(key);
-      const { room, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
-      const held = driving(m) !== 'floor' && m.type !== 'picture';
       r.push({
-        p: { ...rest, id: `${e.id}-${m.id}`, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) },
-        zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === room)!.name.toLowerCase(),
+        p: { ...pieceOf(m, e), id: `${e.id}-${m.id}` },
+        zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === m.room)!.name.toLowerCase(),
       });
     }
   // With the same name they could not be told apart: the room is added and, if needed, a number

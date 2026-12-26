@@ -550,6 +550,34 @@ describe('the house is read from its files', () => {
     // The photos of the pictures travel inside the web
     expect(d.catalog.pictures.find((p) => p.id === 'great-wave').image).toMatch(/^data:image\/jpeg;base64,/);
   });
+  it('an administrator writes in a pack, and nobody else', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'admin' } });
+    const pouf = { name: 'My pouf', category: 'Seating', type: 'pouf', size: [0.5, 0.5, 0.4], color: '#112233' };
+    const sheet = { name: 'Sheet', type: 'picture', size: [0.5, 0.03, 0.7], frame: '#1b1b1b', image: 'sheet.jpg', credit: 'Ana (CC0)' };
+    const card = { name: 'Mine', author: 'Ana', license: 'CC0-1.0', order: ['sheet', 'gone'] };
+    const pictures = { 'sheet.jpg': Buffer.from([0xff, 0xd8, 1]).toString('base64'), 'other.jpg': '' };
+    const put = (cookie, id, x) => request(cookie, 'PUT', `/api/catalog/${id}`, x);
+    expect((await put(null, 'mine', { card, pieces: { pouf } })).status).toBe(401);
+    expect((await put(await enter('eva'), 'mine', { card, pieces: { pouf } })).status).toBe(403);
+    expect((await put(ana, 'mine', { card, pieces: { sheet }, pictures })).status).toBe(204);
+    // Once it is there, its card is not needed
+    expect((await put(ana, 'mine', { pieces: { pouf } })).status).toBe(204);
+    const { catalog } = await dataOf(await request(ana, 'GET', '/houses/one/'));
+    expect(catalog.packs).toEqual([{ id: 'mine', name: 'Mine', author: 'Ana', license: 'CC0-1.0' }]);
+    expect([...catalog.furniture, ...catalog.pictures].filter((p) => p.id.startsWith('mine/'))).toEqual([{ ...pouf, id: 'mine/pouf' }, { ...sheet, id: 'mine/sheet', image: 'data:image/jpeg;base64,/9gB' }]);
+    // A piece with its card leaves the rest behind it, in the order they had
+    expect((await put(ana, 'mine', { card: { ...card, order: ['pouf'] }, pieces: { pouf } })).status).toBe(204);
+    expect(JSON.parse(await readFile(join(data, 'library', 'packs', 'mine', 'pack.json'), 'utf8')).order).toEqual(['pouf', 'sheet']);
+    const files = async () => (await readdir(join(data, 'library'), { recursive: true })).sort();
+    const before = await files();
+    expect(before.filter((f) => /tmp|other/.test(f))).toEqual([]);
+    for (const [id, x] of [
+      ['dollhaus', { card, pieces: { pouf } }], ['..%2Fx', { card, pieces: { pouf } }], ['mine', { pieces: {} }], ['mine', { pieces: { '../../x': pouf } }], ['mine', { pieces: { pouf, bad: { ...pouf, size: [9, 9, 9] } } }],
+      ['new', { pieces: { pouf } }], ['new', { card: { name: 'x' }, pieces: { pouf } }], ['mine', { pieces: { sheet } }], ['mine', { pieces: { sheet }, pictures: { 'sheet.jpg': 'AAAA' } }], ['mine', { pieces: { x: { ...sheet, image: '../x.jpg' } }, pictures }],
+    ]) expect((await put(ana, id, x)).status, JSON.stringify([id, x])).toBe(400);
+    expect(await files()).toEqual(before);
+    expect((await request(ana, 'GET', '/api/catalog/mine')).status).toBe(405);
+  });
   it('a pack in the data folder adds to the catalogue, and a broken piece of it closes no home', async () => {
     const pack = join(data, 'library', 'packs', 'mine');
     await mkdir(join(pack, 'pieces'), { recursive: true });

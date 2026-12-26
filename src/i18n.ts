@@ -35,6 +35,8 @@ export function setLanguage(id: string) {
   location.reload();
 }
 
+/** The pieces of the packs as their files say, before being translated: that is how they are shared */
+export const ORIGINALS = new Map([...DATA.catalog.furniture, ...DATA.catalog.pictures].filter((p) => p.id.includes('/')).map((p) => [p.id, { ...p }]));
 translateData(DATA, t);
 if (inBrowser) {
   document.documentElement.lang = LANG;

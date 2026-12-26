@@ -6,9 +6,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
+import { BadPack, writePack } from './packs.mjs';
 import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
+/** Of a pack of the catalogue, with its images */
+const MAX_PACK = 32 * 1024 * 1024;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
 const EMPTY = 'empty';
 
@@ -26,13 +29,13 @@ async function readVariants(data) {
   return readOnes.filter((v) => v !== null);
 }
 
-async function body(req) {
+async function body(req, most = MAX_BYTES, tooBig = 'The variant is too big') {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
   const chunks = [];
   let total = 0;
   for await (const t of req) {
     total += t.length;
-    if (total > MAX_BYTES) throw new Failure(413, 'The variant is too big');
+    if (total > most) throw new Failure(413, tooBig);
     chunks.push(t);
   }
   try {
@@ -84,7 +87,8 @@ export async function createApp({ web, data, houses, library, locales, ...option
     const own = await listHouses([join(data, 'houses')]);
     return own.length ? own : listHouses([houses]);
   };
-  const openHouse = ({ folder }) => readData({ house: folder, libraries: [join(data, 'library'), library], leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
+  const libraries = [join(data, 'library'), library];
+  const openHouse = ({ folder }) => readData({ house: folder, libraries, leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
   const languages = () => readLocales([join(data, 'locales'), locales]).catch((err) => {
     console.error(err.message);
@@ -260,6 +264,15 @@ export async function createApp({ web, data, houses, library, locales, ...option
       return withSession(req, res, '');
     }
     if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
+    const [, pack] = /^\/api\/catalog\/([^/]+)$/.exec(path) ?? [];
+    if (pack) {
+      if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
+      // Every home sees every pack
+      if (!me.admin) throw new Failure(403, 'Only for administrators');
+      const x = await body(req, MAX_PACK, 'The pack is too big');
+      await inTurn(() => writePack(libraries[0], libraries, pack, x ?? {}));
+      return res.writeHead(204).end();
+    }
     if (!path.startsWith('/api/admin/')) throw new Failure(404, 'It does not exist');
     const scope = await scopeOf(me);
     if (scope && !scope.length) throw new Failure(403, 'Only for administrators');
@@ -330,6 +343,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
 
   return createServer((req, res) => {
     attend(req, res).catch((err) => {
+      if (err instanceof BadPack) err = new Failure(400, err.message);
       const ours = err instanceof Failure || err instanceof BadData;
       if (!(err instanceof Failure)) console.error(err);
       if (res.headersSent) return res.destroy();
@@ -349,8 +363,8 @@ async function dropRoot(data) {
   await mkdir(data, { recursive: true });
   // Only what is written here: the state of Tailscale, which is next to it, still belongs to root
   const inside = async (c) => (await readdir(join(data, c), { recursive: true }).catch(() => [])).map((n) => join(data, c, n));
-  const written = (await readdir(data)).filter((n) => /\.(json|tmp)$/.test(n) || n === 'access' || n === 'variants').map((n) => join(data, n));
-  written.push(...(await inside('access')), ...(await inside('variants')));
+  const written = (await readdir(data)).filter((n) => /\.(json|tmp)$/.test(n) || ['access', 'variants', 'library'].includes(n)).map((n) => join(data, n));
+  written.push(...(await inside('access')), ...(await inside('variants')), ...(await inside('library')));
   for (const r of [data, ...written]) await lchown(r, ID_NODE, ID_NODE);
   process.setgroups([ID_NODE]);
   process.setgid(ID_NODE);
