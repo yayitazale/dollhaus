@@ -31,12 +31,12 @@
   @keyframes breathe { 50% { opacity: 0.45; } }
   @media (max-width: 1160px) { #loading .l-modes { width: 230px; } }
   @media (max-width: 760px) {
-    #loading .l-place { left: 10px; top: 10px; width: 156px; }
-    #loading .l-tools { right: 10px; top: 10px; width: 204px; }
-    #loading .l-modes { left: auto; right: 10px; top: 67px; width: 204px; translate: none; }
-    #loading .l-map { left: 10px; top: 124px; bottom: auto; width: 214px; height: 44px; }
-    #loading .l-map i:nth-child(n + 2) { display: none; }
-    #loading .l-side { right: 10px; top: 46%; }
+    #loading .l-place { left: 0; top: 0; width: 100%; height: 58px; padding: 0 50% 0 14px; border-width: 0 0 1.5px; border-radius: 0; box-shadow: none; }
+    #loading .l-tools { right: 0; top: 0; width: 204px; border: 0; background: none; box-shadow: none; }
+    #loading .l-modes { left: auto; right: 10px; top: 68px; width: 204px; translate: none; }
+    #loading .l-map { left: 10px; top: auto; bottom: 72px; width: 214px; height: 45px; }
+    #loading .l-map i:nth-child(n + 2), #loading .l-side i:nth-child(n + 5) { display: none; }
+    #loading .l-side { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 60px; translate: none; flex-direction: row; padding: 0 14px; border-width: 1.5px 0 0; border-radius: 0; box-shadow: none; }
   }
   @media (prefers-reduced-motion: reduce) { #loading * { animation: none; } }
 </style>
@@ -93,21 +93,21 @@
   </section>
 
   <section class="tile" id="map" aria-label="Rooms">
-    <button type="button" id="open-rooms" aria-expanded="false" aria-controls="rooms"><strong id="where-am-i">The whole house</strong><small id="surface"></small><i data-i="below"></i></button>
+    <button type="button" id="open-rooms" aria-expanded="false" aria-controls="rooms"><strong id="where-am-i">The whole house</strong><small id="surface"></small><i data-i="below"></i><i data-i="close"></i></button>
     <button type="button" id="mini-plan" title="See the floor plan" aria-label="See the floor plan"></button>
     <nav id="rooms" aria-label="Rooms" hidden></nav>
   </section>
 
   <div id="side" class="tile">
-    <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i></button>
-    <button type="button" class="ico" data-opens="p-lamps" id="open-lamps" title="House lights" aria-label="House lights"><i data-i="bulb"></i></button>
-    <button type="button" class="ico" data-opens="p-doors" id="open-doors" title="Doors and windows" aria-label="Doors and windows"><i data-i="door"></i></button>
+    <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i><span aria-hidden="true">Sun</span></button>
+    <button type="button" class="ico" data-opens="p-lamps" id="open-lamps" title="House lights" aria-label="House lights"><i data-i="bulb"></i><span aria-hidden="true">Lights</span></button>
+    <button type="button" class="ico" data-opens="p-doors" id="open-doors" title="Doors and windows" aria-label="Doors and windows"><i data-i="door"></i><span aria-hidden="true">Doors</span></button>
     <hr>
-    <button type="button" class="ico" id="separate" title="Separate the floors" aria-label="Separate the floors" aria-pressed="false" hidden><i data-i="apart"></i></button>
-    <button type="button" class="ico" id="show-roof" title="Show the roof" aria-label="Show the roof" aria-pressed="false" hidden><i data-i="roof"></i></button>
+    <button type="button" class="ico" id="separate" title="Separate the floors" aria-label="Separate the floors" aria-pressed="false" hidden><i data-i="apart"></i><span aria-hidden="true">Separate</span></button>
+    <button type="button" class="ico" id="show-roof" title="Show the roof" aria-label="Show the roof" aria-pressed="false" hidden><i data-i="roof"></i><span aria-hidden="true">Roof</span></button>
     <button type="button" class="ico" id="zoom-in" title="Zoom in" aria-label="Zoom in"><i data-i="plus"></i></button>
     <button type="button" class="ico" id="zoom-out" title="Zoom out" aria-label="Zoom out"><i data-i="minus"></i></button>
-    <button type="button" class="ico" id="recenter" title="Fit to screen" aria-label="Fit to screen"><i data-i="recenter"></i></button>
+    <button type="button" class="ico" id="recenter" title="Fit to screen" aria-label="Fit to screen"><i data-i="recenter"></i><span aria-hidden="true">Centre</span></button>
   </div>
 
   <div id="foot">
@@ -204,6 +204,7 @@
   </section>
 
   <section class="tile popover" id="p-houses" aria-label="Your houses" hidden>
+    <header class="low"><h2>Your houses</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <nav class="menu" id="houses"></nav>
     <div class="menu">
       <hr>
@@ -212,7 +213,7 @@
     </div>
   </section>
   <section class="tile popover" id="p-variants" aria-label="Saved variants" hidden>
-    <h2>Saved variants</h2>
+    <header><h2>Saved variants</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <form id="save">
       <input type="text" id="variant-name" maxlength="40" placeholder="Name of the variant" aria-label="Name of the variant" autocomplete="off">
       <button type="submit" class="primary" id="variant-save">Save</button>
@@ -223,6 +224,7 @@
     <div class="buttons"><button type="button" class="danger" id="erase" hidden>Delete</button></div>
   </section>
   <section class="tile popover" id="p-more" aria-label="Menu" hidden>
+    <header class="low"><h2>Menu</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="segments three" id="theme" role="group" aria-label="Appearance">
       <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
     </div>
@@ -247,7 +249,7 @@
     <input type="file" id="file" accept=".json,application/json" hidden>
   </section>
   <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
-    <h2>What is shown</h2>
+    <header><h2>What is shown</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <label><input type="checkbox" id="show-furniture" checked>Furniture</label>
     <label id="row-fixtures"><input type="checkbox" id="show-fixtures" checked>Kitchen, bathrooms and wardrobes</label>
     <label id="row-names"><input type="checkbox" id="show-names" autocomplete="off">Room names</label>
@@ -259,21 +261,21 @@
     <p class="note" id="quality-note"></p>
   </section>
   <section class="tile popover" id="p-light" aria-label="Time, season and blinds" hidden>
-    <h2>Daylight</h2>
+    <header><h2>Daylight</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="segments" id="seasons" role="group" aria-label="Day"></div>
     <label class="rule"><span>Time <output id="clock" for="hour">12:00</output></span><input type="range" id="hour" min="0" max="1435" step="5" value="720"></label>
     <p class="note" id="day"></p>
     <div id="blinds"></div>
   </section>
   <section class="tile popover" id="p-lamps" aria-label="House lights" hidden>
-    <h2 id="lights-title">House lights</h2>
+    <header><h2 id="lights-title">House lights</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="buttons"><button type="button" id="all-on">Turn all on</button><button type="button" id="all-off">Turn all off</button></div>
     <label id="row-auto"><input type="checkbox" id="auto-lights" checked>Turn on by themselves at dusk</label>
     <div id="lamps"></div>
     <p class="note" id="lamps-note">To change the colour or the brightness of a light, choose it while you redesign.</p>
   </section>
   <section class="tile popover" id="p-doors" aria-label="Doors and windows" hidden>
-    <h2>Open doors</h2>
+    <header><h2>Open doors</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="buttons"><button type="button" id="doors-yes">Open all</button><button type="button" id="doors-no">Close all</button></div>
     <div id="doors"></div>
     <div id="with-windows">
@@ -290,7 +292,7 @@
     <p class="note">You can also tap them to open and close them.</p>
   </section>
   <section class="tile popover" id="p-help" aria-label="Controls" hidden>
-    <h2>Controls</h2>
+    <header><h2>Controls</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <dl id="controls"></dl>
     <p class="note">The furniture and vehicles that look like a real product are our own drawings, approximate. The brands belong to their owners, have no relation with this project and do not pay to appear.</p>
     <p class="note">Inspired by <a href="https://petal-row-studio.openai.chatgpt.site/" target="_blank" rel="noopener">Petal Row Studio</a>.</p>

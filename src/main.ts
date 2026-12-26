@@ -4,6 +4,7 @@ import { designOf, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { FLOORS, SPACES, type SpaceId } from './spaces';
+import { dragToClose, LOW } from './sheets';
 import { setUpGallery } from './gallery';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
@@ -266,7 +267,14 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as Element;
       if (openButton() && !t.closest('.popover, [data-opens], #spaces')) open(null);
+      if (LOW.matches && !$('rooms').hidden && !t.closest('#map')) rooms(false);
     }, { signal });
+    for (const p of document.querySelectorAll<HTMLElement>('.popover')) {
+      p.querySelector('[data-shut]')!.addEventListener('click', () => open(null));
+      dragToClose(p, p.querySelector('header')!, () => open(null));
+    }
+    dragToClose($('map'), $('open-rooms'), () => rooms(false));
+    dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
     const TABS = ['furniture', 'add', 'materials', 'layout', 'styles'].filter((p) => !$(`t-${p}`).hidden);
@@ -321,6 +329,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     });
     $('redesign').addEventListener('click', () => redesign(true));
     $('panel-close').addEventListener('click', () => redesign(false));
+    dragToClose($('panel'), $('panel').querySelector('header')!, () => redesign(false));
     /** On the variant on show or, if that one cannot be changed, with a name */
     function save(asNew = false) {
       if (!asNew && changes.saveNow()) return;
@@ -336,7 +345,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }, { signal });
     /** The house is framed in the space the bars leave */
     function margins() {
-      viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 70) : 40 };
+      viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 120) : 40 };
     }
     margins();
     narrow.addEventListener('change', margins, { signal });
@@ -673,11 +682,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     const CONTROLS: [string, string, string][] = [
       [t('Walk'), 'W A S D', keyboard ? t('or tap the floor') : t('stick or tap the floor')],
       [t('Walk to a room'), '', t('footprints in the list')],
-      [t('Look around or turn'), 'Q E', 'drag'],
+      [t('Look around or turn'), 'Q E', t('drag')],
       [t('Go faster'), t('Shift'), ''],
-      [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : t('pinch or + and −')],
-      [t('Go into a room'), '', t('the list at the top or its name')],
-      [t('Open a door, a window, a cupboard or an appliance, turn on a lamp'), '', 'touch'],
+      [t('Zoom in or out'), '', keyboard ? t('wheel or pinch') : LOW.matches ? t('pinch') : t('pinch or + and −')],
+      [t('Go into a room'), '', t('the list of rooms or its name')],
+      [t('Open a door, a window, a cupboard or an appliance, turn on a lamp'), '', t('tap')],
       [t('First or third person'), 'V', keyboard ? '' : t('buttons at the top')],
       [t('Floor plan'), 'P', ''],
       [t('Dollhouse'), 'T', ''],
