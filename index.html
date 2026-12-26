@@ -197,6 +197,7 @@
       <button type="button" id="card-other-side" title="The leaves open on the other side">Change side</button>
       <button type="button" id="card-other-way" title="It opens towards the other room">Open the other way</button>
       <button type="button" id="card-restore">Put back</button>
+      <button type="button" id="card-save-piece" title="To use it again, or to share it">Save in the catalogue</button>
       <button type="button" class="danger" id="card-remove">Remove</button>
     </div>
     <input type="file" id="card-print" accept="image/*" hidden>
@@ -341,7 +342,7 @@
       </div>
       <div id="lost" hidden>
         <p class="note" id="lost-what"></p>
-        <p class="note">They are kept in the design and come back if their pack is added.</p>
+        <p class="note">They are kept in the design and come back if their catalogue is added.</p>
         <div class="buttons"><button type="button" id="forget-lost">Remove them from the design</button></div>
       </div>
       <p class="note">Tap a piece to add it, or drag it to its place in the house.</p>
@@ -425,6 +426,21 @@
     <div class="buttons"><button value="yes" class="primary">Save</button><button value="">Cancel</button></div>
   </form>
 </dialog>
+<dialog id="keep-piece" class="small" aria-labelledby="keep-piece-title">
+  <h2 id="keep-piece-title">Save in the catalogue</h2>
+  <form method="dialog">
+    <label><span>Name</span><input type="text" id="piece-name" maxlength="60" required autocomplete="off"></label>
+    <label><span>Catalogue</span><select id="piece-pack"></select></label>
+    <div id="new-pack">
+      <label><span>Name of the catalogue</span><input type="text" id="pack-name" maxlength="60" autocomplete="off"></label>
+      <label><span>Whose it is</span><input type="text" id="pack-author" maxlength="60" autocomplete="off"></label>
+      <label><span>License</span><select id="pack-license"></select></label>
+    </div>
+    <p class="note">It keeps its colours and its size of now. Whoever enters any home of this server will see it in Add.</p>
+    <p class="note warn" id="piece-warn" role="status"></p>
+    <div class="buttons"><button type="button" data-close>Cancel</button><button type="submit" class="primary" id="piece-save">Save</button></div>
+  </form>
+</dialog>
 <dialog id="gallery" aria-labelledby="gallery-title">
   <header><h2 id="gallery-title"></h2><select id="gallery-floor" aria-label="Which floor" hidden></select><button type="button" class="primary" id="gallery-all"><i data-i="low"></i><span>Save all</span></button><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
   <div id="gallery-photos"></div>
@@ -441,6 +457,6 @@
 <!-- The 3D engine is three.js, © 2010-2026 three.js authors, under the MIT license. All the notices: THIRD-PARTY-NOTICES.md in the repository -->
 <!-- The house, the library and the languages: src/i18n.ts -->
 <script type="application/json" id="data"></script>
-<script type="module" src="/src/main.ts"></script>
+<script type="module" src="/src/start.ts"></script>
 </body>
 </html>

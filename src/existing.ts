@@ -47,13 +47,20 @@ function categoryOf(m: Furniture, space: Space) {
 
 /** What tells one piece from another at a glance: neither its name nor its place */
 function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
-  const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, ...rest } = p;
+  const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, description: _d, maker: _m, web: _w, price: _x, currency: _y2, ...rest } = p;
   // They are made to measure, so another size is not another piece
   if (onGlass(p as Furniture)) {
     delete rest.size;
     delete rest.end;
   }
   return JSON.stringify(Object.entries(rest).sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** An item of a home as a piece of the catalogue, without where it is */
+export function pieceOf(m: Furniture, e: Space): CatalogPiece {
+  const { room: _r, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
+  const held = driving(m) !== 'floor' && m.type !== 'picture';
+  return { ...rest, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) };
 }
 
 /**
@@ -68,11 +75,9 @@ export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiec
       const key = look(m);
       if ((PINNED.has(m.type) && !isEnclosure(m)) || views.has(key)) continue;
       views.add(key);
-      const { room, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
-      const held = driving(m) !== 'floor' && m.type !== 'picture';
       r.push({
-        p: { ...rest, id: `${e.id}-${m.id}`, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) },
-        zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === room)!.name.toLowerCase(),
+        p: { ...pieceOf(m, e), id: `${e.id}-${m.id}` },
+        zone: [...e.data.rooms, ...e.data.terraces].find((z) => z.id === m.room)!.name.toLowerCase(),
       });
     }
   // With the same name they could not be told apart: the room is added and, if needed, a number

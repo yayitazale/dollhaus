@@ -30,7 +30,7 @@ function center(z: Zone): [number, number] {
 }
 
 /** The page as just loaded: changing space goes back to it, and its listeners go with its elements */
-const PARTS = ['view', 'panel', 'gallery', 'comparison'];
+const PARTS = ['view', 'panel', 'gallery', 'comparison', 'keep-piece'];
 const clean = new Map(PARTS.map((id) => [id, $(id).outerHTML]));
 /** The graphics card notice is given once, not on every change of space */
 let warned = false;

@@ -25,7 +25,9 @@ import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, nowPlan, type Plan, readPlans, sameWorks, split, withWorks } from './works';
-import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withoutProposals, clashes, type Variant } from './variant';
+import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
+import { pieceOf } from './existing';
+import { MAY_KEEP, setUpLibrary } from './library';
 import { setUpSteppers } from './steppers';
 import type { Viewer, Way } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
@@ -932,17 +934,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     photo.append(thumbnailOf(m));
     const b = option(() => add(p), photo, text('span', p.name));
     bringable(b, viewer.isHere, () => bring(p));
-    b.title = t('Add: {0}', p.name);
+    b.title = [t('Add: {0}', p.name), p.maker, p.description].filter(Boolean).join('\n');
     return b;
   };
   const category = $<HTMLSelectElement>('category');
-  const categories = [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].sort((a, b) => a.localeCompare(b, LANG));
+  const categoriesNow = () => [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].sort((a, b) => a.localeCompare(b, LANG));
+  const categories = categoriesNow();
   // Everything is offered everywhere, since a home can have its garage on the same floor. In the garage, its things come first.
   const first = space.id === 'garage' ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
-  category.value = first;
+  category.value = categories.includes(first) ? first : categories[0];
   const search = $<HTMLInputElement>('search');
-  const found = searcher([...FURNITURE_CATALOG, ...PICTURE_CATALOG.map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
+  const searchNow = () => searcher([...FURNITURE_CATALOG, ...PICTURE_CATALOG.map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
+  let found = searchNow();
   /** What is written, in the whole catalogue. With nothing written, the category. */
   const viewFound = () => {
     const wanted = search.value.trim();
@@ -985,6 +989,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   };
   category.addEventListener('change', viewCategory);
   viewCategory();
+  const library = setUpLibrary({
+    say,
+    onChange() {
+      const now = category.value;
+      category.replaceChildren(...categoriesNow().map((c) => new Option(c, c)));
+      category.value = now;
+      found = searchNow();
+      viewFound();
+      // What the design was missing may be there now
+      if (goes.lost) change('', (v) => Object.assign(v, { lost: undefined, added: undefined }, sanitize(v, home, LAYOUT, PROPOSALS, !!v.house)));
+    },
+  });
   $('upload-print').addEventListener('click', () => $('print').click());
   $('print').addEventListener('change', async (e) => {
     const i = e.target as HTMLInputElement;
@@ -1261,6 +1277,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (fits) put(v, level.movedOnes);
       v.furniture[m.id] = m.integrated ? rest : { ...rest, ...(fits && { size: [m.size[0], m.size[1], 0.89] as Furniture['size'] }), integrated: true, color: fronts.color, top: like('worktop').color, ...(material && { finish: material }) };
     });
+  });
+  $('card-save-piece').addEventListener('click', () => {
+    const m = chosen!;
+    const from = goes.added?.find((n) => n.id === m.id)?.from;
+    const piece = pieceOf(m, space);
+    library.keep({ ...piece, category: FURNITURE_CATALOG.find((p) => p.id === from)?.category ?? piece.category });
   });
   $('card-remove').addEventListener('click', () => {
     const ids = together();
@@ -1794,7 +1816,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     try {
       const all = floors ? [joinVariant(id, name, floors)] : await filesFor(name, id, before);
       if (!all) return;
-      if (all.some((x) => JSON.stringify(x).length > MAX_VARIANT)) return tell(t('This layout has too many images of your own. Remove one to save it.'));
+      if (all.some((x) => JSON.stringify(withPieces(x)).length > MAX_VARIANT)) return tell(t('This layout has too many images of your own. Remove one to save it.'));
       state(t('Saving…'));
       sent = JSON.stringify(goes);
       last = all.at(-1)!;
@@ -1983,7 +2005,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       files = read.filter((x): x is Saved => !!x && typeof x === 'object' && typeof (x as Saved).id === 'string');
       readFiles();
       savedOnes = readOnes.get(space.id)!;
-      store = a;
+      // Pieces that came in a design and are not in the catalogue here are saved with it
+      store = { ...a, save: (v) => a.save(withPieces(v)), lock: (v, locked) => a.lock(withPieces(v), locked) };
       arrive(before);
     })
     .catch((err) => {
@@ -2053,6 +2076,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       padlock.setAttribute('aria-pressed', String(locked));
       if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
+      $('card-save-piece').hidden = !MAY_KEEP || isPart(m);
       $('card-remove').hidden = locked || isPart(m);
       $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
       const ways = viewer.ways(m).map((q) => q.way);
@@ -2272,7 +2296,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     async exportAll() {
       const { of: _, adjust: _a, ...own } = goes;
       const called = ORIGINAL.some((g) => g.id === goes.id) ? t('My design') : goes.name;
-      const ok = await deliver(`${space.id === 'garage' ? 'garage' : 'house'}-${forFile(called)}.json`, new Blob([JSON.stringify(isWhole(goes) ? joinVariant('', called, listed.map((e) => [e.id, isHere(e) ? goes : doingOn(e).goes])) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) }, null, 2)], { type: 'application/json' }));
+      const ok = await deliver(`${space.id === 'garage' ? 'garage' : 'house'}-${forFile(called)}.json`, new Blob([JSON.stringify(withPieces(isWhole(goes) ? joinVariant('', called, listed.map((e) => [e.id, isHere(e) ? goes : doingOn(e).goes])) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) }, true), null, 2)], { type: 'application/json' }));
       if (ok) say(t('Design exported.'));
     },
     async open(f: File) {

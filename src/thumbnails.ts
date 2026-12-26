@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ON_CEILING, flatShape } from './fitting';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { reface } from './finish';
 import { builderOf } from './furniture';
@@ -9,15 +10,16 @@ import type { Furniture } from './types';
 const [WIDTH, HEIGHT] = [264, 200];
 const doneOnes = new Map<string, string>();
 let pendingOnes: { key: string; m: Furniture; img: HTMLImageElement; failures: number }[] = [];
-let studio: { render: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; floor: THREE.Mesh; wall: THREE.Mesh } | null = null;
+interface Studio { render: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera; floor: THREE.Mesh; wall: THREE.Mesh }
+let studio: Studio | null = null;
 let running = false;
 /** Times a thumbnail is attempted */
 const ATTEMPTS = 3;
 /** Far from the house, so that its light and lamps do not affect it */
 const FAR_AWAY = 100;
 
-function mountStudio() {
-  const render = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+function mountStudio(canvas?: HTMLCanvasElement): Studio {
+  const render = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: !canvas });
   render.setSize(WIDTH, HEIGHT, false);
   // The browser drops the oldest 3D canvases if too many are open: the next portrait sets up another
   render.domElement.addEventListener('webglcontextlost', () => {
@@ -48,12 +50,8 @@ function mountStudio() {
   return { render, scene, camera: new THREE.PerspectiveCamera(24, WIDTH / HEIGHT, 0.1, 60), floor, wall };
 }
 
-/** Image of a piece and what it really takes up (width, depth and height). `scale` enlarges the image. */
-export function portray(m: Furniture, scale = 1): { url: string; box: number[] } {
-  if (studio?.render.getContext().isContextLost()) studio = null;
-  studio ??= mountStudio();
-  const { render, scene, camera, floor, wall } = studio;
-  render.setPixelRatio(scale);
+/** Puts a piece in the studio, with the camera looking at it */
+function pose({ scene, camera, floor, wall }: Studio, m: Furniture) {
   // Of a strip of light, only a piece: whole, it would be a hair
   if (m.type === 'wall-strip' || (m.type === 'ceiling-fitting' && m.design === 'strip')) m = { ...m, size: m.size.map((n) => Math.min(n, 0.25)) as Furniture['size'] };
   const [w, d, h] = m.size;
@@ -77,13 +75,76 @@ export function portray(m: Furniture, scale = 1): { url: string; box: number[] }
   const radius = dims.length() / 2;
   camera.position.copy(center).addScaledVector(dir.normalize(), (radius * 0.94) / Math.sin(THREE.MathUtils.degToRad(12)));
   camera.lookAt(center);
+  const clear = () => {
+    scene.remove(p.g);
+    p.g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  };
+  return { center, dims, radius, clear, onFloor: floor.visible };
+}
+
+/** Image of a piece and what it really takes up (width, depth and height). `scale` enlarges the image. */
+export function portray(m: Furniture, scale = 1): { url: string; box: number[] } {
+  if (studio?.render.getContext().isContextLost()) studio = null;
+  studio ??= mountStudio();
+  const { render, scene, camera } = studio;
+  render.setPixelRatio(scale);
+  const { dims, clear } = pose(studio, m);
   render.render(scene, camera);
-  scene.remove(p.g);
-  p.g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+  clear();
   const url = render.domElement.toDataURL('image/jpeg', 0.85);
   // Without a canvas the image comes out black: not valid
   if (render.getContext().isContextLost()) throw new Error('The thumbnail canvas has been lost');
   return { url, box: [dims.x, dims.z, dims.y] };
+}
+
+/** A piece that can be turned by dragging, in `canvas`. What it gives back changes the piece. */
+export function turntable(canvas: HTMLCanvasElement) {
+  const stand = mountStudio(canvas);
+  const { render, scene, camera } = stand;
+  const orbit = new OrbitControls(camera, canvas);
+  orbit.enablePan = false;
+  let [clear, shown] = [() => {}, ''];
+  const draw = () => render.render(scene, camera);
+  const fit = () => {
+    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
+    if (!w || !h) return;
+    render.setPixelRatio(Math.min(devicePixelRatio, 2));
+    render.setSize(w, h, false);
+    // In a tall and narrow space, the piece still has to fit across
+    camera.zoom = Math.min(1, w / h);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    draw();
+  };
+  orbit.addEventListener('change', draw);
+  new ResizeObserver(fit).observe(canvas);
+  // The image of a picture arrives later than the picture
+  THREE.DefaultLoadingManager.onLoad = draw;
+  canvas.addEventListener('keydown', (e) => {
+    const [side, up] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key] ?? [0, 0];
+    if (!side && !up) return;
+    e.preventDefault();
+    const s = new THREE.Spherical().setFromVector3(camera.position.clone().sub(orbit.target));
+    s.theta += side * 0.2;
+    s.phi = THREE.MathUtils.clamp(s.phi + up * 0.2, 0.05, orbit.maxPolarAngle - 0.01);
+    camera.position.setFromSpherical(s).add(orbit.target);
+    orbit.update();
+  });
+  return (m: Furniture) => {
+    const key = JSON.stringify(m);
+    // The same one, painted again: it stays as it had been turned
+    if (key === shown) return fit();
+    clear();
+    [clear, shown] = [() => {}, ''];
+    const { center, radius, onFloor, clear: remove } = pose(stand, m);
+    clear = remove;
+    shown = key;
+    orbit.target.copy(center);
+    orbit.maxPolarAngle = onFloor ? Math.PI / 2 : Math.PI;
+    [orbit.minDistance, orbit.maxDistance] = [radius * 2, radius * 8];
+    orbit.update();
+    fit();
+  };
 }
 
 /** How often to check whether a panel with pending images has been opened */
