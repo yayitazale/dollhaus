@@ -20,6 +20,7 @@ const T: Record<string, string> = {
   close: 'M6 6l12 12M18 6 6 18',
   list: 'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',
   bin: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5',
+  left: 'M15 5l-7 7 7 7',
   back: 'M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5',
   door: 'M6 20V4h12v16M3.5 20h17M14.5 12h.01',
   complete: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',

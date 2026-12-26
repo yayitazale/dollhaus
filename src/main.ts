@@ -277,6 +277,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         $(`s-${p}`).hidden = p !== whichOne;
       }
       document.querySelector('.body')!.scrollTop = 0;
+      // The card of an item covers the tab, and goes back to it
+      $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
       $('row-where').hidden = whichOne === 'layout' || whichOne === 'styles';
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
@@ -286,6 +288,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (VIEW_ONLY) return;
       // The whole house is only for looking at: changes are made floor by floor
       if (yes && viewer.viewMode === 'whole') fromAfar('dollhouse');
+      // With the panel open the card of the chosen item is inside it; if not, it floats over the home
+      if (yes) $('panel').insertBefore($('card'), document.querySelector('#panel > footer'));
+      else {
+        viewer.choose(null);
+        $('view').append($('card'));
+      }
+      if (yes && $('card').classList.contains('gathering')) whichOne = 'furniture';
       $('panel').hidden = !yes;
       document.body.classList.toggle('redesigning', yes);
       viewer.redesigning = yes;
@@ -644,6 +653,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Change or move an item'), '', t('tap it and drag')],
       [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
       [t('Turn an item'), '', t('tap it and drag the ring')],
+      [t('Remove the chosen item'), t('Del'), ''],
       [t('Move a picture up or down'), '', t('tap it and use the arrows')],
       [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
@@ -736,6 +746,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (!e.repeat && /^[1-9]$/.test(e.key)) return VIEW_ONLY ? undefined : changes.style(Number(e.key) - 1);
       const shortcut = SHORTCUTS[e.key.toLowerCase()];
       if (shortcut) return e.repeat ? undefined : shortcut();
+      // It does the same as the button of its card. On a Mac, the key to delete is the one of going back.
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !$('card').hidden) {
+        e.preventDefault();
+        if (e.repeat || viewer.dragging || $('card-remove').hidden || $('card').classList.contains('gathering')) return;
+        viewer.endNudge();
+        return $('card-remove').click();
+      }
       // With an item chosen, the arrows move it. The letters still walk.
       const nudge = NUDGE[e.code];
       if (nudge && !$('card').hidden && !(e.target instanceof HTMLInputElement) && !(e.target instanceof Element && e.target.closest('[role="tab"]'))) {
