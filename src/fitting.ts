@@ -9,6 +9,7 @@ import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, e
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
+import { hasSupport, hasWallBehind, isLeaning } from './pictures';
 import type { Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
@@ -174,6 +175,10 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
+  if (isLeaning(m)) {
+    if (!hasSupport(m, all, v)) r.push(t('there is nothing under it there'));
+    if (!hasWallBehind(m, v)) r.push(t('it has no wall to lean against'));
+  }
   if (flatShape(m) || m.type === 'pergola') return r;
   const overlaps = (q: Rect) => overlap(mine, [fromRect(q)]);
   const outlet = isOutlet(m);

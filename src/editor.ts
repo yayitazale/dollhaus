@@ -27,12 +27,14 @@ import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVar
 import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
 import { pieceOf } from './existing';
 import { MAY_KEEP, setUpLibrary } from './library';
+import { setUpSteppers } from './steppers';
 import type { Viewer, Way } from './viewer';
 import { isExtendable, isItOpen, extend } from './extendable';
 import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
+import { bordersOf, FRAME, isPicture, MOUNT, PICTURE_LIMITS } from './pictures';
 import { joineryDef, joineryOf, SKIRTING, SKIRTING_LIMITS, skirtingOf, suits, wallSides, type WallSide } from './surfaces';
 import { skylightsOf } from './roofs';
 import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types';
@@ -137,6 +139,7 @@ const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => origina
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, item?: boolean) => void) {
   const { data: home, style: BASE, layout: LAYOUT, derived: DERIVED, proposals: PROPOSALS } = space;
   const mainOne = home.rooms[0].id;
+  setUpSteppers();
   // What was being changed here before moving to the other space
   const prior = pendingOnes.get(space.id);
   /** What every home has, and the one it opens with: today's or, if it is only a plan, the empty one */
@@ -584,7 +587,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('skirting-tall').hidden = !skirtingOn.checked;
       const cm = Math.round((e.rooms[ref]?.skirtingHeight ?? SKIRTING) * 100);
       if (document.activeElement !== skirtingTall) skirtingTall.value = String(cm);
-      $('skirting-cm').textContent = `${cm} cm`;
     }
     /** These have what they are made of apart from the finishes of the room */
     const apart = isJoinery(s) || !!onlyWall;
@@ -867,8 +869,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
-      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s) || isEnclosure(s)) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
+      v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s) || isEnclosure(s) || !!s.leans) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
       if (isEnclosure(s) && s.mirror) v.furniture[base.id] = { mirror: true };
+      if (s.leans) v.furniture[base.id] = { leans: true };
       if (beside) v.furniture[base.id] = { ...(beside.finish && { finish: beside.finish }), color: beside.color };
     });
     // Half down, for it to be seen
@@ -1136,7 +1139,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const put = (v: Variant, movedOnes: Furniture[]) => {
     for (const q of movedOnes) {
       if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
-      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }), ...(isEnclosure(q) && { size: q.size, mirror: !!q.mirror }) };
+      else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }), ...(isEnclosure(q) && { size: q.size, mirror: !!q.mirror }), ...(isPicture(q) && { size: q.size, leans: !!q.leans }) };
     }
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
@@ -1167,7 +1170,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!typing) y.value = String(Math.round((m.y ?? 0) * 100));
     $<HTMLInputElement>('card-angle').value = String(Math.round(m.turn));
     $('card-degrees').textContent = `${Math.round(m.turn) % 360}°`;
-    if (isPart(m) && m.part === 'opening') for (const [k, i] of [['width', 0], ['tall', 2]] as const) $(`card-${k}-cm`).textContent = `${Math.round(m.size[i] * 100)} cm`;
+    if (isPart(m) && m.part === 'opening') for (const [k, i] of [['width', 0], ['tall', 2]] as const) $<HTMLInputElement>(`card-${k}`).value = String(Math.round(m.size[i] * 100));
   }
   // Seen at once and settled on release
   $('card-angle').addEventListener('input', (e) => viewer.probeTurn(Number((e.target as HTMLInputElement).value)));
@@ -1256,7 +1259,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       v.furniture[m.id] = m.integrated ? rest : { ...rest, ...(fits && { size: [m.size[0], m.size[1], 0.89] as Furniture['size'] }), integrated: true, color: fronts.color, top: like('worktop').color, ...(material && { finish: material }) };
     });
   });
-  $('card-keep').addEventListener('click', () => {
+  $('card-save-piece').addEventListener('click', () => {
     const m = chosen!;
     const from = goes.added?.find((n) => n.id === m.id)?.from;
     const piece = pieceOf(m, space);
@@ -1469,12 +1472,20 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const size = [...m.size] as Furniture['size'];
     size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
+    if (isPicture(m) && (m.lozenge || $<HTMLInputElement>('card-proportion').checked)) {
+      // Both sides grow alike, as far as either of them can
+      const k = Math.min(size[i] / m.size[i], ...[0, 2].map((j) => PICTURE_LIMITS[1] / m.size[j]));
+      for (const j of [0, 2]) size[j] = Math.round(Math.max(m.size[j] * k, PICTURE_LIMITS[0]) * 1000) / 1000;
+    }
     makeIt(size);
   };
   const makeIt = (size: Furniture['size']) => {
     const m = chosen!;
     const r = resize(m, size, shown().layout.furniture, viewer.home, viewer.name);
-    if (r.problems.length) return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
+    if (r.problems.length) {
+      paintMeasures(m);
+      return notify(reasonText(r.problems, size.some((n, i) => n > m.size[i]) ? 'bigger' : undefined));
+    }
     notify('');
     change(`${m.id}|size`, (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...((q.id === m.id || isEnclosure(q)) && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
@@ -1499,12 +1510,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     SIDES.forEach((k, i) => {
       const r = $<HTMLInputElement>(`card-${k}`);
       const margin = a.limits[i];
-      r.parentElement!.hidden = !margin;
+      r.closest<HTMLElement>('.little')!.hidden = !margin;
       if (!margin) return;
       const now = cm(m.size[i] - (a.extra[i] ?? 0));
       [r.min, r.max, r.step] = [Math.min(cm(margin[0]), now), Math.max(cm(margin[1]), now), a.step * 100].map((n) => String(Math.round(n)));
       r.value = String(now);
-      $(`card-${k}-cm`).textContent = `${now} cm`;
     });
     const { inches } = a as { inches?: number[] };
     $('card-usual').hidden = !a.usual.length && !inches;
@@ -1574,16 +1584,63 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
   });
 
-  $('card-scale').addEventListener('input', (e) => {
-    const { id, size: [w, d, h], y } = chosen!;
-    const k = Number((e.target as HTMLInputElement).value) / 100 / Math.max(w, h);
-    const m: Furniture = { ...chosen!, size: [w * k, d, h * k].map((n) => Math.round(n * 1000) / 1000) as Furniture['size'], y: Math.max(0.05, Math.round((y! + (h - h * k) / 2) * 1000) / 1000) };
-    const p = viewer.issuesOf(m);
-    if (p.length) return notify(reasonText(p, 'bigger'));
-    notify('');
-    change(`${id}|scale`, (v) => (v.furniture[id] = { ...v.furniture[id], size: m.size, y: m.y }));
+  // --- Pictures ---
+  $('card-lean').addEventListener('click', () => {
+    const r = viewer.tryLeaning(!chosen!.leans);
+    if (r.held) return notify(reasonText(r.problems));
+    place(r.movedOnes);
+    if (r.problems.length) notify(reasonText(r.problems));
   });
+  const borders = (key: string, look: Partial<Furniture>) => {
+    const { id } = chosen!;
+    change(key && `${id}|${key}`, (v) => (v.furniture[id] = { ...v.furniture[id], ...look }));
+  };
+  for (const [k, field] of [['frame', 'frameWidth'], ['mount', 'mountWidth']] as const)
+    $(`card-${k}-cm`).addEventListener('input', (e) => borders(k, { [field]: Math.round((e.target as HTMLInputElement).valueAsNumber * 10) / 1000 }));
+  $('card-with-frame').addEventListener('click', () => borders('', { frameWidth: bordersOf(chosen!).frame ? 0 : FRAME.usual }));
+  $('card-with-mount').addEventListener('click', () => borders('', { mountWidth: bordersOf(chosen!).mount ? 0 : MOUNT.usual }));
+  $('card-image').addEventListener('click', () => $('card-print').click());
+  $('card-print').addEventListener('change', async (e) => {
+    const i = e.target as HTMLInputElement;
+    const f = i.files?.[0];
+    const id = chosen?.id;
+    i.value = '';
+    if (!f || !id) return;
+    const r = await shrink(f).catch(() => null);
+    if (!r) return say(t('That image could not be read.'));
+    change('', (v) => (v.furniture[id] = { ...v.furniture[id], image: r.image }));
+  });
+  $('card-own-image').addEventListener('click', () => {
+    const { id } = chosen!;
+    change('', (v) => {
+      const { image: _, ...m } = v.furniture[id];
+      v.furniture[id] = m;
+    });
+  });
+  function paintPicture(m: Furniture) {
+    const yes = isPicture(m);
+    const locked = isLocked(m);
+    const { frame, mount } = yes ? bordersOf(m) : { frame: 0, mount: 0 };
+    for (const id of ['card-with-frame', 'card-with-mount']) $(id).hidden = !yes;
+    $('card-lean').hidden = !yes || locked;
+    // A square on its corner has its picture upright inside
+    $('card-image').hidden = !yes || !!m.lozenge;
+    $('card-own-image').hidden = !yes || comparing || !goes.furniture[m.id]?.image;
+    $('card-keep').hidden = !yes || !!m.lozenge;
+    if (!yes) return void ($('card-frame').hidden = $('card-mount').hidden = true);
+    $('card-lean').textContent = m.leans ? t('Hang it') : t('Lean it');
+    $('card-with-frame').textContent = frame ? t('Without a frame') : t('With a frame');
+    $('card-with-mount').textContent = mount ? t('Without a mount') : t('With a mount');
+    const free = (Math.min(m.size[0], m.size[2]) * 50) - 2;
+    for (const [k, n, most] of [['frame', frame, FRAME.most], ['mount', mount, MOUNT.most]] as const) {
+      $(`card-${k}`).hidden = !n;
+      const box = $<HTMLInputElement>(`card-${k}-cm`);
+      [box.min, box.max] = ['0.5', String(Math.max(0.5, Math.floor(Math.min(most * 100, free) * 2) / 2))];
+      box.value = String(Math.round(n * 1000) / 10);
+    }
+  }
 
+  // --- Variants ---
   // --- Variants ---
   /** With users, only whoever administers the server or the house. On its own, whoever is looking at it. */
   const mayLock = !DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin';
@@ -1860,6 +1917,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const ofPlan = isPart(m) || isFixedLamp(m);
       $('card-hint').textContent = locked ? (isOpening(m) ? t('It is part of the plan. Open the padlock to move it or change its type; its material and colour can be changed as it is.') : ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
+          : m.leans ? (viewer.levelOnly ? t('Drag it along the wall. It stands on what is under it.') : t('Drag it along the wall. It stands on what is under it and, if you lift it, it hangs.'))
           : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))
             : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
@@ -1877,20 +1935,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       padlock.setAttribute('aria-pressed', String(locked));
       if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
-      $('card-keep').hidden = !MAY_KEEP || isPart(m);
+      $('card-save-piece').hidden = !MAY_KEEP || isPart(m);
       $('card-remove').hidden = locked || isPart(m);
       $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
       const ways = viewer.ways(m).map((q) => q.way);
       for (const b of document.querySelectorAll<HTMLElement>('#card-move [data-way]')) b.hidden = !ways.includes(b.dataset.way as Way);
       $('card-move').hidden = !ways.length;
-      $('card-hang').hidden = like !== 'wall';
+      $('card-hang').hidden = like !== 'wall' || !!m.leans;
       measure(m);
-      $('card-size').hidden = m.type !== 'picture' || locked;
-      if (m.type === 'picture') {
-        const l = Math.round(Math.max(m.size[0], m.size[2]) * 100);
-        if (document.activeElement !== $('card-scale')) $<HTMLInputElement>('card-scale').value = String(l);
-        $('card-long').textContent = `${l} cm`;
-      }
       const kind = isOpening(m) ? 'joinery' as const : finishOf(m);
       offerFinishes(kind);
       $('card-material').hidden = !kind;
@@ -1904,8 +1956,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
           if (!l.hidden && document.activeElement !== i) i.value = tone;
           continue;
         }
-        l.hidden = !/^#/.test(String(m[k] ?? '')) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
-        if (!l.hidden && document.activeElement !== i) i.value = m[k] as string;
+        const own = isPicture(m) && (k === 'frame' || k === 'mount') ? (bordersOf(m)[k] ? m[k] ?? (k === 'frame' ? FRAME : MOUNT).color : '') : m[k] ?? '';
+        l.hidden = !/^#/.test(String(own)) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
+        if (!l.hidden && document.activeElement !== i) i.value = own as string;
       }
       const lamp = isCeilingLamp(m);
       $('card-kind').hidden = !lamp || locked;
@@ -1926,6 +1979,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
+      paintPicture(m);
       $('card-fill').hidden = !isBuiltIn(m) || locked;
       const [least, most] = isBuiltIn(m) ? doorLimits(m) : [0, 0];
       $('card-doors').hidden = least === most || locked;
@@ -1933,7 +1987,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         const r = $<HTMLInputElement>('card-doors-range');
         [r.min, r.max] = [String(least), String(most)];
         r.value = String(doorsOf(m));
-        $('card-doors-n').textContent = r.value;
       }
       paintWindow(m);
       paintDoor(m);
@@ -1952,7 +2005,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         const r = $<HTMLInputElement>('card-height');
         [r.min, r.max] = DESK_HEIGHT.map((a) => String(a * 100));
         r.value = String(Math.round(m.size[2] * 100));
-        $('card-cm').textContent = `${Math.round(m.size[2] * 100)} cm`;
       }
     }
 

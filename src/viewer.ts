@@ -10,10 +10,11 @@ import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
 import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
+import { hung as onItsNail, isPicture, leaned, leanOf, standing } from './pictures';
 import { attracted, sofaOf } from './modules';
 import { isEnclosure, seated } from './wet-room';
 import { inRow, snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
-import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, runsAt, wallFaces, direction } from './wall';
+import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, pictureHeight, runsAt, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
 import { crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
 import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
@@ -715,6 +716,18 @@ export class Viewer {
     return best?.q ?? null;
   }
 
+  /** A picture on its way along the wall. From above it goes on as it was, and from inside it stands when it is left near what is under it. */
+  private hangOrStand(m: Furniture, s: Furniture): Furniture {
+    const all = this.layout.furniture;
+    return this.levelOnly ? (m.leans ? leaned(s, all, this.home) : s) : standing(s, all, this.home);
+  }
+
+  /** The chosen picture, standing on what is under it or back on its nail */
+  tryLeaning(yes: boolean): Trial {
+    const m = this.item(this.chosen!)!;
+    return this.tryOut(m, yes ? leaned(m, this.layout.furniture, this.home) : { ...onItsNail(m), y: pictureHeight(m, this.home, m.room) });
+  }
+
   /** What goes on something, on the surface under the cursor or on the floor */
   private onSurface(m: Furniture, ray: THREE.Ray, grip: THREE.Vector3): Furniture | null {
     const atHeight = (y: number): Point | null => {
@@ -749,6 +762,16 @@ export class Viewer {
     g.position.set(m.center[0], this.level(m.room) + (m.y ?? 0), m.center[1]);
     g.rotation.y = THREE.MathUtils.degToRad(m.turn);
     // A screen takes the measure of its tray. It is made again when it is released.
+    if (isPicture(m)) {
+      // One that starts or stops leaning is made again when it is released
+      const now = this.item(m.id) ?? this.own(m.id);
+      const [a, depth] = [THREE.MathUtils.degToRad(m.turn), now && !!m.leans !== !!now.leans ? (m.size[1] - now.size[1]) / 2 : 0];
+      g.rotation.order = 'YXZ';
+      g.rotation.x = depth && now ? leanOf(now) - leanOf(m) : 0;
+      g.position.x += Math.sin(a) * depth;
+      g.position.z += Math.cos(a) * depth;
+      return;
+    }
     const now = isEnclosure(m) && this.item(m.id);
     if (now) g.scale.set((m.size[0] / now.size[0]) * (!!m.mirror === !!now.mirror ? 1 : -1), m.size[2] / now.size[2], m.size[1] / now.size[1]);
   }
@@ -1084,7 +1107,7 @@ export class Viewer {
       const s = this.onWall({ ...m, y: m.y ?? 1.5 - m.size[2] / 2 }, ray, new THREE.Vector3(0, m.size[2] / 2, m.size[1]));
       const p = at(0);
       const q = s ?? (p && onNearbyWall({ ...m, y: last.y ?? 1.5 - m.size[2] / 2 }, p, this.home));
-      return q && inRow(m, q, this.layout.furniture, this.home);
+      return q && (isPicture(m) ? this.hangOrStand(m, q) : inRow(m, q, this.layout.furniture, this.home));
     }
     if (like === 'on') {
       const s = this.onSurface({ ...last, y: 0 }, ray, new THREE.Vector3());
@@ -1128,7 +1151,7 @@ export class Viewer {
     const back = ([x, z]: Point): Point => [-x || 0, -z || 0];
     const both = (a: Way, b: Way, to: Point) => [{ way: a, to, up: 0 }, { way: b, to: back(to), up: 0 }];
     if (like === 'wall' || like === 'along') {
-      const heights = like === 'wall' ? [{ way: 'raise' as const, to: [0, 0] as Point, up: 1 }, { way: 'lower' as const, to: [0, 0] as Point, up: -1 }] : [];
+      const heights = like === 'wall' && !m.leans ? [{ way: 'raise' as const, to: [0, 0] as Point, up: 1 }, { way: 'lower' as const, to: [0, 0] as Point, up: -1 }] : [];
       return [...both('right', 'left', this.rightAlong(m)), ...heights];
     }
     const [side, away] = this.screenAxes();
@@ -2620,7 +2643,7 @@ export class Viewer {
         grip.z += m.size[1] / 2;
         grab(e, m, (q) => {
           const s = this.onWall(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, inRow(m, s, this.layout.furniture, this.home, this.levelOnly)));
+          if (s) this.probe(this.tryOut(m, isPicture(m) ? this.hangOrStand(m, s) : inRow(m, s, this.layout.furniture, this.home, this.levelOnly)));
         });
       } else if (like === 'on' && !m.group) {
         grab(e, m, (q) => {

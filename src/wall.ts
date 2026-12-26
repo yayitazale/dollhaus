@@ -51,7 +51,7 @@ export function runsAt(v: Home, y0: number, y1: number): Face[] {
   return r;
 }
 /** Where something can go on the wall: the parts of the plan, the outlets, the trays and the baths also fit under a window */
-const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) || isBase(m) ? runsAt(v, ...heights(m)) : panePieces(v));
+const spotsOf = (m: Furniture, v: Home) => (m.moves || isOutlet(m) || isBase(m) || m.leans ? runsAt(v, ...heights(m)) : panePieces(v));
 
 const TURN = { x: { 1: 0, [-1]: 180 }, z: { 1: 90, [-1]: 270 } } as Record<'x' | 'z', Record<number, number>>;
 /** What makes no sense in the middle of a room */
@@ -72,7 +72,7 @@ export function onPane(m: Furniture, c: Face, u: number, y = m.y): Furniture | n
 /** Between which heights something fixed to a room's wall can go */
 export function heightMargin(m: Furniture, v: Home): [number, number] {
   const ceiling = Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingOver(v, m.room, outlines(m)));
-  return [0.1, Math.max(0.1, mm(ceiling - m.size[2] - 0.02))];
+  return [m.leans ? 0 : 0.1, Math.max(0.1, mm(ceiling - m.size[2] - 0.02))];
 }
 
 /** Which way `u` grows on a stretch, seen from the front */

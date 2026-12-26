@@ -21,6 +21,10 @@ Tap an item in the home, or choose it in the list. Its card takes the place of t
 - **1st person** and **3rd person** take you in front of the chosen item.
 - Drag a picture, a mirror or anything else on a wall along it. As a dollhouse or as a plan it keeps its height, which is changed on its card, writing it or with **−** and **+**; from inside, dragging it also moves it up and down.
 
+**Pictures** can be dressed on their card: with a frame or without it, with a mount, how wide each one is and its colour, and another image of yours in any of them, which fills it without being stretched. **Empty picture**, in **Add**, waits for one. Its width and height change together unless you take off **Keep the proportions**. **Lean it** leaves it without a nail, standing on the floor or on the furniture under it and leaning against the wall. From inside, dragging it near that edge does the same, and lifting it hangs it again. It goes with the furniture it stands on.
+
+**Sizes** are written on the card, or changed with **−** and **+**, which go on while you hold them.
+
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 
 **Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.

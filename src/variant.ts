@@ -17,6 +17,7 @@ import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
 import { cleanPlan } from './parts';
+import { FRAME, isPicture, MOUNT } from './pictures';
 import { floorOf } from './materials';
 import { joineryOf, openingIds, SKIRTING_LIMITS, PAINTED, skirtingOf, suits, wallSides } from './surfaces';
 import { turning } from './move';
@@ -83,7 +84,7 @@ export function addToCatalog(pieces: CatalogPiece[]) {
   }
 }
 /** Colours that can be changed on each item */
-export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['ceiling', t('Ceiling')], ['top', t('Worktop')], ['blades', t('Blades')]];
+export const COLORS: [string, string][] = [['color', t('Colour')], ['cover', t('Bedding')], ['legs', t('Legs')], ['frame', t('Frame')], ['mount', t('Mount')], ['ceiling', t('Ceiling')], ['top', t('Worktop')], ['blades', t('Blades')]];
 
 /** Which palette colour each type of item takes */
 const FROM_PALETTE: Record<string, [string, number][]> = {
@@ -223,10 +224,12 @@ export function range(s: Surface, base: Style, v: Home): string[] {
 }
 
 /** What a style or a palette replaces on an item: its colours and its material */
+/** What surrounds a picture and what it shows, which stay when it goes back to its place */
+const PICTURE_KEYS = ['frameWidth', 'mountWidth', 'image'];
 const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
 export const dropLook = (m: Partial<Furniture>) => LOOK_KEYS.forEach((k) => delete m[k]);
 /** Leaves only the looks of what was changed on an item, whether it is locked and what it is grouped with */
-const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
+const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...Object.fromEntries(PICTURE_KEYS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
 
 /** What worktops and fronts are like when only their colour is changed */
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
@@ -306,7 +309,7 @@ function reposition(goes: Variant, before: ReturnType<typeof collisions>, v: Hom
     withoutDiners(goes, dist);
     const { all, problems: now } = collisions(goes, v, dist, proposals);
     const newItem = (id: string) => !!goes.added?.some((n) => n.id === id);
-    const moved = (id: string) => !newItem(id) && ['center', 'turn', 'room', 'size', 'y'].some((k) => k in (goes.furniture[id] ?? {}));
+    const moved = (id: string) => !newItem(id) && ['center', 'turn', 'room', 'size', 'y', 'leans'].some((k) => k in (goes.furniture[id] ?? {}));
     const badOnes = all.filter((m) => (newItem(m.id) || moved(m.id)) && now.get(m.id)!.some((p) => !before.problems.get(m.id)?.includes(p)));
     // First the house's own goes back; that way added pieces only leave if they really do not fit
     const comeBack = badOnes.filter((m) => !newItem(m.id)).flatMap((m) => [...withLoad(m, all), ...all.filter((q) => (q.cluster && q.cluster === m.cluster) || (q.group && q.group === m.group))]).filter((m) => moved(m.id));
@@ -482,7 +485,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const lost = placed.filter((n) => !PIECES.has(n.from)).map((n): Lost => {
     const changes = changesOn(n.id);
     // They are cleaned when the piece is back, since what can be changed depends on what it is
-    return { ...n, ...(changes && typeof changes === 'object' && Object.keys(changes).length && JSON.stringify(changes).length < 2000 && { changes }) };
+    return { ...n, ...(changes && typeof changes === 'object' && Object.keys(changes).length && JSON.stringify({ ...changes, image: '' }).length < 2000 && { changes }) };
   });
   if (lost.length) r.lost = lost;
   for (const m of [...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []).map(mount)]) {
@@ -493,6 +496,13 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (c.integrated === true && canIntegrate(m)) q.integrated = true;
     if (typeof c.washes === 'boolean' && canWash(m)) q.washes = c.washes;
     if (typeof c.likeWall === 'boolean' && canBeLikeWall(m)) q.likeWall = c.likeWall;
+    if (isPicture(m)) {
+      const width = (n: unknown, most: number) => numb(n) && (n as number) >= 0 && (n as number) <= most;
+      if (width(c.frameWidth, FRAME.most)) q.frameWidth = c.frameWidth;
+      if (width(c.mountWidth, MOUNT.most)) q.mountWidth = c.mountWidth;
+      if (typeof c.leans === 'boolean') q.leans = c.leans;
+      if (isImage(c.image)) q.image = c.image;
+    }
     const kind = finishOf({ ...m, ...q });
     if (kind && MATERIAL.get(String(c.finish))?.appliesTo.includes(kind)) q.finish = c.finish;
     if (pointAt(c.center)) q.center = [c.center[0], c.center[1]];
