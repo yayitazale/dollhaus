@@ -277,6 +277,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         $(`s-${p}`).hidden = p !== whichOne;
       }
       document.querySelector('.body')!.scrollTop = 0;
+      // The card of an item covers the tab, and goes back to it
+      $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
       $('row-where').hidden = whichOne === 'layout' || whichOne === 'styles';
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
@@ -286,6 +288,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (VIEW_ONLY) return;
       // The whole house is only for looking at: changes are made floor by floor
       if (yes && viewer.viewMode === 'whole') fromAfar('dollhouse');
+      // With the panel open the card of the chosen item is inside it; if not, it floats over the home
+      if (yes) $('panel').insertBefore($('card'), document.querySelector('#panel > footer'));
+      else {
+        viewer.choose(null);
+        $('view').append($('card'));
+      }
+      if (yes && $('card').classList.contains('gathering')) whichOne = 'furniture';
       $('panel').hidden = !yes;
       document.body.classList.toggle('redesigning', yes);
       viewer.redesigning = yes;

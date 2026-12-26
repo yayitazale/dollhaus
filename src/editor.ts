@@ -968,13 +968,24 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   const groups = (m: Furniture) => !isPart(m) && ['floor', 'on', 'ceiling'].includes(driving({ ...m, locked: false })!) && !isFixedLamp(m);
   /** The pieces being put together with the chosen one, while they are */
   let gathered: Set<string> | null = null;
+  /** The room the list was on before showing the one of the pieces being put together */
+  let roomBefore: string | null = null;
+  const gatherNoMore = () => {
+    gathered = null;
+    viewer.gathering = false;
+    if (roomBefore !== null) where.value = roomBefore;
+    roomBefore = null;
+  };
   const gather = (yes: boolean) => {
-    gathered = yes ? new Set(companions(chosen!).map((q) => q.id)) : null;
-    viewer.gathering = yes;
+    if (yes) {
+      gathered = new Set(companions(chosen!).map((q) => q.id));
+      viewer.gathering = true;
+    } else gatherNoMore();
     viewer.repaint();
     notify('');
-    // On a phone the card covers the house, so they are chosen in the list
-    if (yes && matchMedia('(max-width: 760px)').matches && !$('panel').hidden) {
+    // With the panel open they can also be chosen in its list
+    if (yes && !$('panel').hidden) {
+      roomBefore = where.value;
       where.value = chosen!.room;
       $('t-furniture').click();
     }
@@ -1006,8 +1017,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     const all = [chosen!.id, ...ids];
     const before = companions(chosen!).map((q) => q.id);
     const key = ids.length ? `g-${newId().slice(0, 13)}` : '';
-    gathered = null;
-    viewer.gathering = false;
+    gatherNoMore();
     notify('');
     change('', (v) => {
       for (const id of before) v.furniture[id] = { ...v.furniture[id], group: '' };
@@ -1091,13 +1101,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
   };
   const place = (movedOnes: Furniture[], key = '') => change(key, (v) => put(v, movedOnes));
   viewer.onPick = (m) => {
-    if (gathered) {
-      gathered = null;
-      viewer.gathering = false;
-    }
+    if (gathered) gatherNoMore();
+    if (m?.id !== chosen?.id) $('card').scrollTop = 0;
+    // The list it was chosen in is covered by its card
+    const inList = m && document.activeElement?.closest('#panel .body');
     chosen = m;
     notify('');
     paint();
+    if (inList) $('card-back').focus({ preventScroll: true });
   };
   viewer.onRelease = (movedOnes, problems, withKeys) => {
     if (!movedOnes.length) paint();
@@ -1364,7 +1375,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
     bars.replaceChildren(...offered.map((b) => new Option(b[0] * b[1] === 1 ? t('None') : `${b[0]} × ${b[1]}`, b.join())));
     bars.value = own.join();
   }
-  $('card-close').addEventListener('click', () => viewer.choose(null));
+  for (const id of ['card-close', 'card-back']) $(id).addEventListener('click', () => viewer.choose(null));
   $('card-height').addEventListener('input', (e) => {
     const { id, size } = chosen!;
     const height = Number((e.target as HTMLInputElement).value) / 100;

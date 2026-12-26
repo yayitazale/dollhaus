@@ -379,6 +379,21 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
 #card h2 { flex: 1; }
 #card.gathering > :not(header, #card-gather, #card-warn) { display: none; }
+#card-back { display: none; }
+/* In the panel it covers the tabs, which stay underneath as they were. While pieces are put together, the list is on show below it. */
+#panel > header { grid-row: 1; }
+#panel > .tabs { grid-row: 2; }
+#panel > .body { grid-row: 3; }
+#panel > footer { grid-row: 4; }
+#panel > * { grid-column: 1; }
+#panel > #card { position: static; grid-row: 2 / 4; width: auto; padding: 0 16px 16px; border: 0; border-top: var(--border); border-radius: 0; box-shadow: none; overflow-y: auto; }
+#panel > #card.gathering { grid-row: 2; padding-top: 8px; border-bottom: var(--border); }
+#panel:has(> #card:not([hidden], .gathering)) > :is(.tabs, .body), #panel:has(> #card.gathering:not([hidden])) > .tabs { visibility: hidden; }
+#panel > #card > #card-back { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; width: calc(100% + 32px); min-height: 44px; margin: 0 -16px 8px; padding: 0 16px 0 12px; border-bottom: var(--border); border-radius: 0; background: var(--panel); color: var(--action); font-weight: 600; }
+#panel #card-back:hover { background: var(--tint); }
+#panel #card-back:focus-visible { outline-offset: -4px; }
+#panel #card-back .icon { width: 18px; height: 18px; }
+#panel #card-close, #panel > #card.gathering > #card-back { display: none; }
 #card-lock[aria-pressed='true'] { background: var(--tint); color: var(--action); }
 #card input[type='color'] { width: 44px; height: 30px; border-radius: 9px; border: var(--border); }
 
@@ -393,13 +408,13 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #spaces span { display: none; }
 }
 @media (max-width: 1500px) {
+  .redesigning #map:has(#rooms[hidden]) #mini-plan { display: none; }
   .redesigning #modes button:not([aria-pressed='true']) span { display: none; }
   .redesigning #modes button { padding: 0 9px; }
 }
 @media (max-width: 1240px) {
   .logo { display: none; }
   #open-houses { padding-left: 16px; }
-  .redesigning #map:has(#rooms[hidden]) #mini-plan { display: none; }
 }
 @media (max-width: 1160px) {
   #modes button { padding: 0 10px; }
@@ -444,7 +459,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   .redesigning #joystick { bottom: 14px; }
   .popover, #p-houses, #p-variants, #p-more, #p-view, #p-light, #p-lamps, #p-doors, #p-help { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; translate: none; max-height: 62%; }
   #p-more { max-height: 80%; }
-  #card { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; z-index: 3; background: var(--panel); }
+  main > #card { left: 10px; right: 10px; width: auto; top: auto; bottom: 10px; z-index: 3; background: var(--panel); }
   #card-hint { display: none; }
   #card-colors { display: flex; flex-wrap: wrap; column-gap: 24px; }
   #spin { bottom: auto; top: 176px; }
