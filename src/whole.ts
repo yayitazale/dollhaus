@@ -67,7 +67,7 @@ export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved
 /** A variant of the whole house as it is saved, from the design of each floor */
 export const joinVariant = (id: string, name: string, designs: [string, Variant][], locked?: boolean): HouseVariant => ({
   id, name, space: WHOLE, ...(locked && { locked }),
-  floors: Object.fromEntries(designs.map(([floor, { id: _, name: _n, locked: _l, space: _s, house: _h, ...v }]) => [floor, structuredClone(v)])),
+  floors: Object.fromEntries(designs.map(([floor, { id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, ...v }]) => [floor, structuredClone(v)])),
 });
 
 /** The design of each floor in a variant of the whole house just read, without what no longer exists. Null if it is not one. */

@@ -79,7 +79,7 @@ Put `"style": "styles/current.json"` back in `house.json`.
 
 ## 6. Furniture: `layouts/current.json`
 
-Put `"layout": "layouts/current.json"` back in `house.json`, and next to it the `date` of the photos, such as `"date": "2026-12-24"`. That is what makes the **Current** variant, with its date, next to the empty one every home has.
+Put `"layout": "layouts/current.json"` back in `house.json`, and next to it the `date` of the photos, such as `"date": "2026-12-24"`. That is what makes the **Current** layout, with its date, next to the empty one every home has.
 
 Go room by room, with two photos from different sides if there are any.
 

@@ -26,13 +26,22 @@ async function readVariants(data) {
   return readOnes.filter((v) => v !== null);
 }
 
+/** The building work of a plan has a file of its own, as `Plan` in `src/works.ts` */
+const isPlan = (v) => v?.kind === 'plan';
+/** The plan of the home as it is today is always there, even if it has no file */
+const NOW_PLAN = /^plan-current(-|$)/;
+/** What one change in the plan leaves on top of another, as `joinPlans` in `src/fixture-changes.ts` */
+const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((part) => [part, Object.fromEntries([...new Set([...Object.keys(a[part] ?? {}), ...Object.keys(b[part] ?? {})])].map((id) => [id, { ...a[part]?.[id], ...b[part]?.[id] }]))]));
+/** A layout with the building work of its plan already in it, for whoever does not read the plans */
+const withPlan = (v, files) => (v?.of && isPlan(files.get(v.of)) ? { ...v, plan: over(v.plan, files.get(v.of).plan) } : v);
+
 async function body(req) {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
   const chunks = [];
   let total = 0;
   for await (const t of req) {
     total += t.length;
-    if (total > MAX_BYTES) throw new Failure(413, 'The variant is too big');
+    if (total > MAX_BYTES) throw new Failure(413, 'The layout is too big');
     chunks.push(t);
   }
   try {
@@ -131,7 +140,7 @@ export async function createApp({ web, data, houses, library, locales, ...option
     if (permission === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     const file = join(folder, `${id}.json`);
     if (action) {
-      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a variant');
+      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a layout');
       const { locked } = (await body(req)) ?? {};
       if (typeof locked !== 'boolean') throw new Failure(400, 'It has to say whether it is locked');
       await inTurn(async () => {
@@ -143,18 +152,25 @@ export async function createApp({ web, data, houses, library, locales, ...option
     }
     // What counts is the file, not what the browser says
     const unlocked = async () => {
-      if ((await saved(file))?.locked) throw new Failure(423, 'This variant is locked');
+      if ((await saved(file))?.locked) throw new Failure(423, 'This layout is locked');
     };
+    const layoutsOn = async (plan) => (await readVariants(folder)).filter((v) => v.of === plan);
     if (req.method === 'PUT') {
       const v = await body(req);
       if (v?.id !== id) throw new Failure(400, 'The identifier does not match');
       await mkdir(folder, { recursive: true });
       await inTurn(async () => {
         await unlocked();
+        const before = await saved(file);
+        if (isPlan(before) !== isPlan(v) && before) throw new Failure(409, 'The identifier is taken');
+        // A locked layout does not change because its plan does
+        if (isPlan(v) && JSON.stringify(before?.plan ?? {}) !== JSON.stringify(v.plan ?? {}) && (await layoutsOn(id)).some((x) => x.locked)) throw new Failure(423, 'This plan has locked layouts');
+        if (typeof v.of === 'string' && !NOW_PLAN.test(v.of) && !(VARIANT_ID.test(v.of) && isPlan(await saved(join(folder, `${v.of}.json`))))) throw new Failure(409, 'Its plan is no longer there');
         await save(file, { ...v, locked: undefined });
       });
     } else await inTurn(async () => {
       await unlocked();
+      if (isPlan(await saved(file)) && (await layoutsOn(id)).length) throw new Failure(409, 'This plan has layouts');
       await rm(file, { force: true });
     });
     return res.writeHead(204).end();
@@ -166,11 +182,13 @@ export async function createApp({ web, data, houses, library, locales, ...option
     if (!c) throw new Failure(404, 'It does not exist');
     const always = await designNames(c.folder);
     // Today's design has a file once it is changed, and it is already there
-    const named = (await readVariants(join(data, 'variants', id))).filter((v) => typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
+    const files = await readVariants(join(data, 'variants', id));
+    const plans = new Map(files.filter((v) => isPlan(v) && !NOW_PLAN.test(v.id) && typeof v.name === 'string').map((v) => [v.id, v.name]));
+    const named = files.filter((v) => !isPlan(v) && typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
     return [...always, ...named.map((v) => {
       if (v.space === WHOLE) return { space: WHOLE, place: 'Whole house', id: v.id, name: v.name.slice(0, 40) };
       const { space, place } = always.find((x) => x.space === (v.space ?? 'home')) ?? { space: 'home' };
-      return { space, place, id: v.id, name: v.name.slice(0, 40) };
+      return { space, place, id: v.id, name: [plans.get(v.of), v.name].filter(Boolean).map((x) => x.slice(0, 40)).join(' › ') };
     })];
   }
 
@@ -226,8 +244,8 @@ export async function createApp({ web, data, houses, library, locales, ...option
       const files = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
       const always = await designNames(c.folder);
       // What a link says is for one floor does not show the rest, nor the other way round
-      const ofThat = (d) => files.has(d.id) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
-      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: files.get(d.id) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
+      const ofThat = (d) => files.has(d.id) && !isPlan(files.get(d.id)) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
+      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: withPlan(files.get(d.id), files) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
       if (!shared.some((d) => isFor(d, 'home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');

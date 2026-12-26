@@ -100,6 +100,10 @@ export interface Variant {
   empty?: boolean;
   /** Saved and protected: it is opened and copied, but not changed or deleted */
   locked?: boolean;
+  /** Its plan: the building work it goes on, in a file of its own. Designs saved before there were plans do not have it. */
+  of?: string;
+  /** Its plan was changed after it was made, and something collides */
+  adjust?: true;
   /** Which space it belongs to. Variants of the home do not have it. */
   space?: string;
   /** It is the part of this floor in a variant of the whole house, which is opened and saved on all the floors at once */
@@ -152,7 +156,7 @@ export function builtIn(space: Pick<Space, 'id' | 'current' | 'date' | 'bare'>):
 }
 
 /** The same, written always in the same order and without what is empty */
-const inOrder = (x: unknown): unknown => {
+export const inOrder = (x: unknown): unknown => {
   if (Array.isArray(x)) return x.map(inOrder);
   if (!x || typeof x !== 'object') return x;
   const all = Object.entries(x).map(([k, v]) => [k, inOrder(v)] as const).filter(([, v]) => v !== undefined && !(v && typeof v === 'object' && !Object.keys(v).length));
@@ -160,7 +164,7 @@ const inOrder = (x: unknown): unknown => {
 };
 /** Whether two designs look the same, whatever they are called */
 export function sameDesign(a: Variant, b: Variant) {
-  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, house: _h, ...v }) => JSON.stringify(inOrder(v)));
+  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, ...v }) => JSON.stringify(inOrder(v)));
   return x === y;
 }
 
@@ -190,12 +194,13 @@ export const defOf = (e: Style, id: string, s: Surface): MaterialDef => (s === '
 export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[]): Layout =>
   withPlan(goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id))), goes.plan);
 
-/** Back to today's layout: no proposals, no moved furniture and the plan as it is. What was added stays if it fits. */
-export function withoutProposals(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]): Setting {
+/** Back to today's layout: no proposals, no moved furniture and only the building work of its plan. What was added stays if it fits. */
+export function withoutProposals(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[], works?: PlanChanges): Setting {
   const before = collisions(goes, v, dist, proposals);
   delete goes.empty;
   goes.proposals = [];
   delete goes.plan;
+  if (works) goes.plan = structuredClone(works);
   const additions = new Set(goes.added?.map((n) => n.id));
   for (const [id, m] of Object.entries(goes.furniture)) if (!additions.has(id)) goes.furniture[id] = onlyColors(m);
   return { replaced: [], ...reposition(goes, before, v, dist, proposals) };
@@ -360,13 +365,15 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
 
 const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 
+const isPlanId = (x: unknown): x is string => typeof x === 'string' && /^plan-[A-Za-z0-9-]{1,59}$/.test(x);
+
 /** Drops from a saved variant what no longer exists in the house. Only those of the whole house can have designs that change several floors: with `house`, it is the part of one of its floors. */
 export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLayout[] = [], house = false): Variant | null {
   if (!x || typeof x !== 'object') return null;
   const o = x as Partial<Variant>;
   if (typeof o.id !== 'string' || typeof o.name !== 'string') return null;
   const color = (c: unknown) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }), ...(house && { house }) };
+  const r: Variant = { ...(spaceOf(o) !== 'home' && { space: spaceOf(o) }), ...inWhite(typeof o.style === 'string' ? o.style : 'current'), id: o.id, name: o.name.slice(0, 40), ...(o.empty === true && { empty: true }), ...(o.locked === true && { locked: true }), ...(house && { house }), ...(!house && isPlanId(o.of) && { of: o.of }), ...(!house && o.adjust === true && { adjust: true as const }) };
   const placement = (s: Surface, x: unknown): Placed | undefined => {
     const { material, color: tone, turn, herringbone } = (x ?? {}) as Placed;
     const p: Placed = {
