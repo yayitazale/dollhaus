@@ -123,6 +123,8 @@ describe('kitchen and bathroom furniture', () => {
         expect(q.y, id).toBeCloseTo(y);
         expect(Math.abs(q.center[i] - one.center[i]), id).toBeCloseTo(0.4 + m.size[0] / 2 + 0.002, 3);
       }
+      // Moved from above, it goes against its neighbour and keeps its height
+      for (const { near } of rows) expect(inRow(near, near, [one, near], v, true).y, id).toBe(near.y);
     }
   });
   it('something can be left on a worktop, and it goes up with it', () => {

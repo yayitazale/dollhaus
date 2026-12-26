@@ -1777,7 +1777,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string) 
       const ofPlan = isPart(m) || isFixedLamp(m);
       $('card-hint').textContent = locked ? (isOpening(m) ? t('It is part of the plan. Open the padlock to move it or change its type; its material and colour can be changed as it is.') : ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
-          : like === 'wall' ? t('Drag it along the wall. The arrows move it up and down.')
+          : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall. The arrows move it up and down.'))
             : onGlass(m) ? t('Drag it to hang it on another window.')
             : like === 'along' ? t('Drag it along the wall.')
               : like === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it and use the ring to turn it.');

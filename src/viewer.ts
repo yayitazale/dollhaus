@@ -638,6 +638,11 @@ export class Viewer {
   /** Reasons why a piece cannot be like that */
   issuesOf = (m: Furniture) => problems(m, this.layout.furniture.map((q) => (q.id === m.id ? m : q)), this.home, this.name);
 
+  /** From above it is hard to tell how high something is: what goes on a wall is only moved along it, and its height is changed on its card or from inside */
+  get levelOnly() {
+    return this.viewMode !== 'interior';
+  }
+
   /** What goes on the wall, at the point under the cursor. `grip`: where it was grabbed, from its centre and out from the wall. */
   private onWall(m: Furniture, ray: THREE.Ray, grip: THREE.Vector3): Furniture | null {
     if (this.viewMode === 'plan') {
@@ -655,7 +660,7 @@ export class Viewer {
       if (u < c.u0 || u > c.u1 || p.y < c.y0 || p.y > Math.min(c.y1, this.cut())) continue;
       if (m.type === 'wall-strip' && m.size[0] > m.size[2]) {
         // It is longer than the wall between two windows, but it can go over them
-        const y = Math.max(c.y0, Math.min(Math.round((p.y - grip.y) * 100) / 100, c.y1 - m.size[2]));
+        const y = this.levelOnly ? m.y! : Math.max(c.y0, Math.min(Math.round((p.y - grip.y) * 100) / 100, c.y1 - m.size[2]));
         const run = runsAt(this.home, y, y + m.size[2]).find((r) => r.axis === c.axis && r.normal === c.normal && r.finish === c.finish && Math.abs(r.pos - c.pos) < 0.001 && u >= r.u0 && u <= r.u1);
         const q = run && onPane(m, run, u - grip.x * direction(c), y);
         const [low, high] = q ? heightMargin(q, this.home) : [0, 0];
@@ -664,8 +669,9 @@ export class Viewer {
       }
       const [low, high] = heightMargin({ ...m, room: c.finish }, this.home);
       const [min, max] = [Math.max(low, c.y0), Math.min(high, c.y1 - m.size[2])];
-      if (min > max) continue;
-      const q = onPane(m, c, u - grip.x * direction(c), THREE.MathUtils.clamp(Math.round((p.y - grip.y) * 100) / 100, min, max));
+      // An outlet does not change its height to go over or under a window
+      if (min > max || (this.levelOnly && isOutlet(m) && (m.y! < min || m.y! > max))) continue;
+      const q = onPane(m, c, u - grip.x * direction(c), THREE.MathUtils.clamp(this.levelOnly ? m.y! : Math.round((p.y - grip.y) * 100) / 100, min, max));
       if (q) best = { t, q };
     }
     return best?.q ?? null;
@@ -814,6 +820,8 @@ export class Viewer {
     const like = m && driving(m);
     if (!m || !like || onGlass(m) || (!this.withFurniture && !isPart(m))) return false;
     if (this.moving === 'drag') return true;
+    if (like === 'wall' && this.levelOnly) up = 0;
+    if (!right && !up) return true;
     const now = this.previousOne?.movedOnes.find((q) => q.id === m.id) ?? m;
     // The right of the screen, along whichever direction of the plan is nearest
     const { x, z } = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0);
@@ -1019,6 +1027,7 @@ export class Viewer {
     // What hangs from the ceiling or goes along a wall is only dragged, unless it has a long side to turn
     if (!m || !like || this.gathering || like === 'along' || (!this.withFurniture && !isPart(m))) return null;
     if (like === 'ceiling' && m.size[0] === m.size[1]) return null;
+    if (like === 'wall' && this.levelOnly) return null;
     if (isPart(m) && m.part === 'light') return null;
     const wrong = !!this.previousOne?.problems.length;
     const y = this.level(m.room) + (m.y ?? 0);
@@ -2446,7 +2455,7 @@ export class Viewer {
           if (!p || p.distanceTo(this.center) > 30) return;
           const [min, max] = this.heights(m);
           const center: Point = [m.center[0] + cm(p.x - start.x), m.center[1] + cm(p.z - start.z)].map((n) => Math.round(n * 1000) / 1000) as Point;
-          const s = { ...m, center, ...(upright && like === 'wall' && { y: THREE.MathUtils.clamp(m.y! + cm(p.y - start.y), min, max) }), room: like === 'ceiling' && isPart(m) ? m.room : (zoneAt(center, this.home)?.id ?? m.room) };
+          const s = { ...m, center, ...(upright && like === 'wall' && !this.levelOnly && { y: THREE.MathUtils.clamp(m.y! + cm(p.y - start.y), min, max) }), room: like === 'ceiling' && isPart(m) ? m.room : (zoneAt(center, this.home)?.id ?? m.room) };
           const others = { ...this.home, fixtures: this.home.fixtures.filter((o) => o.id !== m.id) };
           this.probe(this.tryOut(m, isPart(m) && like === 'floor' ? { ...snapped(m, s, this.layout.furniture, others) } : asSpun(s)));
         });
@@ -2462,7 +2471,7 @@ export class Viewer {
         grip.z += m.size[1] / 2;
         grab(e, m, (q) => {
           const s = this.onWall(m, beam(q), grip);
-          if (s) this.probe(this.tryOut(m, inRow(m, s, this.layout.furniture, this.home)));
+          if (s) this.probe(this.tryOut(m, inRow(m, s, this.layout.furniture, this.home, this.levelOnly)));
         });
       } else if (like === 'on' && !m.group) {
         grab(e, m, (q) => {
