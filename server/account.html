@@ -112,6 +112,24 @@ dialog .body.options-of { padding: 0 10px 16px; }
 .options-of > label span { flex: 1; }
 .options-of select { min-height: 42px; padding: 0 10px; font-size: 16px; }
 
+/* The version, and whether there is a newer one. As in the houses: `src/style.css` */
+.new-version { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 8px 12px; font-size: 14px; background: var(--tint); border-radius: 8px; }
+.new-version strong { flex: 1 0 auto; font-weight: 600; color: var(--action); }
+.new-version a { min-height: 32px; display: inline-flex; align-items: center; color: inherit; font-weight: 500; }
+.about { display: flex; align-items: center; gap: 2px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.about a { min-width: 36px; min-height: 36px; display: inline-flex; align-items: center; justify-content: center; color: inherit; font-weight: 500; text-decoration: none; border-radius: 8px; }
+.about a:hover { color: var(--ink); }
+.about .icon { width: 18px; height: 18px; }
+@media (pointer: coarse) { .new-version a, .about a { min-width: 44px; min-height: 44px; } }
+.marked { position: relative; }
+.marked::after { content: ''; position: absolute; top: 7px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: var(--pick); border: 1.5px solid var(--edge); }
+.start { display: flex; flex-direction: column; }
+.start > .new-version { margin: 24px var(--page) 0; }
+.start > .about { margin-top: auto; padding: 8px var(--page); border-top: var(--border); }
+.menu .about { padding-left: 12px; }
+.menu .new-version { margin-bottom: 8px; }
+.options-of .about { padding-left: 10px; }
+
 /* Administration panel: menu on one side and, on the other, a table or a card */
 .panel { height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
 .menu { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px 12px; overflow-y: auto; }
@@ -421,6 +439,7 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .menu button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 50px; padding: 0 2px; font-size: 13px; line-height: 1.2; text-align: center; color: var(--muted); }
   .menu button[aria-current] { color: var(--on-pick); }
   .leaf { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .new-version strong { flex-basis: 100%; }
   .hero { grid-template-columns: minmax(0, 1fr) 40%; }
   .hero .words { padding: 24px 14px 24px 16px; gap: 14px; }
   .hero p { font-size: 16px; }
@@ -541,6 +560,7 @@ const STROKES = {
   chain: 'M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700',
   box: 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500',
   start: 'M5 4h7a8 8 0 0 1 0 16H5zM12 4v16M5 12h15', leave: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', globe: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16 5-5 5-11 0-16z',
+  book: 'M12 6.5C10 5 7 4.5 3.5 4.5V18C7 18 10 18.5 12 20c2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20', code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14',
   no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
 };
 const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
@@ -922,11 +942,32 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') })))));
+    el('div', { className: 'me' }, newVersion(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
   goTo('/');
+}
+const newTab = (href, props, ...children) => el('a', { href, target: '_blank', rel: 'noreferrer', ...props }, ...children);
+const named = (name) => ({ title: name, 'aria-label': name });
+/** The version, which opens its notes, its documentation and the source code */
+const aboutLinks = () => el('p', { className: 'about' }, newTab(D.about.notes, named(t('What is new in version {0}', D.about.version)), `v${D.about.version}`),
+  newTab(D.about.docs, { className: 'docs', ...named(t('Documentation')) }, icon('book')), newTab(D.about.source, named(t('Source code')), icon('code')));
+/** Where it is told that there is a newer version, if the server says so: it only tells administrators */
+const newVersion = () => el('p', { className: 'new-version', hidden: true });
+function tellVersion() {
+  for (const a of document.querySelectorAll('.about .docs')) a.href = D.about.docs;
+  if (!D.update) return;
+  const text = t('New version: {0}', `v${D.update.version}`);
+  for (const e of document.querySelectorAll('.new-version')) {
+    e.replaceChildren(el('strong', { textContent: text }), newTab(D.update.notes, {}, t("What's new")), newTab(D.update.docs, {}, t('Documentation')));
+    e.hidden = false;
+  }
+  // On a phone it is inside what this button opens
+  for (const b of document.querySelectorAll('.my-button')) {
+    b.classList.add('marked');
+    b.setAttribute('aria-label', `${D.me.name} · ${text}`);
+  }
 }
 /** What is of whoever has entered, and not of any house */
 function openMe() {
@@ -935,7 +976,10 @@ function openMe() {
     D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
     row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
     LANGUAGES.length > 1 && el('label', {}, icon('globe'), el('span', { textContent: t('Language') }), languageChoice()),
-    row('leave', t('Log out'), logOut)));
+    row('leave', t('Log out'), logOut),
+    // On a phone there is no room for it beside the sections
+    D.view === 'admin' && el('div', { className: 'only-mobile' }, newVersion(), aboutLinks())));
+  tellVersion();
 }
 function changePassword() {
   const d = openDialog(t('Change the password'), el('div', { className: 'body' }, form([el('input', { type: 'text', name: 'username', autocomplete: 'username', value: D.me.id, hidden: true }), password(t('Current password'), 'current', { autofocus: true }), newPassword(t('New password, 8 characters or more'), 'fresh')], t('Change'), async (x) => {
@@ -1864,6 +1908,7 @@ const VIEWS = {
           last && el('a', { className: 'button primary', href: `/houses/${last.id}/`, textContent: last.name })),
         last ? el('a', { className: 'emblem', href: `/houses/${last.id}/`, tabIndex: -1, 'aria-hidden': 'true' }, plan(last)) : el('div', { className: 'emblem', innerHTML: LOGO })),
       band(),
+      newVersion(),
       D.notice && el('div', { className: 'tile notice' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
       some && el('section', { className: 'homes' },
         el('header', {}, el('h2', {}, t('Your houses'), el('small', { textContent: D.houses.length })), searchBox(t('Search for a house'), '', (v) => { q = v; draw(); }),
@@ -1873,6 +1918,7 @@ const VIEWS = {
             draw();
           })),
         doors),
+      aboutLinks(),
     ];
   },
   admin() {
@@ -1898,6 +1944,7 @@ function paint() {
   body.dataset.where = where;
   for (const [q, height] of heights) if (height && document.querySelector(q)) document.querySelector(q).scrollTop = height;
   if (focused) document.getElementById(focused)?.focus();
+  if (D.about) tellVersion();
 }
 if (D.view === 'admin') {
   readRoute();
@@ -1906,6 +1953,12 @@ if (D.view === 'admin') {
 // Another link pasted in the same tab does not reload the page by itself
 if (D.view === 'link' || D.view === 'openLink') addEventListener('hashchange', () => location.reload());
 paint();
+// Without a connection there is nothing to say
+if (D.about) request('GET', '/api/update').then(({ docs, update }) => {
+  D.about.docs = docs;
+  D.update = update;
+  tellVersion();
+}, () => {});
 </script>
 </body>
 </html>

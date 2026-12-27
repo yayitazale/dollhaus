@@ -69,6 +69,16 @@ docker compose pull && docker compose up -d      # or, on Unraid, Force update
 
 Back up the data folder: it has everything. On Unraid it also has the identity of the machine in Tailscale.
 
+### When there is a newer version
+
+The number of the version is at the foot of the home page, of the administration and of the menu that the name of a home opens, at the top left. It opens the notes of that version, and next to it are its documentation and the source code.
+
+When there is a newer one, administrators see it there, with what is new and its documentation. Nobody else is told, because they cannot update. It only tells: you update when you want to, as above.
+
+To know it, the server asks for [a public file](https://yayitazale.github.io/dollhaus/versions.json) of this website, the list of versions. It asks when somebody who has logged in opens the web, at most every two hours; a server nobody opens never asks. It sends nothing about your server, your homes or your people, not even its version; as with any web, GitHub, where the website is, sees the address the request comes from. Without a connection nothing is said, and everything else works the same.
+
+To turn it off, set the variable `UPDATE_CHECK_DISABLED` to `true`: with Compose, in a file called `.env` next to `compose.yaml`; on Unraid, with **Add another Path, Port, Variable, Label or Device**.
+
 ## Settings
 
 The image already has them right. They are for running `node server/server.mjs` on your own.
@@ -79,3 +89,4 @@ The image already has them right. They are for running `node server/server.mjs` 
 | `DATA` | Data folder | `data` |
 | `WEB` | The built web (`npx vite build --mode image`) | `dist` |
 | `HOUSES`, `LIBRARY`, `LOCALES` | What comes with the program | `houses`, `library`, `locales` |
+| `UPDATE_CHECK_DISABLED` | `true` to not look whether there is [a newer version](#when-there-is-a-newer-version) | |

@@ -9,6 +9,9 @@ services:
     restart: unless-stopped
     ports:
       - "${PORT:-8080}:8080"
+    environment:
+      # true: it does not look whether there is a newer version (docs/install.md)
+      - UPDATE_CHECK_DISABLED=${UPDATE_CHECK_DISABLED:-}
     volumes:
       # Users, saved designs and your houses (data/houses/<name>)
       - ./data:/data

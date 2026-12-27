@@ -138,7 +138,7 @@ async function people(name) {
   let code;
   const log = console.log;
   console.log = (text) => { code ??= /code: (\S+)/.exec(text)?.[1]; };
-  const server = await createApp({ web, data: join(temporary, 'data'), houses: at('houses'), library: LIBRARY, locales: LOCALES });
+  const server = await createApp({ web, data: join(temporary, 'data'), houses: at('houses'), library: LIBRARY, locales: LOCALES, updates: { enabled: false } });
   console.log = log;
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${server.address().port}`;
