@@ -194,6 +194,25 @@ export function startOf(base: Style, goes: Variant): Style {
   };
 }
 
+/** Whether what a room starts from is not today's: a style or a palette, which are no longer offered but some saved designs have, or cement. Without a room, any of them. */
+export function oldLook(goes: Variant, derived: DerivedStyle[], room = ''): 'style' | 'cement' | undefined {
+  const own = room ? goes.rooms[room]?.style : undefined;
+  const styles = [own ?? goes.style, ...(room ? [] : Object.values(goes.rooms).map((r) => r.style))];
+  if ((!own && PALETTES.some((p) => p.id === goes.palette)) || derived.some((x) => styles.includes(x.id))) return 'style';
+  return styles.includes(CEMENT) ? 'cement' : undefined;
+}
+/** Back to today's finishes, in a room or in all of them. What was chosen one by one stays. */
+export function asToday(goes: Variant, room = '') {
+  if (room) {
+    const { style: _, ...rest } = goes.rooms[room] ?? {};
+    goes.rooms[room] = goes.style === 'current' && !goes.palette ? rest : { ...rest, style: 'current' };
+    return;
+  }
+  goes.style = 'current';
+  delete goes.palette;
+  for (const r of Object.values(goes.rooms)) delete r.style;
+}
+
 /** Id today's design is saved with once it is changed. The variants of a house are kept together, so each space needs its own. */
 export const currentId = (space: Space['id']) => (space === 'home' ? 'current' : `current-${space}`);
 /** Designs every space has without anyone saving them: today's, as the files of the home say, and the empty one, which never changes */
@@ -230,11 +249,9 @@ export function range(s: Surface, base: Style, v: Home): string[] {
   return withPiece(s, v.fixtures);
 }
 
-/** What a style or a palette replaces on an item: its colours and its material */
 /** What surrounds a picture and what it shows, which stay when it goes back to its place */
 const PICTURE_KEYS = ['frameWidth', 'mountWidth', 'image'];
 const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
-export const dropLook = (m: Partial<Furniture>) => LOOK_KEYS.forEach((k) => delete m[k]);
 /** Leaves only the looks of what was changed on an item, whether it is locked and what it is grouped with */
 const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...Object.fromEntries(PICTURE_KEYS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
 

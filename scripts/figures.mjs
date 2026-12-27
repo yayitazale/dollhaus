@@ -215,8 +215,8 @@ const FIGURES = {
     await tap('#tones button:nth-child(4)', 300);
     await wait(2, 200, 300);
     await shot(800);
-    await tap('#t-styles', 600);
-    await tap('#style-list button:nth-child(2)', 300);
+    await tap('#surfaces button:has-text("Floor")', 600);
+    await tap('#materials button:nth-child(4)', 300);
     await wait(3, 200, 400);
     await shot(1500);
   }),

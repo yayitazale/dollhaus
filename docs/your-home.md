@@ -35,7 +35,7 @@ Open <http://localhost:5173>. Say what is wrong as you would to a person:
 - *"The sofa is 2.10 m wide and is against the other wall."*
 - *"The kitchen fronts are matt white, not grey."*
 
-You can also ask for new things: another layout for the living room, a style taken from photos you like, or a piece of furniture from a shop.
+You can also ask for new things: another layout for the living room, the colours of photos you like, or a piece of furniture from a shop.
 
 To check the files without an assistant:
 

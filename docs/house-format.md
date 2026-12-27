@@ -9,7 +9,7 @@ my-houses/flat/
   garage.json             the same for the garage, if there is one
   first-floor.json        the same for another floor, if there is one
   styles/current.json     today's finishes
-  styles/<id>.json        other styles: only what changes
+  styles/<id>.json        other styles, from before: only what changes
   layouts/current.json    today's furniture
   layouts/<id>.json       proposals: only what changes
 ```
@@ -367,7 +367,7 @@ Every room and terrace needs its entry; a terrace, only `floor`. `turn` is how m
 
 A material has `type` (`plain`, `wood`, `veneer`, `tile`, `brick`, `concrete`, `marble`, `granite`, `terrazzo`, `fabric`, `leather`, `carpet`) and `color`. A `fabric` also says its `weave`: `linen`, `wool`, `boucle`, `velvet` or `corduroy`. A `carpet` says its `pile`: `cut`, `loop`, `ribbed` or `long`; with `piece` it comes in tiles. Optional: `plank` `[length, width]`, `piece` `[long side, short side]`, `joint` (colour), `staggered`, `variation` (0 to 1), `roughness` (0 mirror to 1 matte), `metal`, `turn`, `herringbone`. If it has a `name`, the web also offers it for other rooms.
 
-Any other style says only what changes:
+The web no longer offers other styles to choose from: colours and materials are changed one by one. A home can still have them in its files, and it needs those that its saved designs use, so that they look the same. Do not delete them. Each says only what changes:
 
 ```json
 {
@@ -493,7 +493,7 @@ What all homes share, in `library/`:
 
 - `packs/`: furniture and pictures that can be added from the web, one file each: see [Your own catalogue](catalogue.md). What is in the home today is added on its own. The photos of `packs/dollhaus/pictures` are listed in the [credits](credits.md).
 - `materials.json`: floors, carpets, tiles, worktops, fronts, fabrics and leathers. Each has `kind` (its group), `appliesTo` (`floor`, `wall`, `worktop`, `fronts`, `item` for hard furniture, `upholstery` for seats and upholstered beds) and `def`, as in the materials of a style. Those of a shop product have `mark`, `reference` and `link`.
-- `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark.
+- `palettes.json`: six colours each, for walls, sofa, light textiles, chairs, accent and dark. They are only for designs saved with one: the web no longer offers them.
 - `finishes.json`: loose colours for walls, woods, stones, carpets and joinery (doors, windows and skirting boards).
 
 Do not change or delete an `id` that has been published: saved designs use it.

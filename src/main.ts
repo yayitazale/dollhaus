@@ -280,7 +280,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
-    const TABS = ['furniture', 'add', 'materials', 'layout', 'styles'].filter((p) => !$(`t-${p}`).hidden);
+    const TABS = ['furniture', 'add', 'materials', 'layout'].filter((p) => !$(`t-${p}`).hidden);
     function tab(whichOne: string) {
       for (const p of TABS) {
         $(`t-${p}`).setAttribute('aria-selected', String(p === whichOne));
@@ -290,7 +290,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       document.querySelector('.body')!.scrollTop = 0;
       // The card of an item covers the tab, and goes back to it
       $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
-      $('row-where').hidden = whichOne === 'layout' || whichOne === 'styles';
+      $('row-where').hidden = whichOne === 'layout';
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
       changes.paint();
@@ -698,7 +698,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Move an item little by little'), '', t('tap it and hold an arrow of its card')],
       [t('Remove the chosen item'), t('Del'), ''],
       [t('Move a picture up or down'), '', t('tap it and use the − and + of its card')],
-      [t('Styles'), '1 2 3', ''],
       [t('Redesign'), 'R', ''],
       [t('Group with the chosen item'), t('Shift'), t('and a tap')],
       [t('Turn what you are dragging'), 'Q E R', t('another finger')],
@@ -786,7 +785,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         if (!$('panel').hidden) return redesign(false);
         return viewer.viewMode === 'interior' ? fromAfar('dollhouse') : undefined;
       }
-      if (!e.repeat && /^[1-9]$/.test(e.key)) return VIEW_ONLY ? undefined : changes.style(Number(e.key) - 1);
       const shortcut = SHORTCUTS[e.key.toLowerCase()];
       if (shortcut) return e.repeat ? undefined : shortcut();
       // It does the same as the button of its card. On a Mac, the key to delete is the one of going back.
