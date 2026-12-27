@@ -1,9 +1,0 @@
-{
-  "name": "Zero LS3",
-  "category": "Vehicles",
-  "type": "scooter",
-  "size": [0.72, 2.04, 1.42],
-  "color": "#2a3a5c",
-  "chest": true,
-  "dome": true
-}

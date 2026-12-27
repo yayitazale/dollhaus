@@ -12,18 +12,20 @@ Dollhaus began by looking at [Petal Row Studio](https://petal-row-studio.openai.
 - **No relation with the brands.** They do not sponsor, review or approve this project. Their names and trademarks belong to their owners and only say which product a drawing looks like.
 - **They are drawings of our own.** The items that look like a real product were drawn by code from its public measurements and photos. No 3D model, texture, photo or logo of the manufacturer is included. They are approximate and may differ from the real product: check the measurements with the shop before buying.
 
-| Items | They look like |
-| --- | --- |
-| Shelving and cabinets of the garage | IVAR, by IKEA |
-| Workbench and trolley | BROR, by IKEA |
-| Models `vikhammer`, `nymane-table`, `vihals`, `markus` and `spelbredd` | The IKEA products with those names |
-| smart #2 | The car by smart |
-| Microlino | The car by Micro |
-| Microverdi | The car with that name |
-| Zero LS3 | The scooter by Zero |
-| Motorbike of the garage | Zero DS, by Zero |
+The catalogue that comes with Dollhaus has none of them: whoever wants one adds it from [a catalogue of their own](catalogue.md). The program still knows how to draw these, for the homes whose files ask for them:
 
-The rest of the furniture, the prints, the materials and the palettes are generic and do not follow a specific product on purpose.
+| Drawings | They look like |
+| --- | --- |
+| `pine-shelving` and `pine-cabinet` | IVAR, by IKEA |
+| `workbench`, `workshop-shelf` and `workshop-shelves` | BROR, by IKEA |
+| `vikhammer`, `nymane-table`, `vihals`, `markus` and `spelbredd` | The IKEA products with those names |
+| `smart-2` | The car by smart |
+| `microlino` | The car by Micro |
+| `microverdi` | The car with that name |
+| `scooter` | The scooter by Zero |
+| `motorbike` | Zero DS, by Zero |
+
+The furniture of the catalogue, the prints, the materials and the palettes are generic and do not follow a specific product on purpose.
 
 ## Museum pictures
 

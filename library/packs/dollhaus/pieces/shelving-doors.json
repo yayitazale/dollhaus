@@ -1,9 +1,0 @@
-{
-  "name": "IVAR shelving with doors",
-  "category": "Garage",
-  "type": "pine-shelving",
-  "size": [0.89, 0.3, 2.26],
-  "color": "#d9b98a",
-  "contents": "doors",
-  "againstWall": true
-}

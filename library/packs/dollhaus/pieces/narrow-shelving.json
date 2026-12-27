@@ -1,9 +1,0 @@
-{
-  "name": "IVAR shelving, 42 cm",
-  "category": "Garage",
-  "type": "pine-shelving",
-  "size": [0.48, 0.3, 2.26],
-  "color": "#d9b98a",
-  "contents": "boxes",
-  "againstWall": true
-}
