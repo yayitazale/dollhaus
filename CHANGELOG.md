@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/yayitazale/dollhaus/compare/v0.2.0...v0.3.0) (2026-12-27)
+
+
+### New
+
+* the public demo can be changed but not saved ([#101](https://github.com/yayitazale/dollhaus/issues/101)) ([ae020a6](https://github.com/yayitazale/dollhaus/commit/ae020a67cbec73677ddbab338527989e0d9f20bd))
+
 ## [0.2.0](https://github.com/yayitazale/dollhaus/compare/v0.1.0...v0.2.0) (2026-12-27)
 
 
