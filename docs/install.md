@@ -65,7 +65,7 @@ To get in from outside, on Unraid 7 turn on **Use Tailscale** in the same page: 
 docker compose pull && docker compose up -d      # or, on Unraid, Force update
 ```
 
-`latest` is always the last release. To stay on one, write its number instead.
+`latest` is always the last release. To stay on one, write its [number](releases.md#the-number-of-a-version) instead, such as `2027.1.0`.
 
 Back up the data folder: it has everything. On Unraid it also has the identity of the machine in Tailscale.
 
