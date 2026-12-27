@@ -102,6 +102,7 @@
     <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i><span aria-hidden="true">Sun</span></button>
     <button type="button" class="ico" data-opens="p-lamps" id="open-lamps" title="House lights" aria-label="House lights"><i data-i="bulb"></i><span aria-hidden="true">Lights</span></button>
     <button type="button" class="ico" data-opens="p-doors" id="open-doors" title="Doors and windows" aria-label="Doors and windows"><i data-i="door"></i><span aria-hidden="true">Doors</span></button>
+    <button type="button" class="ico" data-opens="p-view" id="open-view" title="What is shown" aria-label="What is shown"><i data-i="ticks"></i><span aria-hidden="true">Show</span><b id="hidden-count" aria-hidden="true" hidden></b></button>
     <hr>
     <button type="button" class="ico" id="separate" title="Separate the floors" aria-label="Separate the floors" aria-pressed="false" hidden><i data-i="apart"></i><span aria-hidden="true">Separate</span></button>
     <button type="button" class="ico" id="show-roof" title="Show the roof" aria-label="Show the roof" aria-pressed="false" hidden><i data-i="roof"></i><span aria-hidden="true">Roof</span></button>
@@ -234,7 +235,7 @@
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
       <hr>
-      <button type="button" data-opens="p-view"><i data-i="layers"></i><span>What is shown and quality</span></button>
+      <button type="button" data-opens="p-quality"><i data-i="picture"></i><span>Image quality</span></button>
       <button type="button" id="hide"><i data-i="eye"></i><span>Hide the controls</span><kbd>H</kbd></button>
       <button type="button" id="complete"><i data-i="complete"></i><span>Full screen</span></button>
       <hr>
@@ -251,11 +252,14 @@
   </section>
   <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
     <header><h2>What is shown</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+    <div class="buttons"><button type="button" id="show-all">Show everything</button></div>
     <label><input type="checkbox" id="show-furniture" checked>Furniture</label>
     <label id="row-fixtures"><input type="checkbox" id="show-fixtures" checked>Kitchen, bathrooms and wardrobes</label>
     <label id="row-names"><input type="checkbox" id="show-names" autocomplete="off">Room names</label>
     <label><input type="checkbox" id="show-cut">Cut walls</label>
-    <h2>Image quality</h2>
+  </section>
+  <section class="tile popover" id="p-quality" aria-label="Image quality" hidden>
+    <header><h2>Image quality</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="segments three" id="quality" role="group" aria-label="Image quality">
       <button type="button" data-quality="light">Low</button><button type="button" data-quality="auto">Auto</button><button type="button" data-quality="high">High</button>
     </div>
