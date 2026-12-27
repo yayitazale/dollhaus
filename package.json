@@ -17,6 +17,7 @@
     "check": "node scripts/check.mjs",
     "evaluate": "node scripts/evaluate.mjs",
     "views": "node scripts/views.mjs",
+    "figures": "node scripts/figures.mjs",
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {

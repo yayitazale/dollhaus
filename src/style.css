@@ -149,8 +149,11 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .popover h2 { margin-bottom: 8px; }
 .popover header.low, .popover [data-shut], #open-rooms .i-close { display: none; }
 #with-windows { margin-top: 18px; }
-#p-houses { left: 20px; top: 88px; padding: 8px; }
-#p-houses .menu { margin: 0; }
+#p-houses { left: 20px; top: 88px; }
+@media (min-width: 761px) {
+  #p-houses { padding: 8px; }
+  #p-houses .menu { margin: 0; }
+}
 #p-houses [aria-current] { background: var(--tint); color: var(--action); font-weight: 600; }
 #p-variants, #p-more, #p-view { right: 20px; top: 80px; }
 #p-light, #p-lamps, #p-doors { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }

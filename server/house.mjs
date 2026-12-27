@@ -181,12 +181,14 @@ export async function readLocales(folders) {
   return locales;
 }
 
-/** Just enough to draw the small plan of a house, or null if it cannot be read */
+/** Just enough to draw the small plan of a house and say how big it is, garage apart, or null if it cannot be read */
 export async function planOf(folder) {
   try {
     const { spaces } = await readCard(folder);
-    const v = bend(await readJson(join(folder, spaces.find((e) => e.id === 'home').data)));
-    return { zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
+    const floors = await Promise.all(spaces.filter((e) => e.id !== 'garage').map(async (e) => ({ id: e.id, data: await readJson(join(folder, e.data)) })));
+    const rooms = floors.flatMap((e) => e.data.rooms);
+    const v = bend(floors.find((e) => e.id === 'home').data);
+    return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
   } catch {
     return null;
   }

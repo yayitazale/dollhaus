@@ -34,7 +34,7 @@ npm install
 npm run dev
 ```
 
-The sample house is at <http://localhost:5173>, without users. There are four more examples, all famous: `HOUSE=red-cube npm run dev` opens the [Red Cube](credits.md#the-red-cube) that Farkas Molnár designed at the Bauhaus in 1922, `HOUSE=the-crescent` a [bungalow](credits.md#the-crescent) that Sears sold by post in 1925, `HOUSE=the-orchard` the [house](credits.md#the-orchard) that C. F. A. Voysey built for himself in 1900, and `HOUSE=steiner-house` the [one](credits.md#the-steiner-house) that Adolf Loos built in Vienna in 1910. This is also the way to see your home while your AI makes it.
+The sample house is at <http://localhost:5173>, without users. There are five more examples. `HOUSE=curved-walls npm run dev` opens a small home with a round corner and a bow window. The other four are famous: `HOUSE=red-cube npm run dev` opens the [Red Cube](credits.md#the-red-cube) that Farkas Molnár designed at the Bauhaus in 1922, `HOUSE=the-crescent` a [bungalow](credits.md#the-crescent) that Sears sold by post in 1925, `HOUSE=the-orchard` the [house](credits.md#the-orchard) that C. F. A. Voysey built for himself in 1900, and `HOUSE=steiner-house` the [one](credits.md#the-steiner-house) that Adolf Loos built in Vienna in 1910. This is also the way to see your home while your AI makes it.
 
 ## What next
 
