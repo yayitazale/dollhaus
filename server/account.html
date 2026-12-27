@@ -70,15 +70,48 @@ form { display: grid; gap: 16px; }
 /* Log in, first user and houses */
 .narrowest { max-width: 440px; margin: 0 auto; padding: max(28px, 12vh) 16px 48px; display: grid; gap: 20px; }
 .narrowest .tile { padding: 22px; }
-.middle { max-width: 1000px; margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 28px; }
-.doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 16px; }
-.doors a { display: grid; gap: 14px; padding: 18px; color: inherit; text-decoration: none; }
-.doors a:hover { background: var(--tint); }
-.doors .slot { height: 120px; }
-.doors strong { display: block; font-size: 18px; font-weight: 600; }
+/* Home page. The same blocks of colour as the front page of the documentation: `docs/.vitepress/theme/Landing.vue` */
+.start { --paper: light-dark(#fff8ec, #1c1c1d); --peach: light-dark(#f0cfa4, #38272f); --on-color: #2a1a2e; --page: max(16px, calc((100vw - 1240px) / 2)); min-height: 100dvh; }
+.top { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 8px var(--page); background: var(--paper); border-bottom: var(--border); }
+.top .mark { flex: 1; font-size: 23px; font-weight: 600; letter-spacing: -0.01em; }
+.top .face { width: 36px; height: 36px; }
+.hero { display: grid; grid-template-columns: 1.25fr 1fr; border-bottom: var(--border); }
+.hero .words { display: grid; align-content: center; justify-items: start; gap: 18px; padding: 36px 40px 36px var(--page); background: var(--paper); }
+.hero h1 { font-size: clamp(40px, 5.6vw, 76px); line-height: 0.98; letter-spacing: -0.025em; text-transform: lowercase; overflow-wrap: anywhere; }
+.hero h1 span { display: block; }
+.hero p { font-size: 19px; }
+.hero .button { padding-block: 8px; line-height: 1.2; text-decoration: none; }
+.emblem { position: relative; display: block; min-height: 270px; background: var(--peach); border-left: var(--border); color: inherit; }
+.emblem > svg { position: absolute; inset: 28px; width: calc(100% - 56px); height: calc(100% - 56px); }
+.band { display: block; width: 100%; height: 56px; background: var(--peach); border-bottom: var(--border); }
+.teal { fill: #0b6e78; } .mustard { fill: #f7a823; } .red { fill: #e8492e; } .plum { fill: #7a2a5c; }
+.band .ink { fill: light-dark(#2a1a2e, #f5eee4); } .band .dot { fill: #2a1a2e; }
+.homes { display: grid; gap: 22px; padding: 32px var(--page) 64px; }
+.homes > header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.homes h2 { flex: 1; font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; text-transform: lowercase; white-space: nowrap; }
+.homes h2 small { margin-left: 8px; font-size: 17px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+.homes .search { width: 300px; }
+.homes select { min-height: 44px; padding: 0 10px; font-size: 16px; }
+.doors { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 20px; }
+.door { display: grid; grid-template-rows: auto 1fr; overflow: hidden; color: inherit; text-decoration: none; transition: translate 0.12s, box-shadow 0.12s; }
+.door:hover { translate: -2px -2px; box-shadow: 5px 5px 0 light-dark(#2a1a2e, #000); }
+.block { display: block; padding: 18px; background: var(--block); }
+.door .block { height: 176px; border-bottom: var(--border); }
+/* On a colour, a plan is always paper and ink */
+:is(.block, .emblem) .plan { --floor: #fff8ec; --open-air: rgb(255 248 236 / 0.55); --wall: #2a1a2e; }
+.door .text { display: grid; align-content: start; justify-items: start; gap: 3px; padding: 14px 16px 16px; }
+.door strong { font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+.door .veneer { margin: 8px 0 0; }
+.door .veneer .icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
+.notice { margin: 24px var(--page) 0; padding: 20px; }
+/* The rows of a menu, as in the houses */
+.options-of { display: grid; }
+dialog .body.options-of { padding: 0 10px 16px; }
+.options-of > :is(button, label) { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 4px 10px; text-align: start; font-weight: 500; }
+.options-of > button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.options-of > label span { flex: 1; }
+.options-of select { min-height: 42px; padding: 0 10px; font-size: 16px; }
 
-.above { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
-.above > div { display: flex; align-items: center; gap: 6px; }
 /* Administration panel: menu on one side and, on the other, a table or a card */
 .panel { height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
 .menu { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px 12px; overflow-y: auto; }
@@ -377,6 +410,25 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .menu button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; min-height: 50px; padding: 0 2px; font-size: 13px; line-height: 1.2; text-align: center; color: var(--muted); }
   .menu button[aria-current] { color: var(--on-pick); }
   .leaf { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+  .hero { grid-template-columns: minmax(0, 1fr) 40%; }
+  .hero .words { padding: 24px 14px 24px 16px; gap: 14px; }
+  .hero p { font-size: 16px; }
+  .emblem { min-height: 200px; }
+  .emblem > svg { inset: 16px; width: calc(100% - 32px); height: calc(100% - 32px); }
+  .band { height: 36px; }
+  .homes { gap: 16px; padding-top: 22px; }
+  .homes h2 { flex: 1 0 100%; font-size: 26px; }
+  .homes .search { flex: 1; width: auto; }
+  .homes select { width: 128px; }
+  .doors { gap: 14px; }
+  /* Lying down, so that several are seen at once */
+  .door { grid-template: auto / 118px minmax(0, 1fr); }
+  .door .block { height: auto; min-height: 118px; padding: 12px; border-bottom: 0; border-right: var(--border); }
+  .door .text { align-content: center; padding: 12px 14px; }
+  .door strong { font-size: 18px; }
+  dialog > div > header { padding: 14px 8px 10px 16px; }
+  dialog .body { padding: 0 16px 16px; }
+  dialog .body.options-of { padding: 0 6px 16px; }
   /* What is always there is fixed above */
   .title-bar, .breadcrumbs { position: sticky; top: 0; z-index: 5; height: 58px; min-height: 0; flex-wrap: nowrap; padding: 0 12px 0 16px; background: var(--panel); border-bottom: var(--border); }
   .breadcrumbs { margin: -12px -16px 0; }
@@ -402,6 +454,10 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
   .row:has(> .buttons) > .text { min-width: 60%; }
   .row > .buttons { padding-left: 50px; }
+}
+@media (max-width: 360px) {
+  .top .mark { font-size: 0; }
+  .top .mark svg { flex: none; height: 31px; }
 }
 /* On a phone, everything that opens comes up from below in the same way, as in the houses: `src/style.css` */
 .sheet-top.low { display: none; }
@@ -474,6 +530,7 @@ const STROKES = {
   house: 'M4 11l8-6.5L20 11v8.500a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5zM10 20v-6h4v6', person: 'M12 4.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c0-3.6 3-6 7-6s7 2.4 7 6',
   chain: 'M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700',
   box: 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500',
+  start: 'M5 4h7a8 8 0 0 1 0 16H5zM12 4v16M5 12h15', leave: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', globe: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16 5-5 5-11 0-16z',
   no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
 };
 const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
@@ -857,16 +914,30 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('My houses and my account') })))));
+    el('div', { className: 'me' }, el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') })))));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
   goTo('/');
 }
-/** On a phone the sections are below, and who you are goes above */
-const meButton = () => el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: () => openDialog(D.me.name, el('div', { className: 'body fields' },
-  el('button', { className: 'button', textContent: t('My houses and my account'), onclick: () => goTo('/account') }),
-  el('button', { className: 'button', textContent: t('Log out'), onclick: logOut }))) }, face(D.me));
+/** What is of whoever has entered, and not of any house */
+function openMe() {
+  const row = (stroke, text, f) => el('button', { onclick: f }, icon(stroke), text);
+  const d = openDialog(D.me.name, el('div', { className: 'body options-of' },
+    D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
+    row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
+    LANGUAGES.length > 1 && el('label', {}, icon('globe'), el('span', { textContent: t('Language') }), languageChoice()),
+    row('leave', t('Log out'), logOut)));
+}
+function changePassword() {
+  const d = openDialog(t('Change the password'), el('div', { className: 'body' }, form([el('input', { type: 'text', name: 'username', autocomplete: 'username', value: D.me.id, hidden: true }), password(t('Current password'), 'current', { autofocus: true }), newPassword(t('New password, 8 characters or more'), 'fresh')], t('Change'), async (x) => {
+    await request('POST', '/api/password', x);
+    d.close();
+    say(t('Password changed. You will have to log in again on your other devices.'));
+  })));
+}
+/** In the administration, on a phone the sections are below, and who you are goes above */
+const meButton = () => el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me));
 
 /** What there is in a section, with its search box and its filters */
 function listing() {
@@ -1571,6 +1642,25 @@ function newGroup() {
     open('groups', id);
   })));
 }
+// ---------- The home page ----------
+const HOMES_ORDER = 'dollhaus:homes-order';
+/** When each house was opened in this device: `src/main.ts` writes it */
+function openedHere() {
+  try { return JSON.parse(saved('dollhaus-opened')) ?? {}; } catch { return {}; }
+}
+/** “today”, “yesterday”, “3 days ago”… */
+function ago(time) {
+  const midnight = (d) => new Date(d).setHours(0, 0, 0, 0);
+  const days = Math.round((midnight(Date.now()) - midnight(time)) / 86_400_000);
+  const [n, unit] = days < 7 ? [days, 'day'] : days < 31 ? [Math.round(days / 7), 'week'] : days < 365 ? [Math.round(days / 30.5), 'month'] : [Math.round(days / 365), 'year'];
+  return new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' }).format(-n, unit);
+}
+const sizeOf = ({ plan: { surface, rooms, floors } }) => [surface > 0 && `${surface.toLocaleString(LANG, { maximumFractionDigits: 0 })} m²`, countOf(rooms, 'room', 'rooms'), floors > 1 && countOf(floors, 'floor', 'floors')].filter(Boolean).join(' · ');
+const BLOCKS = ['#f7a823', '#0b6e78', '#e8492e', '#f0cfa4', '#7a2a5c', '#8fc5c3'];
+/** The pieces of the logo, one per square, over and over */
+const band = () => svg('svg', { class: 'band', 'aria-hidden': 'true' }, svg('defs', {}, svg('pattern', { id: 'pieces', width: 120, height: 20, patternUnits: 'userSpaceOnUse', patternTransform: `scale(${LOW.matches ? 1.8 : 2.8})` },
+  ...[['teal', 'M0 0h20v20A20 20 0 0 1 0 0Z'], ['mustard', 'M20 0h20v20H20z'], ['dot', 'M30 4a6 6 0 0 1 0 12 6 6 0 0 1 0-12Z'], ['red', 'M40 20A20 20 0 0 1 60 0v20Z'], ['ink', 'M60 0h20v4H60zM60 8h20v4H60zM60 16h20v4H60z'], ['plum', 'M80 0a20 20 0 0 1 20 20H80Z'], ['teal', 'M100 0h20v20h-20z'], ['mustard', 'M100 0h20l-20 20Z']].map(([c, d]) => svg('path', { class: c, d })))),
+  svg('rect', { width: '100%', height: '100%', fill: 'url(#pieces)' }));
 const VIEWS = {
   enter() {
     document.title = `${t('Log in')} · ${NAME}`;
@@ -1625,23 +1715,51 @@ const VIEWS = {
     else request('POST', '/view/open', { token }).then(({ path }) => location.replace(path), (err) => fail(err.message));
     return [spot];
   },
+  /** The home page: the last house, and all of them */
   houses() {
-    document.title = `${t('Houses and account')} · ${NAME}`;
-    body.className = 'middle';
-    const change = el('div', { className: 'tile', hidden: true, style: 'padding: 20px' }, form([el('input', { type: 'text', name: 'username', autocomplete: 'username', value: D.me.id, hidden: true }), password(t('Current password'), 'current'), newPassword(t('New password, 8 characters or more'), 'fresh')], t('Change'), async (x, sayHere, f) => {
-      await request('POST', '/api/password', x);
-      f.reset();
-      sayHere(t('Password changed. You will have to log in again on your other devices.'), false);
-    }));
+    document.title = `${t('Home page')} · ${NAME}`;
+    body.className = 'start';
+    const opened = openedHere();
+    // Each one keeps its colour, whatever the order
+    const colors = new Map([...D.houses].sort(byName).map((c, i) => [c.id, BLOCKS[i % BLOCKS.length]]));
+    const last = D.houses.filter((c) => opened[c.id] && c.plan).sort((a, b) => opened[b.id] - opened[a.id])[0];
+    const door = (c) => {
+      const block = el('span', { className: 'block' }, plan(c));
+      block.style.setProperty('--block', colors.get(c.id));
+      return el('a', { className: 'tile door', href: `/houses/${c.id}/` }, block, el('span', { className: 'text' }, el('strong', { textContent: c.name }),
+        c.plan && el('span', { className: 'note', textContent: sizeOf(c) }), opened[c.id] && el('span', { className: 'note', textContent: t('Opened {0}', ago(opened[c.id])) }),
+        // Administrators can do everything in all of them: there is nothing to tell apart
+        c.plan ? !D.me.admin && el('span', { className: `veneer ${c.permission === 'view' ? '' : 'pine'}` }, icon(PERMISSION[c.permission].icon), PERMISSION[c.permission].name) : el('span', { className: 'veneer warn', textContent: t('With mistakes') })));
+    };
+    const doors = el('div', { className: 'doors' });
+    let q = '';
+    const orders = { opened: (a, b) => (opened[b.id] ?? 0) - (opened[a.id] ?? 0) || byName(a, b), name: byName, large: (a, b) => (b.plan?.surface ?? 0) - (a.plan?.surface ?? 0) || byName(a, b) };
+    let order = Object.hasOwn(orders, saved(HOMES_ORDER) ?? '') ? saved(HOMES_ORDER) : 'opened';
+    const draw = () => {
+      const l = D.houses.filter((c) => matchesQuery(q, c.name)).sort(orders[order]);
+      doors.replaceChildren(...(l.length ? l.map(door) : [el('p', { className: 'note', textContent: t('Nothing matches that search.') })]));
+    };
+    draw();
+    const some = D.houses.length > 0;
     return [
-      el('div', { className: 'above' }, el('h1', { textContent: t('Hello, {0}', D.me.name) }), (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration'))),
-      D.notice && el('div', { className: 'tile', style: 'padding: 20px' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
-      D.houses.length > 8 && searchBox(t('Search for a house'), '', (q) => { for (const a of body.querySelectorAll('.doors a')) a.hidden = !matchesQuery(q, a.querySelector('strong').textContent); }),
-      D.houses.length ? el('div', { className: 'doors' }, D.houses.map((c) => el('a', { className: 'tile', href: `/houses/${c.id}/` }, el('div', { className: 'slot' }, plan(c)), el('span', {}, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: PERMISSION[c.permission].name }))))) : el('p', { textContent: t('You do not have any houses yet. Ask the administrator for one.') }),
-      el('div', { className: 'buttons' },
-        el('button', { className: 'button', textContent: t('Change the password'), onclick: () => (change.hidden = !change.hidden) }),
-        el('button', { className: 'button', textContent: t('Log out'), onclick: logOut })),
-      change,
+      el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }),
+        (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration')),
+        el('button', { className: 'round', 'aria-label': D.me.name, title: D.me.name, onclick: openMe }, face(D.me))),
+      el('section', { className: 'hero' },
+        el('div', { className: 'words' }, el('h1', {}, t('Hello, {0}', D.me.name).split(/(?<=,) /).map((textContent) => el('span', { textContent }))),
+          el('p', { textContent: last ? t('Go on where you left off:') : some ? t('Which one do you want to enter?') : t('You do not have any houses yet. Ask the administrator for one.') }),
+          last && el('a', { className: 'button primary', href: `/houses/${last.id}/`, textContent: last.name })),
+        last ? el('a', { className: 'emblem', href: `/houses/${last.id}/`, tabIndex: -1, 'aria-hidden': 'true' }, plan(last)) : el('div', { className: 'emblem', innerHTML: LOGO })),
+      band(),
+      D.notice && el('div', { className: 'tile notice' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
+      some && el('section', { className: 'homes' },
+        el('header', {}, el('h2', {}, t('Your houses'), el('small', { textContent: D.houses.length })), searchBox(t('Search for a house'), '', (v) => { q = v; draw(); }),
+          el('select', { 'aria-label': t('Order'), title: t('Order'), onchange: (e) => {
+            order = e.target.value;
+            try { localStorage.setItem(HOMES_ORDER, order); } catch { /* Without storage it is not remembered */ }
+            draw();
+          } }, [['opened', t('Recent')], ['name', t('By name')], ['large', t('By size')]].map(([value, textContent]) => el('option', { value, textContent, selected: value === order })))),
+        doors),
     ];
   },
   admin() {
@@ -1651,15 +1769,13 @@ const VIEWS = {
     return [menu(), el('div', { className: 'leaf' }, ...(x ? [card(x)] : listing()))];
   },
 };
-/** Out of administration, which already has its menu, the language goes at the bottom */
-function languagePicker() {
-  const languages = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
-  if (D.view === 'admin' || languages.length < 2) return null;
-  return el('label', { className: 'language' }, t('Language'), el('select', { onchange: (e) => {
-    try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
-    location.reload();
-  } }, languages.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG }))));
-}
+const LANGUAGES = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
+const languageChoice = () => el('select', { onchange: (e) => {
+  try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
+  location.reload();
+} }, LANGUAGES.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG })));
+/** Whoever has entered has the language with what is theirs. Before that, it goes at the bottom. */
+const languagePicker = () => (D.me || LANGUAGES.length < 2 ? null : el('label', { className: 'language' }, t('Language'), languageChoice()));
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = `${E.type}/${E.id}/${E.tab}`;

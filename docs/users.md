@@ -1,6 +1,8 @@
 # Users and homes
 
-People enter with their own username and password, and see only the homes they have been given. Administrators enter them all and decide who else can. Click the name of the home, at the top left: it opens the homes each person can enter, **Your account** and, for administrators, **Administration**.
+People enter with their own username and password, and see only the homes they have been given. Administrators enter them all and decide who else can. Click the name of the home, at the top left: it opens the homes each person can enter, the **Home page** and, for administrators, **Administration**.
+
+The home page offers to go on with the last home opened on that device, and has all of them with a search box. The button with your initial, at the top right, is for your password, the language and logging out. It is also in the administration.
 
 ![The list of people in the administration](images/people.jpg)
 
