@@ -206,6 +206,9 @@ describe('permissions', () => {
     // The small plan, only of theirs
     const { houses } = await dataOf(await request(eva, 'GET', '/account'));
     expect(houses.map((c) => [c.id, c.plan.walls.length > 0])).toEqual([['one', true]]);
+    // And how big it is, without the garage
+    const { rooms } = JSON.parse(await readFile(join(folderOf('sample'), 'home.json'), 'utf8'));
+    expect([houses[0].plan.floors, houses[0].plan.rooms, houses[0].plan.surface]).toEqual([1, rooms.length, rooms.reduce((n, z) => n + z.surface, 0)]);
     expect(await state(eva, 'GET', '/houses/other/api/variants')).toBe(404);
     expect((await save(eva, 'other', 'a')).status).toBe(404);
     expect(await state(eva, 'DELETE', '/houses/other/api/variants/a')).toBe(404);

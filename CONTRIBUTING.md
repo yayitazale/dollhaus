@@ -10,7 +10,9 @@ npm run build     # types, and dist/index.html: a single file with everything in
 
 The documentation is in `docs/`, and is also [a website](docs/releases.md#this-website).
 
-`npm run views` takes pictures (it needs Playwright) and `npm run evaluate` measures layouts. Both explain their options at the top of their file in `scripts/`.
+`npm run views` takes pictures to review a home, `npm run figures` takes again those of the documentation (both need Playwright) and `npm run evaluate` measures layouts. They explain their options at the top of their file in `scripts/`.
+
+If what you change is seen in a picture of the documentation, or makes one of its pages wrong, put it right in the same pull request. It is all reviewed again [before each release](docs/releases.md#before-each-release).
 
 To try the server: `npm start`, and the code to create the first user is shown in the terminal.
 
