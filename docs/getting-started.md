@@ -2,6 +2,10 @@
 
 Dollhaus shows a home in 3D in your browser. It comes with an invented house, so you can look at everything before making yours.
 
+::: warning Work in progress
+Dollhaus is still being made and changes often. Until version 1.0, keep a [copy](install.md#update-and-back-up) of your data folder before updating.
+:::
+
 ## Try it without installing
 
 The [demo](https://yayitazale.github.io/dollhaus/demo/) is the sample house, complete. What you save there stays in your browser.
