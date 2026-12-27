@@ -28,7 +28,7 @@ It is in `docs/`, made with [VitePress](https://vitepress.dev). The pages are th
 ```sh
 npm ci                     # in the root, for the demo
 cd docs && npm ci
-npm run demo               # the sample house, for the link to work
+npm run demo               # the sample house, without saving, for the link to work
 npm run dev                # the website, while you write
 npm run build              # as it is published, in site/: it fails if a link is broken
 ```
