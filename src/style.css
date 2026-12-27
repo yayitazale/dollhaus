@@ -135,6 +135,8 @@ body:not(.unsaved) :is(#draft, .draft), .redesigning #draft { display: none; }
 #side { position: absolute; right: 20px; top: 50%; translate: 0 -50%; display: grid; }
 #side button { border-radius: 0; }
 #side span { display: none; }
+#open-view { position: relative; }
+#hidden-count { position: absolute; left: calc(50% + 2px); top: 3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--pick); color: var(--on-pick); font-size: 11px; font-weight: 700; line-height: 16px; text-align: center; }
 #side button + button { border-top: var(--border); }
 #side hr { width: 100%; margin: 0; border-top: 4px solid var(--edge); }
 hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto; }
@@ -155,8 +157,8 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
   #p-houses .menu { margin: 0; }
 }
 #p-houses [aria-current] { background: var(--tint); color: var(--action); font-weight: 600; }
-#p-variants, #p-more, #p-view { right: 20px; top: 80px; }
-#p-light, #p-lamps, #p-doors { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }
+#p-variants, #p-more, #p-quality { right: 20px; top: 80px; }
+#p-light, #p-lamps, #p-doors, #p-view { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }
 #p-help { right: 20px; bottom: 72px; width: 400px; max-height: calc(100% - 160px); }
 #rooms { flex: 0 1 auto; min-height: 84px; overflow-y: auto; padding: 6px; border-top: var(--border); }
 #rooms div { display: flex; }
@@ -536,7 +538,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])) { width: 100%; max-width: none; border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; animation: rise 0.22s ease-out; }
   :is(.popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])) { position: fixed; z-index: 6; inset: auto 0 0; translate: none; height: auto; max-height: 88dvh; margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
   /* The home is still in sight while its light or what is chosen changes */
-  :is(#p-light, #p-lamps, #p-doors, #p-view, main > #card) { max-height: 50dvh; }
+  :is(#p-light, #p-lamps, #p-doors, #p-view, #p-quality, main > #card) { max-height: 50dvh; }
   :is(.popover, #panel, main > #card) > header, #map:has(#rooms:not([hidden])) #open-rooms { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; background: var(--panel); touch-action: none; }
   .popover { padding: 0 16px 16px; }
   .popover > header { margin: 0 -8px 6px 0; padding-top: 20px; }

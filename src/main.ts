@@ -404,6 +404,21 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     $('all-off').addEventListener('click', () => all(false));
     $('auto-lights').addEventListener('change', (e) => (viewer.automatic = (e.target as HTMLInputElement).checked));
 
+    /** The switches that are leaving something out. Walls are only cut from outside. */
+    const hiddenNow = () => [
+      ...['show-furniture', 'show-fixtures'].map((id) => $<HTMLInputElement>(id)).filter((i) => !i.checked),
+      ...[$<HTMLInputElement>('show-cut')].filter((i) => i.checked && !i.disabled),
+    ];
+    /** Their number goes on the button, so that nobody misses what was hidden before */
+    function countHidden() {
+      const n = hiddenNow().length;
+      $('hidden-count').hidden = !n;
+      $('hidden-count').textContent = String(n);
+      const says = n ? t('What is shown (hidden: {0})', n) : t('What is shown');
+      $('open-view').title = says;
+      $('open-view').setAttribute('aria-label', says);
+    }
+
     function markAs() {
       const inside = viewer.viewMode === 'interior';
       const view = inside && viewer.third ? 'third' : viewer.viewMode;
@@ -420,6 +435,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('separate').setAttribute('aria-pressed', String(viewer.separated));
       $<HTMLInputElement>('show-cut').disabled = inside || whole;
       $<HTMLInputElement>('show-names').disabled = inside || whole;
+      countHidden();
       rule();
       changes.inZone(inside ? (current?.id ?? null) : null);
       document.body.classList.toggle('inside', inside);
@@ -519,8 +535,15 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     $('recenter').addEventListener('click', () => (viewer.viewMode === 'interior' ? enter(current!) : fromAfar(viewer.viewMode)));
     $('view-dollhouse').addEventListener('click', () => fromAfar('dollhouse'));
     $('view-plan').addEventListener('click', () => fromAfar('plan'));
-    $('show-cut').addEventListener('change', (e) => viewer.cutOff((e.target as HTMLInputElement).checked));
-    $('show-fixtures').addEventListener('change', (e) => viewer.fixtures((e.target as HTMLInputElement).checked));
+    $('show-cut').addEventListener('change', (e) => {
+      viewer.cutOff((e.target as HTMLInputElement).checked);
+      countHidden();
+    });
+    $('show-fixtures').addEventListener('change', (e) => {
+      viewer.fixtures((e.target as HTMLInputElement).checked);
+      countHidden();
+    });
+    $('show-all').addEventListener('click', () => hiddenNow().forEach((i) => i.click()));
     $('show-furniture').addEventListener('change', (e) => {
       viewer.furniture((e.target as HTMLInputElement).checked);
       markAs();

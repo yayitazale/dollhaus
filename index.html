@@ -25,7 +25,7 @@
   #loading .l-map { left: 20px; bottom: 20px; width: 236px; height: 260px; flex-direction: column; align-items: stretch; padding: 16px 14px; }
   #loading .l-map i { flex: none; }
   #loading .l-map i:nth-child(2) { flex: 1; border-radius: 8px; }
-  #loading .l-side { right: 20px; top: 50%; width: 44px; height: 250px; translate: 0 -50%; flex-direction: column; padding: 14px 0; }
+  #loading .l-side { right: 20px; top: 50%; width: 44px; height: 290px; translate: 0 -50%; flex-direction: column; padding: 14px 0; }
   #loading .l-side i { flex: none; width: 18px; height: 18px; }
   @keyframes arrive { 0%, 100% { opacity: 0.12; } 40%, 75% { opacity: 1; } }
   @keyframes breathe { 50% { opacity: 0.45; } }
@@ -35,7 +35,7 @@
     #loading .l-tools { right: 0; top: 0; width: 204px; border: 0; background: none; box-shadow: none; }
     #loading .l-modes { left: auto; right: 10px; top: 68px; width: 204px; translate: none; }
     #loading .l-map { left: 10px; top: auto; bottom: 72px; width: 214px; height: 45px; }
-    #loading .l-map i:nth-child(n + 2), #loading .l-side i:nth-child(n + 5) { display: none; }
+    #loading .l-map i:nth-child(n + 2), #loading .l-side i:nth-child(n + 6) { display: none; }
     #loading .l-side { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 60px; translate: none; flex-direction: row; padding: 0 14px; border-width: 1.5px 0 0; border-radius: 0; box-shadow: none; }
   }
   @media (prefers-reduced-motion: reduce) { #loading * { animation: none; } }
@@ -53,7 +53,7 @@
   <div class="l-modes"><i></i><i></i><i></i><i></i></div>
   <div class="l-tools"><i></i><i></i></div>
   <div class="l-map"><i></i><i></i><i></i><i></i></div>
-  <div class="l-side"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="l-side"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
 </div>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <main id="view">
@@ -102,6 +102,7 @@
     <button type="button" class="ico" id="open-light" data-opens="p-light" title="Time, season and blinds" aria-label="Time, season and blinds"><i data-i="sun"></i><span aria-hidden="true">Sun</span></button>
     <button type="button" class="ico" data-opens="p-lamps" id="open-lamps" title="House lights" aria-label="House lights"><i data-i="bulb"></i><span aria-hidden="true">Lights</span></button>
     <button type="button" class="ico" data-opens="p-doors" id="open-doors" title="Doors and windows" aria-label="Doors and windows"><i data-i="door"></i><span aria-hidden="true">Doors</span></button>
+    <button type="button" class="ico" data-opens="p-view" id="open-view" title="What is shown" aria-label="What is shown"><i data-i="ticks"></i><span aria-hidden="true">Show</span><b id="hidden-count" aria-hidden="true" hidden></b></button>
     <hr>
     <button type="button" class="ico" id="separate" title="Separate the floors" aria-label="Separate the floors" aria-pressed="false" hidden><i data-i="apart"></i><span aria-hidden="true">Separate</span></button>
     <button type="button" class="ico" id="show-roof" title="Show the roof" aria-label="Show the roof" aria-pressed="false" hidden><i data-i="roof"></i><span aria-hidden="true">Roof</span></button>
@@ -234,7 +235,7 @@
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
       <hr>
-      <button type="button" data-opens="p-view"><i data-i="layers"></i><span>What is shown and quality</span></button>
+      <button type="button" data-opens="p-quality"><i data-i="picture"></i><span>Image quality</span></button>
       <button type="button" id="hide"><i data-i="eye"></i><span>Hide the controls</span><kbd>H</kbd></button>
       <button type="button" id="complete"><i data-i="complete"></i><span>Full screen</span></button>
       <hr>
@@ -251,11 +252,14 @@
   </section>
   <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
     <header><h2>What is shown</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+    <div class="buttons"><button type="button" id="show-all">Show everything</button></div>
     <label><input type="checkbox" id="show-furniture" checked>Furniture</label>
     <label id="row-fixtures"><input type="checkbox" id="show-fixtures" checked>Kitchen, bathrooms and wardrobes</label>
     <label id="row-names"><input type="checkbox" id="show-names" autocomplete="off">Room names</label>
     <label><input type="checkbox" id="show-cut">Cut walls</label>
-    <h2>Image quality</h2>
+  </section>
+  <section class="tile popover" id="p-quality" aria-label="Image quality" hidden>
+    <header><h2>Image quality</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="segments three" id="quality" role="group" aria-label="Image quality">
       <button type="button" data-quality="light">Low</button><button type="button" data-quality="auto">Auto</button><button type="button" data-quality="high">High</button>
     </div>
