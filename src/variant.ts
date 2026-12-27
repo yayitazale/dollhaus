@@ -156,6 +156,8 @@ export interface Variant {
   adjust?: true;
   /** Which space it belongs to. Variants of the home do not have it. */
   space?: string;
+  /** What it started from, to know on saving whether someone has saved it since: the version of its file and the building work of its plan. It is not saved. */
+  base?: { own?: string; works?: PlanChanges };
   /** It is the part of this floor in a variant of the whole house, which is opened and saved on all the floors at once */
   house?: true;
 }
@@ -214,7 +216,7 @@ export const inOrder = (x: unknown): unknown => {
 };
 /** Whether two designs look the same, whatever they are called */
 export function sameDesign(a: Variant, b: Variant) {
-  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, ...v }) => JSON.stringify(inOrder(v)));
+  const [x, y] = [a, b].map(({ id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, base: _b, ...v }) => JSON.stringify(inOrder(v)));
   return x === y;
 }
 

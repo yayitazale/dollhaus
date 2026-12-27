@@ -33,6 +33,18 @@ If you open another layout without saving, **Undo** brings your changes back. If
 
 On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
 
+### Several people in the same home
+
+Under each layout, the list says who saved it last and when. What others save appears by itself in a few seconds, without reloading the page. If you were changing that same layout, yours stays as you had it, and the web tells you.
+
+Nobody saves over what they have not seen. If someone has saved the layout since you opened it, or has moved the doors, windows, radiators or lights of its plan and you have too, **Save** asks what to do:
+
+- **Save as another layout** keeps both, yours with the name you write.
+- **See theirs** opens it. **Undo** brings yours back.
+- **Replace theirs** leaves only yours.
+
+If only the plan has changed, and you have not touched it, your layout goes on the new one without asking.
+
 If the real home changes later, your layouts are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
 
 ## Lock a layout

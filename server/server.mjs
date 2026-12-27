@@ -1,7 +1,7 @@
 // Gives each person their houses and keeps the variants, one per file, so that everyone who enters a house sees the same ones.
 import { createServer } from 'node:http';
 import { lchown, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openAccess, Failure, VARIANT_ID } from './access.mjs';
@@ -32,6 +32,15 @@ async function readVariants(data) {
   }));
   return readOnes.filter((v) => v !== null);
 }
+
+const shortHash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 20);
+/**
+ * Tells what a variant says from what it said before, so that nobody saves over what they have not seen. It comes out of the file itself:
+ * those saved before this have it too, and so do those changed by hand. Neither the lock nor who saved it count.
+ */
+const versionOf = (v) => (v ? shortHash({ ...v, locked: undefined, saved: undefined }) : 'none');
+/** What comes in `If-Match` and `If-None-Match`, without the quotes. A proxy that compresses adds the W/. */
+const tagIn = (header) => header?.replace(/^W\//, '').replaceAll('"', '');
 
 /** The building work of a plan has a file of its own, as `Plan` in `src/works.ts` */
 const isPlan = (v) => v?.kind === 'plan';
@@ -140,7 +149,11 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const folder = join(data, 'variants', house);
     if (rest === '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
-      return json(res, 200, await readVariants(folder));
+      const all = (await readVariants(folder)).map((v) => ({ ...v, version: versionOf(v) }));
+      // The web asks again every few seconds, to show what others save
+      const tag = shortHash(all);
+      res.setHeader('etag', `"${tag}"`);
+      return tagIn(req.headers['if-none-match']) === tag ? res.writeHead(304).end() : json(res, 200, all);
     }
     const [, id, action] = /^\/([^/]*)(?:\/(lock))?$/.exec(rest) ?? [];
     if (!VARIANT_ID.test(id ?? '') || id === EMPTY) throw new Failure(400, 'The identifier is not valid');
@@ -162,23 +175,35 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const unlocked = async () => {
       if ((await saved(file))?.locked) throw new Failure(423, 'This layout is locked');
     };
+    /** Whoever says which version they started from does not save over another one. Sending the same twice, after a cut, is not that. */
+    const expected = tagIn(req.headers['if-match']);
+    const notOvertaken = (before, v) => {
+      if (expected !== undefined && ![expected, v && versionOf(v)].includes(versionOf(before))) throw new Failure(412, 'Someone has saved it in the meantime');
+    };
     const layoutsOn = async (plan) => (await readVariants(folder)).filter((v) => v.of === plan);
     if (req.method === 'PUT') {
-      const v = await body(req);
-      if (v?.id !== id) throw new Failure(400, 'The identifier does not match');
+      const { locked: _, saved: _s, version: _v, ...v } = (await body(req)) ?? {};
+      if (v.id !== id) throw new Failure(400, 'The identifier does not match');
       await mkdir(folder, { recursive: true });
-      await inTurn(async () => {
+      const stamp = await inTurn(async () => {
         await unlocked();
         const before = await saved(file);
         if (isPlan(before) !== isPlan(v) && before) throw new Failure(409, 'The identifier is taken');
+        notOvertaken(before, v);
         // A locked layout does not change because its plan does
         if (isPlan(v) && JSON.stringify(before?.plan ?? {}) !== JSON.stringify(v.plan ?? {}) && (await layoutsOn(id)).some((x) => x.locked)) throw new Failure(423, 'This plan has locked layouts');
         if (typeof v.of === 'string' && !NOW_PLAN.test(v.of) && !(VARIANT_ID.test(v.of) && isPlan(await saved(join(folder, `${v.of}.json`))))) throw new Failure(409, 'Its plan is no longer there');
-        await save(file, { ...v, locked: undefined });
+        const by = { by: me.name, at: new Date().toISOString() };
+        await save(file, { ...v, saved: by });
+        return { version: versionOf(v), saved: by };
       });
-    } else await inTurn(async () => {
+      return json(res, 200, stamp);
+    }
+    await inTurn(async () => {
       await unlocked();
-      if (isPlan(await saved(file)) && (await layoutsOn(id)).length) throw new Failure(409, 'This plan has layouts');
+      const before = await saved(file);
+      if (before) notOvertaken(before);
+      if (isPlan(before) && (await layoutsOn(id)).length) throw new Failure(409, 'This plan has layouts');
       await rm(file, { force: true });
     });
     return res.writeHead(204).end();
@@ -320,12 +345,12 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const c = (await all()).find((x) => x.id === l.house);
     if (!c) return refuse(410, 'This link no longer works. Ask for another one from the person who sent it.');
     try {
-      // The designs go inside the page: there is nothing else to ask for with a link
+      // The designs go inside the page: there is nothing else to ask for with a link. Who saved them stays out.
       const files = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
       const always = await designNames(c.folder);
       // What a link says is for one floor does not show the rest, nor the other way round
       const ofThat = (d) => files.has(d.id) && !isPlan(files.get(d.id)) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
-      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: withPlan(files.get(d.id), files) }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
+      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: { ...withPlan(files.get(d.id), files), saved: undefined } }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
       if (!shared.some((d) => isFor(d, 'home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');

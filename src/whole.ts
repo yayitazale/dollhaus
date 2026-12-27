@@ -52,7 +52,7 @@ export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved
   if (agrees(future.at(-1))) return { goes: future.at(-1)!, past: [...past, copy(goes)], future: future.slice(0, -1) };
   const from = lead.house ? (goes.house && goes.id === lead.id ? goes : saved.find((v) => v.house && v.id === lead.id) ?? goes) : goes.house ? start : goes;
   const next = copy(from);
-  if (lead.house) Object.assign(next, { id: lead.id, name: lead.name, house: true });
+  if (lead.house) Object.assign(next, { id: lead.id, name: lead.name, house: true, base: lead.base });
   const [mine, theirs] = [wholeOnes(e, next), wholeOnes(leader, lead)];
   const setting: Setting = { replaced: [], returned: 0, outside: 0 };
   for (const id of [...mine.filter((x) => !theirs.includes(x)), ...theirs.filter((x) => !mine.includes(x))]) {
@@ -67,7 +67,7 @@ export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved
 /** A variant of the whole house as it is saved, from the design of each floor */
 export const joinVariant = (id: string, name: string, designs: [string, Variant][], locked?: boolean): HouseVariant => ({
   id, name, space: WHOLE, ...(locked && { locked }),
-  floors: Object.fromEntries(designs.map(([floor, { id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, ...v }]) => [floor, structuredClone(v)])),
+  floors: Object.fromEntries(designs.map(([floor, { id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, base: _b, ...v }]) => [floor, structuredClone(v)])),
 });
 
 /** The design of each floor in a variant of the whole house just read, without what no longer exists. Null if it is not one. */

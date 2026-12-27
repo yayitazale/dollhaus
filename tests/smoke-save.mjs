@@ -9,4 +9,4 @@ if (r.status !== 204) throw new Error(`It does not create the first user: ${r.st
 const cookie = r.headers.get('set-cookie').split(';')[0];
 if (!(await (await fetch(`${u}/houses/sample/`, { headers: { cookie } })).text()).includes('"spaces":{"home"')) throw new Error('It does not open the sample house');
 const s = await fetch(`${u}/houses/sample/api/variants/test`, { method: 'PUT', headers: { ...type, cookie }, body: '{"id":"test"}' });
-if (s.status !== 204) throw new Error(`It does not save: ${s.status}`);
+if (s.status !== 200) throw new Error(`It does not save: ${s.status}`);

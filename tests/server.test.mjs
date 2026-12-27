@@ -28,7 +28,9 @@ const cookieOf = (r) => r.headers.get('set-cookie')?.split(';')[0];
 const enter = async (id, password = `password-of-${id}`) => cookieOf(await request(null, 'POST', '/api/enter', { id, password }));
 const dataOf = async (r) => JSON.parse((await r.text()).match(/id="data">([^<]*)</)[1]);
 const save = (cookie, house, id, v = { id }, type) => request(cookie, 'PUT', `/houses/${house}/api/variants/${id}`, v, type);
-const list = async (cookie, house) => (await request(cookie, 'GET', `/houses/${house}/api/variants`)).json();
+/** With what the server says of each one: its version, and who saved it */
+const listAll = async (cookie, house) => (await request(cookie, 'GET', `/houses/${house}/api/variants`)).json();
+const list = async (...a) => (await listAll(...a)).map(({ version: _, saved: _s, ...v }) => v);
 const setUp = async () => cookieOf(await request(null, 'POST', '/api/set-up', { code: CODE, id: 'ana', name: 'Ana', password: 'password-of-ana' }));
 const invite = async (admin, x) => (await request(admin, 'POST', '/api/admin/invitations', { name: 'Someone', ...x })).json();
 const use = (token, x) => request(null, 'POST', '/api/link/use', { token, ...x });
@@ -239,7 +241,7 @@ describe('permissions', () => {
     for (const bad of [{ type: 'users', id: 'nobody', house: 'one', permission: 'view' }, { type: 'users', id: 'eva', group: 'constructor', here: true }, { type: 'users', id: 'eva', house: 'one', permission: 'all' }, null])
       expect((await several(ana, [{ type: 'users', id: 'eva', house: 'one', permission: '' }, bad])).status).toBeGreaterThanOrEqual(400);
     const eva = await enter('eva');
-    expect((await save(eva, 'one', 'a')).status).toBe(204);
+    expect((await save(eva, 'one', 'a')).status).toBe(200);
     expect((await several(eva, [{ type: 'users', id: 'eva', house: 'other', permission: 'view' }])).status).toBe(403);
   });
   it('only administrators administer, and there is always one left', async () => {
@@ -282,13 +284,13 @@ describe('whoever administers a house', () => {
     expect(d.users).toEqual([{ id: 'eva', name: 'eva', groups: [], houses: { one: 'admin' } }, { id: 'leo', name: 'leo', groups: ['family'], houses: { one: 'view' } }]);
     expect(d.groups).toEqual([{ id: 'family', name: 'Family', houses: { one: 'view' } }]);
     expect(JSON.stringify(d)).not.toMatch(/"(other|max|ana)"/);
-    expect((await save(eva, 'one', 'a')).status).toBe(204);
+    expect((await save(eva, 'one', 'a')).status).toBe(200);
     expect((await save(eva, 'other', 'a')).status).toBe(403);
   });
   it('changes what others do in it, and only in it', async () => {
     const leo = { type: 'users', id: 'leo', house: 'one' };
     expect(await changes(eva, { ...leo, permission: 'save' })).toBe(200);
-    expect((await save(await enter('leo'), 'one', 'b')).status).toBe(204);
+    expect((await save(await enter('leo'), 'one', 'b')).status).toBe(200);
     expect(await changes(eva, { ...leo, house: 'other', permission: '' })).toBe(403);
     expect(await changes(eva, { type: 'users', id: 'max', house: 'one', permission: 'view' })).toBe(409);
     expect(await changes(eva, { type: 'users', id: 'ana', house: 'one', permission: '' })).toBe(409);
@@ -478,8 +480,8 @@ describe('variants', () => {
   });
   it('each house has its own, they are still there after a restart and can be deleted', async () => {
     const v = { id: 'a-1', name: 'Blue living room' };
-    expect((await save(ana, 'one', 'a-1', { ...v, name: 'Before' })).status).toBe(204);
-    expect((await save(ana, 'one', 'a-1', v)).status).toBe(204);
+    expect((await save(ana, 'one', 'a-1', { ...v, name: 'Before' })).status).toBe(200);
+    expect((await save(ana, 'one', 'a-1', v)).status).toBe(200);
     await stop();
     await launchServer();
     expect(await list(ana, 'one')).toEqual([v]);
@@ -511,28 +513,63 @@ describe('variants', () => {
     expect(await lock(eva, false)).toBe(403);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'A', locked: true }]);
     // As another one, yes; and nobody locks by just saving
-    expect((await save(eva, 'one', 'c', { id: 'c', locked: true })).status).toBe(204);
+    expect((await save(eva, 'one', 'c', { id: 'c', locked: true })).status).toBe(200);
     expect(await lock(ana, false)).toBe(204);
-    expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(204);
+    expect((await save(eva, 'one', 'a', { id: 'a', name: 'B' })).status).toBe(200);
     expect(await list(eva, 'one')).toEqual([{ id: 'a', name: 'B' }, { id: 'c' }]);
   });
   it('a plan with layouts is not deleted, and with a locked one its building work does not change', async () => {
     const plan = { kind: 'plan', id: 'plan-x', name: 'New kitchen', plan: { openings: { w: { from: 1 } } } };
     const put = async (id, v) => (await save(ana, 'one', id, v)).status;
     expect(await put('a', { id: 'a', name: 'A', of: 'plan-x' })).toBe(409);
-    expect([await put('plan-x', plan), await put('a', { id: 'a', name: 'A', of: 'plan-x' }), await put('b', { id: 'b', of: 'plan-current' })]).toEqual([204, 204, 204]);
+    expect([await put('plan-x', plan), await put('a', { id: 'a', name: 'A', of: 'plan-x' }), await put('b', { id: 'b', of: 'plan-current' })]).toEqual([200, 200, 200]);
     expect([await put('plan-x', { id: 'plan-x', name: 'A' }), await put('a', { ...plan, id: 'a' })]).toEqual([409, 409]);
     expect(await state(ana, 'DELETE', '/houses/one/api/variants/plan-x')).toBe(409);
     expect(await state(ana, 'PUT', '/houses/one/api/variants/a/lock', { locked: true })).toBe(204);
-    expect(await put('plan-x', { ...plan, name: 'Another name' })).toBe(204);
+    expect(await put('plan-x', { ...plan, name: 'Another name' })).toBe(200);
     expect(await put('plan-x', { ...plan, plan: {} })).toBe(423);
     await state(ana, 'PUT', '/houses/one/api/variants/a/lock', { locked: false });
-    expect(await put('plan-x', { ...plan, plan: {} })).toBe(204);
+    expect(await put('plan-x', { ...plan, plan: {} })).toBe(200);
     expect(await state(ana, 'DELETE', '/houses/one/api/variants/a')).toBe(204);
     expect(await state(ana, 'DELETE', '/houses/one/api/variants/plan-x')).toBe(204);
   });
+  it('nobody saves over or deletes what they have not seen', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    const eva = await enter('eva');
+    const from = (known) => (who, method, v) => fetch(`${url}/houses/one/api/variants/a`, { method, headers: { cookie: who, 'content-type': 'application/json', 'if-match': `"${known}"` }, ...(v && { body: JSON.stringify({ id: 'a', ...v }) }) });
+    // One saved before this, or changed by hand, has a version too
+    await mkdir(join(data, 'variants', 'one'), { recursive: true });
+    await writeFile(join(data, 'variants', 'one', 'a.json'), '{ "id": "a", "name": "A" }');
+    const [{ version, saved }] = await listAll(ana, 'one');
+    expect([typeof version, saved]).toEqual(['string', undefined]);
+    // Locking and unlocking is not another version
+    for (const locked of [true, false]) await request(ana, 'PUT', '/houses/one/api/variants/a/lock', { locked });
+    const r = await from(version)(ana, 'PUT', { name: 'Of Ana', saved: { by: 'Nobody' }, version: 'x' });
+    expect(r.status).toBe(200);
+    const stamp = await r.json();
+    expect(stamp.saved.by).toBe('Ana');
+    expect(Date.now() - Date.parse(stamp.saved.at)).toBeLessThan(10_000);
+    for (const known of [version, 'none']) expect((await from(known)(eva, 'PUT', { name: 'Of Eva' })).status).toBe(412);
+    expect((await from(version)(eva, 'DELETE')).status).toBe(412);
+    expect(await listAll(eva, 'one')).toEqual([{ id: 'a', name: 'Of Ana', ...stamp }]);
+    // The answer was lost and it is sent again
+    expect((await from(version)(ana, 'PUT', { name: 'Of Ana' })).status).toBe(200);
+    expect((await from(stamp.version)(eva, 'PUT', { name: 'Of Eva' })).status).toBe(200);
+    const [{ version: last }] = await listAll(ana, 'one');
+    expect((await from(last)(eva, 'DELETE')).status).toBe(204);
+    expect((await from(last)(ana, 'PUT', { name: 'Of Ana' })).status).toBe(412);
+    expect((await from('none')(ana, 'PUT', { name: 'Of Ana' })).status).toBe(200);
+  });
+  it('says whether something has changed, without sending it all again', async () => {
+    const ask = (tag) => fetch(`${url}/houses/one/api/variants`, { headers: { cookie: ana, ...(tag && { 'if-none-match': tag }) } });
+    await save(ana, 'one', 'a');
+    const tag = (await ask()).headers.get('etag');
+    expect([(await ask(tag)).status, (await ask(`W/${tag}`)).status]).toEqual([304, 304]);
+    await save(ana, 'one', 'b');
+    expect((await ask(tag)).status).toBe(200);
+  });
   it('today’s can be saved over and the empty one cannot', async () => {
-    expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([204, 400]);
+    expect([(await save(ana, 'one', 'current')).status, (await save(ana, 'one', 'empty')).status]).toEqual([200, 400]);
   });
   it('a broken variant does not hide the others', async () => {
     await save(ana, 'one', 'good');
