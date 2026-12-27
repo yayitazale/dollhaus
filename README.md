@@ -21,7 +21,7 @@ Your home as a dollhouse in your browser. Walk around it, move the furniture, tr
 ## Work in progress
 
 > [!WARNING]
-> Dollhaus is still being made. It works and it can be tried, but it changes often, and until version 1.0 an update may ask you to change something in the files of your home or in your saved designs. Keep a copy of your data folder before updating.
+> Dollhaus is still being made. It works and it can be tried, but it changes often, and an update may ask you to change something in the files of your home or in your saved designs. Keep a copy of your data folder before updating.
 
 ## What it is
 

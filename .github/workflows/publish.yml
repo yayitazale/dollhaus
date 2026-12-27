@@ -5,6 +5,9 @@ name: Publish
 on:
   push:
     branches: [main]
+  # On the first of each month, for the pull request that is waiting to take the number of the new month
+  schedule:
+    - cron: '20 0 1 * *'
 
 concurrency:
   group: publish
@@ -33,8 +36,26 @@ jobs:
       tag: ${{ steps.release.outputs.tag_name }}
       version: ${{ steps.release.outputs.version }}
     steps:
-      - uses: googleapis/release-please-action@v5
+      # Only the merge of the pull request of a release creates one
+      - if: github.event_name == 'push'
+        uses: googleapis/release-please-action@v5
         id: release
+        with:
+          skip-github-pull-request: true
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # The action cannot be told the number when there is a configuration file; its command line can
+      - name: Open or update the pull request of the next release
+        run: |
+          version=$(node scripts/next-version.mjs)
+          npx --yes release-please@17.13.1 release-pr --token="$GITHUB_TOKEN" --repo-url="$GITHUB_REPOSITORY" --target-branch=main --release-as="$version"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
 
   # A release created with GITHUB_TOKEN starts no other workflow: that is why this one publishes
   try-image:

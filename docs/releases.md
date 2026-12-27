@@ -2,13 +2,21 @@
 
 The image is published only with a release. Merging a pull request into `main` publishes nothing.
 
-1. With the first `feat` or `fix` that reaches `main`, [release-please](https://github.com/googleapis/release-please) opens a pull request titled `chore(main): release X.Y.Z`, with the version and the notes. It keeps it up to date with each change.
+1. With the first `feat` or `fix` that reaches `main`, [release-please](https://github.com/googleapis/release-please) opens a pull request titled `chore(main): release 2027.1.0`, with [the version](#the-number-of-a-version) and the notes. It keeps it up to date with each change, and on the first of each month.
 2. Before merging it, [review the documentation](#before-each-release).
-3. Merging it creates the tag, the release and then the image, as `X.Y.Z` and `latest`. The image is tried before it is published: if something fails, `latest` stays on the previous one.
+3. Merging it creates the tag, the release and then the image, as `2027.1.0` and `latest`. The image is tried before it is published: if something fails, `latest` stays on the previous one.
 
 Do not change by hand the version in `package.json`, `CHANGELOG.md` or `.release-please-manifest.json`.
 
 Once per repository, in **Settings → Actions → General**, tick **Allow GitHub Actions to create and approve pull requests**.
+
+## The number of a version
+
+It is the year, the month and a third figure, which starts at 0 and starts again each month: `2027.1.0` is the first of January 2027, and `2027.1.1` the second. The month has no zero in front, because `package.json` does not take it.
+
+It says when it was made, not how much it changes. If an update asks for something to be done, the notes of the release begin with it, under **BREAKING CHANGES**.
+
+The first ones, up to `0.3.0`, were numbered in another way. Any with a year is newer than them. `scripts/next-version.mjs` works out the next one.
 
 ## Before each release
 
@@ -31,13 +39,13 @@ A new picture goes in `scripts/figures.mjs`, so that it can be taken again.
 
 They follow [Conventional Commits](https://www.conventionalcommits.org/): `type: description`, with an optional scope, such as `fix(garage): the gate opens fully`. It is checked in each pull request.
 
-| Type | For | Version |
+| Type | For | Release |
 |---|---|---|
-| `feat` | Something new in the web or the container | Second figure |
-| `fix`, `perf`, `revert` | Something put right, made faster or undone | Third figure |
-| `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` | What is not noticed when using the web | No release |
+| `feat` | Something new in the web or the container | Yes |
+| `fix`, `perf`, `revert` | Something put right, made faster or undone | Yes |
+| `docs`, `style`, `refactor`, `test`, `build`, `ci`, `chore` | What is not noticed when using the web | No |
 
-A `!` before the colon, as in `feat!:`, is for changes that force people to do something when they update, or that lose saved designs. It raises the first figure, or the second while the version is 0.x.
+A `!` before the colon, as in `feat!:`, is for changes that force people to do something when they update, or that lose saved designs. What is written after `BREAKING CHANGE:` in the message of the commit goes at the top of the notes: say there what has to be done.
 
 ## This website
 
