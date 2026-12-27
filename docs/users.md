@@ -27,7 +27,7 @@ The first three are given home by home: someone can be an editor in one and a vi
 
 A house admin finds **Administration** in the same place, with only their homes and the people who enter them. They can invite someone new to those homes, and change or remove the access of others, but not their own. They do not see what other homes there are, and cannot change groups or passwords. To add someone who already has a user but is not in any of their homes, they have to ask an administrator.
 
-On the page of a home, you can give access to several people and groups at once.
+In **Homes**, as in the catalogues, the homes are a list or a grid with their plans, with a search box, filters and order. **See card** opens the one of a home beside them, with who can enter it and its links. There you can give access to several people and groups at once, and marking several homes, to all of them.
 
 ## Groups
 
@@ -35,7 +35,7 @@ A group gives the same homes to several people. If someone has a home on their o
 
 ## Show a home without a user
 
-To show a home to a client or a friend, without giving them a user, create a link. It is on the page of the home, in **View-only links**, and administrators and house admins can create it.
+To show a home to a client or a friend, without giving them a user, create a link. It is on the card of the home, in **View-only links**, and administrators and house admins can create it.
 
 1. Write who it is for, choose when it expires and which designs it shows. It opens on the first one you choose.
 2. Copy the link and send it. **Copy link** gives it again whenever you need it.

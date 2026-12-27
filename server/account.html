@@ -177,7 +177,6 @@ tbody tr.chosen { background: var(--tint); }
 .breadcrumbs button:hover { color: var(--ink); text-decoration: underline; }
 .breadcrumbs > .icon { width: 14px; height: 14px; rotate: 180deg; }
 .head { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin: 12px 0 22px; }
-.head .slot { width: 104px; height: 76px; flex: none; }
 .head .face { width: 56px; height: 56px; font-size: 22px; }
 .head .text { flex: 1; min-width: 170px; }
 .head h1 { font-size: 26px; overflow-wrap: anywhere; }
@@ -271,6 +270,8 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
 .grid .item .see { justify-self: end; }
 .grid .item .on-switch { align-self: center; }
+.item .photo.block { background: var(--block); padding: 14px; }
+.list .item .photo.block { padding: 5px; }
 .side { padding: 12px 4px 16px 0; }
 /* The buttons are always there: if it does not fit, only what is between the piece and them moves */
 .piece { height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 0 18px 14px; overflow: hidden; }
@@ -283,6 +284,13 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .stand > * { position: absolute; inset: 0; width: 100%; height: 100%; }
 .stand .photo { background: #efe9e0; }
 .stand .photo img { object-fit: contain; }
+.stand .photo.block { background: var(--block); padding: 14px; }
+.piece.of-house .stand { height: clamp(96px, 20dvh, 170px); }
+.piece.of-house .pane { gap: 18px; margin: -2px; padding: 2px; }
+.piece.of-house .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
+.piece.of-house .row:has(> .buttons) > .text { min-width: 60%; }
+.piece.of-house .row > .buttons { padding-left: 50px; }
+.piece a.button { text-decoration: none; color: inherit; }
 .stand canvas { border: var(--border); border-radius: 8px; cursor: grab; }
 .stand canvas:active { cursor: grabbing; }
 .piece .pane { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; grid-auto-rows: max-content; gap: 10px; }
@@ -378,6 +386,9 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .card:has(.shelf) .head .text { display: flex; align-items: baseline; gap: 0 14px; flex-wrap: wrap; }
   .card:has(.shelf) .tabs { margin-bottom: 12px; }
   .card > .shelf { min-height: 0; display: flex; flex-direction: column; }
+  /* With nothing above but the title */
+  .leaf:has(> .title-bar + .card) { display: flex; flex-direction: column; }
+  .title-bar + .card { flex: 1; min-height: 0; height: auto; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding-top: 14px; }
   .shelf .halves { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .shelf .half { display: flex; flex-direction: column; }
   .shelf .pieces { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 20px; }
@@ -445,7 +456,6 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   td.switch, th.switch { width: 92px; }
   .card { padding: 12px 16px 32px; }
   .head { gap: 12px; margin: 16px 0 18px; }
-  .head .slot { width: 76px; height: 60px; }
   .head .face { width: 46px; height: 46px; font-size: 18px; }
   .head h1 { font-size: 22px; }
   .head .text { min-width: 120px; }
@@ -825,18 +835,10 @@ const groupsOf = (u) => D.groups.filter((g) => u.groups?.includes(g.id));
  * The sections of the panel. A new one is added here: this gives it its place in the menu, its table, its search box and its cards.
  * `list`: what there is. `columns`: { title, cell, order, kind }; the first one is the name and is already there. `filters`: { name, passes }.
  * `action`: the button at the top. `batch`: what is done with several marked rows. `card`: tabs of each thing, by its type.
- * `body`: instead of the table, another way of showing what there is.
+ * `page`: instead of the table and the cards, a page of its own.
  */
 const SECTIONS = {
-  houses: {
-    name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses,
-    columns: [
-      { title: t('People'), cell: (c) => whoEnters(c).length, order: (c) => whoEnters(c).length, kind: 'number' },
-      { title: t('Groups'), cell: (c) => chips(D.groups.filter((g) => g.houses?.[c.id])) },
-    ],
-    batch: [[t('Give access'), (l) => giveAccess(l)]],
-    card: { houses: [[t('Access'), houseCard]] },
-  },
+  houses: { name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses, page: housesPage },
   users: {
     name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf,
     columns: [
@@ -898,12 +900,18 @@ function readRoute() {
   const ok = Object.hasOwn(SECTIONS, type);
   Object.assign(E, { type: ok ? type : 'houses', id: (ok && id) || null, tab: Number(tab) || 0, inside: {} });
 }
-function navigate(type, id = null, tab = 0) {
+/** Changes the address, without painting */
+function goThere(type, id = null, tab = 0) {
   if (type !== E.type) Object.assign(E, { filterBy: null, order: null, markedOnes: new Set() });
   Object.assign(E, { type, id, tab, inside: {} });
   history.pushState(null, '', `#${[type, id, tab || null].filter((x) => x !== null).join('/')}`);
+}
+function navigate(...where) {
+  goThere(...where);
   paint();
 }
+/** To know whether painting again is staying in the same place */
+const whereNow = () => `${E.type}/${E.id}/${E.tab}`;
 const open = (type, id) => navigate(type === 'invitations' ? 'users' : type, type === 'invitations' ? `+${id}` : id);
 
 function menu() {
@@ -958,7 +966,7 @@ function listing() {
   };
   const putRows = () => {
     const l = matching();
-    spot.replaceChildren(l.length ? (s.body ?? table)(l, s, set) : el('p', { className: 'note no-nothing', textContent: E.query[E.type] || E.filterBy ? t('Nothing matches that search.') : s.empty ?? t('There is nothing yet.') }));
+    spot.replaceChildren(l.length ? table(l, s, set) : el('p', { className: 'note no-nothing', textContent: E.query[E.type] || E.filterBy ? t('Nothing matches that search.') : s.empty ?? t('There is nothing yet.') }));
   };
   const set = () => { putBar(); putRows(); };
   set();
@@ -982,7 +990,7 @@ function table(rows, s, set) {
     s.columns.map((c) => el('td', { className: `${c.kind ?? ''} ${c.always ? '' : 'extra-col'}` }, c.cell(x)))))));
 }
 
-/** The card of a house, a person or a group */
+/** The card of a person, a group or a catalogue */
 function card(x) {
   const s = section();
   const type = typeAt(x);
@@ -995,8 +1003,8 @@ function card(x) {
     paints(x, type));
 }
 const columns = (wide, side) => el('div', { className: 'columns' }, el('div', {}, ...wide.filter(Boolean)), el('div', {}, ...side.filter(Boolean)));
-const ACTION = { houses: (c) => el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), catalogs: (p) => el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On')) };
-const SUBTITLE = { houses: (c) => t('{0} can enter', SUB.houses(c)), users: (u) => t('Username {0}', u.id) };
+const ACTION = { catalogs: (p) => el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On')) };
+const SUBTITLE = { users: (u) => t('Username {0}', u.id) };
 const head = (type, x) => el('header', { className: 'head' }, badge(type, x), el('div', { className: 'text' }, el('h1', { textContent: x.name }), el('p', { className: 'note', textContent: (SUBTITLE[type] ?? SUB[type])(x) })), ACTION[type]?.(x));
 
 /** A part of the card. With many rows it has its own search box. */
@@ -1142,11 +1150,12 @@ const theirGroups = (u) => {
   const itsOnes = groupsOf(u).sort(byName);
   return part(t('Groups'), D.groups.length > itsOnes.length && [t('Add'), () => giveGroups([u])], itsOnes.map((g) => rowOf('groups', g, countOf(housesOf('groups', g).length, 'house', 'houses'), extract(t('Remove from {0}', g.name), () => insert(g, u, false)))), t('Not in any.'));
 };
-function houseCard(c) {
+/** Who enters a house, and its links */
+function accessOf(c) {
   const groups = D.groups.filter((g) => g.houses?.[c.id]).sort(byName);
   // Those who already enter through a group with the same permission are shown inside their group
   const looseOnes = all().filter((u) => !u.admin && u.houses?.[c.id] && !effective(typeOf(u), u, c.id).group);
-  return columns([
+  return [
     groups.length > 0 && part(t('Groups'), null, groups.map((g) => {
       const { e, text } = rowOf('groups', g, null, pill('groups', g, c));
       const from = members(g);
@@ -1159,11 +1168,114 @@ function houseCard(c) {
     })),
     part(t('People'), null, looseOnes.map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : byGroup(u, c.id).permission && t('More than through {0}', byGroup(u, c.id).group.name), pill(typeOf(u), u, c))), groups.length ? t('Nobody else, apart from the groups.') : t('Nobody can enter yet.')),
     viewLinks(c),
-  ], [
     D.me.admin && part(t('Administrators'), null, D.users.filter((u) => u.admin).sort(byName).map((u) => rowOf('users', u, t('Can enter all the houses')))),
-    el('button', { className: 'button', onclick: () => goTo(`/houses/${c.id}/`) }, t('Open the house')),
-  ]);
+  ].filter(Boolean);
 }
+const HOMES_SEEN_AS = 'dollhaus:homes';
+/** How each one likes to see the houses, in this device */
+const HOMES = { grid: true, order: 'name', ...JSON.parse(saved(HOMES_SEEN_AS) ?? '{}') };
+const HOME_ORDERS = {
+  name: byName,
+  people: (a, b) => whoEnters(b).length - whoEnters(a).length || byName(a, b),
+  large: (a, b) => (b.plan?.surface ?? 0) - (a.plan?.surface ?? 0) || byName(a, b),
+  small: (a, b) => (a.plan?.surface ?? 0) - (b.plan?.surface ?? 0) || byName(a, b),
+};
+const linksOf = (c) => D.links.filter((l) => l.house === c.id);
+const HOME_STATES = {
+  nobody: (c) => whoEnters(c).every((u) => u.admin),
+  links: (c) => linksOf(c).length > 0,
+  wrong: (c) => !c.plan,
+};
+/** The houses, as the pieces of a catalogue: found, as a list or as a grid, and the card of the chosen one beside them */
+function housesPage() {
+  const F = (E.homes ??= { groups: new Set(), state: '' });
+  for (const g of F.groups) if (!D.groups.some((x) => x.name === g)) F.groups.delete(g);
+  const [tools, bar, list, side] = ['shelf-tools', 'marks', 'pieces', 'side'].map((className) => el('div', { className }));
+  const shelf = el('div', {}, tools, el('div', { className: 'halves' }, el('div', { className: 'half' }, bar, list), side));
+  const items = new Map();
+  const colors = colorsOf(D.houses);
+  const block = (c) => {
+    const e = el('span', { className: 'photo block' }, plan(c));
+    e.style.setProperty('--block', colors.get(c.id));
+    return e;
+  };
+  const found = () => D.houses.filter((c) => matchesQuery(E.query.houses ?? '', c.name, c.id) && (!F.groups.size || D.groups.some((g) => F.groups.has(g.name) && g.houses?.[c.id])) && (HOME_STATES[F.state]?.(c) ?? true)).sort(HOME_ORDERS[HOMES.order] ?? byName);
+  const markAs = (l, yes) => {
+    for (const c of l) {
+      if (yes) E.markedOnes.add(c.id); else E.markedOnes.delete(c.id);
+      const box = items.get(c.id)?.querySelector('input');
+      if (box) box.checked = yes;
+    }
+    count();
+  };
+  const count = () => {
+    const l = found();
+    const some = D.houses.filter((c) => E.markedOnes.has(c.id));
+    const every = l.length > 0 && l.every((c) => E.markedOnes.has(c.id));
+    const again = document.activeElement?.id === 'mark-all';
+    bar.replaceChildren(...[
+      el('label', {}, el('input', { id: 'mark-all', type: 'checkbox', checked: every, indeterminate: some.length > 0 && !every, onchange: (e) => markAs(l, e.target.checked) }), some.length ? t('{0} selected', some.length) : t('Select all ({0})', l.length)),
+      some.length > 0 && el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Give access'), onclick: () => giveAccess(some) }), el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => markAs(some, false) })),
+    ].filter(Boolean));
+    if (again) document.getElementById('mark-all')?.focus();
+  };
+  const houseCard = (c, close) => {
+    const e = el('section', { className: 'tile piece of-house', 'aria-label': c.name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: c.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
+      el('div', { className: 'stand' }, block(c)),
+      el('div', { className: 'pane' }, c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), accessOf(c)),
+      el('div', { className: 'buttons' }, el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })));
+    return dragToClose(e, e.firstChild, close);
+  };
+  /** The card of the house that is open, if there is one. It comes up only when it is another one, not when painting again. */
+  const show = () => {
+    const c = D.houses.find((x) => x.id === E.id);
+    for (const [id, e] of items) e.classList.toggle('open', id === c?.id);
+    shelf.classList.toggle('with-piece', !!c);
+    side.classList.toggle('rising', !!c && F.shown !== c.id);
+    F.shown = c?.id;
+    const close = () => { const { id } = c; put(null); items.get(id)?.querySelector('.see')?.focus({ preventScroll: true }); };
+    side.onclick = (e) => { if (c && e.target === side) close(); };
+    side.replaceChildren(c ? houseCard(c, close) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a house to see it here.') }));
+    document.title = `${c?.name ?? t('Houses')} · ${NAME}`;
+  };
+  /** Another card, without painting the list again */
+  const put = (id) => {
+    goThere('houses', id);
+    body.dataset.where = whereNow();
+    show();
+  };
+  const item = (c) => {
+    const e = el('div', { className: 'item' },
+      el('input', { type: 'checkbox', checked: E.markedOnes.has(c.id), 'aria-label': t('Select {0}', c.name), onchange: (ev) => markAs([c], ev.target.checked) }),
+      block(c),
+      el('span', { className: 'text' }, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: [c.plan ? sizeOf(c) : t('With mistakes'), SUB.houses(c), linksOf(c).length > 0 && countOf(linksOf(c).length, 'link', 'links')].filter(Boolean).join(' · ') })),
+      el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', c.name), onclick: () => put(c.id) }));
+    items.set(c.id, e);
+    return e;
+  };
+  const draw = () => {
+    const l = found();
+    items.clear();
+    shelf.className = `shelf ${HOMES.grid ? 'grid' : 'list'} ${E.id ? 'with-piece' : ''}`;
+    list.replaceChildren(l.length ? el('div', { className: 'items' }, l.map(item)) : el('p', { className: 'note no-nothing', textContent: D.houses.length ? t('Nothing matches that search.') : t('There is nothing yet.') }));
+    items.get(E.id)?.classList.add('open');
+    count();
+  };
+  const looks = (x) => {
+    Object.assign(HOMES, x);
+    try { localStorage.setItem(HOMES_SEEN_AS, JSON.stringify(HOMES)); } catch { /* Without storage it is not remembered */ }
+    draw();
+  };
+  tools.append(...[searchBox(t('Search for a house'), E.query.houses ?? '', (v) => { E.query.houses = v; draw(); }, { id: 'search' }),
+    ...(D.groups.length ? chooser(t('Groups'), t('Every group'), '{0} groups', [...D.groups].sort(byName).map((g) => [g.name, housesOf('groups', g).length]), F.groups, draw) : []),
+    selectOf(t('Status'), [['', t('Every house')], ['nobody', t('Only administrators enter')], ['links', t('With view-only links')], ['wrong', t('With mistakes')]], F.state, (v) => { F.state = v; draw(); }),
+    selectOf(t('Order'), [['name', t('By name')], ['people', t('Most people first')], ['large', t('Largest first')], ['small', t('Smallest first')]], HOMES.order, (v) => looks({ order: v })),
+    strip([['', t('List')], ['grid', t('Grid')]], HOMES.grid ? 'grid' : '', (v) => looks({ grid: !!v }), t('How to see them'))]);
+  draw();
+  show();
+  return [el('header', { className: 'title-bar' }, el('h1', { textContent: t('Houses') }), meButton()), el('div', { className: 'card wide' }, shelf)];
+}
+const selectOf = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => f(e.target.value) }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
 function personCard(u, type) {
   const me = u.id === D.me.id;
   if (!D.me.admin && !u.whole) return columns([theirHouses(type, u)], [part(t('Groups'), null, groupsOf(u).sort(byName).map((g) => rowOf('groups', g)), t('Not in any.'))]);
@@ -1604,7 +1716,7 @@ function piecesOf(p) {
     count();
     show(I.piece ?? null);
   };
-  const choice = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => { f(e.target.value); draw(); } }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
+  const choice = (name, options, now, f) => selectOf(name, options, now, (v) => { f(v); draw(); });
   const looks = strip([['', t('List')], ['grid', t('Grid')]], LOOKS.grid ? 'grid' : '', (v) => { setLooks({ grid: !!v }); draw(); }, t('How to see them'));
   const grouped = el('button', { type: 'button', className: 'on-switch grouping', role: 'switch', 'aria-checked': String(LOOKS.grouped), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-checked', String(LOOKS.grouped)); draw(); } }, el('i'), t('Group by kind'));
   tools.append(searchBox(t('Search in: {0}', p.name), I.q ?? '', (v) => { I.q = v; draw(); }, { id: 'search' }),
@@ -1657,6 +1769,8 @@ function ago(time) {
 }
 const sizeOf = ({ plan: { surface, rooms, floors } }) => [surface > 0 && `${surface.toLocaleString(LANG, { maximumFractionDigits: 0 })} m²`, countOf(rooms, 'room', 'rooms'), floors > 1 && countOf(floors, 'floor', 'floors')].filter(Boolean).join(' · ');
 const BLOCKS = ['#f7a823', '#0b6e78', '#e8492e', '#f0cfa4', '#7a2a5c', '#8fc5c3'];
+/** Each house keeps its colour, whatever the order */
+const colorsOf = (houses) => new Map([...houses].sort(byName).map((c, i) => [c.id, BLOCKS[i % BLOCKS.length]]));
 /** The pieces of the logo, one per square, over and over */
 const band = () => svg('svg', { class: 'band', 'aria-hidden': 'true' }, svg('defs', {}, svg('pattern', { id: 'pieces', width: 120, height: 20, patternUnits: 'userSpaceOnUse', patternTransform: `scale(${LOW.matches ? 1.8 : 2.8})` },
   ...[['teal', 'M0 0h20v20A20 20 0 0 1 0 0Z'], ['mustard', 'M20 0h20v20H20z'], ['dot', 'M30 4a6 6 0 0 1 0 12 6 6 0 0 1 0-12Z'], ['red', 'M40 20A20 20 0 0 1 60 0v20Z'], ['ink', 'M60 0h20v4H60zM60 8h20v4H60zM60 16h20v4H60z'], ['plum', 'M80 0a20 20 0 0 1 20 20H80Z'], ['teal', 'M100 0h20v20h-20z'], ['mustard', 'M100 0h20l-20 20Z']].map(([c, d]) => svg('path', { class: c, d })))),
@@ -1720,8 +1834,7 @@ const VIEWS = {
     document.title = `${t('Home page')} · ${NAME}`;
     body.className = 'start';
     const opened = openedHere();
-    // Each one keeps its colour, whatever the order
-    const colors = new Map([...D.houses].sort(byName).map((c, i) => [c.id, BLOCKS[i % BLOCKS.length]]));
+    const colors = colorsOf(D.houses);
     const last = D.houses.filter((c) => opened[c.id] && c.plan).sort((a, b) => opened[b.id] - opened[a.id])[0];
     const door = (c) => {
       const block = el('span', { className: 'block' }, plan(c));
@@ -1754,11 +1867,11 @@ const VIEWS = {
       D.notice && el('div', { className: 'tile notice' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
       some && el('section', { className: 'homes' },
         el('header', {}, el('h2', {}, t('Your houses'), el('small', { textContent: D.houses.length })), searchBox(t('Search for a house'), '', (v) => { q = v; draw(); }),
-          el('select', { 'aria-label': t('Order'), title: t('Order'), onchange: (e) => {
-            order = e.target.value;
+          selectOf(t('Order'), [['opened', t('Recent')], ['name', t('By name')], ['large', t('By size')]], order, (v) => {
+            order = v;
             try { localStorage.setItem(HOMES_ORDER, order); } catch { /* Without storage it is not remembered */ }
             draw();
-          } }, [['opened', t('Recent')], ['name', t('By name')], ['large', t('By size')]].map(([value, textContent]) => el('option', { value, textContent, selected: value === order })))),
+          })),
         doors),
     ];
   },
@@ -1766,7 +1879,7 @@ const VIEWS = {
     body.className = 'panel';
     const x = E.id && section().list().find((q) => keyOf(q) === E.id);
     document.title = `${x ? x.name : section().name} · ${NAME}`;
-    return [menu(), el('div', { className: 'leaf' }, ...(x ? [card(x)] : listing()))];
+    return [menu(), el('div', { className: 'leaf' }, ...(section().page?.() ?? (x ? [card(x)] : listing())))];
   },
 };
 const LANGUAGES = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
@@ -1778,8 +1891,8 @@ const languageChoice = () => el('select', { onchange: (e) => {
 const languagePicker = () => (D.me || LANGUAGES.length < 2 ? null : el('label', { className: 'language' }, t('Language'), languageChoice()));
 /** Repaints without losing the place or what is being typed */
 function paint() {
-  const where = `${E.type}/${E.id}/${E.tab}`;
-  const heights = body.dataset.where === where ? ['.leaf', '.pieces'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
+  const where = whereNow();
+  const heights = body.dataset.where === where ? ['.leaf', '.pieces', '.of-house .pane'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
   const focused = document.activeElement?.id;
   body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
   body.dataset.where = where;
