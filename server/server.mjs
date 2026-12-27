@@ -9,6 +9,7 @@ import { NAME } from './i18n.mjs';
 import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, removePack, turnOff, writePack } from './packs.mjs';
 import { BASE } from './pieces.mjs';
 import { archiveOf, BadLink, download } from './remote.mjs';
+import { openUpdates } from './updates.mjs';
 import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
 
 const MAX_BYTES = 256 * 1024;
@@ -93,8 +94,9 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
  * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`) are kept. The `houses` of each
  * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
  * have `library` and `locales` files, which replace those of the image one by one. The packs of `library/packs` add to its catalogue.
+ * `updates`: what `openUpdates` takes, to say which version this is and whether there is a newer one.
  */
-export async function createApp({ web, data, houses, library, locales, fetchLink = download, ...options }) {
+export async function createApp({ web, data, houses, library, locales, fetchLink = download, updates: updateOptions, ...options }) {
   const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
   const html = withHead(await readFile(join(web, 'index.html'), 'utf8'));
   const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
@@ -103,6 +105,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const i18n = await readFile(new URL('i18n.mjs', import.meta.url), 'utf8');
   await mkdir(data, { recursive: true });
   const access = await openAccess(data, options);
+  const updates = openUpdates(updateOptions);
 
   // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
   const all = async () => {
@@ -383,6 +386,12 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return withSession(req, res, '');
     }
     if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
+    if (path === '/api/update') {
+      if (req.method !== 'GET') throw new Failure(405, 'Method not allowed');
+      const { docs, update } = await updates.check();
+      // Only whoever can update is told that there is something to update
+      return json(res, 200, { docs, ...(me.admin && { update }) });
+    }
     const [, pack] = /^\/api\/catalog\/([^/]+)$/.exec(path) ?? [];
     if (pack) {
       if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
@@ -446,7 +455,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return (await access.notSetUp()) ? sendAccountPage(res, 200, { view: 'setUp' }) : sendAccountPage(res, 401, { view: 'enter' });
     }
     const myHouses = (await all()).filter((c) => me.permission(c.id));
-    const withAccount = async (x) => ({ ...x, me: { id: me.id, name: me.name, admin: me.admin }, houses: await Promise.all(myHouses.map(async ({ id, name, folder }) => ({ id, name, permission: me.permission(id), plan: await planOf(folder) }))) });
+    const withAccount = async (x) => ({ ...x, about: updates.about(), me: { id: me.id, name: me.name, admin: me.admin }, houses: await Promise.all(myHouses.map(async ({ id, name, folder }) => ({ id, name, permission: me.permission(id), plan: await planOf(folder) }))) });
     if (house) {
       // The same if it does not exist as if it is not theirs: that way nobody learns which houses there are
       const c = myHouses.find((x) => x.id === house);
@@ -456,7 +465,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         const houseData = await openHouse(c);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, about: updates.about(), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;
@@ -510,7 +519,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const portNo = Number(process.env.PORT ?? 8080);
   const data = process.env.DATA ?? 'data';
   if (process.env.DROP_ROOT) await dropRoot(data);
-  const server = await createApp({ web: process.env.WEB ?? 'dist', data, houses: process.env.HOUSES ?? 'houses', library: process.env.LIBRARY ?? 'library', locales: process.env.LOCALES ?? 'locales' });
+  const server = await createApp({ web: process.env.WEB ?? 'dist', data, houses: process.env.HOUSES ?? 'houses', library: process.env.LIBRARY ?? 'library', locales: process.env.LOCALES ?? 'locales', updates: { enabled: process.env.UPDATE_CHECK_DISABLED !== 'true' } });
   server.listen(portNo, () => console.log(`Dollhaus on port ${portNo}`));
   for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { server.close(() => process.exit(0)); server.closeIdleConnections(); });
 }

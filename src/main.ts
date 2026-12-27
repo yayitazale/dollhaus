@@ -1,5 +1,6 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
+import { setUpAbout } from './about';
 import { designOf, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
@@ -108,6 +109,7 @@ function setUpHouses() {
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;
   $('subtitle').textContent = session.me.name;
+  setUpAbout();
   // The home page offers to go on with the last one
   if (session.id) remember('opened', JSON.stringify({ ...JSON.parse(remembered('opened') ?? '{}'), [session.id]: Date.now() }));
   $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');

@@ -10,12 +10,15 @@ import { unzip, zip } from '../server/zip.mjs';
 
 const CODE = 'abc123';
 let dir, data, server, url, notices;
+/** The published versions, and how many times they have been asked for */
+let published = [];
+let asked = 0;
 /** What there is on the internet, by its link */
 let link = {};
 const fetchLink = async (x) => link[x] ?? Promise.reject(new BadLink('There is nothing at that link, or it is private'));
 const launchServer = async () => {
   notices = [];
-  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, fetchLink, notify: (t) => notices.push(t) });
+  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, fetchLink, updates: { version: '0.3.0', ask: async () => (asked++, { list: published }) }, notify: (t) => notices.push(t) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${server.address().port}`;
 };
@@ -200,7 +203,7 @@ describe('permissions', () => {
     const eva = await enter('eva');
     const r = await request(eva, 'GET', '/?style=dusk');
     expect([r.status, r.headers.get('location')]).toEqual([302, '/houses/one/?style=dusk']);
-    expect((await dataOf(await request(eva, 'GET', '/houses/one/'))).session).toEqual({ house: 'Sample house', permission: 'save', id: 'one', me: { name: 'eva', admin: false }, houses: [{ id: 'one', name: 'Sample house', permission: 'save' }] });
+    expect((await dataOf(await request(eva, 'GET', '/houses/one/'))).session).toEqual({ about: expect.objectContaining({ version: '0.3.0' }), house: 'Sample house', permission: 'save', id: 'one', me: { name: 'eva', admin: false }, houses: [{ id: 'one', name: 'Sample house', permission: 'save' }] });
     const [foreign, madeUp] = await Promise.all(['other', 'nothing'].map(async (c) => (await request(eva, 'GET', `/houses/${c}/`)).text()));
     expect(foreign.replace(/nonce="[^"]+"/, '')).toBe(madeUp.replace(/nonce="[^"]+"/, ''));
     expect(foreign).not.toContain('spaces');
@@ -825,5 +828,30 @@ describe('the logo and the app', () => {
   });
   it('nothing else can be reached through the icons', async () => {
     expect((await fetch(`${url}/icons/..%2Fserver.mjs`)).status).toBe(404);
+  });
+});
+
+describe('the version', () => {
+  const update = async (who) => (await request(who, 'GET', '/api/update')).json();
+
+  it('goes in the pages of whoever has entered, and nobody else is told', async () => {
+    expect(await (await request(null, 'GET', '/')).text()).not.toContain('0.3.0');
+    const ana = await setUp();
+    expect((await dataOf(await request(ana, 'GET', '/account'))).about.version).toBe('0.3.0');
+    expect((await dataOf(await request(ana, 'GET', '/houses/one/'))).session.about.notes).toMatch(/releases\/tag\/v0\.3\.0$/);
+    expect(await state(null, 'GET', '/api/update')).toBe(401);
+  });
+
+  it('a newer one is only told to administrators', async () => {
+    published = [{ version: 'v2026.12.0', latest: true }, { version: 'v0.3.0' }];
+    asked = 0;
+    const ana = await setUp();
+    await signUp(ana, 'leo', { houses: { one: 'admin' } });
+    expect(asked).toBe(0);
+    expect((await update(ana)).update.version).toBe('2026.12.0');
+    const leo = await update(await enter('leo'));
+    expect(leo.update).toBeUndefined();
+    expect(leo.docs).toMatch(/\/v0\.3\.0\/$/);
+    expect(asked).toBe(1);
   });
 });

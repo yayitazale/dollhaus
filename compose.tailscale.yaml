@@ -24,6 +24,9 @@ services:
     network_mode: service:tailscale
     depends_on:
       - tailscale
+    environment:
+      # true: it does not look whether there is a newer version (docs/install.md)
+      - UPDATE_CHECK_DISABLED=${UPDATE_CHECK_DISABLED:-}
     volumes:
       - ./data:/data
 
