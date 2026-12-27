@@ -5,7 +5,6 @@
   --ink: #2a1a2e;
   --edge: #2a1a2e;
   --pick: #f7a823;
-  --flat: 4px 4px 0 #2a1a2e;
   --vp-font-family-base: Jost, Futura, system-ui, sans-serif;
   --vp-c-bg: #ffffff;
   --vp-c-bg-alt: #f7f5f0;
@@ -24,14 +23,11 @@
   --vp-button-alt-bg: #ffffff;
   --vp-button-alt-hover-bg: #e1f0ef;
   --vp-button-alt-active-bg: #e1f0ef;
-  --vp-home-hero-name-color: #2a1a2e;
 }
 .dark {
   --ink: #f5eee4;
   --edge: #8f8a90;
   --pick: #f7b13c;
-  --vp-home-hero-name-color: #f5eee4;
-  --flat: 4px 4px 0 #000;
   --vp-c-bg: #1c1c1d;
   --vp-c-bg-alt: #161617;
   --vp-c-bg-soft: #29292b;
@@ -55,23 +51,13 @@
 }
 body { font-size: 17px; }
 
-/* Front page */
-.VPHero .name { text-transform: lowercase; letter-spacing: -0.03em; font-weight: 600; }
-.VPHero .text { letter-spacing: -0.02em; font-weight: 500; }
-.VPHero .VPImage { max-height: 300px; }
+/* Front page: the rest is in Landing.vue */
+.landing { --vp-nav-bg-color: var(--vp-c-bg); }
+html:not(.dark) .landing { --vp-c-bg: #fff8ec; background: #fff8ec; }
+.landing .VPNavBar { border-bottom: 1.5px solid var(--edge); background: var(--vp-c-bg); }
+.landing .VPNavBar .divider { display: none; }
 .VPButton.medium { border: 1.5px solid var(--edge) !important; border-radius: 8px !important; font-size: 16px !important; }
 .VPButton.medium.brand { border-radius: 8px 26px 26px 8px !important; padding-right: 26px !important; }
-.VPFeature { background: var(--vp-c-bg) !important; border: 1.5px solid var(--edge) !important; border-radius: 10px !important; transition: box-shadow 0.15s, translate 0.15s !important; }
-.VPFeature.link:hover { box-shadow: var(--flat); translate: -2px -2px; }
-.VPFeature .title { font-size: 20px; }
-.VPFeature .details { font-size: 16px; }
-/* A piece of the logo in place of an icon: each one with its shape and its colour */
-.VPFeature .icon { width: 44px; height: 44px; margin-bottom: 16px; font-size: 0; border-radius: 0 44px 44px 0; background: #e8492e; }
-.VPFeatures .item:nth-child(2) .icon { border-radius: 50%; background: #0b6e78; }
-.VPFeatures .item:nth-child(3) .icon { border-radius: 44px 0 0 0; background: #f7a823; }
-.VPFeatures .item:nth-child(4) .icon { border-radius: 22px 22px 0 0; background: #0b6e78; }
-.VPFeatures .item:nth-child(5) .icon { border-radius: 0; background: #f7a823; }
-.VPFeatures .item:nth-child(6) .icon { border-radius: 0 0 44px 0; background: #e8492e; }
 
 /* Pages */
 .VPNavBarTitle .title { text-transform: lowercase; font-size: 21px !important; }
