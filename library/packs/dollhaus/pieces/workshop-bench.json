@@ -1,8 +1,0 @@
-{
-  "name": "Workbench",
-  "category": "Garage",
-  "type": "workbench",
-  "size": [1.2, 0.6, 0.92],
-  "color": "#dcbf94",
-  "againstWall": true
-}

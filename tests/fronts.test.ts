@@ -37,7 +37,7 @@ const BATHROOM: [Fixture, number][] = [
   [fixed('wall-hung-basin', 1, 0.46), 2],
 ];
 const CUPBOARDS: Record<string, number> = {
-  'one-door-wardrobe': 1, 'two-door-wardrobe': 4, 'three-door-wardrobe': 3, 'low-cabinet': 2, 'shelving-doors': 2, 'play-cupboard': 1,
+  'one-door-wardrobe': 1, 'two-door-wardrobe': 4, 'three-door-wardrobe': 3, 'play-cupboard': 1,
   'three-drawer-chest': 3, 'six-drawer-chest': 6, 'tall-chest': 6, 'legged-chest': 4, dresser: 6, sideboard: 6, 'door-sideboard': 4, 'sliding-sideboard': 2, 'drawer-sideboard': 5,
 };
 const APPLIANCES: Record<string, number> = { combi: 2, american: 2, retro: 1, low: 1, wine: 1, dishwasher: 1, single: 2, wide: 1, island: 3 };

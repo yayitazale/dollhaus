@@ -3,8 +3,8 @@
   "author": "The Dollhaus contributors",
   "license": "AGPL-3.0-only",
   "order": [
-    "shelving-boxes", "narrow-shelving", "shelving-doors", "workshop-bench", "low-cabinet", "loose-box", "workshop-stool",
-    "hatchback", "coupe", "sedan", "suv", "van", "moped", "sport-bike", "trail-bike", "custom-bike", "smart-2", "microlino", "microverdi", "zero-ls3",
+    "loose-box", "workshop-stool",
+    "hatchback", "coupe", "sedan", "suv", "van", "moped", "sport-bike", "trail-bike", "custom-bike",
     "round-armchair", "wooden-armchair", "nordic-armchair", "straight-armchair", "curved-armchair", "tube-armchair", "single-chair", "pouf", "bench",
     "two-seat-sofa", "three-seat-sofa", "nordic-sofa-2", "nordic-sofa-3", "nordic-sofa-4", "straight-sofa-2", "straight-sofa-3", "straight-sofa-4", "curved-sofa-2", "curved-sofa-3", "curved-sofa-4", "tube-sofa-2", "tube-sofa-3", "tube-sofa-4",
     "plush-seat", "plush-left-arm", "plush-right-arm", "plush-corner", "plush-chaise", "plush-pouf", "raised-seat", "raised-left-arm", "raised-right-arm", "raised-corner", "raised-chaise", "raised-pouf",
