@@ -35,7 +35,7 @@ There is no editor to draw walls with. A home is a folder of plain JSON files, i
 
 | Walk around it | Change it | Any day, any hour |
 | --- | --- | --- |
-| ![Going from the living room to the bedroom on foot](docs/images/walk.gif) | ![Trying another layout, a wall colour and a style](docs/images/redesign.gif) | ![The sun going round the house on a summer day](docs/images/light.gif) |
+| ![Going from the living room to the bedroom on foot](docs/images/walk.gif) | ![Trying another layout, a wall colour and a floor](docs/images/redesign.gif) | ![The sun going round the house on a summer day](docs/images/light.gif) |
 
 It comes with an invented house to try it with.
 

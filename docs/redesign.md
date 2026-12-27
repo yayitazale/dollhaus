@@ -4,9 +4,9 @@
 
 ![The panel with the materials of the floor](images/materials.jpg)
 
-Another layout, a wall colour and a style, one after the other:
+Another layout, a wall colour and a floor, one after the other:
 
-![Trying another layout, a wall colour and a style](images/redesign.gif)
+![Trying another layout, a wall colour and a floor](images/redesign.gif)
 
 ## Furniture
 
@@ -80,6 +80,8 @@ Among the floors there are fitted carpets, with cut, loop, ribbed or long pile, 
 
 A change to the whole house only affects the wooden floors. For kitchens, bathrooms and terraces, choose the room.
 
+Designs saved when there were styles and palettes look as they did. **Back to today’s colours**, at the top of **Materials**, takes off the style or the palette, in the whole house or in the room you have chosen, and leaves what you had changed one by one. It is there too while something is in the colour of cement.
+
 Where there is a terrace or stairs, there is also **Railing**: bars, cables, glass, solid panels, balusters, a low wall… with its colour. The whole house changes all those on that floor, and a room or a terrace only its own. The steps and the hole they come out of are on two floors, so each one is changed on its own.
 
 ## Layout
@@ -91,10 +93,6 @@ These are the proposals that come with the home, each with what is gained and wh
 In a home with several floors, **Whole house** comes first, with the designs that change more than one, such as other stairs. Choosing one changes all its floors, and **Undo** takes it off all of them.
 
 To have more, ask your AI for them: see [Other things people ask for](ai-guide.md#other-things-people-ask-for).
-
-## Styles
-
-A style changes walls, floors and furniture all at once, and replaces the materials and colours you had chosen. A room can have a style of its own. The palettes below change only walls and upholstery.
 
 ## Go back
 

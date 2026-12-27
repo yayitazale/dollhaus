@@ -39,7 +39,7 @@ You can also replace what all homes share, file by file. What you put in the dat
 | `data/library` | `materials.json`, `palettes.json`, `finishes.json` (colours) |
 | `data/locales` | Languages: see [Languages](languages.md) |
 
-To start from what the image has: `docker compose cp dollhaus:/app/library/palettes.json data/library/` (create the folder first).
+To start from what the image has: `docker compose cp dollhaus:/app/library/finishes.json data/library/` (create the folder first).
 
 ## Unraid
 

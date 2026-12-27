@@ -5,7 +5,6 @@ import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
 import { searcher } from './search';
 import { finishOf } from './finish';
 import { openStore, type Filed, type Saved, type Stamp, type Store, Locked, NotAllowed, Overtaken, withLock } from './storage';
-import { thumbnail } from './drawings';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
@@ -25,7 +24,7 @@ import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, type Plan, readPlans, sameWorks, split, withWorks } from './works';
-import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
+import { type RoomLook, type Setting, WHOLE, builtIn, currentId, layoutOf, sameDesign, startOf, range, wooden, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, spaceOf, SHEET, mount, type Lost, type New, asToday, oldLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
 import { pieceOf } from './existing';
 import { MAY_KEEP, setUpLibrary } from './library';
 import { setUpSteppers } from './steppers';
@@ -261,52 +260,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     dressUp();
   }
 
-  // --- Room and styles ---
+  // --- Room ---
   const where = $<HTMLSelectElement>('where');
   where.append(new Option(space.whole, ''), ...[...zoneName].map(([id, n]) => new Option(n, id)));
   $('go-where').addEventListener('click', () => where.value && goTo(where.value));
-  const withoutColors = (v: Variant) => Object.values(v.furniture).forEach(dropLook);
-  const palettes = PALETTES.map((p) => {
-    const strip = document.createElement('span');
-    strip.className = 'strip';
-    strip.style.background = `linear-gradient(90deg, ${p.colors.map((c, i) => `${c} ${(i * 100) / 6}% ${((i + 1) * 100) / 6}%`).join(', ')})`;
-    const b = option(() => change('', (v) => {
-      if (v.palette === p.id) return void delete v.palette;
-      // A palette replaces hand-picked paints but respects the other materials
-      v.palette = p.id;
-      const isPaint = (p?: Placed) => !p?.material || MATERIAL.get(p.material)?.def.type === 'plain';
-      for (const e of Object.values(v.rooms)) {
-        if (isPaint(e.wall)) delete e.wall;
-        for (const [k, p] of Object.entries(e.walls ?? {})) if (isPaint(p)) delete e.walls![k];
-      }
-      withoutColors(v);
-    }), strip, text('span', p.name));
-    $('palettes').append(b);
-    return { id: p.id, b };
-  });
-  // Styles and palettes belong to the home: they dress the living room and its upholstery
-  const withStyles = DERIVED.length > 0;
-  $('t-styles').hidden = $('s-styles').hidden = !listed.some((e) => e.derived.length);
   $('t-layout').hidden = $('s-layout').hidden = !listed.some((e) => e.proposals.length);
-  $('no-styles').hidden = withStyles;
-  $('of-styles').hidden = !withStyles;
-  const styles = (withStyles ? [{ id: 'current', name: t('Current') }, ...DERIVED, { id: CEMENT, name: t('Cement') }] : []).map(({ id, name: n }) => {
-    const r = apply(BASE, DERIVED, LAYOUT, inWhite(id));
-    const photo = document.createElement('span');
-    photo.className = 'photo';
-    photo.append(thumbnail(home, r.style, r.layout));
-    const b = option(() => change('', (v) => {
-      // A style replaces materials and colours but respects moved furniture
-      v.style = id;
-      v.rooms = {};
-      delete v.openings;
-      delete v.palette;
-      withoutColors(v);
-    }), photo, text('span', n));
-    b.title = n;
-    $('style-list').append(b);
-    return { id, b };
-  });
+  $('as-today').addEventListener('click', () => change('', (v) => asToday(v, where.value)));
   /** Over what belongs to each floor, saying why that of the others is off */
   const floorTitle = (e: Space, type = 'p') => {
     const h = text(type, e.name);
@@ -586,6 +545,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   let tileCards: { id: string; b: HTMLButtonElement }[] = [];
   function paintMaterials(e: ReturnType<typeof shown>['style']) {
     const base = starting();
+    const old = comparing || space.bare || isTerrace(where.value) ? undefined : oldLook(goes, DERIVED, where.value);
+    $('old-look').hidden = !old;
+    $('old-look-note').textContent = old === 'cement' ? t('What has not been changed yet is in the colour of cement.') : t('Some colours here come from a style or a palette, which can no longer be chosen. What you have changed one by one stays.');
     for (const { s, b } of ofSurface) b.hidden = !destinations(s).length;
     if (!destinations(surface).length) surface = 'floor';
     paintRailings();
@@ -677,14 +639,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       b.setAttribute('aria-pressed', String((def.turn ?? 0) === n && (inHerringbone && !!def.herringbone) === herringbone));
       return b;
     }));
+    /** Some rooms are not reached by the whole house, because they have another kind of floor or wall */
+    const apartFromIt = !where.value && (s === 'wall' || (s === 'floor' && wooden(base).length > 0)) && [...zoneName.keys()].some((id) => !ids.includes(id));
     $('materials-note').textContent = [
-      !where.value && withStyles && (s === 'floor' ? t('Changes every wooden floor.') : s === 'wall' ? t('Changes every painted wall.') : ''),
+      apartFromIt && (s === 'floor' ? t('Changes every wooden floor.') : t('Changes every painted wall.')),
       s === 'wall' && where.value && !onlyWall && sides.length > 1 && t('Tap a wall in the house to change only that one.'),
       s === 'doors' && (where.value ? t('Changes every door of this room, on both sides.') : t('Changes every door on this floor.')),
       s === 'windows' && (where.value ? t('Changes every window of this room.') : t('Changes every window on this floor.')),
       (s === 'doors' || s === 'windows') && t('To change only one, tap it in the house and use its card.'),
       s === 'skirting' && !where.value && t('Changes the skirting board of every room that has one.'),
-      !where.value && withStyles && (s === 'floor' || s === 'wall') && t('For the kitchen, bathrooms or terraces, choose the room above.'),
+      apartFromIt && t('For the kitchen, bathrooms or terraces, choose the room above.'),
       s === 'fronts' && t('These are the doors and drawers of the kitchen, wardrobes and washbasins. Tap loose furniture to change it.'),
       s === 'floor' && g.length > 1 && !square && t('The direction is the one seen in the floor plan.'),
       inHerringbone && def.herringbone && def.type === 'wood' && !def.joint && t('In herringbone, long planks are cut to about 60 cm.'),
@@ -833,20 +797,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   $('remove-pictures').addEventListener('click', () => {
     removeAll((m) => m.type === 'picture');
     say(t('No pictures in this room now. You can undo it.'));
-  });
-
-  // --- Style of a single room ---
-  const byRoom = home.rooms.filter((e) => !e.shared).map(({ id, name: n }) => {
-    const l = document.createElement('label');
-    const list = document.createElement('select');
-    list.append(new Option(t('The one in the house'), ''), ...[{ id: 'current', name: t('Current') }, ...DERIVED, { id: CEMENT, name: t('Cement') }].map((e) => new Option(e.name, e.id)));
-    list.addEventListener('change', () => change('', (v) => {
-      v.rooms[id] = list.value ? { style: list.value } : {};
-      for (const m of shown().layout.furniture) if (m.room === id && v.furniture[m.id]) dropLook(v.furniture[m.id]);
-    }));
-    l.append(text('span', n), list);
-    $('room-styles').append(l);
-    return { id, list };
   });
 
   // --- Catalogue ---
@@ -2159,9 +2109,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!vivid) return;
     const { style: e, layout: d } = shown();
     const shownOne = comparing ? start() : goes;
-    const fromStyle = shownOne.style;
     const placedSet = PROPOSALS.filter((p) => !comparing && goes.proposals.includes(p.id));
-    for (const { id, b } of styles) b.setAttribute('aria-pressed', String(id === fromStyle));
     asNow.setAttribute('aria-pressed', String(!placedSet.length && !shownOne.empty));
     for (const { p, b, collision } of layouts) {
       const placed = placedSet.includes(p);
@@ -2170,8 +2118,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       collision.hidden = !problems.length;
       collision.textContent = problems.length ? t('It does not combine with {0}. If you choose it, it replaces it.', new Intl.ListFormat(LANG).format(problems.map(([q, x]) => `${q} (${x})`))) : '';
     }
-    for (const { id, b } of palettes) b.setAttribute('aria-pressed', String(!comparing && id === goes.palette));
-    for (const { id, list } of byRoom) list.value = (!comparing && goes.rooms[id]?.style) || '';
     listAll(d.furniture);
     $<HTMLButtonElement>('go-where').disabled = !where.value;
     paintMaterials(e);
@@ -2383,7 +2329,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
     delete b.dataset.sure;
   }
-  // Direct link to a style or a proposal: ?style=…&layout=one,another
+  // Direct link to a proposal, or to one of the styles in the files of the home: ?layout=one,another&style=…
   const q = new URLSearchParams(location.search);
   const asks = (k: string, thereIs: { id: string }[]) => thereIs.find((x) => x.id === q.get(k))?.id ?? 'current';
   const asked = () => {
@@ -2431,8 +2377,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       ];
       return hasChanges() ? [from(t('What you see now'), now, () => {}), ...others] : others;
     },
-    /** Applies the style at that place in the list */
-    style: (i: number) => styles[i]?.b.click(),
     async exportAll() {
       const { of: _, adjust: _a, base: _b, ...own } = goes;
       const called = ORIGINAL.some((g) => g.id === goes.id) ? t('My design') : goes.name;

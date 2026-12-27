@@ -16,7 +16,7 @@ import { SPACES } from '../src/spaces';
 import { route } from '../src/route';
 import { inHouse, seasonDay } from '../src/sun';
 import type { Furniture, Point } from '../src/types';
-import { FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, clashes, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
+import { asToday, oldLook, FURNITURE_CATALOG, PALETTES, PICTURE_CATALOG, apply, builtIn, CEMENT, clashes, inWhite, mount, sameDesign, sanitize, toggleProposal, withoutProposals, type Variant } from '../src/variant';
 import { findSpot } from '../src/wall';
 import { obstacles } from '../src/walk';
 
@@ -159,6 +159,30 @@ describe('the designs every home has', () => {
     const { study: _, ...others } = style.rooms;
     const { study: _s, ...before } = seen(inWhite('dusk')).style.rooms;
     expect(others).toEqual(before);
+  });
+  it('goes back to today’s finishes, with what was chosen one by one', () => {
+    const palette = PALETTES[0].id;
+    const chosen = { bedroom: { floor: { material: 'walnut' } } };
+    for (const [goes, look] of [[inWhite('dusk'), 'style'], [{ ...inWhite(), palette }, 'style'], [inWhite(CEMENT), 'cement'], [{ ...inWhite(), rooms: { study: { style: 'dusk' } } }, 'style']] as const) {
+      const v: Variant = structuredClone({ ...goes, rooms: { ...goes.rooms, ...chosen }, furniture: { sofa: { color: '#112233' } } });
+      expect(oldLook(v, derived)).toBe(look);
+      asToday(v);
+      expect(oldLook(v, derived)).toBeUndefined();
+      expect(seen(v)).toEqual(seen({ ...inWhite(), rooms: chosen, furniture: { sofa: { color: '#112233' } } }));
+    }
+    expect(oldLook(inWhite(), derived)).toBeUndefined();
+    // One that is no longer in the files of the home changes nothing
+    expect(oldLook(inWhite('gone'), derived)).toBeUndefined();
+  });
+  it('goes back to today’s finishes in one room only', () => {
+    for (const goes of [inWhite('dusk'), { ...inWhite(), palette: PALETTES[0].id }, { ...inWhite(), rooms: { study: { style: CEMENT }, bedroom: { style: 'dusk' } } }] as Variant[]) {
+      const before = seen(goes).style.rooms;
+      expect(oldLook(goes, derived, 'study')).toBeTruthy();
+      asToday(goes, 'study');
+      expect(oldLook(goes, derived, 'study')).toBeUndefined();
+      expect(oldLook(goes, derived)).toBe('style');
+      expect(seen(goes).style.rooms).toEqual({ ...before, study: e.rooms.study });
+    }
   });
   it('a design is the same whatever its name or the order it was written in', () => {
     const a: Variant = { ...inWhite(), rooms: { study: {} }, furniture: { bed: { color: '#112233', turn: 90 } } };

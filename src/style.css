@@ -272,7 +272,6 @@ body:has(> #panel:not([hidden])) canvas { --beside: 371px; }
 .brought { position: fixed; left: 0; top: 0; width: 132px; aspect-ratio: 4 / 3; margin: -50px 0 0 -66px; z-index: 20; pointer-events: none; border: var(--border); border-radius: 8px; overflow: hidden; background: light-dark(#f3f0ea, #353537); box-shadow: var(--shadow); opacity: 0.9; }
 .brought img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .catalog button:hover .photo { box-shadow: 0 0 0 2px var(--action); }
-#style-list svg { display: block; width: 100%; height: 100%; }
 .catalog small { display: block; font-size: 12.5px; font-weight: 400; color: var(--muted); }
 .catalog button[aria-pressed='true'] { color: var(--action); }
 .catalog button[aria-pressed='true'] .photo { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--action); }
@@ -280,12 +279,11 @@ body:has(> #panel:not([hidden])) canvas { --beside: 371px; }
 #materials .photo { aspect-ratio: 8 / 5; }
 #turns { display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
 #s-materials .title-bar { margin: 14px 0 8px; }
-#room-styles label { justify-content: space-between; margin-bottom: 6px; }
-#room-styles select { flex: 0 0 150px; width: 150px; }
 #card-material select, #card-glazing select { flex: 0 0 140px; width: 140px; min-height: 34px; padding: 2px 8px; }
 #card-glazing select { flex-basis: 100px; width: 100px; }
 #of-railings { display: grid; gap: 12px; }
 #of-railings[hidden] { display: none; }
+#old-look { margin-bottom: 14px; }
 #surfaces { grid-template-columns: repeat(12, 1fr); }
 #surfaces button { padding: 0 5px; font-size: 13px; }
 #of-railings label { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
@@ -314,11 +312,6 @@ body:has(> #panel:not([hidden])) canvas { --beside: 371px; }
 #card-glow .link[hidden] { display: none; }
 #card-whites { grid-template-columns: repeat(auto-fill, 34px); }
 #card .swatches > * { width: 34px; height: 34px; border-radius: 50%; }
-#palettes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-#palettes button { padding: 7px; border: 1px solid transparent; border-radius: 13px; text-align: start; font-size: 13.5px; font-weight: 500; }
-#palettes button:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-#palettes button[aria-pressed='true'] { background: var(--tint); border-color: var(--action); color: var(--action); }
-#palettes .strip { display: block; height: 34px; border-radius: 9px; margin-bottom: 5px; border: var(--border); }
 
 /* Large windows */
 dialog { width: min(1180px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 32px); max-height: none; padding: 0 20px 20px; border: var(--border); border-radius: 12px; background: var(--panel); color: var(--ink); overflow-y: auto; }

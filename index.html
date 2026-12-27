@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Dollhaus</title>
-<meta name="claude:search" content="Interactive 3D dollhouse of a home. Turn it, see its floor plan and walk into each room to look around, move the furniture and try out materials and styles.">
+<meta name="claude:search" content="Interactive 3D dollhouse of a home. Turn it, see its floor plan and walk into each room to look around, move the furniture and try out materials and colours.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- What is seen while the rest arrives: it goes in the page itself, so as not to wait for anything -->
 <style>
@@ -320,7 +320,6 @@
     <button type="button" role="tab" id="t-add" aria-controls="s-add"><i data-i="plus"></i><span>Add</span></button>
     <button type="button" role="tab" id="t-materials" aria-controls="s-materials"><i data-i="layers"></i><span>Materials</span></button>
     <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="plan"></i><span>Layout</span></button>
-    <button type="button" role="tab" id="t-styles" aria-controls="s-styles"><i data-i="palette"></i><span>Styles</span></button>
   </div>
   <div class="body">
     <div class="row" id="row-where"><select id="where" aria-label="Room"></select><button type="button" class="ico edge" id="go-where" title="Go to this room" aria-label="Go to this room"><i data-i="recenter"></i></button></div>
@@ -354,6 +353,10 @@
     </section>
     <section role="tabpanel" id="s-layout" aria-labelledby="t-layout"><p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p><div id="layouts"></div><p class="note">You can also tap an item and drag it.</p></section>
     <section role="tabpanel" id="s-materials" aria-labelledby="t-materials">
+      <div id="old-look" hidden>
+        <p class="note" id="old-look-note"></p>
+        <div class="buttons"><button type="button" id="as-today">Back to today’s colours</button></div>
+      </div>
       <div class="segments" id="surfaces" role="group" aria-label="Surface"></div>
       <div id="of-railings" hidden>
         <p class="note" id="railings-note"></p>
@@ -379,18 +382,6 @@
       <p class="label" id="r-materials">Material</p>
       <select id="kind" class="muted" aria-label="Type of material"></select>
       <div class="catalog" id="materials" role="group" aria-labelledby="r-materials"></div>
-      </div>
-    </section>
-    <section role="tabpanel" id="s-styles" aria-labelledby="t-styles">
-      <p class="note" id="no-styles" hidden>This floor has no other styles.</p>
-      <div id="of-styles">
-      <p class="note">A style changes walls, floors and furniture all at once. It replaces the materials and colours you have chosen.</p>
-      <p class="label" id="r-styles">The whole house</p>
-      <div class="catalog" id="style-list" role="group" aria-labelledby="r-styles"></div>
-      <p class="label" id="r-palettes">Palette for walls and upholstery</p>
-      <div id="palettes" role="group" aria-labelledby="r-palettes"></div>
-      <p class="label">Another style in one room</p>
-      <div id="room-styles"></div>
       </div>
     </section>
   </div>

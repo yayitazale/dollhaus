@@ -124,6 +124,19 @@ It compares trips, narrow passages, free space in front of wardrobes and free fl
 
 **Other stairs, or anything that changes several floors**: a file in `layouts/` with `floors` instead of `base`. See [Designs of the whole house](house-format.md#designs-of-the-whole-house). Say in `reason` what each floor gains and loses.
 
-**A style from photos they like**: a file in `styles/` with `"base": "current"` and only what changes. Take from the photos the proportion of each colour, not only the colours: one for the walls, one for the large pieces, one for the details. Do not change where things are.
+**The look of photos they like**: a design with only colours and materials, which the person opens with **Menu → Open a design** and saves if they like it. Take from the photos the proportion of each colour, not only the colours: one for the walls, one for the large pieces, one for the details. Do not change where things are, nor `styles/current.json`, which is the home as it is today.
+
+```json
+{
+  "id": "", "name": "Dusk",
+  "rooms": {
+    "living-room": { "wall": { "color": "#c9bfb2" }, "floor": { "material": "walnut" } },
+    "kitchen": { "worktop": { "material": "granite" }, "fronts": { "material": "walnut-veneer" } }
+  },
+  "furniture": { "sofa": { "color": "#4f5b66" } }
+}
+```
+
+In `rooms` and `furniture` go ids of the home, and in `material`, those of [the library](house-format.md#library). Look at it with `npm run views -- --variant <file>`. For the garage or another floor, add `"space"` with its id.
 
 **A piece of furniture from a shop**: make a file for it in a pack of theirs, `my-library/packs/<pack>/pieces/<id>.json`, with its real measurements, following [Your own catalogue](catalogue.md). Check it with `npm run check -- <pack>` and `npm run views -- --pieces <pack>/<id>`. On a server, the pack goes in `data/library/packs/`.
