@@ -8,10 +8,10 @@ import { withData, readData, readLocales } from './server/house.mjs';
 /** The icon of the tab goes inside the page, as everything else. The server has its own. */
 const icon = `<link rel="icon" href="data:image/svg+xml,${encodeURIComponent(readFileSync(new URL('./server/icons/favicon.svg', import.meta.url), 'utf8'))}">`;
 
-/** Puts in the web the data of the house HOUSE names, and only that */
-const houseDataPlugin = (): Plugin => ({
+/** Puts in the web the data of the house HOUSE names, and only that. In the demo, nothing can be saved. */
+const houseDataPlugin = (demo: boolean): Plugin => ({
   name: 'house-data',
-  transformIndexHtml: { order: 'post', handler: async (html) => withData(html.replace('</head>', `${icon}\n</head>`), { ...(await readData({ house: folderOf(), libraries: LIBRARIES })), locales: await readLocales([LOCALES]) }) },
+  transformIndexHtml: { order: 'post', handler: async (html) => withData(html.replace('</head>', `${icon}\n</head>`), { ...(await readData({ house: folderOf(), libraries: LIBRARIES })), locales: await readLocales([LOCALES]), ...(demo && { demo }) }) },
   handleHotUpdate({ file, server }) {
     if ([...LIBRARIES, LOCALES].some((f) => file.startsWith(`${f}/`))) server.ws.send({ type: 'full-reload' });
   },
@@ -36,9 +36,9 @@ const programLastPlugin = (): Plugin => ({
   },
 });
 
-// All in a single HTML: it can be opened, sent or served with nothing else. With `--mode image` it has no data: the server adds it.
+// All in a single HTML: it can be opened, sent or served with nothing else. With `--mode image` it has no data: the server adds it. With `--mode demo` everything can be changed and nothing saved.
 export default defineConfig(({ mode }) => ({
-  plugins: [mode !== 'image' && houseDataPlugin(), viteSingleFile(), programLastPlugin()],
+  plugins: [mode !== 'image' && houseDataPlugin(mode === 'demo'), viteSingleFile(), programLastPlugin()],
   build: { chunkSizeWarningLimit: 2000 },
   test: { setupFiles: 'tests/setup.ts' },
 }));

@@ -8,7 +8,7 @@ Dollhaus is still being made and changes often. Until version 1.0, keep a [copy]
 
 ## Try it without installing
 
-The [demo](https://yayitazale.github.io/dollhaus/demo/) is the sample house, complete. What you save there stays in your browser.
+The [demo](https://yayitazale.github.io/dollhaus/demo/) is the sample house, complete. Change whatever you like in it: nothing is saved, and it is as new when you open it again.
 
 ## With Docker
 

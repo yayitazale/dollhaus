@@ -1,7 +1,7 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { designOf, setUpChanges, unsavedElsewhere } from './editor';
-import { DATA, VIEW_ONLY } from './data';
+import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
@@ -103,6 +103,7 @@ function setUpHouses() {
     $('open-houses').setAttribute('disabled', '');
     $('subtitle').textContent = t('View only');
   }
+  if (DEMO) $('subtitle').textContent = t('Nothing is saved');
   // Images and the plan can be saved; the design and the model are for whoever works on the home
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;
@@ -677,7 +678,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       [t('Group with the chosen item'), t('Shift'), t('and a tap')],
       [t('Turn what you are dragging'), 'Q E R', t('another finger')],
       [t('Undo and redo'), t('Ctrl Z'), t('Ctrl Shift Z')],
-      [t('Save the design'), t('Ctrl S'), ''],
+      ...(NO_SAVE ? [] : [[t('Save the design'), t('Ctrl S'), ''] as [string, string, string]]),
     ];
     const CONTROLS: [string, string, string][] = [
       [t('Walk'), 'W A S D', keyboard ? t('or tap the floor') : t('stick or tap the floor')],
@@ -746,7 +747,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
-        return VIEW_ONLY ? undefined : save();
+        return save();
       }
       const typing = e.target instanceof HTMLSelectElement || (e.target instanceof HTMLInputElement && ['text', 'search', 'number'].includes(e.target.type));
       if (typing) return;

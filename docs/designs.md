@@ -31,7 +31,7 @@ In a home with several floors, each plan and each layout is of one floor. If wha
 
 If you open another layout without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
-On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. In the demo, or without a server, it stays in your browser.
+On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
 
 If the real home changes later, your layouts are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
 
