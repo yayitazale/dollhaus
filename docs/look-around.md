@@ -9,7 +9,7 @@
 | **Dollhouse** | The whole home from above, without its roof. If the home has one, the house button puts it on, and **Redesign** takes it off |
 | **Floor plan** | Straight down, like a plan |
 
-The button at the top left, with the name of the home, lists the rooms. Tap one to go into it, or its footprints to walk there. If the home has a garage, the car next to it takes you there.
+The button at the top left, with the name of the home, opens your other homes and your account. If the home has a garage, the car next to it takes you there.
 
 ## Several floors
 
