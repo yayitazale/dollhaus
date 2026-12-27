@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SPACES } from '../src/spaces';
 import { changeOf, partsOf } from '../src/parts';
 import { inWhite, sameDesign, sanitize, type Variant } from '../src/variant';
-import { layoutFile, needsAdjusting, nowPlan, readPlans, sameWorks, split, together, withWorks, type Plan } from '../src/works';
+import { layoutFile, needsAdjusting, nowPlan, overtakenWorks, readPlans, sameWorks, split, together, withWorks, type Plan } from '../src/works';
 
 const space = SPACES.home;
 const { data: v, layout: d, proposals } = space;
@@ -82,5 +82,20 @@ describe('plans and their layouts', () => {
     const sofa = d.furniture.find((x) => x.type.includes('sofa'))!;
     const works = changeOf({ ...m, center: sofa.center, room: sofa.room });
     expect(needsAdjusting(a, withWorks(a, { fixtures: { [m.id]: works.fixtures![m.id] } }, v), space)).toBe(true);
+  });
+  it('a layout remembers what it started from, without counting it as a change', () => {
+    const files = [{ ...plan('plan-x', { plan: moved }), version: 'p1' }, { ...layoutFile(variant('a', { of: 'plan-x' }), v), version: 'a1' }, variant('b')];
+    const r = readPlans(files, space);
+    expect(by(r, 'a').base).toEqual({ own: 'a1', works: moved });
+    expect(by(r, 'b').base).toBeUndefined();
+    expect(sameDesign(by(r, 'a'), { ...by(r, 'a'), base: undefined })).toBe(true);
+  });
+  it('if someone changes the plan meanwhile, it is only asked about when both have', () => {
+    const other = { openings: { [h.id]: opening({ to: h.to - 0.2 }) } };
+    expect(overtakenWorks(moved, undefined, undefined)).toBe('same');
+    expect(overtakenWorks(undefined, undefined, moved)).toBe('take');
+    expect(overtakenWorks(moved, undefined, moved)).toBe('same');
+    expect(overtakenWorks(moved, undefined, other)).toBe('ask');
+    expect(overtakenWorks(undefined, moved, other)).toBe('ask');
   });
 });

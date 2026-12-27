@@ -423,6 +423,17 @@
     <div class="buttons"><button value="">Cancel</button><button value="here" id="works-here"></button></div>
   </form>
 </dialog>
+<dialog id="taken" class="small" aria-labelledby="taken-title">
+  <h2 id="taken-title">Someone saved first</h2>
+  <p id="taken-what"></p>
+  <form method="dialog">
+    <label class="field"><span>Name for yours</span><input type="text" id="taken-name" maxlength="40" required autocomplete="off"></label>
+    <div class="buttons"><button value="new" class="primary">Save as another layout</button></div>
+    <hr>
+    <p class="note" id="taken-note"></p>
+    <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="theirs" id="taken-theirs" formnovalidate>See theirs</button><button value="here" id="taken-here" formnovalidate>Replace theirs</button></div>
+  </form>
+</dialog>
 <dialog id="rename" class="small" aria-labelledby="rename-title">
   <h2 id="rename-title">Name of the plan</h2>
   <form method="dialog">

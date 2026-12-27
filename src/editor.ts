@@ -4,7 +4,7 @@ import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
 import { searcher } from './search';
 import { finishOf } from './finish';
-import { openStore, type Saved, type Store, Locked, NotAllowed, withLock } from './storage';
+import { openStore, type Filed, type Saved, type Stamp, type Store, Locked, NotAllowed, Overtaken, withLock } from './storage';
 import { thumbnail } from './drawings';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
@@ -24,7 +24,7 @@ import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
 import { agreeing, designIn, type Doing, follow, isShared, joinVariant, splitVariant, STEPS, toggleWhole } from './whole';
-import { isPlan, type KnownPlan, layoutFile, needsAdjusting, nowPlan, type Plan, readPlans, sameWorks, split, withWorks } from './works';
+import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, type Plan, readPlans, sameWorks, split, withWorks } from './works';
 import { type RoomLook, type Setting, WHOLE, builtIn, currentId, CEMENT, layoutOf, sameDesign, startOf, range, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, inWhite, spaceOf, SHEET, mount, type Lost, type New, PALETTES, dropLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
 import { pieceOf } from './existing';
 import { MAY_KEEP, setUpLibrary } from './library';
@@ -125,7 +125,10 @@ const isUnsaved = (e: Space, goes: Variant) => {
 /** What was read of the designs of each space, to have them at once when going to it */
 const readOnes = new Map<SpaceId, Variant[]>();
 /** What is saved, as it is in its files, and the plans that come out of it */
-let files: Saved[] = [];
+let files: Filed[] = [];
+let everRead = false;
+/** How often what others have saved is asked for, in milliseconds */
+const EVERY = 10_000;
 const plansRead = new Map<SpaceId, KnownPlan[]>();
 const plansOn = (e: Space) => plansRead.get(e.id) ?? readPlans([], e).plans;
 /** The plan a layout belongs to. What is not in any goes with that of today. */
@@ -133,7 +136,10 @@ const planOn = (e: Space, v: Variant) => plansOn(e).find((p) => p.id === v.of) ?
 function readFiles() {
   for (const e of Object.values(SPACES)) {
     const { plans, layouts } = readPlans(files, e);
-    const own = [...layouts, ...files.filter((x) => spaceOf(x) === WHOLE).map((x) => designIn(x, e, FLOORS)).filter((x) => x !== null)];
+    const own = [...layouts, ...files.filter((x) => spaceOf(x) === WHOLE).flatMap((x) => {
+      const v = designIn(x, e, FLOORS);
+      return v ? [{ ...v, ...(x.version && { base: { own: x.version } }) }] : [];
+    })];
     plansRead.set(e.id, plans);
     readOnes.set(e.id, own);
     const left = pendingOnes.get(e.id);
@@ -151,7 +157,7 @@ const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => origina
   const own = g.id === currentId(e.id) && savedOnes.find((x) => x.id === g.id);
   // Those without a file also go on today's plan
   const works = plansOn(e)[0].plan;
-  return own ? { ...own, name: g.name } : { ...g, of: nowPlan(e.id), ...(works && { plan: structuredClone(works) }) };
+  return own ? { ...own, name: g.name } : { ...g, of: nowPlan(e.id), ...(works && { plan: structuredClone(works), base: { works } }) };
 });
 
 /** Connects the finishes, chosen item and variants panels to the viewer. */
@@ -1678,9 +1684,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!before || !sameDesign(goes, before)) return true;
     return !!goes.house && otherFloors.some((e) => pendingOnes.has(e.id) && isUnsaved(e, pendingOnes.get(e.id)!.goes));
   };
+  /** How many times something has been written from here: what was asked for before that no longer counts */
+  let writes = 0;
   const fileOf = (id: string) => files.find((x) => x.id === id);
   /** Keeps here what has been saved or deleted, and reads everything again with it */
-  const refile = (without: string[], ...put: Saved[]) => {
+  const refile = (without: string[], ...put: Filed[]) => {
+    writes++;
     files = [...files.filter((x) => !without.includes(x.id) && !put.some((q) => q.id === x.id)), ...put];
     readFiles();
     savedOnes = readOnes.get(space.id)!;
@@ -1770,7 +1779,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     ), { once: true }));
   }
   /** What has to be written, in this order, to keep a layout with its building work. Whatever is cut half way, nothing saved changes its look. */
-  async function filesFor(name: string, id: string, before?: Variant): Promise<Saved[] | null> {
+  async function filesFor(name: string, id: string, before?: Variant, apart = false): Promise<Saved[] | null> {
     const own = space.id !== 'home' && { space: space.id };
     const plan = planOn(space, goes);
     const { works } = split(goes.plan, home);
@@ -1780,7 +1789,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const asItWas: Saved[] = !plan.filed && (plan.plan || plan.id !== nowOf) ? [planFile(plan)] : [];
     if (sameWorks(plan.plan, works)) return [...asItWas, layout(plan.id, id, name)];
     const alone = !!before && !others.length && plan.id !== nowOf;
-    const answer: Answer | null = alone ? { to: 'here' } : await askWorks(plan, others);
+    const answer: Answer | null = apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
     if (!answer) return null;
     /** Another layout of the plan with the new building work */
     const moved = (v: Variant, of: string, id: string) => {
@@ -1801,39 +1810,101 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
     return [...asItWas, ...touched, { ...rest, ...(works && { plan: works }) }, layout(plan.id, id, name)];
   }
+  const whenSaved = (at: string) => new Date(at).toLocaleString(LANG, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...(new Date(at).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
+  /** Who saved a file last, and when. Those saved before this was kept do not say. */
+  const savedBy = (file?: Filed) => (file?.saved?.by && !Number.isNaN(Date.parse(file.saved.at)) ? file.saved : undefined);
+  /** What to do when someone has saved the same since it was opened: save it apart, see what they did or replace it */
+  type Choice = { to: 'new'; name: string } | { to: 'theirs' } | { to: 'here' };
+  function askTaken(name: string, id: string, file: Filed | undefined, plan?: KnownPlan): Promise<Choice | null> {
+    const d = $<HTMLDialogElement>('taken');
+    const its = $<HTMLInputElement>('taken-name');
+    const who = savedBy(file);
+    const what = plan?.name ?? savedAll().find((x) => x.id === id)?.name ?? name;
+    $('taken-what').textContent = [
+      who ? t('{0} saved “{1}” after you opened it: {2}.', who.by, what, whenSaved(who.at)) : t('“{0}” has been saved again since you opened it.', what),
+      ...(plan ? [t('Its doors, windows, radiators or lights are now in another place.')] : []),
+    ].join(' ');
+    const theirs = savedAll().some((x) => x.id === id);
+    $('taken-theirs').hidden = !theirs;
+    $('taken-note').textContent = theirs ? t('If you see theirs, Undo brings yours back. If you replace it, theirs is lost.') : t('If you replace it, theirs is lost.');
+    const taken = (n: string) => [...built(), ...named()].some((x) => x.name.toLowerCase() === n.trim().toLowerCase());
+    const first = id === NOW ? t('My design') : name;
+    its.value = first;
+    for (let n = 2; taken(its.value); n++) its.value = `${first.slice(0, 36)} ${n}`;
+    const check = () => its.setCustomValidity(!its.value.trim() ? t('Write a name') : taken(its.value) ? t('There is already a layout with that name') : '');
+    its.oninput = check;
+    check();
+    d.returnValue = '';
+    d.showModal();
+    its.select();
+    return new Promise((done) => d.addEventListener('close', () => done(
+      d.returnValue === 'new' ? { to: 'new', name: its.value.trim() } : d.returnValue === 'theirs' || d.returnValue === 'here' ? { to: d.returnValue } : null,
+    ), { once: true }));
+  }
   let busy = false;
-  async function keep(name: string, before?: Variant) {
+  async function keep(name: string, before?: Variant, again = false): Promise<void> {
     if (busy) return;
     if (clashText()) return tell(t('{0}. Put it right to save.', clashText()));
     if (!store) return tell(t('Saving is still getting ready. Try again in a few seconds.'));
     const from = goes.id;
-    const id = before?.id ?? newId();
-    const floors = isWhole(goes) ? listed.map((e): [string, Variant] => [e.id, isHere(e) ? goes : doingOn(e).goes]) : null;
+    let id = before?.id ?? newId();
+    const whole = isWhole(goes);
     busy = true;
+    let late = false;
     let last: Saved;
     /** What was on show when it was saved, in case it goes on changing meanwhile */
     let sent = '';
     try {
-      const all = floors ? [joinVariant(id, name, floors)] : await filesFor(name, id, before);
+      await refresh(true);
+      // While it was being read, another one may have been opened
+      if (goes.id !== from) return;
+      const file = fileOf(id);
+      /** Someone has saved it since it was opened here */
+      let taken = !!before && file?.version !== (id === from ? goes : before).base?.own;
+      if (taken && file && 'locked' in file && file.locked) return tooLate(id);
+      if (taken && !file && id !== NOW) return tell(t('Someone has deleted “{0}”. To keep yours, save it with a name.', before!.name));
+      const plan = whole ? undefined : planOn(space, goes);
+      const works = plan && plan.id === goes.of ? overtakenWorks(split(goes.plan, home).works, goes.base?.works, plan.plan) : 'same';
+      if (works === 'take') {
+        remember();
+        goes = { ...withWorks(goes, plan!.plan, home), base: { ...goes.base, works: plan!.plan } };
+        dressUp();
+        if (clashText()) return tell(t('Someone has changed the plan and now something collides. Put it right to save.'));
+      }
+      if (taken || works === 'ask') {
+        const choice = await askTaken(name, id, taken ? file : fileOf(plan!.id), taken ? undefined : plan);
+        if (!choice) return;
+        if (choice.to === 'theirs') return putVariant(savedAll().find((x) => x.id === id));
+        if (choice.to === 'new') [name, id, before] = [choice.name, newId(), undefined];
+        // Replacing goes on as always
+        taken = choice.to === 'new';
+      }
+      const floors = whole ? listed.map((e): [string, Variant] => [e.id, isHere(e) ? goes : doingOn(e).goes]) : null;
+      const all = floors ? [joinVariant(id, name, floors)] : await filesFor(name, id, before, taken && works === 'ask');
       if (!all) return;
       if (all.some((x) => JSON.stringify(withPieces(x)).length > MAX_VARIANT)) return tell(t('This layout has too many images of your own. Remove one to save it.'));
       state(t('Saving…'));
       sent = JSON.stringify(goes);
       last = all.at(-1)!;
       for (const x of all) {
+        let stamp: Stamp;
         try {
-          await store.save(x);
+          stamp = await store.save(x, fileOf(x.id)?.version);
         } catch (err) {
           if (err instanceof Locked) return isPlan(x) ? tell(t('It cannot be saved: someone has locked a layout of this plan.')) : tooLate(x.id);
           throw err;
         }
-        refile([], x);
+        refile([], { ...x, ...stamp });
       }
     } catch (err) {
+      // In the instant since it was looked at. The second time, it is not that.
+      late = err instanceof Overtaken && !again;
+      if (late) return;
       console.error(err);
       return tell(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
     } finally {
       busy = false;
+      if (late) void keep(name, before, true);
     }
     // From here on, what is on show is that layout, also when undoing. If another one was opened in the meantime, it stays.
     const rename = (now: Doing, saved: Variant) => {
@@ -1841,12 +1912,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
       for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
         delete v.adjust;
-        Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), ...(floors && { house: true }) });
+        Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), ...(whole && { house: true }), base: saved.base });
       }
     };
     const savedHere = savedOnes.find((x) => x.id === last.id);
     if (goes.id === from && savedHere) {
-      if (floors) for (const e of otherFloors) {
+      if (whole) for (const e of otherFloors) {
         const now = doingOn(e);
         const theirs = savedOn(e).find((x) => x.id === last.id);
         if (!theirs) continue;
@@ -1913,10 +1984,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const file = fileOf(v.id) ?? layoutFile(withLock(v, false), home);
     try {
       // Today's has no file of its own until something is done to it
-      if (!fileOf(v.id)) await store.save(file);
+      if (!fileOf(v.id)) Object.assign(file, await store.save(file));
       await store.lock(file, locked);
     } catch (err) {
       console.error(err);
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
       return state(err instanceof NotAllowed ? err.message : t('It could not be done. Try again.'));
     }
     refile([], withLock(file as Variant, locked));
@@ -1943,18 +2015,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         if (others.some((x) => x.locked)) return state(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(others.filter((x) => x.locked).map((x) => x.name))));
         const p: Plan = { ...planFile(plan), id: `plan-${newId()}`, name: t('{0}, with changes', space.current).slice(0, 40) };
         for (const x of [p, ...others.map((o) => layoutFile({ ...o, of: p.id }, home))]) {
-          await store.save(x);
-          refile([], x);
+          refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
       }
-      await store.erase(id);
+      await store.erase(id, goes.base?.own);
       if (plan?.filed && (id === NOW ? plan.plan : !others.length && plan.id !== nowOf)) {
         gone.push(plan.id);
-        await store.erase(plan.id).catch(console.error);
+        await store.erase(plan.id, fileOf(plan.id)?.version).catch(console.error);
       }
     } catch (err) {
       console.error(err);
       if (err instanceof Locked) return tooLate(id);
+      if (err instanceof Overtaken) {
+        await refresh(true).catch(console.error);
+        return tell(t('It has not been deleted: someone has just saved it. Look at it first.'));
+      }
       return state(err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
     }
     const whole = goes.house;
@@ -1980,11 +2055,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     d.addEventListener('close', async () => {
       const name = its.value.trim();
       if (d.returnValue !== 'yes' || !name || name === p.name || !store) return;
-      const x = { ...planFile(p), name };
+      let x: Filed = { ...planFile(p), name };
       try {
-        await store.save(x);
+        x = { ...x, ...(await store.save(x, fileOf(p.id)?.version)) };
       } catch (err) {
         console.error(err);
+        if (err instanceof Overtaken) await refresh(true).catch(console.error);
         return state(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
       }
       refile([], x);
@@ -2002,15 +2078,74 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     for (const v of [goes, ...past, ...future]) if (v.id === NOW) Object.assign(v, { id: '', name: t('My design') });
     paint();
   }
+  let tag = '';
+  /** Brings what others have saved or deleted. When saving, `saving`, whoever saves says what comes of it. */
+  async function refresh(saving = false) {
+    const before = writes;
+    const news = await store?.news?.(tag);
+    // Nothing moves under whoever is dragging something, choosing in a window or saving
+    if (!news || !vivid || before !== writes || (!saving && (busy || pressed || document.querySelector('dialog[open]')))) return;
+    tag = news.tag;
+    takeIn(news.list, saving);
+  }
+  const filed = (read: unknown[]) => read.filter((x): x is Filed => !!x && typeof x === 'object' && typeof (x as Saved).id === 'string');
+  /** Whoever has not touched a design sees at once what others have saved on it. What is being changed stays as it is. */
+  function takeIn(read: unknown[], saving: boolean) {
+    const was = savedAs();
+    const calm = !unsaved();
+    const calmOnes = [...pendingOnes].filter(([id, p]) => id !== space.id && !(p.goes.house && !calm) && !isUnsaved(SPACES[id], p.goes));
+    files = filed(read);
+    readFiles();
+    savedOnes = readOnes.get(space.id)!;
+    let others = false;
+    for (const [id, p] of calmOnes) {
+      const now = [...builtOn(SPACES[id], originalOn(SPACES[id]), p.savedOnes), ...p.savedOnes].find((x) => x.id === p.goes.id);
+      if (!now) continue;
+      others ||= !sameDesign(now, p.goes);
+      p.goes = withLock(structuredClone(now), false);
+    }
+    const now = savedAs();
+    const changed = !!was && !!now && !sameDesign(was, now);
+    if (now && (calm || sameDesign(goes, now))) {
+      const looks = !sameDesign(goes, now);
+      goes = withLock(structuredClone(now), false);
+      if (looks) dressUp();
+    }
+    if (others) viewer.refreshFloors();
+    paint();
+    if (saving || !was || (!changed && now)) return;
+    if (!now) return say(t('Someone has deleted “{0}”. To keep yours, save it with a name.', was.name));
+    const who = [fileOf(now.id), fileOf(now.of ?? '')].map(savedBy).filter((x) => x !== undefined).sort((a, b) => b.at.localeCompare(a.at))[0]?.by ?? t('Someone');
+    say(calm ? t('{0} has saved changes in “{1}”. This is how it is now.', who, now.name) : t('{0} has saved changes in “{1}”. Yours are still here: when you save, you choose what to do.', who, now.name));
+  }
+  let pressed = false;
+  /** Asks from time to time, and when coming back to the page */
+  function keepUp() {
+    const until = new AbortController();
+    const { signal } = until;
+    const look = () => {
+      if (!vivid) return until.abort();
+      if (!document.hidden && !busy) void refresh().catch(console.warn);
+    };
+    const clock = setInterval(look, EVERY);
+    signal.addEventListener('abort', () => clearInterval(clock));
+    document.addEventListener('visibilitychange', look, { signal });
+    addEventListener('pointerdown', () => (pressed = true), { capture: true, signal });
+    for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => (pressed = false), { capture: true, signal });
+  }
   if (!shared && !DEMO) openStore()
     .then(async (a) => {
       const read = await a.read();
       const before = start();
-      files = read.filter((x): x is Saved => !!x && typeof x === 'object' && typeof (x as Saved).id === 'string');
+      // Pieces that came in a design and are not in the catalogue here are saved with it
+      store = { ...a, save: (v, known) => a.save(withPieces(v), known), lock: (v, locked) => a.lock(withPieces(v), locked) };
+      keepUp();
+      // Coming from another space, what was open here knows what it started from
+      if (everRead) return takeIn(read, false);
+      everRead = true;
+      files = filed(read);
       readFiles();
       savedOnes = readOnes.get(space.id)!;
-      // Pieces that came in a design and are not in the catalogue here are saved with it
-      store = { ...a, save: (v) => a.save(withPieces(v)), lock: (v, locked) => a.lock(withPieces(v), locked) };
       arrive(before);
     })
     .catch((err) => {
@@ -2195,7 +2330,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
       const on = g.id === goes.id;
       const li = document.createElement('li');
-      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
+      const by = savedBy(fileOf(g.id));
+      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []), ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
       b.className = 'choose';
       b.setAttribute('aria-pressed', String(on));
       li.append(b);
@@ -2298,7 +2434,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     /** Applies the style at that place in the list */
     style: (i: number) => styles[i]?.b.click(),
     async exportAll() {
-      const { of: _, adjust: _a, ...own } = goes;
+      const { of: _, adjust: _a, base: _b, ...own } = goes;
       const called = ORIGINAL.some((g) => g.id === goes.id) ? t('My design') : goes.name;
       const ok = await deliver(`${space.id === 'garage' ? 'garage' : 'house'}-${forFile(called)}.json`, new Blob([JSON.stringify(withPieces(isWhole(goes) ? joinVariant('', called, listed.map((e) => [e.id, isHere(e) ? goes : doingOn(e).goes])) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) }, true), null, 2)], { type: 'application/json' }));
       if (ok) say(t('Design exported.'));
@@ -2319,6 +2455,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (!v) return say(t('That file is not a design for this house.'));
       // With the same building work as a plan, it goes in it. Otherwise, saving it asks.
       v.of = plansOn(space).find((p) => sameWorks(p.plan, split(v.plan, home).works))?.id;
+      v.base = { works: planOn(space, v).plan };
       putVariant(v);
       opened(v, v.lost ?? []);
     },

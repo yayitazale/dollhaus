@@ -3,6 +3,7 @@ import { cleanPlan, partsOf } from './parts';
 import { isRadiator } from './radiators';
 import type { Space } from './spaces';
 import type { FixedLight, Home, OpeningChange, PlanChanges, Point } from './types';
+import type { Stamp } from './storage';
 import { clashes, builtIn, currentId, inOrder, sanitize, spaceOf, type Variant } from './variant';
 
 /**
@@ -121,10 +122,23 @@ export function readPlans(files: unknown[], e: Space): { plans: KnownPlan[]; lay
     if (!p) plans.push((p = { ...today, id: `plan-${v.id}`, name: v.name, plan: w }));
     v.of = p.id;
   }
+  const versions = new Map(files.map((x) => [(x as Partial<Variant> | null)?.id, (x as Stamp | null)?.version]));
+  for (const v of layouts) {
+    const own = versions.get(v.id);
+    const w = plans.find((p) => p.id === v.of)?.plan;
+    if (own || w) v.base = { ...(own && { own }), ...(w && { works: w }) };
+  }
   // Today's first, and the others by name
   const order = (p: Plan) => (p.id === now ? 0 : 1);
   return { plans: plans.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)), layouts };
 }
+
+/**
+ * What to do with the building work of a layout, `mine`, when someone may have changed that of its plan since it was opened: nothing, take
+ * what the plan says now because here nobody has touched it, or ask because both have.
+ */
+export const overtakenWorks = (mine?: PlanChanges, base?: PlanChanges, theirs?: PlanChanges): 'same' | 'take' | 'ask' =>
+  sameWorks(theirs, base) || sameWorks(theirs, mine) ? 'same' : sameWorks(mine, base) ? 'take' : 'ask';
 
 /** Whether a layout that goes to other building work has something that now collides */
 export const needsAdjusting = (before: Variant, after: Variant, e: Space) => clashes(after, [...builtIn(e), before], e.data, e.layout, e.proposals).size > 0;

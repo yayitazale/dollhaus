@@ -190,6 +190,7 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 #variants .choose span { display: block; overflow-wrap: anywhere; }
 #variants .choose[aria-pressed='true'] { background: var(--tint); color: var(--action); font-weight: 600; }
 #variants small { display: block; font-size: 13px; font-weight: 500; color: var(--warn); }
+#variants small.by { font-weight: 400; color: var(--muted); }
 #variants .ico { color: var(--muted); }
 #variants .ico[aria-pressed='true'] { background: none; color: var(--action); }
 #variant-state { color: var(--ink); font-weight: 500; }
