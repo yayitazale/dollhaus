@@ -23,6 +23,8 @@ export interface Data {
   models: Record<string, MeshData>;
   /** The administration asks for it, to draw the pieces and search them: `src/studio.ts` */
   studio?: boolean;
+  /** Only in the public demo: everything can be changed to try it, and nothing is kept, not even in the browser */
+  demo?: boolean;
   /** By language code, those in `locales/` */
   locales?: Record<string, { name: string; texts: Record<string, string>; search?: Partial<SearchWords> }>;
   /**
@@ -36,3 +38,6 @@ export { DATA };
 
 /** Whoever can only view the home, with a link or with their user, looks and does not touch: nothing is chosen, moved or changed, not even to try it */
 export const VIEW_ONLY = DATA.session?.permission === 'view';
+export const DEMO = !!DATA.demo;
+/** Designs cannot be saved, and nothing offers to */
+export const NO_SAVE = VIEW_ONLY || DEMO;

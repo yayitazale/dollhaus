@@ -16,7 +16,7 @@ import { joinPlans, withFixed } from './fixture-changes';
 import { LEVELS, WHITES } from './glow';
 import { icon } from './icons';
 import { isLamp } from './lights';
-import { DATA, VIEW_ONLY } from './data';
+import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
@@ -199,7 +199,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const now = doingOn(e);
       const next = follow(e, now, goes, space, [...now.savedOnes, ...(broughtOnes.get(goes.id) ?? []).filter((v) => (v.space ?? 'home') === e.id)], firstOn(e));
       if (!next) continue;
-      pendingOnes.set(e.id, { ...now, goes: next.goes, past: next.past, future: next.future, unsaved: !VIEW_ONLY && isUnsaved(e, next.goes) });
+      pendingOnes.set(e.id, { ...now, goes: next.goes, past: next.past, future: next.future, unsaved: !NO_SAVE && isUnsaved(e, next.goes) });
       changed = true;
     }
     const compared = comparing && isWhole(goes);
@@ -1662,7 +1662,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   // --- Variants ---
   // --- Variants ---
   /** With users, only whoever administers the server or the house. On its own, whoever is looking at it. */
-  const mayLock = !DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin';
+  const mayLock = !NO_SAVE && (!DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin');
   const name = $<HTMLInputElement>('variant-name');
   const state = (t: string) => void (vivid && ($('variant-state').textContent = t));
   /** What the design on show was when it was opened or last saved. What comes from a file is not saved yet. */
@@ -1697,10 +1697,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Which pieces of the design are not drawn because they are not in the catalogue */
   const lostText = (lost: Lost[]) => t('Not in the catalogue, so not drawn: {0}.', new Intl.ListFormat(LANG).format([...new Set(lost.map((n) => n.name ?? n.from))]));
   $('forget-lost').addEventListener('click', () => change('', (v) => void delete v.lost));
-  const opened = (v: Variant, lost: Lost[]) => say([t('“{0}” opened. Save it as a layout to keep it.', v.name), ...(lost.length ? [lostText(lost)] : [])].join(' '));
+  const opened = (v: Variant, lost: Lost[]) => say([DEMO ? t('“{0}” opened.', v.name) : t('“{0}” opened. Save it as a layout to keep it.', v.name), ...(lost.length ? [lostText(lost)] : [])].join(' '));
   const putVariant = (g: Variant = start()) => {
     const leaving = unsaved() && !VIEW_ONLY;
-    if (leaving) say(t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
+    if (leaving) say(DEMO ? t('Undo brings your changes back.') : t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
     remember();
     lastOne = '';
     viewer.unlocked.clear();
@@ -1864,6 +1864,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
   /** Saves on the variant on show. If it cannot be changed or it is new, false: it needs a name. */
   const saveNow = () => {
+    if (NO_SAVE) {
+      if (DEMO) say(t('This is a demo: change whatever you like, but nothing is saved.'));
+      return true;
+    }
     // It is said here, before asking for a name
     if (clashText()) {
       void keep('');
@@ -1987,7 +1991,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       paint();
     }, { once: true });
   }
-  if (VIEW_ONLY) $('save').hidden = true;
+  if (NO_SAVE) for (const id of ['save', 'panel-save', 'unlock-note']) $(id).hidden = true;
   /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
   function arrive(before: Variant) {
     if (goes.id !== NOW || sameDesign(before, start())) return paint();
@@ -1998,7 +2002,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     for (const v of [goes, ...past, ...future]) if (v.id === NOW) Object.assign(v, { id: '', name: t('My design') });
     paint();
   }
-  if (!shared) openStore()
+  if (!shared && !DEMO) openStore()
     .then(async (a) => {
       const read = await a.read();
       const before = start();
@@ -2191,7 +2195,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
       const on = g.id === goes.id;
       const li = document.createElement('li');
-      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(on && pending ? [text('small', t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
+      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
       b.className = 'choose';
       b.setAttribute('aria-pressed', String(on));
       li.append(b);
@@ -2217,7 +2221,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     // Those of the whole house are opened from any floor
     const ofHouse = [...named().filter((g) => g.house).map((g) => row(g, 'saved')), ...(!mine && goes.house ? [row(goes, 'new')] : [])];
     $('variants').replaceChildren(...(ofHouse.length ? [wholeTitle('li'), ...ofHouse] : []), ...listed.flatMap((e) => [...(listed.length > 1 ? [floorTitle(e, 'li')] : []), ...(isHere(e) ? ofHere() : away(e))]));
-    document.body.classList.toggle('unsaved', pending && !VIEW_ONLY);
+    document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
     for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
     $('draft-as').hidden = !mine || fixed;
@@ -2229,7 +2233,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       b.disabled = !clash.size;
       b.querySelector('span')!.textContent = collides;
     }
-    $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new layout is created.') : t('Changes are not saved on their own.');
+    $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new layout is created.') : t('Changes are not saved on their own.');
     const c = $<HTMLButtonElement>('compare');
     c.disabled = !changed;
     c.setAttribute('aria-pressed', String(comparing));
@@ -2239,7 +2243,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
     const b = $('erase');
-    b.hidden = !mine || fixed || VIEW_ONLY || (mine.id === NOW && sameDesign(mine, ORIGINAL[0]));
+    b.hidden = !mine || fixed || NO_SAVE || (mine.id === NOW && sameDesign(mine, ORIGINAL[0]));
     b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
     delete b.dataset.sure;
   }
@@ -2257,7 +2261,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   else paint();
 
   /** Whether there are changes made here that would go with the page */
-  const toLose = () => !VIEW_ONLY && past.length > 0 && unsaved();
+  const toLose = () => !NO_SAVE && past.length > 0 && unsaved();
   return {
     paint,
     toLose,
