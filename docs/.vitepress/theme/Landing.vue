@@ -1,9 +1,17 @@
 <script setup lang="ts">
 import { useData, withBase } from 'vitepress';
+import { onMounted, onUnmounted, watch } from 'vue';
 import { VPButton, VPImage } from 'vitepress/theme';
 
 // The front page. What it says is in the front matter of index.md, with the same fields as the home page of VitePress.
-const { frontmatter: page } = useData();
+const { frontmatter: page, isDark } = useData();
+
+// It is always light, whatever the visitor has chosen for the rest: the choice is kept, and comes back in the other pages.
+// The script in `head`, in index.md, does the same before the first paint.
+const dark = (on: boolean) => document.documentElement.classList.toggle('dark', on);
+onMounted(() => dark(false));
+watch(isDark, () => dark(false), { flush: 'post' });
+onUnmounted(() => dark(isDark.value));
 </script>
 
 <template>
@@ -44,7 +52,6 @@ const { frontmatter: page } = useData();
 
 <style scoped>
 .front { --peach: #f0cfa4; --cream: #fff8ec; --line: 1.5px solid var(--edge); color: var(--ink); }
-.dark .front { --peach: #38262f; --cream: var(--vp-c-bg); }
 
 header { display: grid; grid-template-columns: 1.25fr 1fr; min-height: 440px; border-bottom: var(--line); }
 .words { padding: 56px 48px 56px max(32px, calc((100vw - 1440px) / 2 + 32px)); align-self: center; }
@@ -60,7 +67,6 @@ h1 { font-size: clamp(44px, 6vw, 84px); line-height: 0.98; letter-spacing: -0.02
 .red { fill: #e8492e; }
 .plum { fill: #7a2a5c; }
 .ink { fill: #2a1a2e; }
-.dark .band path.ink { fill: #f5eee4; }
 
 .blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; background: var(--edge); border-block: var(--line); }
 .blocks a { padding: 28px 32px 32px; background: var(--cream); color: var(--ink); transition: box-shadow 0.15s; }

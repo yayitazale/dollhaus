@@ -2,13 +2,14 @@
 layout: landing
 pageClass: landing
 sidebar: false
+head:
+  - [script, {}, "document.documentElement.classList.remove('dark')"]
 
 hero:
   text: Your home, as a dollhouse.
   tagline: Give your AI assistant your floor plan and some photos, and walk around your home in the browser. Move the furniture, try other colours and compare. On your own server.
   image:
-    light: /logo.svg
-    dark: /logo-dark.svg
+    src: /logo.svg
     alt: The logo, a D that is the plan of a home
   actions:
     - theme: brand

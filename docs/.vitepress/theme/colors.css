@@ -52,10 +52,11 @@
 body { font-size: 17px; }
 
 /* Front page: the rest is in Landing.vue */
-.landing { --vp-nav-bg-color: var(--vp-c-bg); }
-html:not(.dark) .landing { --vp-c-bg: #fff8ec; background: #fff8ec; }
+.landing { --vp-c-bg: #fff8ec; --vp-nav-bg-color: #fff8ec; background: #fff8ec; }
 .landing .VPNavBar { border-bottom: 1.5px solid var(--edge); background: var(--vp-c-bg); }
 .landing .VPNavBar .divider { display: none; }
+/* It is always light, so there is nothing to choose */
+.landing :is(.VPNavBarAppearance, .VPNavScreenAppearance, .VPNavBarExtra .group:has(.appearance)) { display: none; }
 .VPButton.medium { border: 1.5px solid var(--edge) !important; border-radius: 8px !important; font-size: 16px !important; }
 .VPButton.medium.brand { border-radius: 8px 26px 26px 8px !important; padding-right: 26px !important; }
 
