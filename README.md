@@ -9,6 +9,7 @@
 [![Release](https://img.shields.io/github/v/release/yayitazale/dollhaus?sort=semver)](https://github.com/yayitazale/dollhaus/releases/latest)
 [![Docker image](https://img.shields.io/badge/ghcr.io-yayitazale%2Fdollhaus-2496ED?logo=docker&logoColor=white)](https://github.com/yayitazale/dollhaus/pkgs/container/dollhaus)
 [![Docs](https://img.shields.io/badge/docs-yayitazale.github.io-0B6E78?logo=readthedocs&logoColor=white)](https://yayitazale.github.io/dollhaus/)
+[![Status: work in progress](https://img.shields.io/badge/status-work_in_progress-F5A623)](#work-in-progress)
 [![License: AGPL-3.0](https://img.shields.io/github/license/yayitazale/dollhaus)](LICENSE)
 
 ![The sample house seen from above, with furniture in every room](docs/public/dollhouse.jpg)
@@ -16,6 +17,13 @@
 Your home as a dollhouse in your browser. Walk around it, move the furniture, try other colours, floors and layouts, and compare them with what you have today.
 
 📖 **[Documentation](https://yayitazale.github.io/dollhaus/)** · 🏠 **[Try the demo](https://yayitazale.github.io/dollhaus/demo/)**
+
+## Work in progress
+
+> [!WARNING]
+> Dollhaus is still being made. It works and it can be tried, but it changes often, and until version 1.0 an update may ask you to change something in the files of your home or in your saved designs. Keep a copy of your data folder before updating.
+
+## What it is
 
 There is no editor to draw walls with. A home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**: give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
 
