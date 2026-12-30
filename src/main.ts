@@ -1,3 +1,4 @@
+import { entryTo } from './going';
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpAbout } from './about';
@@ -62,6 +63,9 @@ const SWITCHES = ['show-furniture', 'show-fixtures', 'show-names', 'show-cut'];
 
 /** Whether the roof is shown, once it has been chosen */
 let roofed: boolean | null = null;
+
+/** Whether decorating was seen from somewhere else before going to the plan view of building work */
+let back = false;
 
 /** How a space is entered: looking at it in some way, or by its stairs */
 interface Entry {
@@ -344,8 +348,6 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         $(`t-${q}`).focus();
       });
     }
-    /** Whether decorating was seen from somewhere else before going to the plan view of building work */
-    let back = false;
     const showMode = () => {
       const { building } = changes;
       TABS = building ? ['rooms', 'works', 'add', 'plans'] : ['furniture', 'add', 'materials', 'layout'];
@@ -551,14 +553,14 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     const others = (): Entry => ({ left: asLeft(), switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
     function goToFloor(id: SpaceId) {
+      const working = changes.building && viewer.redesigning;
       if (id === 'whole') {
         // From the garage or a basement, with no daylight, the house is seen from its main floor
-        if (level < 0 || home.underground) show('home', { ...(level < 0 ? {} : others()), view: 'whole' });
+        if (level < 0 || home.underground) show('home', { ...(level < 0 ? { left: asLeft() } : others()), view: 'whole' });
         else fromAfar('whole');
       } else if (id === whichOne) {
-        if (viewer.viewMode === 'whole') fromAfar('dollhouse');
-      } else if (level < 0 || !FLOORS.some((e) => e.id === id)) show(id);
-      else show(id, { ...others(), view: viewer.viewMode === 'whole' ? 'dollhouse' : viewer.viewMode });
+        if (viewer.viewMode === 'whole') fromAfar(working ? 'plan' : 'dollhouse');
+      } else show(id, entryTo(others(), { view: viewer.viewMode, working, alike: level >= 0 && FLOORS.some((e) => e.id === id) }));
     }
     for (const b of spaceButtons) b.addEventListener('click', () => goToFloor(b.dataset.space!));
     viewer.onPickFloor = goToFloor;

@@ -53,7 +53,7 @@ The padlock on the card of an item fixes it: it is not moved, turned or removed 
 
 ## Building work
 
-At the top of the panel you choose between **Decorate** and **Building work**, and each has its colour. Decorating is what can be done without works at home: furniture, colours, materials, and changing a door, a window, a radiator, a socket or a lamp for another in the same place. Building work is where things are, and what the rooms are called.
+At the top of the panel you choose between **Decorate** and **Building work**, and each has its colour. Decorating is what can be done without works at home: furniture, colours, materials, and changing a door, a window, a radiator, a socket or a lamp for another in the same place. Building work is where things are, and what the rooms are called. Going to another floor or to the garage leaves you in the same one, with the same tab.
 
 ![The panel in building work, over the plan with its dimensions](images/building-work.jpg)
 
