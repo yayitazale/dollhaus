@@ -1,4 +1,5 @@
 import { basinsOf } from './basins';
+import { inWall } from './curves';
 import { actionOf, slideOf, sweepsOf } from './doors';
 import { fixedHeights } from './fixture-heights';
 import { BAR_FEET } from './kitchen-bar';
@@ -79,11 +80,11 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
   }).map((q) => t('{0} is locked', name(q.id)));
 
 /** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all. A part of the plan says so itself: `along` is on a wall and always at the same height. */
-export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
+export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | 'across' | null {
   if (isLocked(m)) return null;
   // On its tray or its bath, which may be high
   if (isEnclosure(m)) return 'floor';
-  if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
+  if (m.moves) return m.moves === 'still' ? null : m.moves as 'floor' | 'wall' | 'along' | 'ceiling' | 'across';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
@@ -98,6 +99,14 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (m.type === 'floor-mirror') return 'floor';
   return m.y || TABLETOP.has(m.type) || (m.type === 'plant' && m.size[2] <= 0.6) ? 'on' : 'floor';
 }
+
+/** Whether there is a wall right behind something */
+export const hasBack = (v: Home, m: Furniture) => {
+  const [a, d] = [(m.turn * Math.PI) / 180, m.size[1] / 2 + 0.03];
+  return v.walls.some((q) => inWall([m.center[0] - Math.sin(a) * d, m.center[1] - Math.cos(a) * d], q));
+};
+/** Why what goes on a wall cannot be where it is, once a plan has other walls */
+export const wallMissing = (m: Furniture, v: Home): string[] => (driving({ ...m, locked: false }) !== 'wall' || hasBack(v, m) ? [] : [t('there is no wall behind it any more')]);
 
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
 export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 } : m);

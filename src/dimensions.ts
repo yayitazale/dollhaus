@@ -190,7 +190,13 @@ export interface Label {
   kind: 'name' | 'datum' | 'dimension' | 'detail';
   /** From bottom to top */
   vertical?: boolean;
+  /** What it measures, for whoever changes it by writing another number */
+  of?: Measured;
 }
+/** A distance between two walls */
+export type Measure = Pick<Light, 'axis' | 'from' | 'a' | 'strip'>;
+/** What a dimension measures: from wall to wall, the width of an opening or the outside of the home */
+export type Measured = { measure: Measure } | { opening: string } | { outside: true };
 export interface Stroke {
   a: Point;
   b: Point;
@@ -248,7 +254,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       const [t0, t1] = alongX ? [m.rect[1], m.rect[3]] : [m.rect[0], m.rect[2]];
       const l = [t0 - 0.11, t1 + 0.11].flatMap((t) => [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.45, -0.45].map((slides) => {
         const u = (h.from + h.to) / 2 + slides;
-        return { r: { text: `${metres(h.to - h.from)} × ${metres(h.lintel - h.sill)}`, dims: DETAIL, kind: 'detail', x: alongX ? u : t, y: alongX ? t : u, vertical: !alongX } as Label, slides };
+        return { r: { text: `${metres(h.to - h.from)} × ${metres(h.lintel - h.sill)}`, dims: DETAIL, kind: 'detail', x: alongX ? u : t, y: alongX ? t : u, vertical: !alongX, of: { opening: h.id } } as Label, slides };
       }));
       labels.push(best(l, ({ r, slides }) => lid(boxOf(r)) + 10 * depth(boxOf(r)) + Math.abs(slides)).r);
     }
@@ -315,9 +321,14 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       for (const p of points) strokePaths.push({ a: P(p.t, p.face - s * 0.05), b: P(p.t, d), kind: 'extension' });
       points.slice(1).forEach((p, i) => {
         const [from, a] = [points[i].t, p.t];
+        const own = chain.openings[i];
+        const behind = n === chains.length - 2 && a - from >= STRIP ? lookTowards(v, side).find((q) => q.room && q.wall && q.from < (from + a) / 2 && q.a > (from + a) / 2) : undefined;
+        // Just inside the outer wall
+        const inner = behind && (s === 1 ? behind.wall!.rect[3 - k] : behind.wall!.rect[1 - k]);
+        const of: Measured | undefined = own ? { opening: own.id } : n === chains.length - 1 ? { outside: true } : inner !== undefined ? { measure: { axis: horizontal ? 'x' : 'z', from, a, strip: s === 1 ? [inner, inner + 0.2] : [inner - 0.2, inner] } } : undefined;
         const set = (text: string, dims: number, kind: Label['kind'], deviation: number, slides = 0): Label => {
           const [x, y] = P((from + a) / 2 + slides, d + deviation);
-          return { text, dims, kind, x, y, vertical: !horizontal };
+          return { text, dims, kind, x, y, vertical: !horizontal, ...(of && kind === 'dimension' && { of }) };
         };
         const text = metres(a - from);
         const narrowest = text.length * DIMENSION * 0.53 > a - from - 0.04;
@@ -347,7 +358,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       for (let i = 0; i <= 8; i++) {
         const u = from + width / 2 + 0.08 + ((a - from - width - 0.16) * i) / 8;
         const [x, y] = P(u, t - 0.12);
-        const r: Label = { text, dims: DIMENSION, kind: 'dimension', x, y, vertical: axis === 'z' };
+        const r: Label = { text, dims: DIMENSION, kind: 'dimension', x, y, vertical: axis === 'z', of: { measure: { axis, from, a, strip } } };
         const q: Stroke = { a: P(from, t), b: P(a, t), kind: 'dimension' };
         // Better near a wall, to leave the middle clear
         const wall = Math.min(t - strip[0], strip[1] - t);

@@ -171,16 +171,22 @@
     <div id="card-measures" hidden>
       <p class="note" id="card-mattress">Mattress size</p>
       <div id="card-usual"></div>
-      <div class="little"><label for="card-width">Width</label><div class="group edge stepper">
+      <div class="little"><label for="card-width" id="card-width-name">Width</label><div class="group edge stepper">
         <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-width" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
-      <div class="little"><label for="card-depth">Depth</label><div class="group edge stepper">
+      <div class="little"><label for="card-depth" id="card-depth-name">Depth</label><div class="group edge stepper">
         <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-depth" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <div class="little"><label for="card-tall" id="card-tall-name">Height</label><div class="group edge stepper">
         <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-tall" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <label id="card-keep"><input type="checkbox" id="card-proportion" checked><span>Keep the proportions</span></label>
+    </div>
+    <div id="card-wall">
+      <div class="little" id="card-end-row"><label for="card-end">End that moves</label><select id="card-end"></select></div>
+      <div class="buttons"><button type="button" id="card-reach">Up to the next wall</button></div>
+      <p class="label">Open in this wall</p>
+      <div class="buttons"><button type="button" data-open="door">Door</button><button type="button" data-open="window">Window</button><button type="button" data-open="balcony-door">Balcony door</button></div>
     </div>
     <div id="card-doors" class="little"><label for="card-doors-range">Doors</label><div class="group edge stepper">
         <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-doors-range" step="1" inputmode="numeric"><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
@@ -359,6 +365,12 @@
     <section role="tabpanel" id="s-rooms" aria-labelledby="t-rooms">
       <p class="note">What each room of this floor is called. Leave it empty to go back to its name.</p>
       <ul id="rooms-list" class="pieces"></ul>
+      <p class="label">Walls</p>
+      <p class="note">Tap a wall to move it, change it or open a door or a window in it. On the plan with its dimensions, tap a number to write another one.</p>
+      <div class="little"><label for="wall-room">New wall in</label><select id="wall-room"></select></div>
+      <div class="buttons two"><button type="button" data-new-wall="0"><i data-i="wall-across"></i>Side to side</button><button type="button" data-new-wall="1"><i data-i="wall-down"></i>Top to bottom</button></div>
+      <ul id="walls-gone" class="pieces"></ul>
+      <p class="note warn" id="architect">The web does not know which walls bear load. Any change to a wall has to be supervised by an architect.</p>
     </section>
     <section role="tabpanel" id="s-add" aria-labelledby="t-add">
       <input type="search" id="search" placeholder="Search the catalogue" aria-label="Search the catalogue" autocomplete="off" enterkeyhint="search">
@@ -470,6 +482,20 @@
     <input type="text" id="naming-name" maxlength="40" aria-label="Name" autocomplete="off">
     <div id="naming-bring"><p class="label">Layouts that are copied to it too</p><div id="naming-layouts"></div></div>
     <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="yes" class="primary">Save</button></div>
+  </form>
+</dialog>
+<dialog id="joining" class="small" aria-labelledby="joining-title">
+  <h2 id="joining-title">Two rooms become one</h2>
+  <p>Which one stays? The room keeps its name and its finishes.</p>
+  <form method="dialog">
+    <div id="joining-rooms"></div>
+    <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="yes" class="primary">Join them</button></div>
+  </form>
+</dialog>
+<dialog id="measure" aria-labelledby="measure-title">
+  <form method="dialog">
+    <label id="measure-title" for="measure-cm">New measure</label>
+    <div class="row"><input type="number" id="measure-cm" min="1" step="0.1" required inputmode="decimal" enterkeyhint="done"><span>cm</span><button value="yes" class="primary">Change</button></div>
   </form>
 </dialog>
 <dialog id="sure" class="small" aria-labelledby="sure-title">

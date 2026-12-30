@@ -1,10 +1,11 @@
 import { isPlan, nowPlan, wholeFiles } from '../server/floors.mjs';
 import { joinPlans } from './fixture-changes';
+import { withWalls } from './walls';
 import { cleanPlan, partsOf } from './parts';
 import { combinable } from './proposals';
 import { isRadiator } from './radiators';
 import type { Space } from './spaces';
-import type { FixedLight, Home, OpeningChange, PlanChanges, Point } from './types';
+import type { FixedLight, Home, OpeningChange, OpeningPlace, PlanChanges, Point } from './types';
 import type { Stamp } from './storage';
 import { carry, clashes, builtIn, currentId, type HouseVariant, inOrder, spaceOf, savedUnder, type Variant, WHOLE } from './variant';
 import { agreeing, isWhole, joinVariant, type Parts, partsIn, wholeOnes } from './whole';
@@ -19,7 +20,7 @@ export interface Works {
   floors?: Record<string, PlanChanges>;
 }
 /**
- * A plan is the building work: where doors, windows, radiators, sockets and light points are, what the rooms are called, and which stairs there are. What it looks like inside
+ * A plan is the building work: where inner walls, doors, windows, radiators, sockets and light points are, what the rooms are called, and which stairs there are. What it looks like inside
  * is a layout, and each layout belongs to a plan. Both cover all the floors of the house, and its garages. The web handles a layout with its
  * plan already in it, in `plan` and `proposals`; when saved, each one goes in its own file.
  */
@@ -60,16 +61,22 @@ const full = (p: PlanChanges): PlanChanges | undefined => {
 /** What a design changes in the plan, split into the building work and the looks: another kind of window in the same opening, the kitchen, the colour of a radiator */
 export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanChanges; looks?: PlanChanges } {
   const names = new Map([...v.rooms, ...v.terraces].map((z) => [z.id, z.name]));
-  const rooms = Object.fromEntries(Object.entries(plan?.rooms ?? {}).filter(([id, x]) => x.name !== names.get(id)));
-  const works: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {}, points: { ...plan?.points }, rooms };
-  const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings }, points: {}, rooms: {} };
+  const rooms = Object.fromEntries(Object.entries(plan?.rooms ?? {}).filter(([id, x]) => x.at || (x.name && x.name !== names.get(id))));
+  const works: Required<PlanChanges> = { walls: { ...plan?.walls }, openings: {}, fixtures: {}, lights: {}, railings: {}, points: { ...plan?.points }, rooms };
+  const looks: Required<PlanChanges> = { walls: {}, openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings }, points: {}, rooms: {} };
+  v = withWalls(v, plan);
   const openings = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, h] as const)));
   for (const [id, c] of Object.entries(plan?.openings ?? {})) {
     if (!c) continue;
+    if (c.removed) {
+      works.openings[id] = { removed: true };
+      continue;
+    }
     const h = openings.get(id);
-    const { from, to, sill, lintel, ...type } = c;
-    const where = pick(c, GEOMETRY);
-    if (!h || GEOMETRY.some((k) => c[k] !== undefined && !near(c[k], h[k]))) works.openings[id] = where;
+    const { from, to, sill, lintel, wall, type: kind, name, ...type } = c;
+    const where: OpeningPlace = pick(c, GEOMETRY);
+    if (wall) works.openings[id] = { ...where, wall, type: kind, name };
+    else if (!h || GEOMETRY.some((k) => c[k] !== undefined && !near(c[k], h[k]))) works.openings[id] = where;
     if (Object.keys(type).length) looks.openings[id] = { ...(h ? pick(h as OpeningChange, GEOMETRY) : where), ...type };
   }
   const radiators = new Map(partsOf(v).filter((m) => m.part === 'fixture' && isRadiator(m)).map((m) => [m.id, m]));

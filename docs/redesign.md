@@ -82,7 +82,18 @@ In building work, furniture stays where it is. Tap something that belongs to the
 
 **Add** has sockets, switches and lights for the ceiling and the walls, also downlights and LED strips, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall. While you walk around, tapping a switch turns on the ceiling lights of its room.
 
-**Rooms** has the name of each one, to write another. Leave it empty to go back to the one it had.
+**Rooms** has the name of each one, to write another. Leave it empty to go back to the one it had. Walls are changed here too:
+
+- **Tap a wall** on the plan, or in any other view, and drag it to one side or the other. The walls that end at it get longer or shorter, and the furniture and radiators against it go with it. Its card changes its length and its thickness, takes it **up to the next wall** and removes it. What has been removed is at the end of the tab, to put it back.
+- **New wall** goes across the room you choose, from side to side or from top to bottom. Then drag it to its place.
+- **Open in this wall** puts a door, a window or a balcony door in it, also in those of the outside. **Remove**, on the card of a door or a window, closes it up. The only way into the home cannot be closed.
+- **Write a measure**: on the plan with its dimensions, tap a number and write another one. Between two walls, it moves the one that is chosen or, if neither is, the one at the end of the dimension. In a window or a door it changes its width.
+
+Rooms are worked out again, with their area. When a wall divides one, the web asks what the new room is called, and it starts with the same finishes. When two become one, it asks which one stays. What is left without a wall, or no longer fits, is marked in red, and the plan cannot be saved until it has been put right.
+
+**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. Walls beside a curved one do not move either, for now. A wall cannot go through the kitchen, the bathroom or the stairs: the web says what is in the way.
+
+The web does not know which walls bear load: have an architect supervise any change to them.
 
 ## Change doors, windows and lamps for others
 

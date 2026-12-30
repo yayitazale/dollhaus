@@ -464,6 +464,14 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 /* What is not building work is changed in the other mode */
 #card.elsewhere > :not(header, #card-back, #card-hint, #card-use, #card-mode, #card-warn) { display: none; }
 #rooms-list { margin-top: 8px; }
+#card-wall select, #wall-room { max-width: 62%; }
+#card-wall .buttons { flex-wrap: wrap; }
+/* Over the dimension that is being changed */
+#measure { position: fixed; margin: 0; padding: 10px 12px; width: max-content; max-width: calc(100vw - 16px); height: max-content; overflow: visible; }
+#measure::backdrop { background: none; }
+#measure label { display: block; margin-bottom: 6px; font-size: 14px; }
+#measure .row { display: flex; align-items: center; gap: 8px; margin: 0; }
+#measure input { width: 96px; min-height: 40px; }
 #rooms-list li { gap: 12px; padding: 8px 0; }
 #rooms-list small { flex: none; min-width: 60px; text-align: end; color: var(--muted); }
 #works-designs:not(:empty) { margin-bottom: 16px; }
@@ -617,6 +625,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   body:has(:is(#p-plans, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
   /* What is behind is blurred too, but not where the home has to be seen */
   body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  #measure::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])), body::before { animation: none !important; }

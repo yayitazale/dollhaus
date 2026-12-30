@@ -3,7 +3,7 @@ import { isPoint } from './fitting';
 import { isPart, isWork } from './parts';
 import { planWithDimensions } from './plan';
 import { svg } from './drawings';
-import { metres, readable, type Label } from './dimensions';
+import { metres, readable, type Label, type Measured } from './dimensions';
 import type { Furniture, Home, Point, Zone } from './types';
 import type { Viewer } from './viewer';
 
@@ -63,6 +63,14 @@ export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) =
   }
 
   return {
+    /** The dimension written at a point of the screen, if it can be read, and where its text is */
+    measureAt(x: number, y: number): { of: Measured; box: DOMRect } | null {
+      const near = [...drawing.querySelectorAll<SVGTextElement>('text[data-of]')].filter((e) => e.getAttribute('visibility') !== 'hidden').map((e) => {
+        const box = e.getBoundingClientRect();
+        return { e, box, far: Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom)) };
+      }).sort((a, b) => a.far - b.far)[0];
+      return near && near.far <= 5 ? { of: JSON.parse(near.e.dataset.of!), box: near.box } : null;
+    },
     paint() {
       const yes = viewer.sketched;
       document.body.classList.toggle('sketched', yes);

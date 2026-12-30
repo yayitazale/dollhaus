@@ -112,6 +112,8 @@ export interface Zone {
   view: { pos: Point; lookAt: Point };
   /** Where its name goes, if not in the middle */
   label?: Point;
+  /** In a room that some building work has made, the one of the home it was part of */
+  from?: string;
   /** Shared area of the whole building: it can be walked but not furnished */
   shared?: boolean;
   /** On a terrace, what its railing looks like */
@@ -391,17 +393,37 @@ export interface DerivedLayout {
 
 /** What can change in a window, a door or any other opening: its place along the wall, its height, its type and the way it opens */
 export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lintel' | 'leaves' | 'hinges' | 'paneRatios' | 'fixedBottom' | 'slim' | 'bars' | 'action' | 'design' | 'hinge' | 'opens'>>;
-/** Parts of the plan changed in a design: openings, fixtures, railings and the points of the fixed lights, by id. A point that is `null` has been taken away. */
+/** An opening as a plan has it. One that the home does not have says which wall it is in and what it is, and one that has been closed up is `removed`. */
+export interface OpeningPlace extends OpeningChange {
+  wall?: string;
+  type?: 'door' | 'window' | 'balcony-door';
+  name?: string;
+  removed?: true;
+}
+/** An inner wall in another place, or taken away. One that the home does not have is new. */
+export interface WallPlace {
+  rect?: Rect;
+  removed?: true;
+}
+/** What a room is called and, once some wall is in another place, a point that tells which one it is. `from`: a new one, and the room of the home it was part of. */
+export interface RoomPlace {
+  name?: string;
+  at?: Point;
+  from?: string;
+}
+/** Parts of the plan changed in a design: walls, openings, fixtures, railings and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
-  openings?: Record<string, OpeningChange>;
+  /** Only those inside: the outside is the same in all the plans of a home */
+  walls?: Record<string, WallPlace>;
+  openings?: Record<string, OpeningPlace>;
   fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
   lights?: Record<string, Record<string, Point | null>>;
   /** What the railing of each terrace, and of the stairs, looks like */
   railings?: Record<string, RailingLook>;
   /** Sockets, switches and lights: where those of the home have been moved, or which ones have been added */
   points?: Record<string, PointPlace>;
-  /** What the rooms and terraces are called */
-  rooms?: Record<string, { name: string }>;
+  /** What the rooms and terraces are called, and which ones there are */
+  rooms?: Record<string, RoomPlace>;
 }
 /** Where a socket, a switch or a light is */
 export interface PointPlace {
@@ -423,7 +445,8 @@ export interface FixtureChanges {
   none?: boolean;
   changes?: Record<string, Partial<Fixture>>;
   added?: Fixture[];
-  openings?: Record<string, OpeningChange>;
+  walls?: PlanChanges['walls'];
+  openings?: PlanChanges['openings'];
   lights?: PlanChanges['lights'];
   railings?: PlanChanges['railings'];
   rooms?: PlanChanges['rooms'];

@@ -7,7 +7,7 @@
 
 ## Plans and layouts
 
-What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the [building work](redesign.md#building-work): where the doors, windows, radiators, sockets, lights and stairs are, and what the rooms are called.
+What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the [building work](redesign.md#building-work): where the inner walls, doors, windows, radiators, sockets, lights and stairs are, and what the rooms are called.
 
 A plan is like a version of the home. **The button at the top left**, with the name of the home, says which one you are in and changes to another, to look at it, to decorate it or to do building work. Opening one opens the last layout you had in it. With a single plan and no other homes, there is nothing to choose and it does not open.
 

@@ -4,12 +4,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Controls, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
-import { driving, underCeiling, fixtureName, flatShape, isShown, onShow, isOutlet, isPoint, problems, lids } from './fitting';
+import { driving, underCeiling, fixtureName, flatShape, isShown, onShow, isOutlet, isPoint, problems, lids, wallMissing } from './fitting';
 import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
-import { isPart, isWork, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
+import { isPart, isWork, openingAt, partsOf, sillMargin, tryPart, tryWall, wallParts, type Part, type WallTrial } from './parts';
 import { hung as onItsNail, isPicture, leaned, leanOf, standing } from './pictures';
 import { attracted, sofaOf } from './modules';
 import { isEnclosure, seated } from './wet-room';
@@ -156,6 +156,11 @@ interface Door {
   /** It goes on to turn once it has closed from being tilted */
   thenTurns?: boolean;
 }
+/** Inside the house doors start open; those leading outside, closed */
+const doorOf = (m: Wall, h: Opening): Door => {
+  const open = Number(h.type === 'door' || h.type === 'gate');
+  return { id: h.id, name: h.name ?? h.id, m, h, rect: openingRect(m, h), value: open, meta: open };
+};
 /** What goes with someone from one floor to another, halfway up or down the stairs */
 export interface Passage {
   stairs: string;
@@ -256,7 +261,7 @@ export class Viewer {
   onBlindsMove: () => void = () => {};
   /** How far each door is open (0 closed, 1 open) and where it is heading */
   readonly doors: ReadonlyMap<string, Door>;
-  private listParts = () => (this.parts = new Map(partsOf(this.home).map((m) => [m.id, m])));
+  private listParts = () => (this.parts = new Map([...wallParts(this.home, this.original), ...partsOf(this.home)].map((m) => [m.id, m])));
   onDoorsMove: () => void = () => {};
   /** Someone tried to open a window that has no room, or one that does not open (`fixed`) */
   onOpenFail: (name: string, fixed: boolean) => void = () => {};
@@ -317,6 +322,10 @@ export class Viewer {
   get sketched() {
     return this.drawing && this.ghosting && this.viewMode === 'plan';
   }
+  /** The room one is in */
+  get roomId() {
+    return this.zone?.id ?? null;
+  }
   get chosenId() {
     return this.chosen;
   }
@@ -328,6 +337,8 @@ export class Viewer {
   onPick: (m: Furniture | null) => void = () => {};
   /** While redesigning, a wall or its skirting board was tapped */
   onTapWall: (wall: { room: string; key: string; skirting: boolean }) => void = () => {};
+  /** The drawing of the plan was tapped. True if that was for something written on it. */
+  onTapDrawing: (x: number, y: number) => boolean = () => false;
   private markedWall: { room: string; key: string } | null = null;
   /** Puts the frame around a wall, if no item has it */
   markWall(wall: { room: string; key: string } | null) {
@@ -336,7 +347,7 @@ export class Viewer {
     this.frameIt();
   }
   /** An item was released: those that move with their new place, or the reasons why it does not fit */
-  onRelease: (movedOnes: Furniture[], problems: string[], withKeys?: boolean) => void = () => {};
+  onRelease: (movedOnes: Furniture[], problems: string[], withKeys?: boolean, walls?: WallTrial) => void = () => {};
   /** How the chosen item is being moved */
   private moving: 'drag' | 'keys' | null = null;
   get dragging() {
@@ -381,7 +392,7 @@ export class Viewer {
   /** In the view of the whole house, a floor was tapped */
   onPickFloor: (id: string) => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, public layout: Layout, private readonly floors: Floor[] = []) {
+  constructor(canvas: HTMLCanvasElement, readonly original: Home, private style: Style, public layout: Layout, private readonly floors: Floor[] = []) {
     const { render, surroundings } = lend(canvas);
     this.render = render;
     canvas = this.canvas = render.domElement;
@@ -392,11 +403,7 @@ export class Viewer {
     this.center = new THREE.Vector3(center[0], 0, center[1]);
     this.outline = aroundOf(home);
     prints.onLoad = () => this.repaint();
-    // Inside the house doors start open; those leading outside, closed
-    const leaves: Door[] = home.walls.flatMap((m) => (m.openings ?? []).map((h) => {
-      const open = Number(h.type === 'door' || h.type === 'gate');
-      return { id: h.id, name: h.name!, m, h, rect: openingRect(m, h), value: open, meta: open };
-    }));
+    const leaves = home.walls.flatMap((m) => (m.openings ?? []).map((h) => doorOf(m, h)));
     // Those of the roof belong to no wall
     for (const { id, name, rect, fixed } of skylightsOf(home)) if (!fixed) leaves.push({ id, name, rect, value: 0, meta: 0, m: { id, type: 'facade', rect }, h: { id, name, type: 'skylight', from: 0, to: 0, sill: 0, lintel: 0 } });
     this.doors = new Map(leaves.map((p) => [p.id, p]));
@@ -593,10 +600,13 @@ export class Viewer {
     }
     if (!sameFixed) {
       const stairs = JSON.stringify(this.home.fixtures.filter(isStairs));
+      const walls = JSON.stringify(this.home.walls.map((m) => m.rect));
       this.home = withFixed(this.original, layout);
       this.listParts();
       // Light also comes down the stairs
-      this.followOpenings(stairs !== JSON.stringify(this.home.fixtures.filter(isStairs)));
+      this.followOpenings(stairs !== JSON.stringify(this.home.fixtures.filter(isStairs)) || walls !== JSON.stringify(this.home.walls.map((m) => m.rect)));
+      // The room one is in can be another one now
+      if (this.zone) this.zone = zoneAt(this.foot, this.home) ?? this.zone;
     }
     const same = sameFixed && JSON.stringify(style) === JSON.stringify(this.style);
     this.style = style;
@@ -620,8 +630,19 @@ export class Viewer {
 
   /** Doors and windows that are now in another place, and the daylight that comes in through them */
   private followOpenings(moved = false) {
+    const all = this.doors as Map<string, Door>;
+    const there = new Set(this.home.walls.flatMap((m) => (m.openings ?? []).map((h) => h.id)));
+    for (const p of [...all.values()]) if (p.h.type !== 'skylight' && !there.has(p.id)) {
+      all.delete(p.id);
+      this.aloneOnes.delete(p.id);
+      moved = true;
+    }
     for (const m of this.home.walls) for (const h of m.openings ?? []) {
-      const p = this.doors.get(h.id)!;
+      if (!all.has(h.id)) {
+        all.set(h.id, doorOf(m, h));
+        moved = true;
+      }
+      const p = all.get(h.id)!;
       const rect = openingRect(m, h);
       if ([h.sill, h.lintel, ...rect].some((n, i) => n !== [p.h.sill, p.h.lintel, ...p.rect][i])) moved = true;
       const same = JSON.stringify([p.h.hinges, p.h.leaves]) === JSON.stringify([h.hinges, h.leaves]);
@@ -645,8 +666,10 @@ export class Viewer {
     const part = this.parts.get(id);
     return this.own(id) ?? (part && { ...part, locked: isWork(part) ? !this.building : this.building || !this.unlocked.has(id) });
   };
-  /** What can be moved in the plan, in the order of the home */
-  planParts = (): Part[] => [...this.parts.keys()].map((id) => this.item(id) as Part);
+  /** What can be moved in the plan, in the order of the home, but for its walls */
+  planParts = (): Part[] => [...this.parts].filter(([, m]) => m.part !== 'wall').map(([id]) => this.item(id) as Part);
+  /** The straight walls. Those of the outside do not move, but something can be opened in them. */
+  walls = (): Part[] => [...this.parts].filter(([, m]) => m.part === 'wall').map(([id]) => this.item(id) as Part);
   name = (id: string) => (this.own(id) ?? this.parts.get(id))?.name.toLowerCase() ?? fixtureName(this.home.fixtures, id);
 
   /** Locks or unlocks a part of the plan */
@@ -709,7 +732,7 @@ export class Viewer {
   }
 
   /** Reasons why a piece cannot be like that */
-  issuesOf = (m: Furniture) => problems(m, this.layout.furniture.map((q) => (q.id === m.id ? m : q)), this.home, this.name);
+  issuesOf = (m: Furniture) => [...problems(m, this.layout.furniture.map((q) => (q.id === m.id ? m : q)), this.home, this.name), ...(this.home.walls !== this.original.walls && !isPart(m) ? wallMissing(m, this.home) : [])];
 
   /** From above it is hard to tell how high something is: what goes on a wall is only moved along it, and its height is changed on its card or from inside */
   get levelOnly() {
@@ -891,11 +914,17 @@ export class Viewer {
     this.frameIt();
     this.onProbe(r.movedOnes.find((q) => q.id === this.chosen)!);
   }
-  private tryOut = (m: Furniture, a: Furniture) => (isPart(m) ? tryPart(m, a, this.layout.furniture, this.home, this.name) : tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa));
+  private tryOut = (m: Furniture, a: Furniture): Trial => (isPart(m) ? m.part === 'wall' ? tryWall(m, a as Part, this.layout.furniture, this.home, this.original, this.layout.fixtures, this.name) : tryPart(m, a, this.layout.furniture, this.home, this.name) : tryOut(m, a, this.layout.furniture, this.home, this.name, this.wholeSofa));
 
-  /** Tries an opening or a radiator with another width and height. It grows from its middle and its sill. */
-  probeSize(width: number, height: number) {
+  /** Tries an opening or a radiator with another width and height, or a wall with another length and thickness. An opening grows from its middle and its sill, and a wall at the `end` it is told. */
+  probeSize(width: number, height: number, end = 1) {
     const m = this.item(this.chosen!)!;
+    if (isPart(m) && m.part === 'wall') {
+      // It is made longer from one end, and thicker from its middle
+      const center: Point = [...m.center];
+      center[m.turn ? 1 : 0] += ((width - m.size[0]) / 2) * end;
+      return this.probe(this.tryOut(m, { ...m, center, size: [width, height, m.size[2]] }));
+    }
     this.probe(this.tryOut(m, { ...m, size: [width, m.size[1], height] }));
   }
 
@@ -1029,10 +1058,11 @@ export class Viewer {
     if (withKeys) this.moving = null;
     if (!this.previousOne) return;
     const { movedOnes, problems: wrong } = this.previousOne;
+    const walls = 'edit' in this.previousOne ? (this.previousOne as WallTrial) : undefined;
     const stays = !wrong.length || this.canStay(this.previousOne);
     if (!stays) this.discard();
     this.previousOne = null;
-    this.onRelease(stays ? movedOnes : [], wrong, withKeys);
+    this.onRelease(stays ? movedOnes : [], wrong, withKeys, walls);
   }
 
   /** Whether a point of the screen is over the house, and not over a panel */
@@ -1193,6 +1223,8 @@ export class Viewer {
       return [...both('right', 'left', this.rightAlong(m)), ...heights];
     }
     const [side, away] = this.screenAxes();
+    // A wall only goes from one side to the other
+    if (like === 'across') return side[m.turn ? 0 : 1] ? both('right', 'left', side) : both('away', 'near', away);
     return [...both('right', 'left', side), ...both('away', 'near', away)];
   }
 
@@ -1204,7 +1236,7 @@ export class Viewer {
     const wrong = !!this.previousOne?.problems.length;
     const y = this.level(m.room) + (m.y ?? 0);
     const before = this.item(m.id)!;
-    const hung = like === 'wall' || like === 'along';
+    const hung = like === 'wall' || like === 'along' || like === 'across';
     const center = new THREE.Vector3(m.center[0], hung ? y + m.size[2] / 2 : y + 0.01, m.center[1]);
     const c = this.onScreen(center);
     const side = new THREE.Vector3().setFromMatrixColumn(this.camera.matrixWorld, 0).add(center);
@@ -2127,7 +2159,18 @@ export class Viewer {
       const d = out + Math.hypot(dx, dz) * 0.1;
       if (!best || d < best.d) best = { id: m.id, d };
     }
-    return best?.id ?? null;
+    if (best) return best.id;
+    const wall = this.walls().map((m) => {
+      const [u, v] = m.turn ? [p.z - m.center[1], p.x - m.center[0]] : [p.x - m.center[0], p.z - m.center[1]];
+      return { m, out: Math.hypot(Math.max(0, Math.abs(u) - m.size[0] / 2), Math.max(0, Math.abs(v) - m.size[1] / 2)) };
+    }).filter((x) => x.out < reach * 0.6).sort((a, b) => a.out - b.out)[0];
+    return wall?.m.id ?? null;
+  }
+
+  /** The wall at a point of the plan, to be changed in building work */
+  private wallThrough([x, z]: Point): string | null {
+    if (!this.building) return null;
+    return this.home.walls.find((m) => this.parts.has(m.id) && inRect([x, z], [m.rect[0] - 0.02, m.rect[1] - 0.02, m.rect[2] + 0.02, m.rect[3] + 0.02]))?.id ?? null;
   }
 
   /** The first thing seen at a point of the screen */
@@ -2175,13 +2218,14 @@ export class Viewer {
       if (this.parts.has(o.name)) return o.name;
     }
     // The wall over a window, or the doorway itself. On foot, the floor under a door is for walking.
-    return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]);
+    return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]) ?? this.wallThrough([hit.point.x, hit.point.z]);
   }
 
   private tap(x: number, y: number, more = false) {
     if (this.viewMode === 'whole') return this.tapFloor(x, y);
     if (this.climb) return;
     if (this.sketched) {
+      if (this.onTapDrawing(x, y)) return;
       const id = this.drawnAt(x, y);
       return this.pick(id === this.chosen ? null : id, more);
     }

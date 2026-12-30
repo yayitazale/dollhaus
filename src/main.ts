@@ -2,7 +2,7 @@ import { entryTo } from './going';
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpAbout } from './about';
-import { designOf, namedZones, setUpChanges, unsavedElsewhere } from './editor';
+import { designOf, namedZones, roomsOf, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
@@ -14,7 +14,7 @@ import { notify } from './notices';
 import { deliver } from './downloads';
 import { setUpTheme, type Theme } from './theme';
 import { usefulArea } from './roofs';
-import type { Home, Opening, Zone } from './types';
+import type { Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
 import type { Kept } from './storey';
@@ -122,7 +122,6 @@ function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, 
   const home = space.data;
   // Their names can be changed in building work
   const zones: Zone[] = [...home.rooms, ...home.terraces].map((z) => ({ ...z }));
-  const entrance = zones.find((z) => z.id === home.entrance)!;
   const end = new AbortController();
   const { signal } = end;
   leave = () => end.abort();
@@ -165,6 +164,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       document.body.classList.remove('planning');
     });
     const sheet = setUpWorkPlan(viewer, zones, center);
+    viewer.onTapDrawing = (x, y) => {
+      const at = changes.building ? sheet.measureAt(x, y) : null;
+      if (at) changes.writeMeasure(at);
+      return !!at;
+    };
     if (space.garage) $('lights-title').textContent = t('Garage lights');
     if (space.garage && level < 0) {
       // Underground there is no daylight; the rest speaks of the garage
@@ -172,7 +176,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $<HTMLInputElement>('show-names').checked = false;
     }
 
-    const tags = [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
+    const tagsOf = () => [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.append(z.name, Object.assign(document.createElement('small'), { textContent: m2(z.surface) }));
@@ -180,8 +184,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('tags').append(b);
       return { z, b, c: center(z) };
     });
-    const plan = miniPlan(home, zones);
+    let tags = tagsOf();
+    let plan = miniPlan(viewer.home, zones);
     $('mini-plan').append(plan.s);
+    const entrance = () => zones.find((z) => z.id === viewer.home.entrance) ?? zones[0];
     viewer.onReady = () => {
       $('preparing').hidden = true;
       loaded();
@@ -208,13 +214,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       }
     };
 
-    const list = zones.map((z) => {
+    const listOf = () => zones.map((z) => {
       const b = document.createElement('button');
       b.type = 'button';
       const n = document.createElement('span');
       n.textContent = z.name;
       const s = document.createElement('small');
-      const useful = usefulArea(home, z.id);
+      const useful = usefulArea(viewer.home, z.id);
       s.textContent = m2(z.surface);
       if (useful !== null) {
         s.append(document.createElement('br'), t('{0} usable', m2(Math.round(useful * 100) / 100)));
@@ -234,15 +240,24 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       row.addEventListener('pointerenter', () => plan.point(z.id));
       row.addEventListener('pointerleave', () => plan.point(null));
       $('rooms').append(row);
-      return { z, b, n, goTo };
+      return { z, b };
     });
-    changes.onNames = (named) => {
-      for (const z of zones) z.name = named.find((q) => q.id === z.id)?.name ?? z.name;
-      for (const { z, b } of tags) b.firstChild!.textContent = z.name;
-      for (const { z, n, goTo } of list) {
-        n.textContent = z.name;
-        goTo.setAttribute('aria-label', t('Walk there: {0}', z.name));
-      }
+    let list = listOf();
+    /** It has been said once where one is, and it can be said again */
+    let marked = false;
+    // With other walls there are other rooms, or they are of another size
+    changes.onNames = (now) => {
+      const before = new Map(zones.map((z) => [z.id, z]));
+      zones.splice(0, zones.length, ...now.map((z) => Object.assign(before.get(z.id) ?? ({} as Zone), z)));
+      $('tags').replaceChildren();
+      tags = tagsOf();
+      $('rooms').replaceChildren();
+      list = listOf();
+      const next = miniPlan(viewer.home, zones);
+      plan.s.replaceWith(next.s);
+      plan = next;
+      if (current && !zones.includes(current)) current = zones.find((z) => z.id === viewer.roomId) ?? entrance();
+      if (marked) markAs();
       if (viewer.viewMode === 'interior' && current) $('where-am-i').textContent = current.name;
     };
 
@@ -511,14 +526,15 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
 
     function markAs() {
+      marked = true;
       const inside = viewer.viewMode === 'interior';
       const view = inside && viewer.third ? 'third' : viewer.viewMode;
       for (const m of ['interior', 'third', 'dollhouse', 'plan'] as const) $(`view-${m}`).setAttribute('aria-pressed', String(view === m));
       for (const { z, b } of list) b.setAttribute('aria-pressed', String(inside && current === z));
       const whole = viewer.viewMode === 'whole';
       $('where-am-i').textContent = inside && current ? current.name : whole ? t('The whole house') : space.whole;
-      const surfaces = (v: Home) => v.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0);
-      $('surface').textContent = m2(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e.data), 0) : surfaces(home));
+      const surfaces = (v: { rooms: Zone[] }) => v.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0);
+      $('surface').textContent = m2(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e === space ? viewer.home : roomsOf(e)), 0) : surfaces(viewer.home));
       for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
       $('separate').hidden = !whole;
       $('show-roof').hidden = !viewer.canRoof;
@@ -607,7 +623,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     });
     viewer.onUnreachable = () => notify(t('You cannot walk there.'));
     function walkTo(z: Zone) {
-      if (viewer.viewMode !== 'interior') enter(entrance);
+      if (viewer.viewMode !== 'interior') enter(entrance());
       open(null);
       chosen();
       if (!viewer.goToPoint(viewer.spotAt(z), z.view.lookAt)) notify(t('There is no way there. A lowered blind may be closing it.'));
@@ -621,7 +637,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       viewer.seenFromOutside(third);
       if (goBefore()) return;
       if (viewer.viewMode === 'interior') markAs();
-      else enter(entrance);
+      else enter(entrance());
     }
     $('view-interior').addEventListener('click', () => walkIn(false));
     $('view-third').addEventListener('click', () => walkIn(true));
@@ -970,7 +986,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       applyKeys();
     } else if (view === 'interior') {
       viewer.seenFromOutside(third);
-      enter(entrance);
+      enter(entrance());
     } else fromAfar(view);
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {

@@ -1,5 +1,6 @@
 import { isStairs } from './stairs';
-import type { Layout, Fixture, FixtureChanges, FixedLight, Home, Opening, OpeningChange, PlanChanges, Point, RailingLook, Rect, Side, Zone } from './types';
+import { withWalls } from './walls';
+import type { Layout, Fixture, FixtureChanges, FixedLight, Home, Opening, OpeningPlace, PlanChanges, Point, RailingLook, Rect, Side, Zone } from './types';
 
 const QUARTERS: Record<Side, number> = { S: 0, E: 1, N: 2, W: 3 };
 const mm = (n: number) => Math.round(n * 1000) / 1000;
@@ -24,13 +25,14 @@ function withPoints(l: FixedLight, moved: Record<string, Point | null>): FixedLi
 }
 
 /** An opening with its changes. Another type of window leaves nothing of the one it had. */
-function changedOpening(h: Opening, c?: OpeningChange): Opening {
-  if (!c) return h;
+function changedOpening(h: Opening, place?: OpeningPlace): Opening {
+  if (!place) return h;
+  const { wall: _, removed: _r, type: _t, name: _n, ...c } = place;
   const { doorHandle, ...rest } = h;
   return { ...(c.hinges ? rest : h), ...c };
 }
 /** The home with other openings in its walls */
-const withOpenings = (v: Home, openings: Record<string, OpeningChange>): Home => ({
+const withOpenings = (v: Home, openings: Record<string, OpeningPlace>): Home => ({
   ...v,
   walls: v.walls.map((m) => (m.openings?.some((h) => openings[h.id]) ? { ...m, openings: m.openings.map((h) => changedOpening(h, openings[h.id])) } : m)),
 });
@@ -40,14 +42,16 @@ const withRailings = (v: Home, looks: NonNullable<PlanChanges['railings']>): Hom
 
 /** The home with other names for its rooms and terraces */
 function withNames(v: Home, names: NonNullable<PlanChanges['rooms']>): Home {
-  const called = <T extends Zone>(z: T): T => (names[z.id] ? { ...z, name: names[z.id].name } : z);
+  const called = <T extends Zone>(z: T): T => (names[z.id]?.name ? { ...z, name: names[z.id].name! } : z);
   return { ...v, rooms: v.rooms.map(called), terraces: v.terraces.map(called) };
 }
 
 /** The home with what a layout changes in it: kitchen, bathrooms and wardrobes, and the windows, doors and radiators that were moved */
 export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   if (!d?.fixtures) return v;
-  const { changes = {}, added = [], openings, lights: moved, railings, rooms, none } = d.fixtures;
+  const { walls, openings, rooms } = d.fixtures;
+  v = withWalls(v, { walls, openings, rooms });
+  const { changes = {}, added = [], lights: moved, railings, none } = d.fixtures;
   const before = [...(none ? v.fixtures.filter(isStairs) : v.fixtures), ...added];
   const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed)
     .map((q) => (railings?.[q.id] && isStairs(q) ? { ...q, railing: { ...(q.railing as RailingLook), ...railings[q.id] } } : q));
@@ -63,13 +67,13 @@ export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
 
 const over = <T extends object>(a: Record<string, T> = {}, b: Record<string, T> = {}): Record<string, T> => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([id, x]) => [id, { ...a[id], ...x }])) });
 /** What one change in the plan leaves on top of another */
-export const joinPlans = (a: PlanChanges = {}, b: PlanChanges = {}): PlanChanges => ({ openings: over(a.openings, b.openings), fixtures: over(a.fixtures, b.fixtures), lights: over(a.lights, b.lights), railings: over(a.railings, b.railings), points: over(a.points, b.points), rooms: over(a.rooms, b.rooms) });
+export const joinPlans = (a: PlanChanges = {}, b: PlanChanges = {}): PlanChanges => ({ walls: over(a.walls, b.walls), openings: over(a.openings, b.openings), fixtures: over(a.fixtures, b.fixtures), lights: over(a.lights, b.lights), railings: over(a.railings, b.railings), points: over(a.points, b.points), rooms: over(a.rooms, b.rooms) });
 /** The same, as a layout keeps it. The `points` are furniture: `layoutOf` puts them in their place. */
-export const asWork = ({ openings, fixtures, lights, railings, rooms }: PlanChanges): FixtureChanges => ({ openings, changes: fixtures, lights, railings, rooms });
+export const asWork = ({ walls, openings, fixtures, lights, railings, rooms }: PlanChanges): FixtureChanges => ({ walls, openings, changes: fixtures, lights, railings, rooms });
 
 /** A layout with the parts of the plan a design has moved, on top of what its proposals change */
 export function withPlan(d: Layout, plan?: PlanChanges): Layout {
   if (!plan) return d;
-  const { changes, openings, lights, railings, rooms, ...rest } = d.fixtures ?? {};
-  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], openings, lights, railings, rooms }, plan)) } };
+  const { changes, walls, openings, lights, railings, rooms, ...rest } = d.fixtures ?? {};
+  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], walls, openings, lights, railings, rooms }, plan)) } };
 }
