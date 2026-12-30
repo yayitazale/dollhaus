@@ -61,6 +61,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | `server.mjs` | Serves the web and each home to whoever may see it, and keeps their designs |
 | `access.mjs` | Users, groups, invitations, permissions, sessions and view-only links |
 | `account.html` | Log in, choose a home and administration |
+| `lists.mjs` | The list all the sections of the administration use: search box, filters, order, groups, selecting several and the card. `account.html` says what each one has of its own |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
 | `packs.mjs` | Reads and checks the packs of the catalogue, adds them up, and writes, imports and exports them |
 | `remote.mjs` | Downloads the packs of a link, only from public addresses |

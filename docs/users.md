@@ -29,6 +29,8 @@ A house admin finds **Administration** in the same place, with only their homes 
 
 In **Homes**, as in the catalogues, the homes are a list or a grid with their plans, with a search box, filters and order. **See card** opens the one of a home beside them, with who can enter it and its links. There you can give access to several people and groups at once, and marking several homes, to all of them.
 
+**People** and **Groups** have their search box too, and people a filter: those invited, those without homes and the administrators. Click a heading to put them in that order. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
+
 ## Groups
 
 A group gives the same homes to several people. If someone has a home on their own and also through a group, the greater permission wins. To take away what a group gives, take the person out of the group.
