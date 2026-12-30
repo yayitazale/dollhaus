@@ -10,8 +10,9 @@ import { carry, turning, type Trial } from './move';
 import { cleanRadiator, isRadiator, RADIATOR_WHITE, radiatorDesign, radiatorLimits, type RadiatorLook } from './radiators';
 import { cleanRailing, withRailing } from './railings';
 import { roofAt } from './roofs';
-import type { Fixture, FixedLight, Furniture, Home, Opening, OpeningChange, PlanChanges, Point, Rect, Side, Wall } from './types';
+import type { Fixture, FixedLight, FixturePlace, Furniture, Home, Opening, OpeningChange, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { onNearbyWall } from './wall';
+import { isStairs } from './stairs';
 import { cleanDoor, openLeaves, slideOf, sweepsOf } from './doors';
 import { cleanType, typeChange, type WindowType } from './window-types';
 import { zoneAt } from './walk';
@@ -22,8 +23,8 @@ import { zoneAt } from './walk';
  */
 export interface Part extends Furniture {
   part: 'opening' | 'fixture' | 'light';
-  /** Along its wall, also up and down, freely over the floor or under the ceiling */
-  moves: 'along' | 'wall' | 'floor' | 'ceiling';
+  /** Along its wall, also up and down, freely over the floor or under the ceiling, or not at all: it can only be taken away */
+  moves: 'along' | 'wall' | 'floor' | 'ceiling' | 'still';
   /** Rooms it is seen from */
   rooms: string[];
 }
@@ -31,8 +32,9 @@ export const isPart = (m: Furniture): m is Part => 'part' in m;
 
 const SIDES: Side[] = ['S', 'E', 'N', 'W'];
 const mm = (n: number) => Math.round(n * 1000) / 1000;
-/** What belongs to the building and is not moved in a design */
+/** What belongs to the building and is not moved in a design. All of it can be taken away except the stairs, which are of two floors. */
 const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell']);
+const isStill = (q: Pick<Fixture, 'type' | 'onCeiling'>) => !!q.onCeiling || OF_BUILDING.has(q.type);
 /** Fixtures that hang on a wall */
 const ON_WALL = new Set(['radiator', 'vertical-radiator', 'towel-rail', 'wall-units', 'pantry-cupboard', 'boiler', 'wall-basin', 'wall-hung-basin', 'folding-table', 'shelf-panel', 'charging-cable', 'car-charger', 'alarm']);
 /** Longest name of a room */
@@ -60,7 +62,7 @@ function fixturePart(v: Home, q: Fixture): Part {
   const [y0, y1] = fixedHeights(q);
   const across = q.front === 'E' || q.front === 'W';
   return {
-    id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: ON_WALL.has(q.type) ? 'along' : 'floor',
+    id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: isStill(q) ? 'still' : ON_WALL.has(q.type) ? 'along' : 'floor',
     rooms: [q.room], room: q.room, center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)],
     size: across ? [mm(z1 - z0), mm(x1 - x0), mm(y1 - y0)] : [mm(x1 - x0), mm(z1 - z0), mm(y1 - y0)], turn: SIDES.indexOf(q.front) * 90, y: y0,
     ...(q.led && { led: true }),
@@ -78,10 +80,10 @@ function lightParts(l: FixedLight): Part[] {
   });
 }
 
-/** Everything in the plan that can be moved */
+/** Everything in the plan that can be moved or taken away */
 export const partsOf = (v: Home): Part[] => [
   ...v.walls.flatMap((m) => (m.openings ?? []).map((h) => openingPart(v, m, h))),
-  ...v.fixtures.filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type)).map((q) => fixturePart(v, q)),
+  ...v.fixtures.filter((q) => !isStairs(q)).map((q) => fixturePart(v, q)),
   ...v.lights.flatMap(lightParts),
 ];
 
@@ -100,7 +102,9 @@ export function changeOf(m: Part): PlanChanges {
 /** Whether it can be the name of a piece of the catalogue, even if it is not in this one */
 export const isSource = (x: unknown): x is string => typeof x === 'string' && /^[\w.-]{1,80}(\/[\w-]{1,40})?$/.test(x);
 /** Whether a part belongs to the building work. The units of kitchens and bathrooms are placed when decorating. */
-export const isWork = (m: Part) => m.part !== 'fixture' || isRadiator(m);
+export const isWork = (m: Part) => m.part !== 'fixture' || isRadiator(m) || m.moves === 'still';
+/** Whether a part can be taken away in a design: everything that is built in, however it got there, and the light points */
+export const canRemove = (m: Part) => m.part !== 'opening';
 /** The point of a fixed light of the home that an id stands for, `light#point`, where the home has it */
 export function spotlightAt(v: Home, id: string): { light: string; key: string; room: string; center: Point } | undefined {
   const [light, key] = [id.slice(0, id.lastIndexOf('#')), id.slice(id.lastIndexOf('#') + 1)];
@@ -254,6 +258,24 @@ export function tryPart(m: Part, wanted: Furniture, all: Furniture[], v: Home, n
   return { movedOnes, problems: [...new Set(wrong)] };
 }
 
+/** A fixture taken away, and the plan with it back where it was or, if it no longer fits there, where the home has it. `own`: the furniture the home came with, whose collisions are nobody's fault. */
+export const removal = (id: string): PlanChanges => ({ fixtures: { [id]: { removed: true } } });
+export function broughtBack(v: Home, id: string, plan: PlanChanges | undefined, all: Furniture[], own: Furniture[], name: (id: string) => string = (x) => x): { plan: PlanChanges; problems: string[] } {
+  const { [id]: gone, ...others } = plan?.fixtures ?? {};
+  const { removed: _, ...place } = gone ?? {};
+  const back = (at?: FixturePlace) => {
+    const next: PlanChanges = { ...plan, fixtures: at ? { ...others, [id]: at } : others };
+    const home = withFixed(v, { fixtures: asWork(next) });
+    const m = partsOf(home).find((q) => q.id === id);
+    const first = partsOf(v).find((q) => q.id === id);
+    if (!m || !first || m.moves === 'still') return { plan: next, problems: [] };
+    const known = reasons(v, first, own, name);
+    return { plan: next, problems: [...new Set(reasons(home, m, all, name))].filter((p) => !known.includes(p)) };
+  };
+  const there = Object.keys(place).length ? back(place) : null;
+  return there && !there.problems.length ? there : back();
+}
+
 /** The opening a part stands for, as it is now */
 export const openingOf = (v: Home, id: string): Opening => wallOf(v, id).h;
 
@@ -293,6 +315,22 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
   const { openings, fixtures, lights, leds, railings, points, rooms } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
   const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, leds: {}, railings: {}, points: {}, rooms: {} };
+  /** Where a fixture is, if it is a place for it */
+  const cleanPlace = (c: FixturePlace, m: Part): FixturePlace | undefined => {
+    if (!Array.isArray(c.rect) || c.rect.length !== 4 || !c.rect.every(isNumber) || !SIDES.includes(c.front!)) return undefined;
+    const [x0, z0, x1, z1] = c.rect;
+    const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
+    const zone = [...v.rooms, ...v.terraces].find((e) => e.id === c.room && !e.shared);
+    const look = isRadiator(m) ? cleanRadiator(m, c) : {};
+    if (look.height !== undefined) {
+      const [[w0, w1], [h0, h1]] = partLimits(m, v)!;
+      const [now, tall] = [m.size[0], look.height - m.y!];
+      // Beyond the limits only as the home has it
+      if (w < Math.min(w0, now) - 0.001 || w > Math.max(w1, now) + 0.001 || tall < Math.min(h0, m.size[2]) - 0.001 || tall > Math.max(h1, m.size[2]) + 0.001) return undefined;
+    }
+    if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) return undefined;
+    return { rect: [x0, z0, x1, z1], front: c.front, room: c.room, ...look };
+  };
   for (const m of partsOf(v)) {
     if (m.part === 'opening') {
       const c = openings?.[m.id];
@@ -310,19 +348,8 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       r.lights[light] = { ...r.lights[light], [key]: center };
     } else {
       const c = fixtures?.[m.id];
-      if (!c || !Array.isArray(c.rect) || c.rect.length !== 4 || !c.rect.every(isNumber) || !SIDES.includes(c.front!)) continue;
-      const [x0, z0, x1, z1] = c.rect;
-      const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
-      const zone = [...v.rooms, ...v.terraces].find((e) => e.id === c.room && !e.shared);
-      const look = isRadiator(m) ? cleanRadiator(m, c) : {};
-      if (look.height !== undefined) {
-        const [[w0, w1], [h0, h1]] = partLimits(m, v)!;
-        const [now, tall] = [m.size[0], look.height - m.y!];
-        // Beyond the limits only as the home has it
-        if (w < Math.min(w0, now) - 0.001 || w > Math.max(w1, now) + 0.001 || tall < Math.min(h0, m.size[2]) - 0.001 || tall > Math.max(h1, m.size[2]) + 0.001) continue;
-      }
-      if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
-      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: c.room, ...look };
+      const place = c && m.moves !== 'still' && cleanPlace(c, m);
+      if (place || c?.removed === true) r.fixtures[m.id] = { ...place, ...(c!.removed === true && { removed: true }) };
     }
   }
   for (const q of v.fixtures) if (ledForFixture(q)) {

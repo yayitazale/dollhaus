@@ -402,7 +402,7 @@ export type OpeningChange = Partial<Pick<Opening, 'from' | 'to' | 'sill' | 'lint
 /** Parts of the plan changed in a design: openings, fixtures, railings and the points of the fixed lights, by id. A point that is `null` has been taken away. */
 export interface PlanChanges {
   openings?: Record<string, OpeningChange>;
-  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
+  fixtures?: Record<string, FixturePlace>;
   lights?: Record<string, Record<string, Point | null>>;
   /** Whether each wall unit or wardrobe of the home has its light */
   leds?: Record<string, boolean>;
@@ -413,6 +413,8 @@ export interface PlanChanges {
   /** What the rooms and terraces are called */
   rooms?: Record<string, { name: string }>;
 }
+/** Where a fixture of the home is and, if it is a radiator, what it looks like. One that has been taken away keeps where it was. */
+export type FixturePlace = Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook & { removed?: true };
 /** Where a socket, a switch or a light is */
 export interface PointPlace {
   /** Which piece of the catalogue it is, if it does not come with the home */

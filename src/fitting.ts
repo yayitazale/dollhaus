@@ -83,7 +83,7 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (isLocked(m)) return null;
   // On its tray or its bath, which may be high
   if (isEnclosure(m)) return 'floor';
-  if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
+  if (m.moves) return m.moves === 'still' ? null : m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';

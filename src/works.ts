@@ -1,8 +1,7 @@
 import { isDraft, isPlan, nowPlan, wholeFiles } from '../server/floors.mjs';
 import { joinPlans } from './fixture-changes';
-import { cleanPlan, partsOf } from './parts';
+import { cleanPlan, isWork, partsOf } from './parts';
 import { combinable } from './proposals';
-import { isRadiator } from './radiators';
 import type { Space } from './spaces';
 import type { FixedLight, Home, OpeningChange, PlanChanges, Point } from './types';
 import type { Stamp } from './storage';
@@ -81,14 +80,19 @@ export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanCha
     if (!h || GEOMETRY.some((k) => c[k] !== undefined && !near(c[k], h[k]))) works.openings[id] = where;
     if (Object.keys(type).length) looks.openings[id] = { ...(h ? pick(h as OpeningChange, GEOMETRY) : where), ...type };
   }
-  const radiators = new Map(partsOf(v).filter((m) => m.part === 'fixture' && isRadiator(m)).map((m) => [m.id, m]));
+  const fitted = new Map(partsOf(v).filter((m) => m.part === 'fixture' && isWork(m)).map((m) => [m.id, m]));
   for (const [id, c] of Object.entries(plan?.fixtures ?? {})) {
     if (!c) continue;
-    const m = radiators.get(id);
+    const m = fitted.get(id);
     const q = v.fixtures.find((x) => x.id === id);
     // Kitchen and bathroom units are placed when decorating
     if (!m || !q) {
       looks.fixtures[id] = c;
+      continue;
+    }
+    // One that has been taken away has no looks
+    if (c.removed) {
+      works.fixtures[id] = pick(c, [...PLACE, 'removed']);
       continue;
     }
     const tall = m.y! + m.size[2];

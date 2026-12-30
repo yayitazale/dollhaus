@@ -2137,7 +2137,7 @@ export class Viewer {
     if (!o || !metre) return null;
     const reach = 14 / Math.hypot(metre[0] - o[0], metre[1] - o[1]);
     let best: { id: string; d: number } | null = null;
-    for (const m of [...this.planParts().filter(isWork), ...this.layout.furniture.filter(isPoint)]) {
+    for (const m of [...this.planParts().filter((q) => isWork(q) && q.moves !== 'still'), ...this.layout.furniture.filter(isPoint)]) {
       const a = THREE.MathUtils.degToRad(m.turn);
       const [dx, dz] = [p.x - m.center[0], p.z - m.center[1]];
       const [u, v] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
