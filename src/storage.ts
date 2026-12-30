@@ -6,7 +6,7 @@ import type { Plan } from './works';
 /** What is saved: a layout of a space or of the whole house, or a plan */
 export type Saved = Variant | HouseVariant | Plan;
 /** What the server says of each file: which version it is, and who saved it last and when. Those of before do not say who, and without a server there is neither. */
-export interface Stamp { version?: string; saved?: { by: string; at: string } }
+export interface Stamp { version?: string; saved?: { by: string; at: string }; draft?: boolean; main?: boolean }
 export type Filed = Saved & Stamp;
 
 /** Where variants are kept: the database of the claude.ai page, our own server (Docker) or, if there is neither, this browser. */
@@ -21,6 +21,10 @@ export interface Store {
   news?(tag: string): Promise<{ tag: string; list: unknown[] } | null>;
   /** Keeps an image of one's own, in JPEG, and gives the name the designs have for it. Without a server it goes inside the design. */
   keepImage?(jpeg: Blob): Promise<string>;
+  /** Makes a plan a draft, shares it or makes it the main one. Only where others enter too. */
+  setPlan?(id: string, to: 'draft' | 'shared' | 'main'): Promise<void>;
+  /** What the links that show a layout of a plan are called */
+  linksOf?(id: string): Promise<string[]>;
   /** Protects a saved variant, or stops protecting it */
   lock(v: Saved, locked: boolean): Promise<void>;
 }
@@ -114,6 +118,8 @@ async function onServer(): Promise<Store | null> {
     },
     save: async (v, known) => (await request(v.id, put(bare(v), from(known)))).json(),
     keepImage: async (jpeg) => (await check(await fetch(IMAGES, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: jpeg })).json()).image,
+    setPlan: async (id, to) => void (await request(id, put(to === 'main' ? {} : { draft: to === 'draft' }), to === 'main' ? '/main' : '/draft')),
+    linksOf: async (id) => (await request(id, {}, '/links')).json(),
     lock: async (v, locked) => void (await request(v.id, put({ locked }), '/lock')),
     erase: async (id, known) => void (await request(id, { method: 'DELETE', headers: from(known) })),
   };

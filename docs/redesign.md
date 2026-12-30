@@ -68,6 +68,8 @@ The first time you go in, the web reminds you that in real life it means works a
 
 The card of what you choose opens and closes a door or a window, moves its blind and turns on a light, in both modes. None of that is saved.
 
+On a server, whoever has permission only to [decorate](users.md#what-each-person-can-do) does not see this mode.
+
 In building work, furniture stays where it is. Tap something that belongs to the other mode and its card has a button to go there with it.
 
 **Fittings** lists what can be moved on this floor, and what you have taken away, to bring it back:
