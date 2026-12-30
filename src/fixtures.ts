@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { bathroom, crockery, dishCavity, doors, drawer, drum, coldDoor, coldRoom, hollow, ovenCavity, shelved, storage, wardrobeInside } from './inside';
 import { KEPT, LEAF, leafDefinition, leafOf, type Motion } from './leaves';
+import { drawInside, drawUnder, insideFixture, ledForFixture, UNDERSIDE } from './leds';
 import { mat } from './paint';
 import { projectOnto } from './project-uv';
 import { fixedHeights } from './fixture-heights';
@@ -863,6 +864,9 @@ export function equip(list: Fixture[], dress: (room: string) => Dressed = () => 
     const selected: Dressed = { ...dress(e.room), ...(e.type === 'stairs' && floor && { floor: floor(e.room) }) };
     const p = new Piece(w, d, selected);
     create(p, e);
+    const led = e.led ? ledForFixture(e) : undefined;
+    if (led === 'under') drawUnder(p, UNDERSIDE);
+    else if (led) drawInside(p, insideFixture(e, w, d));
     for (const o of p.g.children.flatMap((q) => (leafOf(q) ? q.children : q))) if (o instanceof THREE.Mesh && o.material.map && Object.values(selected).includes(o.material)) projectOnto(o);
     p.g.name = e.id;
     p.g.rotation.y = TURN[e.front];

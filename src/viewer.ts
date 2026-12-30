@@ -16,7 +16,8 @@ import { isEnclosure, seated } from './wet-room';
 import { inRow, snapped, alongWall, nudged, withSnap, turned, turning, tryOut, type Trial } from './move';
 import { findSpot, onPane, onNearbyWall, heightMargin, panePieces, pictureHeight, runsAt, wallFaces, direction } from './wall';
 import { envelope, inside, inRect, planRects, openingRect, stretches } from './geometry';
-import { crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
+import { covered, crossed, frontsOf, leafOf, ownerOf, setLeaf } from './leaves';
+import { LED } from './leds';
 import { freeOpening, obstaclesFor, sweptBy } from './room-to-open';
 import { route } from './route';
 import { BELOW } from './fixtures';
@@ -1362,12 +1363,13 @@ export class Viewer {
   private giveLight() {
     const list: (Parameters<typeof putSpotlights>[0][number] & { id: string })[] = [];
     let row = 0;
+    this.litFronts = this.frontsWithLight();
     const zone = zoneNumber(this.home);
     for (const l of this.lights) {
       // Hiding things in “What is shown” does not turn off their lights
-      const yes = this.litOnes.has(l.id);
+      const yes = this.lit(l.id);
       for (const spotlight of l.spotlights) {
-        if (yes) list.push({ spotlight, row, zone: zone(l.room), id: l.id });
+        if (yes && (!spotlight.behind || this.uncovered(l.id, spotlight.behind))) list.push({ spotlight, row, zone: zone(l.room), id: l.id });
         row++;
       }
       shine(this.house.glosses.get(l.id) ?? [], yes, l.look);
@@ -1378,7 +1380,23 @@ export class Viewer {
     this.illuminate();
   }
 
-  lit = (id: string) => this.litOnes.has(id);
+  /** That of a wardrobe is on while something of it is open */
+  lit = (id: string) => (this.lights.some((l) => l.id === id && l.led === 'inside') ? [...this.openFronts.keys()].some((k) => ownerOf(k) === id) : this.litOnes.has(id));
+  private uncovered = (id: string, [a, b]: [number, number]) => [...this.openFronts.keys()].some((k) => {
+    if (ownerOf(k) !== id) return false;
+    const [c, d] = covered(this.fronts.get(k)!);
+    return Math.min(b, d) - Math.max(a, c) > 0.05;
+  });
+  /** Open fronts the light was last worked out with */
+  private litFronts = '';
+  private frontsWithLight() {
+    const inside = new Set(this.lights.filter((l) => l.led === 'inside').map((l) => l.id));
+    return [...this.openFronts.keys()].filter((k) => inside.has(ownerOf(k))).sort().join();
+  }
+  /** Turns on the light of the wardrobes that open, and off that of those that close */
+  private followFronts() {
+    if (this.frontsWithLight() !== this.litFronts) this.giveLight();
+  }
 
   turnOn(ids: string[], yes: boolean) {
     for (const id of ids) if (yes) this.litOnes.add(id); else this.litOnes.delete(id);
@@ -1588,6 +1606,7 @@ export class Viewer {
       if (free) this.openFronts.set(k, { value: p?.value ?? 0, meta: 1, free });
       else stuck++;
     }
+    this.followFronts();
     if (stuck && stuck === keys.length) {
       const name = this.name(ownerOf(keys[0]));
       this.onOpenFail(name[0].toUpperCase() + name.slice(1), false);
@@ -1607,6 +1626,7 @@ export class Viewer {
     }
     if (!changes) return;
     this.placeFronts();
+    this.followFronts();
     this.newShadows();
     this.repaint();
   }
@@ -1710,7 +1730,7 @@ export class Viewer {
     // The eye adapts: in a dark place you see a little lighter
     const { storey } = this.guest ?? {};
     const here = inside ? Math.min(1, storey ? storey.daylight(this.foot) : dayAt(this.map, this.day, this.foot)) : 1;
-    const lamp = storey ? storey.isLit(storey.standing(this.foot, false, false).room) : this.lights.some((l) => l.room === this.zone?.id && this.litOnes.has(l.id));
+    const lamp = storey ? storey.isLit(storey.standing(this.foot, false, false).room) : this.lights.some((l) => l.room === this.zone?.id && this.lit(l.id));
     this.light = EXPOSURE * (1 + (lamp ? 0.15 : 0.7) * (1 - here) * day);
     this.ambience.color.set('#8fa3d6').lerp(new THREE.Color('#ffffff'), day);
     this.ambience.hemisphere = THREE.MathUtils.lerp(0.3, inside ? 1.25 : 1.3, day);
@@ -2245,7 +2265,7 @@ export class Viewer {
     // While redesigning, the house itself is chosen too
     const part = this.changing ? this.partAt(x, y, seen) : null;
     if (part) return this.pick(part === this.chosen ? null : part, more);
-    const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => l.id === q.name || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
+    const light = (q: THREE.Object3D | null): string | null => (q ? (this.lights.find((l) => (l.id === q.name && (!l.led || (l.led === 'under' && o?.name === LED))) || l.id === this.home.lights.find((f) => f.fixture === q.name)?.id)?.id ?? light(q.parent)) : null);
     // From inside, tapping a lamp turns it on or off. Where nothing can be chosen, also from outside.
     const l = VIEW_ONLY || (this.viewMode === 'interior' && !this.redesigning) ? light(o) : null;
     if (l) return this.turnOn([l], !this.litOnes.has(l));
@@ -2285,7 +2305,7 @@ export class Viewer {
 
   /** What a switch turns on: the ceiling lights of its room or, if there are none, all of them */
   switchedBy(id: string): string[] {
-    const room = this.lights.filter((q) => q.room === this.own(id)?.room);
+    const room = this.lights.filter((q) => q.room === this.own(id)?.room && q.led !== 'inside');
     const above = room.filter((q) => (this.own(q.id) ? driving({ ...this.own(q.id)!, locked: false }) === 'ceiling' : q.spotlights.some((f) => f.at[1] > 2)));
     return (above.length ? above : room).map((q) => q.id);
   }

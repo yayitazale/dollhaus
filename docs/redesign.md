@@ -113,6 +113,10 @@ Kitchen units, wardrobes and bathroom fixtures that come with the home are moved
 
 The card of any lamp, spotlight, strip or lit mirror has **Its light**: four whites, from candle light to cool, any other colour and the **Brightness**. **Same light in the whole room** gives it to the others in its room. It is changed when decorating, and it is saved with the design.
 
+### Light under wall units and inside wardrobes
+
+The card of a wall unit has **Add a light under it**: a strip that runs along the unit, a third of its depth behind its front edge, and goes with it when it is moved. That of a built-in wardrobe has **Add a light inside**, which goes on when a door is opened and off when it is closed. Both have **Its light**, like any lamp. They are changed when decorating.
+
 ## Materials
 
 Choose the whole house or one room, and then what to change: floor, walls, skirting, doors, windows, worktop or fronts. Floors also have a direction, and planks can go in herringbone.

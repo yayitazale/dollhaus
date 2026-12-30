@@ -4,6 +4,7 @@ import { fixedHeights } from './fixture-heights';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
 import { axisOf, doOverlap, fitsIn, inside, openingRect, outlines, envelope, fromRect } from './geometry';
 import { LANG, t } from './i18n';
+import { ledForFixture } from './leds';
 import { covers } from './lights';
 import { carry, turning, type Trial } from './move';
 import { cleanRadiator, isRadiator, RADIATOR_WHITE, radiatorDesign, radiatorLimits, type RadiatorLook } from './radiators';
@@ -63,6 +64,7 @@ function fixturePart(v: Home, q: Fixture): Part {
     id: q.id, name: capital(fixtureName(v.fixtures, q.id)), type: q.type, part: 'fixture', moves: ON_WALL.has(q.type) ? 'along' : 'floor',
     rooms: [q.room], room: q.room, center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)],
     size: across ? [mm(z1 - z0), mm(x1 - x0), mm(y1 - y0)] : [mm(x1 - x0), mm(z1 - z0), mm(y1 - y0)], turn: SIDES.indexOf(q.front) * 90, y: y0,
+    ...(q.led && { led: true }),
     ...(isRadiator(q) && { design: radiatorDesign(q), color: (q.color as string | undefined) ?? RADIATOR_WHITE }),
   };
 }
@@ -427,7 +429,7 @@ export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =
 
 /** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
 export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
-  const { walls: _w, openings, fixtures, lights, railings, points, rooms: _r } = (x ?? {}) as PlanChanges;
+  const { walls: _w, openings, fixtures, lights, leds, railings, points, rooms: _r } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
   // Openings that the plan adds and closes up, and with them its walls and rooms. All the rest is looked at with those walls.
   const others: Record<string, OpeningPlace> = {};
@@ -443,7 +445,7 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
   const where = Object.fromEntries(Object.entries(openings ?? {}).filter(([id, c]) => own.has(id) && c && !c.removed && isNumber(c.from) && isNumber(c.to)));
   const { walls = {}, rooms = {} } = cleanWalls({ ...(x ?? {}) as PlanChanges, openings: { ...where, ...others } }, v, NAME);
   v = withWalls(v, { walls, rooms, openings: others });
-  const r: Required<PlanChanges> = { walls, openings: Object.fromEntries(Object.entries(others).filter(([, c]) => c.removed)), fixtures: {}, lights: {}, railings: {}, points: {}, rooms };
+  const r: Required<PlanChanges> = { walls, openings: Object.fromEntries(Object.entries(others).filter(([, c]) => c.removed)), fixtures: {}, lights: {}, leds: {}, railings: {}, points: {}, rooms };
   const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
   /** The room something says it is in. One that has gone with its walls is now part of another. */
   const zoneOf = (id: string | undefined, p: Point) => zones.find((z) => z.id === id) ?? (id && Object.keys(walls).length ? zones.find((z) => z.id === roomFor(v, id, p)) : undefined);
@@ -479,6 +481,13 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
       r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: zone.id, ...look };
     }
+  }
+  for (const q of v.fixtures) if (ledForFixture(q)) {
+    // When it was a light of the home, it could be taken away point by point
+    const strips = v.strips?.filter((s) => s.fixture === q.id) ?? [];
+    const gone = strips.length > 0 && strips.every((s) => lights?.[s.light]?.[s.key] === null);
+    if (typeof leds?.[q.id] === 'boolean') r.leds[q.id] = leds[q.id];
+    else if (gone) r.leds[q.id] = false;
   }
   for (const { id } of withRailing(v)) {
     const look = cleanRailing(railings?.[id]);

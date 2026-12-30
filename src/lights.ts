@@ -2,9 +2,11 @@ import { arcBlocks, inWall } from './curves';
 import { letsLight } from './doors';
 import { cleanLook } from './glow';
 import { inside, axisOf, inRect, planRects, openingRect, stretches } from './geometry';
+import { insideFixture, insideOf, LED_DEPTH, LED_END, ledFor, ledForFixture, UNDERSIDE, type Body, type Led } from './leds';
+import { t } from './i18n';
 import { roofAt, skylightsOf } from './roofs';
 import { holes } from './stairs';
-import type { Layout, LightLook, Opening, Outline, Furniture, Point, Rect, Home } from './types';
+import type { Fixture, Layout, LightLook, Opening, Outline, Furniture, Point, Rect, Home, Side } from './types';
 
 /** A point light comes from */
 export interface Spotlight {
@@ -17,6 +19,8 @@ export interface Spotlight {
   half?: [number, number, number];
   /** How far it reaches, in metres. Without it, `REACHES`. */
   reach?: number;
+  /** Of the light inside a wardrobe, the stretch of its front it is behind, from its left end: it only shines while a door is open there */
+  behind?: [number, number];
 }
 /** How far a light reaches */
 export const REACHES = 8;
@@ -29,6 +33,8 @@ export interface Light {
   /** The colour it comes with */
   ownColor: string;
   look: LightLook;
+  /** It is an option of a wall unit or of a wardrobe. Those `inside` go on and off with the doors. */
+  led?: Led;
 }
 
 const WARM = '#ffd5a3';
@@ -96,28 +102,79 @@ function stripLights(m: Furniture): Spotlight[] {
   });
 }
 const lampOf = (m: Furniture) => DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
-export const isLamp = (m: Furniture) => !!lampOf(m) || !!stripOf(m);
+/** What light it has as an option, if it has it */
+const ledOf = (m: Furniture) => (m.led ? ledFor(m) : undefined);
+export const isLamp = (m: Furniture) => !!lampOf(m) || !!stripOf(m) || !!ledOf(m);
+
+/** What a metre of the light of a piece gives */
+const UNDER = 0.45;
+const INSIDE = 0.35;
+/** The light of a wall unit or of a wardrobe, seen from its front: `at` puts in the home a point of the piece, from its left end and from the wall */
+function ledLights(kind: Led, w: number, d: number, y: number, bodies: () => Body[], turn: number, at: (x: number, z: number) => Point): Spotlight[] {
+  const a = (turn * Math.PI) / 180;
+  if (kind === 'under') {
+    const long = Math.max(0.05, w - 2 * LED_END);
+    const n = Math.ceil(long / STRETCH);
+    return Array.from({ length: n }, (_, i): Spotlight => {
+      const [x, z] = at(LED_END + ((i + 0.5) * long) / n, d * LED_DEPTH);
+      return { at: [x, y - 0.01, z], half: [(Math.cos(a) * long) / n / 2, 0, (-Math.sin(a) * long) / n / 2], color: WARM, strength: (UNDER * long) / n, below: 1, reach: 4 };
+    });
+  }
+  return bodies().map((b): Spotlight => {
+    const [x, z] = at((b.x0 + b.x1) / 2, b.front - 0.04);
+    return { at: [x, y + (b.y0 + b.y1) / 2, z], half: [0, (b.y1 - b.y0) / 2, 0], color: WARM, strength: INSIDE * (b.y1 - b.y0), below: 0, reach: 2, behind: [b.x0, b.x1] };
+  });
+}
+const TURNS = { S: 0, E: 90, N: 180, W: 270 };
+/** The light of what is built in */
+function fixtureLed(q: Fixture, kind: Led): Spotlight[] {
+  const [x0, z0, x1, z1] = q.rect;
+  const [w, d] = q.front === 'E' || q.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
+  const at = (x: number, z: number): Point => ({ S: [x0 + x, z0 + z], N: [x1 - x, z1 - z], E: [x0 + z, z1 - x], W: [x1 - z, z0 + x] } as Record<Side, Point>)[q.front];
+  return ledLights(kind, w, d, kind === 'under' ? UNDERSIDE : 0, () => insideFixture(q, w, d), TURNS[q.front], at);
+}
+function furnitureLed(m: Furniture, kind: Led): Spotlight[] {
+  const [w, d] = m.size;
+  const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
+  const at = (x: number, z: number): Point => {
+    const [u, f] = [(x - w / 2) * (m.mirror ? -1 : 1), z - d / 2];
+    return [m.center[0] + u * cos + f * sine, m.center[1] - u * sine + f * cos];
+  };
+  return ledLights(kind, w, d, m.y ?? 0, () => insideOf(m), m.turn, at);
+}
 
 /** All the lights: the fixed ones of the house and the lamps of a layout */
 export function lightsOf(v: Home, d: Layout): Light[] {
   /** With the colour and the brightness it has been given */
-  const looking = (id: string, name: string, room: string, own: LightLook | undefined, spotlights: Spotlight[]): Light => {
+  const looking = (id: string, name: string, room: string, own: LightLook | undefined, spotlights: Spotlight[], led?: Led): Light => {
     const look: LightLook = { ...cleanLook(own), ...cleanLook(d.glow?.[id]) };
-    return { id, name, room, look, ownColor: cleanLook(own)?.color ?? spotlights[0]?.color ?? NEUTRAL, spotlights: spotlights.map((s) => ({ ...s, color: look.color ?? s.color, strength: s.strength * (look.level ?? 1) })) };
+    return { id, name, room, look, ...(led && { led }), ownColor: cleanLook(own)?.color ?? spotlights[0]?.color ?? NEUTRAL, spotlights: spotlights.map((s) => ({ ...s, color: look.color ?? s.color, strength: s.strength * (look.level ?? 1) })) };
   };
   const fixedOnes = v.lights.map((l) => looking(l.id, l.name, l.room, l.glow, l.points.map(([x, z]): Spotlight => ({ at: [x, l.elevation - 0.04, z], color: l.cool ? '#e6f3ff' : NEUTRAL, strength: l.strength, below: l.downward === false ? 0 : 1 }))));
+  // Those of several units of a room are told apart by a number
+  const built = v.fixtures.flatMap((q) => {
+    const led = q.led ? ledForFixture(q) : undefined;
+    return led ? [{ q, led }] : [];
+  });
+  const fixtures = built.map(({ q, led }) => {
+    const same = built.filter((o) => o.led === led && o.q.room === q.room);
+    const name = led === 'under' ? t('Light under the wall units') : t('Light inside the wardrobe');
+    return looking(q.id, same.length > 1 ? `${name} ${same.findIndex((o) => o.q === q) + 1}` : name, q.room, q.glow, fixtureLed(q, led), led);
+  });
   const furniture = d.furniture.filter(isLamp).map((m) => {
+    const led = ledOf(m);
+    if (led) return looking(m.id, t('Light of: {0}', m.name), m.room, m.glow, furnitureLed(m, led), led);
     if (stripOf(m)) return looking(m.id, m.name, m.room, m.glow, stripLights(m));
-    const t = lampOf(m);
+    const lamp = lampOf(m);
     const side = m.mirror ? -1 : 1;
     const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
-    const spotlights = t.points.map(([across, h]) => [across * side, h]).map(([u, h]): Spotlight => ({
+    const spotlights = lamp.points.map(([across, h]) => [across * side, h]).map(([u, h]): Spotlight => ({
       at: [m.center[0] + u * m.size[0] * cos, (m.y ?? 0) + Math.max(-0.1, h * m.size[2]), m.center[1] - u * m.size[0] * sine],
-      color: t.color, strength: t.strength, below: t.below, ...(t.reach && { reach: t.reach }),
+      color: lamp.color, strength: lamp.strength, below: lamp.below, ...(lamp.reach && { reach: lamp.reach }),
     }));
     return looking(m.id, m.name, m.room, m.glow, spotlights);
   });
-  return [...furniture, ...fixedOnes];
+  return [...furniture, ...fixtures, ...fixedOnes];
 }
 
 /** What stops the light in plan: a rectangle or, from a curved wall, a convex outline */

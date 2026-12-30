@@ -5,7 +5,7 @@ import { BELOW } from './fixtures';
 import { arcBlocks, minus, trimmed } from './curves';
 import { cellsOf, fromRect, inside, tilesOf } from './geometry';
 import { buildHouse, CEILING_GLOW, outsideLevel, prism, type House } from './house';
-import { frontsOf, setLeaf } from './leaves';
+import { covered, frontsOf, ownerOf, setLeaf } from './leaves';
 import { shine } from './glow';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
@@ -47,6 +47,8 @@ export class Storey {
   private light = newFloorLight();
   private lights;
   private lit: Set<string>;
+  /** Fronts of cupboards that were left open */
+  private open: [string, THREE.Object3D][] = [];
   private automatic: boolean;
   private readonly layout: Layout;
   private readonly map;
@@ -78,7 +80,8 @@ export class Storey {
       g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
     }
 
-    for (const [k, o] of frontsOf(this.house)) if (kept?.fronts.has(k)) setLeaf(o, kept.fronts.get(k)!);
+    this.open = [...frontsOf(this.house)].filter(([k]) => kept?.fronts.has(k));
+    for (const [k, o] of this.open) setLeaf(o, kept!.fronts.get(k)!);
 
     const own = new Map<THREE.Material, THREE.Material>();
     const copyOf = (m: THREE.Material) => {
@@ -126,7 +129,7 @@ export class Storey {
     return dayAt(this.map, this.day, p);
   }
   isLit(room: string | null) {
-    return this.lights.some((l) => l.room === room && this.lit.has(l.id));
+    return this.lights.some((l) => l.room === room && l.led !== 'inside' && this.lit.has(l.id));
   }
   /** Turns on the lamps of a room, and returns how to leave them as they were */
   brighten(room: string | null): () => void {
@@ -178,9 +181,10 @@ export class Storey {
     let row = 0;
     const list: Parameters<typeof putSpotlights>[0] = [];
     for (const l of this.lights) {
-      const yes = this.lit.has(l.id);
+      const doors = l.led === 'inside' ? this.open.filter(([k]) => ownerOf(k) === l.id).map(([, o]) => covered(o)) : null;
+      const yes = doors ? doors.length > 0 : this.lit.has(l.id);
       for (const spotlight of l.spotlights) {
-        if (yes) list.push({ spotlight, row, zone: zone(l.room) });
+        if (yes && (!spotlight.behind || doors!.some(([a, b]) => Math.min(b, spotlight.behind![1]) - Math.max(a, spotlight.behind![0]) > 0.05))) list.push({ spotlight, row, zone: zone(l.room) });
         row++;
       }
       shine(this.house.glosses.get(l.id) ?? [], yes, l.look);

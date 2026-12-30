@@ -115,7 +115,6 @@
   "bulkheads": [],
   "lights": [
     { "id": "spotlights-kitchen", "name": "Ceiling spotlights", "room": "kitchen", "points": [[1.6, 1.8], [3.2, 1.8]], "elevation": 2.5, "strength": 1.6 },
-    { "id": "strip-kitchen", "name": "Light under the wall units", "room": "kitchen", "points": [[0.55, 1.4], [0.55, 2.7]], "elevation": 1.4, "strength": 0.45, "strip": true },
     { "id": "spotlights-hall", "name": "Hall spotlights", "room": "hall", "points": [[5.3, 1.4], [5.3, 4.2], [7.6, 4.75]], "elevation": 2.5, "strength": 1.5 },
     { "id": "spotlights-study", "name": "Ceiling spotlights", "room": "study", "points": [[7.6, 1.9], [9.9, 1.5]], "elevation": 2.5, "strength": 1.4 },
     { "id": "spotlights-bathroom", "name": "Ceiling spotlights", "room": "bathroom", "points": [[9.7, 3.4], [9.7, 4.6]], "elevation": 2.4, "strength": 1.4 },
@@ -124,7 +123,7 @@
   "fixtures": [
     { "id": "sink-worktop", "type": "base-units", "room": "kitchen", "rect": [0.3, 0.3, 3.8, 0.9], "front": "S", "modules": ["plain", "dishwasher", "plain", "drawers"], "sink": true },
     { "id": "hob-worktop", "type": "base-units", "room": "kitchen", "rect": [0.3, 0.9, 0.9, 3.3], "front": "E", "modules": ["drawers", "oven", "plain", "drawers"], "plate": 0.61 },
-    { "id": "wall-units", "type": "wall-units", "room": "kitchen", "rect": [0.3, 0.9, 0.65, 3.3], "front": "E", "modules": 4 },
+    { "id": "wall-units", "type": "wall-units", "room": "kitchen", "rect": [0.3, 0.9, 0.65, 3.3], "front": "E", "modules": 4, "led": true },
     { "id": "fridge", "type": "fridge", "room": "kitchen", "rect": [3.82, 0.3, 4.46, 0.92], "front": "S", "hinge": "right" },
     { "id": "wardrobe", "type": "wardrobe", "room": "bedroom", "rect": [6.2, 5.4, 6.8, 7.9], "front": "E" },
     { "id": "shower", "type": "shower", "room": "bathroom", "rect": [9.1, 2.7, 10.9, 3.5], "front": "S" },

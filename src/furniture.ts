@@ -28,6 +28,7 @@ import { LOUNGERS, OUTDOOR_CHAIRS, bistroTable, outdoorArmchair, outdoorLowTable
 import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { fittedWardrobe } from './fitted-wardrobes';
+import { drawInside, drawUnder, insideOf, ledFor } from './leds';
 import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley } from './kitchen-units';
 import { BATHTUBS, BIDETS, TOILETS, canBeLikeWall, dressAsWall, type WallFinish } from './sanitary';
 import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS, bathFiller } from './showers';
@@ -1012,6 +1013,9 @@ export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Fu
     const p = new Piece(w, f);
     (m.integrated && canIntegrate(m) && m.type !== 'microwave' ? integrated : create)(p, m, h);
     reface(p.g, m);
+    const led = m.led ? ledFor(m) : undefined;
+    if (led === 'under') drawUnder(p, 0);
+    else if (led) drawInside(p, insideOf(m));
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;
     p.g.scale.x = side;

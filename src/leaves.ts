@@ -43,6 +43,12 @@ export const ownerOf = (key: string) => key.slice(0, key.lastIndexOf('/'));
 export const slides = (move: Motion) => move === 'slide-left' || move === 'slide-right';
 /** Whether it opens without leaving its place, so that nothing gets in its way */
 export const staysIn = (move: Motion) => slides(move) || /^(round|gather)/.test(move);
+/** What a front covers when it is closed, from the left end of its item */
+export function covered(o: THREE.Object3D): [number, number] {
+  const { move, rest, w } = leafOf(o)!;
+  const x = slides(move) ? rest : move === 'right' ? o.position.x - w : o.position.x;
+  return [x, x + w];
+}
 /** Whether two sliding doors of an item cannot be open at once: they would swap places or end up in the same one */
 export function crossed(a: THREE.Object3D, b: THREE.Object3D) {
   const [p, q] = [leafOf(a)!, leafOf(b)!];

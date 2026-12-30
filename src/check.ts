@@ -16,6 +16,7 @@ import { area, axisOf, curvedFaces, tilesOf, doOverlap, fitsIn, fromRect, inRect
 import { flatShape, heights } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
+import { ledForFixture } from './leds';
 import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
@@ -189,6 +190,7 @@ function checkPlan(v: Home, say: (what: string) => void) {
   }
   for (const q of v.fixtures) {
     if (isRadiator(q) && q.design !== undefined && !radiatorDesigns(q).some((d) => d.id === q.design)) say(`fixture “${q.id}”: “design” is “${q.design}” and has to be one of ${radiatorDesigns(q).map((d) => d.id).join(', ')}`);
+    if (q.led && !ledForFixture(q)) say(`fixture “${q.id}”: “led” is only for wall units and wardrobes with doors`);
     if (!CATALOG[q.type]) say(`fixture “${q.id}”: there is no type “${q.type}”. There are: ${Object.keys(CATALOG).join(', ')}`);
     const zone = zones.find((z) => z.id === q.room);
     if (!zone) say(`fixture “${q.id}”: there is no room “${q.room}”`);

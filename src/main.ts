@@ -482,8 +482,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
 
     // --- Lights ---
+    /** Those one turns on and off: that of a wardrobe goes with its doors */
+    const switched = () => viewer.lights.filter((l) => l.led !== 'inside');
     function lamps() {
-      const theirHouses = (id: string) => viewer.lights.filter((l) => l.room === id);
+      const theirHouses = (id: string) => switched().filter((l) => l.room === id);
       // First, those of the current room
       const order = [...zones].filter((z) => theirHouses(z.id).length).sort((a, b) => Number(b === current && viewer.viewMode === 'interior') - Number(a === current && viewer.viewMode === 'interior'));
       const spotlight = (document.activeElement as HTMLElement | null)?.dataset.light;
@@ -499,7 +501,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         }),
       ]));
       if (spotlight) document.querySelector<HTMLElement>(`[data-light="${spotlight}"]`)?.focus();
-      $('open-lamps').setAttribute('aria-pressed', String(viewer.lights.some((l) => viewer.lit(l.id))));
+      $('open-lamps').setAttribute('aria-pressed', String(switched().some((l) => viewer.lit(l.id))));
       changes.paint();
     }
     viewer.onLightsChange = () => {
