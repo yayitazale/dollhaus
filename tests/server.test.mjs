@@ -373,10 +373,7 @@ describe('links that show a house without a user', () => {
     await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
     await save(ana, 'one', 'up', { id: 'up', name: 'Upstairs', space: 'first-floor' });
     const all = await (await request(ana, 'GET', '/api/admin/designs/one')).json();
-    expect(all.map((x) => [x.place, x.space, x.id])).toEqual([
-      ['Ground floor', 'home', 'current'], ['Ground floor', 'home', 'empty'], ['First floor', 'first-floor', 'current-first-floor'], ['First floor', 'first-floor', 'empty'],
-      ['Ground floor', 'home', 'a'], ['Ground floor', 'home', 'b'], ['First floor', 'first-floor', 'up'],
-    ]);
+    expect(all.map((x) => [x.space, x.id])).toEqual([['whole', 'current-whole'], ['whole', 'empty'], ['whole', 'a'], ['whole', 'b'], ['whole', 'up']]);
     const seen = async (designs) => {
       const { token } = await create(ana, { designs });
       const r = await open(token);
@@ -387,8 +384,13 @@ describe('links that show a house without a user', () => {
     expect(Object.keys(d.spaces)).toEqual(['home', 'first-floor']);
     expect(d.session.shared.map((x) => x.id)).toEqual(['a', 'up']);
     expect(await state(ana, 'POST', '/api/admin/links', { house: 'one', name: 'x', days: 7, designs: [...HOME, { space: '../home', id: 'up' }] })).toBe(400);
-    // That one is only of a floor
-    expect(Object.keys((await seen([...HOME, { space: 'whole', id: 'up' }])).spaces)).toEqual(['home']);
+    // Offered from now on, it is of the whole house
+    const { spaces, session } = await seen([{ space: 'whole', id: 'up' }]);
+    expect([Object.keys(spaces), Object.keys(session.shared[0].variant.floors)]).toEqual([['home', 'first-floor'], ['first-floor']]);
+    // A link made before, of one floor, goes on showing only that one when the design is saved with all of them
+    await save(ana, 'one', 'up', { id: 'up', name: 'Upstairs', space: 'whole', floors: { home: { palette: 'secret' }, 'first-floor': { palette: 'x' } } });
+    const old = await seen([...HOME, { space: 'first-floor', id: 'up' }]);
+    expect([old.session.shared.map((x) => x.space), old.session.shared[1].variant.palette, JSON.stringify(old.session).includes('secret')]).toEqual([['home', 'first-floor'], 'x', false]);
   });
   it('a layout brings the building work of its plan, and plans are not offered on their own', async () => {
     await save(ana, 'one', 'plan-x', { kind: 'plan', id: 'plan-x', name: 'New kitchen', plan: { openings: { w: { from: 1, to: 2 } } } });
@@ -405,7 +407,7 @@ describe('links that show a house without a user', () => {
     await rm(join(dir, 'houses', 'one'), { recursive: true });
     await cp(folderOf('two-floors'), join(dir, 'houses', 'one'), { recursive: true });
     await save(ana, 'one', 'both', { id: 'both', name: 'Other stairs', space: 'whole', floors: { home: {}, 'first-floor': {} } });
-    expect((await (await request(ana, 'GET', '/api/admin/designs/one')).json()).find((x) => x.id === 'both')).toEqual({ space: 'whole', place: 'Whole house', id: 'both', name: 'Other stairs' });
+    expect((await (await request(ana, 'GET', '/api/admin/designs/one')).json()).find((x) => x.id === 'both')).toEqual({ space: 'whole', id: 'both', name: 'Other stairs' });
     const { token } = await create(ana, { designs: [{ space: 'whole', id: 'both' }] });
     const r = await open(token);
     const d = await dataOf(await request(cookieOf(r), 'GET', (await r.json()).path));
@@ -417,9 +419,11 @@ describe('links that show a house without a user', () => {
     const guest = cookieOf(await open(token));
     const shared = async () => (await dataOf(await request(guest, 'GET', `/view/${id}/`))).session.shared;
     expect(await shared()).toEqual([{ space: 'home', id: 'current' }, { space: 'home', id: 'empty' }]);
-    const v = { id: 'current', name: 'Now' };
-    await save(ana, 'one', 'current', v);
-    expect(await shared()).toEqual([{ space: 'home', id: 'current', variant: v }, { space: 'home', id: 'empty' }]);
+    await save(ana, 'one', 'current', { id: 'current', name: 'Now', palette: 'x' });
+    expect(await shared()).toMatchObject([{ space: 'home', id: 'current', variant: { id: 'current', palette: 'x' } }, { space: 'home', id: 'empty' }]);
+    // And as it is when it is saved again, with the garage
+    await save(ana, 'one', 'current-whole', { id: 'current-whole', name: 'Now', space: 'whole', floors: { home: { palette: 'y' }, garage: { palette: 'z' } } });
+    expect(await shared()).toMatchObject([{ space: 'home', id: 'current', variant: { palette: 'y' } }, { space: 'home', id: 'empty' }]);
   });
   it('without its secret part, or with that of another link, it does not open', async () => {
     const [one, two] = [await create(ana), await create(ana, { house: 'other' })];
@@ -464,7 +468,7 @@ describe('links that show a house without a user', () => {
     for (const wrong of [{ days: 0 }, { days: undefined }, { days: 9999 }, { designs: [] }, { designs: [{ space: 'garage', id: 'a' }] }, { designs: [{ space: 'home', id: '../a' }] }, { name: '' }]) expect(await state(ana, 'POST', '/api/admin/links', { ...x, ...wrong }), JSON.stringify(wrong)).toBe(400);
     // Today's design is there only once, also after someone changes it
     await save(ana, 'one', 'current', { id: 'current', name: 'x' });
-    expect((await (await request(eva, 'GET', '/api/admin/designs/one')).json()).map((d) => [d.space, d.id])).toEqual([['home', 'current'], ['home', 'empty'], ['garage', 'current-garage'], ['garage', 'empty'], ['home', 'a'], ['home', 'b']]);
+    expect((await (await request(eva, 'GET', '/api/admin/designs/one')).json()).map((d) => [d.space, d.id])).toEqual([['whole', 'current-whole'], ['whole', 'empty'], ['whole', 'a'], ['whole', 'b']]);
   });
   it('all it needs is under /view, to give access to that path alone', async () => {
     const { token } = await create(ana);
@@ -500,7 +504,7 @@ describe('variants', () => {
     expect((await save(ana, 'one', 'a', { id: 'b' })).status).toBe(400);
     expect((await save(ana, 'one', 'a', '{')).status).toBe(400);
     expect((await save(ana, 'one', 'a', { id: 'a' }, 'text/plain')).status).toBe(415);
-    expect((await save(ana, 'one', 'a', { id: 'a', x: 'x'.repeat(300_000) })).status).toBe(413);
+    expect((await save(ana, 'one', 'a', { id: 'a', x: 'x'.repeat(1_100_000) })).status).toBe(413);
     expect(await list(ana, 'one')).toEqual([]);
   });
   it('a locked one is not changed or deleted until it is unlocked, and only whoever administers does that', async () => {
@@ -900,6 +904,23 @@ describe('images of their own', () => {
     expect([await state(guest, 'GET', path(shown)), await state(guest, 'GET', path(hidden)), await state(null, 'GET', path(shown)), await state(guest, 'GET', at(shown))]).toEqual([200, 404, 401, 401]);
     await request(ana, 'DELETE', `/api/admin/links/${links[0].id}`);
     expect(await state(guest, 'GET', path(shown))).toBe(410);
+  });
+  it('those on every floor of a design of the whole house are shown and kept, and a link of one floor does not give the others', async () => {
+    const ana = await setUp();
+    const [below, garage] = [await put(ana, jpeg('a')), await put(ana, jpeg('b'))];
+    const part = (image) => ({ added: [{ id: 'n1', from: 'x', image }] });
+    await save(ana, 'one', 'a', { id: 'a', name: 'A', space: 'whole', floors: { home: part(below), garage: part(garage) } });
+    const seen = async (space) => {
+      const { token, id } = await (await request(ana, 'POST', '/api/admin/links', { house: 'one', name: 'Client', days: 7, designs: [{ space, id: 'a' }] })).json();
+      const guest = cookieOf(await request(null, 'POST', '/view/open', { token }));
+      return Promise.all([below, garage].map((image) => state(guest, 'GET', `/view/${id}/api/pictures/${image}`)));
+    };
+    expect([await seen('whole'), await seen('home')]).toEqual([[200, 200], [200, 404]]);
+    const before = new Date(Date.now() - 8 * 86_400_000);
+    for (const n of [below, garage]) await utimes(join(folder(), n), before, before);
+    await stop();
+    await launchServer();
+    expect((await readdir(folder())).sort()).toEqual([below, garage].sort());
   });
   it('they are deleted some days after nothing uses them, and never because a design is damaged', async () => {
     const ana = await setUp();

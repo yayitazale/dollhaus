@@ -253,6 +253,7 @@ function checkFloors(spaces: Spaces, say: (what: string) => void) {
   floors.forEach((e, i) => {
     const above = floors[i + 1];
     if (!above) return;
+    if ((above.elevation ?? 0) === (e.elevation ?? 0)) return say(`“${e.id}” and “${above.id}” are at the same height: draw them in one plan or, if one is a garage on its own, take out its “elevation”`);
     const gap = (above.elevation ?? 0) - (e.elevation ?? 0) - e.data.clearHeight;
     if (gap < 0.1 || gap > MAX_GAP) say(`between “${e.id}” and “${above.id}” there are ${cm(gap)}: “elevation” is the height from floor to floor, that is, “clearHeight” (${e.data.clearHeight}) plus the thickness of the floor, from 0.2 to 0.4`);
   });

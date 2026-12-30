@@ -9,16 +9,16 @@
 | **Dollhouse** | The whole home from above, without its roof. If the home has one, the house button puts it on, and **Redesign** takes it off |
 | **Floor plan** | Straight down, like a plan |
 
-The button at the top left, with the name of the home, opens your other homes and your account. If the home has a garage, the car next to it takes you there.
+The button at the top left, with the name of the home, opens your other homes and your account. If the home has a garage on its own, the car next to it takes you there; with several, there is one for each.
 
 ## Several floors
 
-If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
+If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at, and −1 the one below, which can be a garage. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
 
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
 - **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right (at the bottom on a phone), separates them to look inside.
 
-Designs, layouts and the 3D model are of the floor you are on. Those of the other floors are in the same lists, greyed out: go to their floor to use them. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
+[Plans and layouts](designs.md#plans-and-layouts) are of the whole house: opening one changes all its floors. The proposals and the 3D model are of the floor you are on. The proposals of the other floors are in the same list, greyed out: go to their floor to use them. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
 
 ![The two-floor example, whole and with its floors apart](images/floors.jpg)
 

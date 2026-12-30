@@ -4,7 +4,7 @@ import { readData } from '../server/house.mjs';
 import { checkHouse } from '../src/check';
 import { envelope, fromRect, inRect } from '../src/geometry';
 import { problems } from '../src/fitting';
-import { floorsOf, linkFloors, type Spaces } from '../src/spaces';
+import { allOf, floorsOf, linkFloors, type Spaces } from '../src/spaces';
 import { along, fixtureRects, holes, landing, pathLength, stairsOf } from '../src/stairs';
 import { dayAt, blendDay, dayMap } from '../src/lights';
 import { obstacles } from '../src/walk';
@@ -26,14 +26,15 @@ const broken = (how: (s: Spaces) => void) => {
 };
 
 describe('floors', () => {
-  it('go from the lowest to the highest, without the garage', () => {
+  it('go from the lowest to the highest, without the garage that is on its own', () => {
     const s = { home: two.spaces.home, attic: { ...two.spaces.home, id: 'attic', elevation: 5.8 }, garage: { ...two.spaces.home, id: 'garage' }, cellar: { ...two.spaces.home, id: 'cellar', elevation: -2.9 } } as Spaces;
     expect(floorsOf(s).map((e) => e.id)).toEqual(['cellar', 'home', 'attic']);
   });
-  it('a house with only one is left as it was', () => {
+  it('a home and a garage on its own keep their plans, and share their designs', () => {
     const linked = linkFloors(sample.spaces);
-    expect(linked.home.data).toEqual(sample.spaces.home.data);
-    expect(linked.garage).toBe(sample.spaces.garage);
+    for (const id of ['home', 'garage']) expect(linked[id].data).toEqual(sample.spaces[id].data);
+    expect(allOf(linked).map((e) => [e.id, e.house?.current])).toEqual([['home', 'Current house'], ['garage', 'Current house']]);
+    expect(linkFloors({ home: sample.spaces.home }).home.house).toBeUndefined();
   });
   it('the stairs learn how high they climb and open a hole in the floor above', () => {
     const linked = linkFloors(two.spaces);

@@ -3,6 +3,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { bareStyle } from './bare.mjs';
 import { bend, outlineOf } from './curves.mjs';
+import { currentId, WHOLE } from './floors.mjs';
 import { readCatalog } from './packs.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
@@ -12,16 +13,15 @@ const wrong = (file, why) => {
   throw new BadData(`${file}: ${why}`);
 };
 /** Besides these two, a house can have more floors, with whatever name it gives them */
-const SPACES = ['home', 'garage'];
+const HOME = 'home';
+/** A garage is one more floor, but it can also be on its own, with no `elevation`. One called like this needs not say what it is. */
+const GARAGE = 'garage';
+const isGarage = (e) => e.id === GARAGE || e.garage === true;
 const FLOOR = /^[a-z][a-z0-9-]{0,31}$/;
 /** Whether a space can have that name. `whole` is how the web calls all of them together. */
 export const isSpace = (id) => typeof id === 'string' && FLOOR.test(id) && id !== WHOLE;
-/** What the variants of the whole house, with a design for each floor, have as their space */
-export const WHOLE = 'whole';
-/** Whether a design is for that space. Those of the whole house are for all its floors, but not for the garage. */
-export const isFor = (design, space) => design.space === space || (design.space === WHOLE && space !== 'garage');
-/** Id today's design of each space is saved with, as `currentId` in `src/variant.ts` */
-const currentId = (space) => (space === 'home' ? 'current' : `current-${space}`);
+/** Whether a design is for that space. Those of the whole house are for all of them. */
+export const isFor = (design, space) => design.space === space || design.space === WHOLE;
 /** Path inside the folder of the house, without leaving it */
 const PATH = /^(?!.*\.\.)[\w-][\w./-]*\.json$/;
 /** What each file has to bring for the web to start */
@@ -65,8 +65,7 @@ async function derivedFrom(folder) {
   return all.filter((x) => x.base || x.floors);
 }
 /** The part each floor has in the designs of the whole house, even if nothing changes on it: that way all of them know which one is on */
-function partsOf(designs, { id, elevation }, layout, floors) {
-  if (id !== 'home' && (id === 'garage' || elevation === undefined)) return [];
+function partsOf(designs, { id }, layout, floors) {
   return designs.map(({ floors: parts, id: design, name, reason }) => {
     const unknown = Object.keys(requireId(parts, [], `layouts, “${design}”, “floors”`)).filter((x) => !floors.includes(x));
     if (unknown.length) wrong(`layouts, “${design}”`, `“floors” has “${unknown[0]}”, which is not a floor of the house. There are: ${floors.join(', ')}`);
@@ -81,8 +80,8 @@ async function readCard(folder) {
   requireId(card.spaces, null, `${file}, “spaces”`);
   for (const e of card.spaces) {
     requireId(e, ['id', 'name', 'title', 'current', 'whole', 'data'], `${file}, “spaces”`);
-    if (!SPACES.includes(e.id) && !isSpace(e.id)) wrong(file, `the space “${e.id}” cannot have that name; use ${SPACES.join(' or ')} or, for another floor, lowercase letters, numbers and hyphens`);
-    if (e.elevation === undefined ? !SPACES.includes(e.id) : !Number.isFinite(e.elevation)) wrong(file, `the space “${e.id}” needs “elevation”: how many metres its floor is above that of “home”`);
+    if (!isSpace(e.id)) wrong(file, `the space “${e.id}” cannot have that name; use ${HOME}, ${GARAGE} or, for another floor, lowercase letters, numbers and hyphens`);
+    if (e.elevation === undefined ? e.id !== HOME && !isGarage(e) : !Number.isFinite(e.elevation)) wrong(file, `the space “${e.id}” needs “elevation”: how many metres its floor is above that of “home”. Only a garage on its own, with “garage”: true, does without it`);
     for (const k of Object.keys(BRINGS)) if (!(OPTIONAL.includes(k) && e[k] === undefined) && !PATH.test(e[k])) wrong(file, `“${k}” is not a path inside the folder: ${e[k]}`);
   }
   const ids = card.spaces.map((e) => e.id);
@@ -102,7 +101,7 @@ const bent = (home, file) => {
 
 /** A space as the web wants it. Derived styles and layouts go with the space they start from. */
 async function readSpace(folder, card, derived, proposals, floors) {
-  const e = { ...card };
+  const e = { ...card, ...(isGarage(card) && { garage: true }) };
   for (const [k, keys] of Object.entries(BRINGS)) if (card[k] !== undefined) e[k] = requireId(await readJson(join(folder, card[k])), keys, join(folder, card[k]));
   e.data = bent(e.data, join(folder, card.data));
   e.style ??= bareStyle(e.data.rooms.map((z) => z.id), e.data.terraces.map((z) => z.id));
@@ -118,8 +117,9 @@ async function readSpace(folder, card, derived, proposals, floors) {
 export async function readData({ house, libraries, leaveOut = ({ file, what }) => wrong(file, what) }) {
   const card = await readCard(house);
   const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
-  const floors = card.spaces.filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).map((e) => e.id);
+  const floors = card.spaces.map((e) => e.id);
   const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)])));
+  if (typeof card.current === 'string') spaces.home.houseNow = card.current;
 
   const library = await readLibrary(libraries);
   library.catalog = await readCatalog(libraries, leaveOut);
@@ -185,7 +185,7 @@ export async function readLocales(folders) {
 export async function planOf(folder) {
   try {
     const { spaces } = await readCard(folder);
-    const floors = await Promise.all(spaces.filter((e) => e.id !== 'garage').map(async (e) => ({ id: e.id, data: await readJson(join(folder, e.data)) })));
+    const floors = await Promise.all(spaces.filter((e) => !isGarage(e)).map(async (e) => ({ id: e.id, data: await readJson(join(folder, e.data)) })));
     const rooms = floors.flatMap((e) => e.data.rooms);
     const v = bend(floors.find((e) => e.id === 'home').data);
     return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
@@ -194,13 +194,19 @@ export async function planOf(folder) {
   }
 }
 
-/** The designs that every house has without anyone giving them a name, by space, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
+/** The floors of a house and its garages, `{ id, name }`, as `wholeFiles` wants them. None if it cannot be read. */
+export const spacesOf = async (folder) => (await readCard(folder).catch(() => ({ spaces: [] }))).spaces.map(({ id, name }) => ({ id, name }));
+
+/** The designs that every house has without anyone giving them a name, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
 export async function designNames(folder) {
-  const { spaces } = await readCard(folder).catch(() => ({ spaces: [] }));
-  return spaces.flatMap((e) => [
-    ...(e.layout === undefined ? [] : [{ space: e.id, place: e.name, id: currentId(e.id), name: e.current, ...(e.date && { date: e.date }) }]),
-    { space: e.id, place: e.name, id: 'empty', name: 'Empty, in cement' },
-  ]);
+  const { spaces, current } = await readCard(folder).catch(() => ({ spaces: [] }));
+  if (!spaces.length) return [];
+  const home = spaces.find((e) => e.id === HOME);
+  const [space, name] = spaces.length > 1 ? [WHOLE, current ?? 'Current house'] : [HOME, home.current];
+  return [
+    ...(spaces.every((e) => e.layout === undefined) ? [] : [{ space, id: currentId(space), name, ...(home.date && { date: home.date }) }]),
+    { space, id: 'empty', name: 'Empty, in cement' },
+  ];
 }
 
 const GAP = /(<script type="application\/json" id="data">)[^<]*(<\/script>)/;

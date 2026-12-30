@@ -1,0 +1,8 @@
+{
+  "id": "basement-garage",
+  "name": "As it is now",
+  "furniture": [
+    {"id": "car", "name": "Car", "type": "car", "room": "garage", "center": [7.2, 3.6], "size": [1.8, 4.3, 1.48], "turn": 0, "color": "#8a2f2a", "ceiling": "#17181a"},
+    {"id": "shelving", "name": "Shelving", "type": "pine-shelving", "room": "garage", "center": [1.2, 0.46], "size": [0.89, 0.3, 2.26], "turn": 0, "contents": "boxes", "color": "#d9b98a"}
+  ]
+}

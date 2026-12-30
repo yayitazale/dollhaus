@@ -1,10 +1,11 @@
 import { DATA } from './data';
 import { withFixed } from './fixture-changes';
 import { inside } from './geometry';
+import { t } from './i18n';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Layout, DerivedLayout, Fixture, FixtureChanges, Style, DerivedStyle, Home } from './types';
 
-/** `home`, `garage` or the name the house gives to another floor */
+/** `home`, `garage` or the name the house gives to another floor, or to another garage */
 export type SpaceId = string;
 
 /** Each space has its own model, finishes, furniture and variants */
@@ -21,8 +22,14 @@ export interface Space {
   bare?: boolean;
   /** All of it, seen from outside */
   whole: string;
-  /** Height of its floor over that of `home`. All but the garage have one, and those that do are drawn on top of each other. */
+  /** Height of its floor over that of `home`. Those that have one are drawn on top of each other. Only a garage on its own does without it. */
   elevation?: number;
+  /** It is a garage: under the house, as one more floor, or on its own */
+  garage?: boolean;
+  /** What today's state of the whole house is called, if its files say. Only `home` has it. */
+  houseNow?: string;
+  /** In a house with other floors or garages, whose designs are of all of them: what today's is called, its day and whether there is only a plan */
+  house?: { current: string; date?: string; bare: boolean };
   data: Home;
   style: Style;
   layout: Layout;
@@ -30,12 +37,17 @@ export interface Space {
   proposals: DerivedLayout[];
 }
 
-/** Every house has a home; the garage and other floors are optional */
+/** Every house has a home; garages and other floors are optional */
 export type Spaces = { home: Space; garage?: Space } & Record<SpaceId, Space>;
 
-/** The floors of a house, from the lowest to the highest. One, if it only has the home. */
+/** Whether it is on its own, neither over nor under the home */
+export const isApart = (e: Space) => e.id !== 'home' && e.elevation === undefined;
+/** The floors of a house, from the lowest to the highest, with the garages that are one of them. One, if it only has the home. */
 export const floorsOf = (spaces: Spaces): Space[] =>
-  Object.values(spaces).filter((e) => e.id === 'home' || (e.id !== 'garage' && e.elevation !== undefined)).sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0));
+  Object.values(spaces).filter((e) => !isApart(e)).sort((a, b) => (a.elevation ?? 0) - (b.elevation ?? 0));
+
+/** All that a design covers: the floors, and then the garages on their own */
+export const allOf = (spaces: Spaces): Space[] => [...floorsOf(spaces), ...Object.values(spaces).filter(isApart)];
 
 /** The most there can be between the ceiling of a floor and the next one */
 export const MAX_GAP = 1;
@@ -43,7 +55,7 @@ export const MAX_GAP = 1;
 /** The house as a design of the whole house leaves it: its stairs, and whatever else it changes in the plan of each floor */
 export const withDesign = (spaces: Spaces, id: string): Spaces => ({
   ...spaces,
-  ...Object.fromEntries(floorsOf(spaces).map((e) => [e.id, { ...e, data: withFixed(e.data, { fixtures: e.proposals.find((p) => p.house && p.id === id)?.fixtures }) }])),
+  ...Object.fromEntries(allOf(spaces).map((e) => [e.id, { ...e, data: withFixed(e.data, { fixtures: e.proposals.find((p) => p.house && p.id === id)?.fixtures }) }])),
 });
 
 /** What a fixture has to change to become another one, including what it no longer has */
@@ -72,7 +84,11 @@ export function linkFloors(spaces: Spaces): Spaces {
         ? { ...p, fixtures: { ...p.fixtures, changes: { ...p.fixtures?.changes, ...work.changes }, added: [...(p.fixtures?.added ?? []).filter((q) => !isStairs(q)), ...work.added!] } } : p));
     }
   }
-  return r;
+  const all = Object.values(r);
+  if (all.length < 2) return r;
+  const { houseNow, date } = r.home;
+  const house = { current: houseNow ?? t('Current house'), ...(date && { date }), bare: all.every((e) => e.bare) };
+  return Object.fromEntries(Object.entries(r).map(([id, e]) => [id, { ...e, house }])) as Spaces;
 }
 
 /**
@@ -110,3 +126,5 @@ function joined(spaces: Spaces): Spaces {
 /** The spaces of the house on show */
 export const SPACES: Spaces = linkFloors(DATA.spaces);
 export const FLOORS = floorsOf(SPACES);
+/** Its floors and its garages: what each design covers */
+export const ALL = allOf(SPACES);

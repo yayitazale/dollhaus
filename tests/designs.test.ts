@@ -124,10 +124,13 @@ describe('the designs every home has', () => {
   const [current, empty] = builtIn(SPACES.home);
   const seen = (goes: Variant) => apply(e, derived, d, goes, proposals);
   it('today’s says its day, and shows the home as it is', () => {
-    expect([current.id, empty.id]).toEqual(['current', 'empty']);
+    expect([current.id, empty.id]).toEqual(['current-whole', 'empty']);
     expect(current.name).toMatch(/2026/);
-    expect(builtIn(SPACES.garage!)[0].id).not.toBe(current.id);
-    expect(builtIn({ ...SPACES.home, date: undefined })[0].name).toBe('Current house');
+    // It is the same of the garage, and each floor has a part
+    expect(builtIn(SPACES.garage!).map((x) => [x.id, x.name])).toEqual([current, empty].map((x) => [x.id, x.name]));
+    const alone = { ...SPACES.home, house: undefined };
+    expect(builtIn(alone)[0].id).toBe('current');
+    expect(builtIn({ ...alone, date: undefined })[0].name).toBe('Current house');
     expect(seen(current)).toEqual({ style: e, layout: d });
   });
   it('the empty one has nothing in it and all of it is cement', () => {

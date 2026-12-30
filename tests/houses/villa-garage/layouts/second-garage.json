@@ -1,0 +1,7 @@
+{
+  "id": "second-garage",
+  "name": "As it is now",
+  "furniture": [
+    {"id": "workbench", "name": "Workbench", "type": "workbench", "room": "garage", "center": [2, 0.51], "size": [1.2, 0.6, 0.92], "turn": 0, "color": "#dcbf94"}
+  ]
+}

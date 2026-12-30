@@ -1,0 +1,24 @@
+{
+  "id": "current",
+  "name": "Current finishes",
+  "materials": {
+    "warm-white": {"type": "plain", "color": "#e8e3d8"},
+    "white": {"type": "plain", "color": "#f3f1ec"},
+    "oak-floor": {"name": "Oak floor", "type": "wood", "color": "#a98660", "plank": [1.4, 0.18]},
+    "grey-stoneware": {"name": "Grey stoneware", "type": "tile", "color": "#a7a49d", "joint": "#8d8a84", "piece": [0.6, 0.6]},
+    "white-tile": {"name": "White tile", "type": "tile", "color": "#ebe9e3", "joint": "#cfccc4", "piece": [0.3, 0.1], "staggered": true},
+    "concrete-floor": {"name": "Garage concrete", "type": "concrete", "color": "#96938d"},
+    "white-plaster": {"type": "plain", "color": "#efece4"},
+    "roof-tiles": {"type": "brick", "color": "#874e3e", "joint": "#603628", "piece": [0.24, 0.32], "staggered": true, "variation": 0.12, "roughness": 0.95}
+  },
+  "joinery": {"doors": "#f3f1ec", "windows": "#3f5560", "skirting": "#f3f1ec"},
+  "facade": "white-plaster",
+  "rooms": {
+    "living-room": {"floor": "oak-floor", "wall": "warm-white", "ceiling": "white", "skirting": true},
+    "kitchen": {"floor": "grey-stoneware", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "bathroom": {"floor": "grey-stoneware", "wall": "white-tile", "ceiling": "white", "skirting": false},
+    "garage": {"floor": "concrete-floor", "wall": "white", "ceiling": "white", "skirting": false},
+    "driveway": {"floor": "concrete-floor"}
+  },
+  "roof": "roof-tiles"
+}

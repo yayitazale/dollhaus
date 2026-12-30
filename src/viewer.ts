@@ -2173,9 +2173,13 @@ export class Viewer {
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
   /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
-  portray(view: View, width: number, height: number, withX?: { style: Style; layout: Layout }, floor?: string): Promise<Blob | null> {
+  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string): Promise<Blob | null> {
     const index = this.floors.findIndex((f) => f.space.id === floor);
     const other = index >= 0 && index !== this.here;
+    if (withX) {
+      this.leaveFloors();
+      this.guise = withX;
+    }
     if ((other || view === 'whole' || view === 'apart') && !this.others) this.buildFloors();
     const storey = other ? this.others!.find((o) => o.index === index)! : null;
     const apart = { ...this.apart };
@@ -2195,7 +2199,10 @@ export class Viewer {
     // Images are of the house: made with nobody inside
     this.query = this.separates = 0;
     this.choose(null);
-    if (withX) this.dressUp(withX.style, withX.layout);
+    if (withX) {
+      const { style, layout } = withX(this.floors[this.here]?.space.id ?? '');
+      this.dressUp(style, layout);
+    }
     this.render.setPixelRatio(1);
     this.render.setSize(width, height, false);
     this.camera.aspect = width / height;
@@ -2251,7 +2258,11 @@ export class Viewer {
     this.cutaway = cutaway;
     Object.assign(this.apart, apart);
     this.litOnes = before.litOnes;
-    if (withX) this.dressUp(before.style, before.layout);
+    if (withX) {
+      this.guise = null;
+      this.leaveFloors();
+      this.dressUp(before.style, before.layout);
+    }
     this.change(before.viewMode);
     this.roofed = roofed;
     if (covered || (this.floors.length > 1 && cutaway)) this.raise();
@@ -2393,9 +2404,13 @@ export class Viewer {
     this.repaint();
   }
 
+  /** How the floors are drawn while a picture of another design is taken */
+  private guise: ((floor: string) => { style: Style; layout: Layout }) | null = null;
+  private designIn = (f: Floor) => this.guise?.(f.space.id) ?? f.design();
+
   private buildFloors() {
     const { floors, here } = this;
-    this.others = floors.flatMap((f, i) => (i === here ? [] : [new Storey(f, i, this.atNight)]));
+    this.others = floors.flatMap((f, i) => (i === here ? [] : [new Storey({ ...f, design: () => this.designIn(f) }, i, this.atNight)]));
     for (const o of this.others) {
       this.scene.add(o.root);
       this.realism.markAs(o.root, o.loose);
@@ -2403,7 +2418,7 @@ export class Viewer {
     for (let i = 1; i < floors.length; i++) {
       const [lower, upper] = [floors[i - 1].space, floors[i].space];
       const gap = (upper.elevation ?? 0) - (lower.elevation ?? 0) - lower.data.clearHeight;
-      this.joints.push({ group: band({ data: upper.data, style: floors[i].design().style }, gap), index: i, roof: false }, { group: exposedRoof(lower.data, upper.data), index: i - 1, roof: true });
+      this.joints.push({ group: band({ data: upper.data, style: this.designIn(floors[i]).style }, gap), index: i, roof: false }, { group: exposedRoof(lower.data, upper.data), index: i - 1, roof: true });
     }
     for (const { group } of this.joints) {
       this.scene.add(group);
@@ -2415,7 +2430,13 @@ export class Viewer {
   /** Draws the other floors again when what changes them comes from this one, such as other stairs */
   refreshFloors() {
     if (!this.others) return;
-    for (const o of this.others) {
+    this.leaveFloors();
+    this.showFloors();
+    this.newShadows();
+    this.repaint();
+  }
+  private leaveFloors() {
+    for (const o of this.others ?? []) {
       this.scene.remove(o.root);
       o.release();
     }
@@ -2425,9 +2446,6 @@ export class Viewer {
     }
     this.others = null;
     this.joints = [];
-    this.showFloors();
-    this.newShadows();
-    this.repaint();
   }
 
   /** The other floors are seen from inside, through the stairs or from a terrace, and in the view of the whole house */

@@ -38,7 +38,7 @@ const CATEGORIES: [RegExp, string][] = [
 ];
 function categoryOf(m: Furniture, space: Space) {
   if (VEHICLE.has(m.type)) return t('Vehicles');
-  if (space.id === 'garage') return t('Garage');
+  if (space.garage) return t('Garage');
   if (OUTSIDE.has(m.design)) return t('Terrace');
   // The same type makes nightstands and desks
   if (m.type === 'drawer-table' && m.size[0] >= 0.6) return t('Tables');

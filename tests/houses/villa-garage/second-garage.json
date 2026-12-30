@@ -1,0 +1,35 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the back left, seen from the street. x to the right, z towards the gate.",
+  "source": "Invented garage.",
+  "entrance": "garage",
+  "clearHeight": 2.6,
+  "map": [-0.5, -0.5, 4.5, 9],
+  "site": { "latitude": 48.2, "longitude": 11.6, "planUpAzimuth": 10, "timeZone": "Europe/Berlin" },
+  "framing": { "center": [2, 3.2], "outline": [[0, 0], [4, 0], [4, 6.4], [0, 6.4]] },
+  "slab": [[0, 0, 4, 6.4]],
+  "neighbours": [],
+  "walls": [
+    { "id": "back", "type": "facade", "rect": [0, 0, 4, 0.2] },
+    { "id": "left", "type": "facade", "rect": [0, 0.2, 0.2, 6.2], "openings": [{ "id": "v-garage", "name": "Garage window", "type": "window", "from": 0.8, "to": 1.8, "sill": 1.4, "lintel": 2.1, "leaves": 1, "hinges": ["to"] }] },
+    { "id": "right", "type": "facade", "rect": [3.8, 0.2, 4, 6.2] },
+    { "id": "front", "type": "facade", "rect": [0, 6.2, 4, 6.4], "openings": [{ "id": "gate", "name": "Gate", "type": "gate", "from": 0.6, "to": 3.4, "sill": 0, "lintel": 2.2 }] }
+  ],
+  "rooms": [
+    { "id": "garage", "name": "Garage", "surface": 21.6, "ceiling": 2.6, "polygon": [[0.2, 0.2], [3.8, 0.2], [3.8, 6.2], [0.2, 6.2]], "view": { "pos": [3.5, 5.9], "lookAt": [1, 1.2] } }
+  ],
+  "terraces": [
+    { "id": "driveway", "name": "Driveway", "surface": 8.8, "polygon": [[0, 6.4], [4, 6.4], [4, 8.6], [0, 8.6]], "view": { "pos": [0.6, 8.2], "lookAt": [2.4, 3] } }
+  ],
+  "bulkheads": [],
+  "fixtures": [
+    { "id": "tube", "type": "light-tube", "room": "garage", "rect": [1.94, 2.4, 2.06, 3.9], "front": "E", "onCeiling": true }
+  ],
+  "lights": [
+    { "id": "light-garage", "name": "Ceiling tube", "room": "garage", "fixture": "tube", "points": [[2, 2.6], [2, 3.7]], "elevation": 2.53, "strength": 3.4, "cool": true, "downward": false }
+  ],
+  "railings": [],
+  "bounds": [[[0, 6.4], [0, 8.6], [4, 8.6], [4, 6.4]]],
+  "dividers": [],
+  "roof": [[0, 0, 4, 6.4]]
+}

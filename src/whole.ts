@@ -1,7 +1,7 @@
 import { incompatible } from './proposals';
 import type { Space } from './spaces';
 import type { DerivedLayout } from './types';
-import { carry, type HouseVariant, type Setting, type Variant, inWhite, sanitize, spaceOf, toggleProposal, WHOLE } from './variant';
+import { carry, type HouseVariant, type Setting, type Variant, sanitize, spaceOf, toggleProposal, untouched, WHOLE } from './variant';
 
 /** What is being done to a floor, and the way back and forth */
 export interface Doing {
@@ -9,17 +9,17 @@ export interface Doing {
   past: Variant[];
   future: Variant[];
 }
+/** A design with the part of each floor, by its id */
+export type Parts = Map<string, Variant>;
 
 /** How many steps can be undone */
 export const STEPS = 50;
 const copy = (v: Variant) => structuredClone(v);
-const isWhole = (e: Space, id: string) => e.proposals.some((p) => p.house && p.id === id);
-/** The designs of the whole house that a floor has on */
+export const isWhole = (e: Space, id: string) => e.proposals.some((p) => p.house && p.id === id);
+/** The designs of the home that change several floors, and which of them a floor has on */
 export const wholeOnes = (e: Space, goes: Variant) => goes.proposals.filter((id) => isWhole(e, id)).sort();
-/** Whether a design of a floor goes with those of the others: it is saved with them, and not on its own */
-export const isShared = (e: Space, goes: Variant) => !!goes.house || wholeOnes(e, goes).length > 0;
-/** What all the floors have to agree on: the variant of the whole house that is open and the designs that change several floors */
-const agreement = (e: Space, goes: Variant) => JSON.stringify([goes.house ? goes.id : null, wholeOnes(e, goes)]);
+/** What all the floors have to agree on: the design that is open and those of the house that change several floors */
+const agreement = (e: Space, goes: Variant) => JSON.stringify([goes.id, wholeOnes(e, goes)]);
 
 /** Why two designs of the whole house, or one of them and a proposal of a floor, do not go together on that floor */
 const clash = (e: Space, a: string, b: string) => {
@@ -40,19 +40,17 @@ export function toggleWhole(goes: Variant, p: DerivedLayout, e: Space, floors: S
 /**
  * What a floor has to do so that it agrees with the one that has just changed, or null if it already does. It takes one step, which is
  * undone together with that of the other floor: if the step before or after this one already agrees, it goes there.
- * `start` is the design the floor opens with.
+ * `saved` are the designs of the floor, where that of the other one is looked for.
  */
-export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved: Variant[], start: Variant): (Doing & { setting?: Setting }) | null {
+export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved: Variant[]): (Doing & { setting?: Setting }) | null {
   const { goes, past, future } = now;
   const wanted = agreement(leader, lead);
   if (agreement(e, goes) === wanted) return null;
-  // Going from one variant to another is not a step of a design
-  const agrees = (v?: Variant) => !!v && agreement(e, v) === wanted && (v.id === goes.id || !!v.house || !!goes.house);
+  const agrees = (v?: Variant) => !!v && agreement(e, v) === wanted;
   if (agrees(past.at(-1))) return { goes: past.at(-1)!, past: past.slice(0, -1), future: [...future, copy(goes)] };
   if (agrees(future.at(-1))) return { goes: future.at(-1)!, past: [...past, copy(goes)], future: future.slice(0, -1) };
-  const from = lead.house ? (goes.house && goes.id === lead.id ? goes : saved.find((v) => v.house && v.id === lead.id) ?? goes) : goes.house ? start : goes;
-  const next = copy(from);
-  if (lead.house) Object.assign(next, { id: lead.id, name: lead.name, house: true, base: lead.base });
+  const { locked: _, ...next } = copy(goes.id === lead.id ? goes : saved.find((v) => v.id === lead.id) ?? goes);
+  Object.assign(next, { id: lead.id, name: lead.name, of: lead.of, base: lead.base });
   const [mine, theirs] = [wholeOnes(e, next), wholeOnes(leader, lead)];
   const setting: Setting = { replaced: [], returned: 0, outside: 0 };
   for (const id of [...mine.filter((x) => !theirs.includes(x)), ...theirs.filter((x) => !mine.includes(x))]) {
@@ -64,27 +62,42 @@ export function follow(e: Space, now: Doing, lead: Variant, leader: Space, saved
   return { goes: next, past: [...past.slice(1 - STEPS), copy(goes)], future: [], setting };
 }
 
-/** A variant of the whole house as it is saved, from the design of each floor */
-export const joinVariant = (id: string, name: string, designs: [string, Variant][], locked?: boolean): HouseVariant => ({
-  id, name, space: WHOLE, ...(locked && { locked }),
-  floors: Object.fromEntries(designs.map(([floor, { id: _, name: _n, locked: _l, space: _s, house: _h, of: _o, adjust: _a, base: _b, ...v }]) => [floor, structuredClone(v)])),
-});
+/** A design of a house with several floors as it is saved, from the part of each one */
+export function joinVariant(id: string, name: string, parts: Iterable<[string, Variant]>, more: Pick<HouseVariant, 'of' | 'adjust' | 'locked'> = {}): HouseVariant {
+  return {
+    id, name, space: WHOLE, ...more,
+    floors: Object.fromEntries([...parts].map(([floor, { id: _, name: _n, locked: _l, space: _s, of: _o, adjust: _a, base: _b, ...v }]) => [floor, structuredClone(v)])),
+  };
+}
 
-/** The design of each floor in a variant of the whole house just read, without what no longer exists. Null if it is not one. */
-export function splitVariant(x: unknown, floors: Space[]): Map<string, Variant> | null {
+/** The part of each floor in a design of the whole house just read, without what no longer exists. Null if it is not one. */
+export function splitVariant(x: unknown, floors: Space[]): Parts | null {
   if (!x || typeof x !== 'object' || spaceOf(x) !== WHOLE) return null;
   const o = x as Partial<HouseVariant>;
   if (!o.floors || typeof o.floors !== 'object') return null;
   carry((x as { pieces?: unknown }).pieces);
-  const parts = floors.map((e) => [e, sanitize({ ...(o.floors![e.id] ?? inWhite()), id: o.id, name: o.name, locked: o.locked, space: e.id }, e.data, e.layout, e.proposals, true)] as const);
-  if (parts.some(([, v]) => !v)) return null;
-  const all = parts.map(([e, v]) => wholeOnes(e, v!));
-  const agreed = agreeing(floors, all[0].filter((id) => all.every((ids) => ids.includes(id))));
-  return new Map(parts.map(([e, v]) => [e.id, { ...v!, proposals: v!.proposals.filter((id) => !isWhole(e, id) || agreed.includes(id)) }]));
+  const parts: Parts = new Map();
+  /** What changes several floors has to be on all of them, but for those that were not in the file */
+  const said: string[][] = [];
+  for (const e of floors) {
+    const part = o.floors[e.id] as (Partial<Variant> & { follows?: true }) | undefined;
+    const v = sanitize({ ...(part?.style === undefined && untouched(e)), ...part, id: o.id, name: o.name, locked: o.locked, of: o.of, adjust: o.adjust, space: e.id }, e.data, e.layout, e.proposals);
+    if (!v) return null;
+    parts.set(e.id, v);
+    if (!part?.follows) said.push(wholeOnes(e, v));
+  }
+  const agreed = agreeing(floors, (said[0] ?? []).filter((id) => said.every((ids) => ids.includes(id))));
+  for (const e of floors) {
+    const v = parts.get(e.id)!;
+    v.proposals = [...agreed.filter((id) => !v.proposals.includes(id)), ...v.proposals.filter((id) => !isWhole(e, id) || agreed.includes(id))];
+  }
+  return parts;
 }
 
-/** The design a floor takes from a saved variant, whether it is its own or of the whole house. Null if it is of another space. */
-export function designIn(x: unknown, e: Space, floors: Space[]): Variant | null {
-  if (spaceOf(x) === e.id) return sanitize(x, e.data, e.layout, e.proposals);
-  return floors.some((f) => f.id === e.id) ? splitVariant(x, floors)?.get(e.id) ?? null : null;
+/** The part of each floor in what was just read: in a house with only one, all of it */
+export function partsIn(x: unknown, floors: Space[]): Parts | null {
+  if (floors.length > 1) return splitVariant(x, floors);
+  const [e] = floors;
+  const v = x && typeof x === 'object' && spaceOf(x) === e.id ? sanitize(x, e.data, e.layout, e.proposals) : null;
+  return v && new Map([[e.id, v]]);
 }
