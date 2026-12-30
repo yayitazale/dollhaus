@@ -1,6 +1,7 @@
-import { cardFaults } from '../server/pieces.mjs';
+import { cardFaults, MAX_PICTURE } from '../server/pieces.mjs';
 import { DATA, VIEW_ONLY, type Pack } from './data';
 import { t } from './i18n';
+import { inside } from './own-images';
 import { asPiece, idFrom, type Parcel, parcelOf, piecesIn, send } from './packs';
 import type { CatalogPiece } from './types';
 import { addToCatalog, FURNITURE_CATALOG, PICTURE_CATALOG } from './variant';
@@ -62,7 +63,10 @@ export function setUpLibrary({ onChange, say }: { onChange(): void; say(x: strin
     try {
       const owner = card ?? pack!;
       const called = name.value.trim();
-      await write(id, parcelOf([asPiece(kept, `${id}/${key}`, called, `${owner.author} (${owner.license})`)], card));
+      const { image } = kept;
+      // In a pack it is a file of its own, apart from those of the designs
+      const piece = image ? { ...kept, image: await inside(image as string, MAX_PICTURE) } : kept;
+      await write(id, parcelOf([asPiece(piece, `${id}/${key}`, called, `${owner.author} (${owner.license})`)], card));
       dialog('keep-piece').close();
       say(t('“{0}” is now in the catalogue “{1}”.', called, owner.name));
     } catch (err) {

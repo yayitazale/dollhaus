@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { urlOf } from './own-images';
 import { ON_CEILING, flatShape } from './fitting';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -181,7 +182,7 @@ export function thumbnailOf(m: Furniture): HTMLImageElement {
   img.alt = '';
   const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, image, ...rest } = m;
   const key = JSON.stringify(rest);
-  const list = (image as string | undefined) ?? doneOnes.get(key);
+  const list = (image ? urlOf(image as string) : undefined) ?? doneOnes.get(key);
   if (image && m.lozenge) img.className = 'lozenge';
   if (list) img.src = list;
   else {

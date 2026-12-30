@@ -1,6 +1,6 @@
 // Gives each person their houses and keeps the variants, one per file, so that everyone who enters a house sees the same ones.
 import { createServer } from 'node:http';
-import { lchown, mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { lchown, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +15,14 @@ import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, re
 const MAX_BYTES = 256 * 1024;
 /** Of a pack of the catalogue, with its images */
 const MAX_PACK = 32 * 1024 * 1024;
+/** Of an image of one's own, which the web sends already shrunk: `src/own-images.ts` */
+const MAX_IMAGE = 2 * 1024 * 1024;
+/** What it is called in the designs and in its folder: what it has inside, so that the same one is kept once */
+const IMAGE = /^[0-9a-f]{64}\.jpg$/;
+const IMAGES = 'pictures';
+const DAY = 86_400_000;
+/** How long an image stays after nothing uses it: someone may undo, or save a design they had open */
+const KEEP_IMAGE = 7 * DAY;
 /** How long what was brought waits for whoever brought it to say yes */
 const WAIT = 15 * 60_000;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
@@ -52,8 +60,24 @@ const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(
 /** A layout with the building work of its plan already in it, for whoever does not read the plans */
 const withPlan = (v, files) => (v?.of && isPlan(files.get(v.of)) ? { ...v, plan: over(v.plan, files.get(v.of).plan) } : v);
 
-async function body(req, most = MAX_BYTES, tooBig = 'The layout is too big') {
-  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
+/** Deletes the images of a house that no design has used for a while. The time of each file says when it was last known to be in use. */
+async function sweepImages(folder) {
+  const names = (await readdir(join(folder, IMAGES)).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => IMAGE.test(n));
+  if (!names.length) return;
+  const used = new Set();
+  // As text, so that a damaged design keeps its images. If one cannot be read at all, nothing is deleted.
+  for (const n of await readdir(folder)) if (n.endsWith('.json')) for (const [name] of (await readFile(join(folder, n), 'utf8')).matchAll(/[0-9a-f]{64}\.jpg/g)) used.add(name);
+  const now = new Date();
+  for (const n of names) {
+    const file = join(folder, IMAGES, n);
+    const age = now - (await stat(file)).mtime;
+    if (used.has(n)) {
+      if (age > DAY) await utimes(file, now, now);
+    } else if (age > KEEP_IMAGE) await rm(file, { force: true });
+  }
+}
+
+async function bytes(req, most, tooBig) {
   const chunks = [];
   let total = 0;
   for await (const t of req) {
@@ -61,8 +85,13 @@ async function body(req, most = MAX_BYTES, tooBig = 'The layout is too big') {
     if (total > most) throw new Failure(413, tooBig);
     chunks.push(t);
   }
+  return Buffer.concat(chunks);
+}
+async function body(req, most = MAX_BYTES, tooBig = 'The layout is too big') {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
+  const read = await bytes(req, most, tooBig);
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return JSON.parse(read.toString('utf8'));
   } catch {
     throw new Failure(400, 'The JSON is not valid');
   }
@@ -91,7 +120,7 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
 
 /**
  * `web`: folder with index.html. `houses` and `library` and `locales`: what the image brings.
- * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`) are kept. The `houses` of each
+ * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`, with the images of their own in `pictures`) are kept. The `houses` of each
  * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
  * have `library` and `locales` files, which replace those of the image one by one. The packs of `library/packs` add to its catalogue.
  * `updates`: what `openUpdates` takes, to say which version this is and whether there is a newer one.
@@ -139,11 +168,14 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   /** Changes to the variants go one after another: that way a lock is not lost under someone saving at the same time */
   let turn = Promise.resolve();
   const inTurn = (f) => (turn = turn.then(f, f));
-  const save = async (file, v) => {
-    // Written separately and renamed: a power cut does not leave a variant half done
-    const temporary = `${file.slice(0, -5)}.${randomUUID()}.tmp`;
-    await writeFile(temporary, JSON.stringify(v));
+  /** Written separately and renamed: a power cut does not leave a file half done */
+  const writeWhole = async (file, content) => {
+    const temporary = `${file.replace(/\.\w+$/, '')}.${randomUUID()}.tmp`;
+    await writeFile(temporary, content);
     await rename(temporary, file);
+  };
+  const save = async (file, v) => {
+    await writeWhole(file, JSON.stringify(v));
   };
   const saved = (file) => readFile(file, 'utf8').then(JSON.parse).catch((err) => (err.code === 'ENOENT' || err instanceof SyntaxError ? null : Promise.reject(err)));
 
@@ -211,6 +243,36 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     });
     return res.writeHead(204).end();
   }
+
+  const imagesOf = (house) => join(data, 'variants', house, IMAGES);
+  async function sendImage(res, house, name) {
+    const image = IMAGE.test(name) && (await readFile(join(imagesOf(house), name)).catch((err) => (err.code === 'ENOENT' ? null : Promise.reject(err))));
+    if (!image) throw new Failure(404, 'It does not exist');
+    // With another content it would have another name
+    return res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(image);
+  }
+  /** The images of their own that people put in the pictures of a house. The designs only have their name. */
+  async function attendImages(req, res, house, name, me) {
+    if (name && (req.method === 'GET' || req.method === 'HEAD')) return sendImage(res, house, name);
+    if (name || req.method !== 'POST') throw new Failure(405, 'Method not allowed');
+    if (me.permission(house) === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
+    if (!/^image\/jpeg\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'A JPEG image was expected');
+    const image = await bytes(req, MAX_IMAGE, 'The image is too big');
+    if (image.length < 4 || image.readUIntBE(0, 3) !== 0xffd8ff) throw new Failure(400, 'It is not a JPEG image');
+    const called = `${createHash('sha256').update(image).digest('hex')}.jpg`;
+    await inTurn(async () => {
+      await mkdir(imagesOf(house), { recursive: true });
+      await writeWhole(join(imagesOf(house), called), image);
+    });
+    return json(res, 200, { image: called });
+  }
+  /** Once a day, and on starting */
+  const sweep = () => inTurn(async () => {
+    const folders = await readdir(join(data, 'variants')).catch(() => []);
+    for (const c of folders) await sweepImages(join(data, 'variants', c)).catch((err) => console.error(`Cannot tidy the images of “${c}”:`, err.message));
+  });
+  await sweep();
+  const daily = setInterval(sweep, DAY).unref();
 
   /** The designs of a house that a link can show: those that are always there, and the saved ones */
   async function designsOf(id) {
@@ -338,9 +400,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
     if (path === '/view') return sendAccountPage(res, 200, { view: 'openLink' }, linkPage);
-    const [, id] = /^\/view\/([0-9a-f]{12})\/$/.exec(path) ?? [];
+    const [, id, image] = /^\/view\/([0-9a-f]{12})\/(?:api\/pictures\/([^/]+))?$/.exec(path) ?? [];
     if (!id) throw new Failure(404, 'It does not exist');
-    const refuse = (code, notice) => sendAccountPage(res, code, { view: 'openLink', notice }, linkPage);
+    const refuse = (code, notice) => image ? Promise.reject(new Failure(code, notice)) : sendAccountPage(res, code, { view: 'openLink', notice }, linkPage);
     const secret = secretIn(req, LINK_COOKIE);
     if (!secret) return refuse(401, 'Open again the link you were sent.');
     const l = await access.openLink(secret, id).catch((err) => (err.code === 410 ? err : Promise.reject(err)));
@@ -354,6 +416,11 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       // What a link says is for one floor does not show the rest, nor the other way round
       const ofThat = (d) => files.has(d.id) && !isPlan(files.get(d.id)) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
       const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: { ...withPlan(files.get(d.id), files), saved: undefined } }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
+      if (image) {
+        // Only those of the designs it shows
+        if (!JSON.stringify(shared).includes(`"${image}"`)) throw new Failure(404, 'It does not exist');
+        return await sendImage(res, c.id, image);
+      }
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
       if (!shared.some((d) => isFor(d, 'home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
@@ -446,7 +513,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const [, house, inside] = /^\/houses\/([a-z0-9-]+)(\/.*)?$/.exec(path) ?? [];
     const isPage = ['/', '/account', '/admin', '/admin/studio'].includes(path) || (house && (!inside || inside === '/'));
     const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
-    if (!isPage && rest === undefined) throw new Failure(404, 'It does not exist');
+    const [isImage, image] = /^\/api\/pictures(?:\/([^/]+))?$/.exec(inside ?? '') ?? [];
+    if (!isPage && !isImage && rest === undefined) throw new Failure(404, 'It does not exist');
     if (isPage && !read) throw new Failure(405, 'Method not allowed');
 
     const me = await access.who(cardOf(req));
@@ -461,6 +529,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       const c = myHouses.find((x) => x.id === house);
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
+      if (isImage) return attendImages(req, res, house, image, me);
       if (!isPage) return attendVariants(req, res, house, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
@@ -485,7 +554,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     return sendAccountPage(res, 200, { ...x, houses: scope ? houses.filter((c) => scope.includes(c.id)) : houses });
   }
 
-  return createServer((req, res) => {
+  const server = createServer((req, res) => {
     attend(req, res).catch((err) => {
       if (err instanceof BadPack || err instanceof BadLink) err = new Failure(400, err.message);
       const ours = err instanceof Failure || err instanceof BadData;
@@ -495,6 +564,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       res.end(JSON.stringify({ error: ours ? err.message : 'Server error' }));
     });
   });
+  return server.on('close', () => clearInterval(daily));
 }
 
 /**
