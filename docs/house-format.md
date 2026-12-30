@@ -62,6 +62,8 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
 }
 ```
 
+`name` is what the home is called, and `description`, which can be left out, a few words about it for the home page. If they have been changed in the [administration](users.md#what-each-person-can-do), what was written there is shown.
+
 `id` is `home` (required), that of [another floor](#several-floors) or that of [a garage](#garages). `current` and `whole` are what the web calls today's layout and the whole space. With several floors or a garage, designs are of the whole house, and the `current` over `spaces`, which can be left out, is what today's is called. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
 
 ### Several floors

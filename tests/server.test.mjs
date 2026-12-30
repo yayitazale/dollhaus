@@ -309,6 +309,46 @@ describe('whoever administers a house', () => {
     const max = await enter('leo');
     expect([await state(max, 'GET', '/admin'), await changes(max, { ...leo, permission: 'admin' })]).toEqual([403, 403]);
   });
+  it('changes its name and description, and nobody overwrites what they have not seen', async () => {
+    const seen = async (cookie, page = '/admin') => (await dataOf(await request(cookie, 'GET', page))).houses;
+    const put = (cookie, id, x) => request(cookie, 'PUT', `/api/admin/houses/${id}`, x);
+    const leo = await enter('leo');
+    const [{ version }] = await seen(eva);
+    const r = await put(eva, 'one', { name: ' Beach house ', description: 'By the sea.\r\nTwo rooms. ', version });
+    expect(r.status).toBe(200);
+    const answer = await r.json();
+    expect(answer.houses).toEqual(await seen(eva));
+    expect(answer.houses).toMatchObject([{ id: 'one', name: 'Beach house', description: 'By the sea.\nTwo rooms.', permission: 'admin' }]);
+    expect(answer).not.toHaveProperty('catalogs');
+    // Everywhere, with the same address
+    expect((await seen(leo, '/account')).map((c) => [c.id, c.name])).toEqual([['one', 'Beach house'], ['other', 'Sample house']]);
+    expect((await dataOf(await request(ana, 'GET', '/houses/one/'))).session).toMatchObject({ id: 'one', house: 'Beach house', houses: [{ id: 'one', name: 'Beach house' }, { id: 'other', name: 'Sample house' }] });
+    const { token } = await invite(ana, { name: 'Max', houses: { one: 'view' } });
+    expect((await (await request(null, 'POST', '/api/link', { token })).json()).houses).toEqual(['Beach house']);
+
+    // With what they were seeing before, or without saying it
+    expect([(await put(ana, 'one', { name: 'Mine', version })).status, (await put(ana, 'one', { name: 'Mine' })).status]).toEqual([412, 412]);
+    // Two at once: only one of them
+    const [now] = await seen(ana);
+    const both = await Promise.all(['A', 'B'].map((name) => put(ana, 'one', { name, version: now.version })));
+    expect(both.map((x) => x.status).sort()).toEqual([200, 412]);
+
+    // Only whoever administers it, and only what is valid
+    const other = (await seen(ana)).find((c) => c.id === 'other');
+    expect([(await put(eva, 'other', { name: 'x', version: other.version })).status, (await put(leo, 'one', { name: 'x' })).status, (await put(ana, 'none', { name: 'x' })).status]).toEqual([404, 403, 404]);
+    for (const x of [{ name: ' ' }, { name: 'x'.repeat(61) }, { description: 5 }, { description: 'x'.repeat(601) }]) expect((await put(ana, 'other', { ...x, version: other.version })).status, JSON.stringify(x).slice(0, 40)).toBe(400);
+
+    // Its files are not touched. What is again as in them is no longer kept, and a damaged file only leaves the names of the files.
+    const files = JSON.parse(await readFile(join(dir, 'houses', 'one', 'house.json'), 'utf8'));
+    expect(files.name).toBe('Sample house');
+    const last = (await seen(ana)).find((c) => c.id === 'one');
+    expect((await put(ana, 'one', { name: 'Sample house', description: '', version: last.version })).status).toBe(200);
+    expect(JSON.parse(await readFile(join(data, 'homes.json'), 'utf8'))).toEqual({});
+    await writeFile(join(data, 'homes.json'), '{');
+    expect((await seen(ana)).map((c) => c.name)).toEqual(['Sample house', 'Sample house']);
+    expect((await put(ana, 'other', { name: 'x', version: other.version })).status).toBe(500);
+    expect(await readFile(join(data, 'homes.json'), 'utf8')).toBe('{');
+  });
   it('invites only to it, and does not get hold of an invitation to other houses', async () => {
     const { token, invitations } = await invite(eva, { name: 'Zoe', houses: { one: 'save', other: 'save' }, groups: ['family'] });
     expect(invitations.map((i) => [i.houses, i.whole])).toEqual([[{ one: 'save' }, true]]);

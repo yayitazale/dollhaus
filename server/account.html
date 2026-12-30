@@ -101,6 +101,8 @@ form { display: grid; gap: 16px; }
 :is(.block, .emblem) .plan { --floor: #fff8ec; --open-air: rgb(255 248 236 / 0.55); --wall: #2a1a2e; }
 .door .text { display: grid; align-content: start; justify-items: start; gap: 3px; padding: 14px 16px 16px; }
 .door strong { font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+/* Shortened: whole in its card, in the administration */
+.door .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
 .door .veneer { margin: 8px 0 0; }
 .door .veneer .icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 .notice { margin: 24px var(--page) 0; padding: 20px; }
@@ -312,7 +314,7 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .stand .photo img { object-fit: contain; }
 .stand .photo.block { background: var(--block); padding: 14px; }
 .piece.with-parts .stand { height: clamp(96px, 20dvh, 170px); }
-.piece.with-parts .pane { gap: 18px; margin: -2px; padding: 2px; }
+.piece.with-parts > .pane { gap: 18px; margin: -2px; padding: 2px; }
 .piece.with-parts .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
 .piece.with-parts .row:has(> .buttons) > .text { min-width: 60%; }
 .piece.with-parts .row > .buttons { padding-left: 50px; }
@@ -533,7 +535,12 @@ const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
 const { searchBox, selectOf, strip, sheetTop, listOf } = controls(t, LANG);
-for (const c of [...(D.houses ?? []), ...(D.catalogs ?? [])]) c.name = t(c.name);
+/** The names of the samples and of what comes with the program are translated */
+const inLanguage = (d) => {
+  for (const c of [...(d?.houses ?? []), ...(d?.catalogs ?? [])]) c.name = t(c.name);
+  return d;
+};
+inLanguage(D);
 document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
@@ -561,7 +568,7 @@ async function request(method, path, x) {
   if (!r) throw new Error(t('Cannot reach the server. Check the connection.'));
   const d = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) throw new Error((d?.error && translateAnswer(t, TEXTS, d.error)) ?? t('The server answered {0}', r.status));
-  return d;
+  return inLanguage(d);
 }
 /** Form that submits, says if something fails and does not allow submitting twice */
 function form(children, button, submit) {
@@ -1028,11 +1035,6 @@ const erase = (type, x, what) => el('button', { className: 'button remove', text
   b.dataset.sure = 'yes';
   b.textContent = t('Sure? {0}', what);
 } });
-const renameItem = (type, x) => el('button', { className: 'button', textContent: t('Change the name'), onclick: () => {
-  const d = openDialog(t('Change the name'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { value: x.name, maxLength: 60, autocomplete: 'off' })], t('Save'), async (v) => {
-    if (await perform('PUT', pathOf(type, x.id), { ...x, name: v.name }, t('Name saved.'))) d.close();
-  })));
-} });
 /** The link to send, which is only shown now */
 function showLink(title, token, explanation, { path = '/invitation', note = t('It works only once. After you close this window it is not shown again, but you can always create another one.') } = {}) {
   const url = `${location.origin}${path}#${token}`;
@@ -1158,16 +1160,63 @@ const HOME_STATES = {
   links: (c) => linksOf(c).length > 0,
   wrong: (c) => !c.plan,
 };
-/** The card of a house, a person or a group, beside its list. `face` goes next to its name, and `stand` under it. `buttons` are always in sight. */
-function sideCard(x, close, { face, stand, parts, buttons }) {
-  const e = el('section', { className: 'tile piece with-parts', 'aria-label': x.name }, el('header', { className: 'sheet-top' }, face, el('h2', { textContent: x.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
-    stand && el('div', { className: 'stand' }, stand), el('div', { className: 'pane' }, parts), buttons && el('div', { className: 'buttons' }, buttons));
-  return dragToClose(e, e.firstChild, close);
+/**
+ * What a card says, under its name and its picture, and the form to change it in the same place. `read(edit)` gives what it says, with
+ * the button to change it; `write()`, the fields. `save(values)` returns false if there was nothing to change; if not, it paints again.
+ */
+function readOrWrite(card, read, write, save) {
+  const fixed = card.children.length;
+  const put = (...content) => {
+    while (card.children.length > fixed) card.lastChild.remove();
+    card.append(...content.filter(Boolean));
+  };
+  const edit = write && el('button', { id: 'edit-card', className: 'button', textContent: t('Edit'), onclick: () => {
+    const f = form([el('div', { className: 'pane' }, write())], t('Save'), async (v) => (await save(v)) === false && back());
+    f.querySelector('.buttons').append(el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: back }));
+    put(f);
+    f.elements.name.focus();
+  } });
+  const back = () => {
+    put(...read(edit));
+    edit?.focus();
+  };
+  put(...read(edit));
+  return card;
 }
+/** Of what was written, only what changes: the name of what comes with the program is translated, and stays so */
+const changesOf = (values, before) => Object.fromEntries(Object.entries(values).map(([k, x]) => [k, x.replaceAll('\r\n', '\n').trim()]).filter(([k, x]) => x !== before[k]));
+const nameField = (value) => field(t('Name'), 'name', { value, maxLength: 60, autocomplete: 'off' });
+const aboutField = (value, rows) => el('label', { className: 'field whole' }, t('Description'), el('textarea', { name: 'description', rows, maxLength: 600, value }));
+const wholeRow = (e) => {
+  e.classList.add('whole');
+  return e;
+};
+/** Asks for the changes of a card, if there are any. What fails is said in its form. */
+async function saveCard(changes, path, x) {
+  if (!Object.keys(changes).length) return false;
+  Object.assign(D, await request('PUT', path, x));
+  say(t('Saved.'));
+  paint();
+  document.getElementById('edit-card')?.focus();
+}
+/** The card of a house, a person or a group, beside its list. `face` goes next to its name, and `stand` under it. `buttons(edit)` are always in sight. With `write` and `save` it can be changed. */
+function sideCard(x, close, { face, stand, parts, buttons, write, save }) {
+  const e = el('section', { className: 'tile piece with-parts', 'aria-label': x.name }, el('header', { className: 'sheet-top' }, face, el('h2', { textContent: x.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
+    stand && el('div', { className: 'stand' }, stand));
+  dragToClose(e, e.firstChild, close);
+  return readOrWrite(e, (edit) => [el('div', { className: 'pane' }, parts), buttons && el('div', { className: 'buttons' }, buttons(edit))], write, save);
+}
+/** People and groups only have a name to write: the rest is changed in the card itself */
+const renaming = (type, x) => ({ write: () => [wholeRow(nameField(x.name))], save: (v) => saveCard(changesOf(v, x), pathOf(type, x.id), { ...x, name: v.name }) });
 const houseCard = (c, picture, close) => sideCard(c, close, {
   stand: picture,
-  parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), ...accessOf(c)],
-  buttons: [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })],
+  parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), c.description && el('p', { className: 'told', textContent: c.description }), ...accessOf(c)],
+  buttons: (edit) => [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open') }), edit],
+  write: () => [wholeRow(nameField(c.name)), aboutField(c.description, 5)],
+  save: (v) => {
+    const changes = changesOf(v, c);
+    return saveCard(changes, pathOf('houses', c.id), { ...changes, version: c.version });
+  },
 });
 /** What the list of the houses has of its own */
 function housesShow() {
@@ -1178,7 +1227,7 @@ function housesShow() {
     return e;
   };
   return {
-    search: t('Search for a house'), picture, hint: t('Open the card of a house to see it here.'),
+    search: t('Search for a house'), words: (c) => [c.name, c.id, c.description], picture, hint: t('Open the card of a house to see it here.'),
     note: (c) => [c.plan ? sizeOf(c) : t('With mistakes'), SUB.houses(c), linksOf(c).length > 0 && countOf(linksOf(c).length, 'link', 'links')].filter(Boolean).join(' · '),
     filters: [
       D.groups.length > 0 && { id: 'groups', name: t('Groups'), every: t('Every group'), several: '{0} groups', options: [...D.groups].sort(byName).map((g) => [g.name, housesOf('groups', g).length]), passes: (c, names) => D.groups.some((g) => names.has(g.name) && g.houses?.[c.id]) },
@@ -1198,14 +1247,15 @@ function personCard(u, close) {
   return sideCard(u, close, {
     face: badge(type, u),
     parts: [about, theirHouses(type, u), D.me.admin && theirGroups(u), !u.end && switchRow(t('Administrator'), me ? t('This is you: someone else has to take it away from you') : t('Can enter all the houses and decides who else can'), !!u.admin, admin, me)],
-    buttons: u.end ? [act(t('Create another link'), async () => {
+    ...(!u.end && renaming(type, u)),
+    buttons: (edit) => (u.end ? [act(t('Create another link'), async () => {
       const r = await requestLink(pathOf(type, u.id));
       paint();
       if (r) showLink(t('Link for {0}', u.name), r.token, t('{0} The previous one no longer works.', SEVEN_DAYS));
-    }), erase(type, u, t('Cancel the invitation'))] : [renameItem(type, u), !me && act(t('Forgot their password'), async () => {
+    }), erase(type, u, t('Cancel the invitation'))] : [edit, !me && act(t('Forgot their password'), async () => {
       const r = await requestLink(`${pathOf(type, u.id)}/link`);
       if (r) showLink(t('Link for {0}', u.name), r.token, t('Send it to them. When they open it, they set a new password. Until then, the old one still works. It expires in 24 hours.'));
-    }), !me && erase(type, u, t('Delete'))],
+    }), !me && erase(type, u, t('Delete'))]),
   });
 }
 const groupCard = (g, close) => sideCard(g, close, {
@@ -1215,7 +1265,8 @@ const groupCard = (g, close) => sideCard(g, close, {
     part(t('People'), [t('Add'), () => pickMany(t('People for {0}', g.name), all().filter((u) => !u.groups?.includes(g.id)).map((x) => ({ type: typeOf(x), x, sub: SUB[typeOf(x)](x) })), false, (n) => (n ? t('Add {0}', countOf(n, 'person', 'people')) : t('Choose someone')), (l) => change(l.map((o) => ({ type: o.type, id: o.x.id, group: g.id, here: true })), t('{0} in {1}.', countOf(l.length, t('more person'), t('more people')), g.name)))],
       members(g).map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : u.admin && t('Administrator: can already enter them all'), extract(t('Take {0} out', u.name), () => insert(g, u, false)))), t('There is nobody yet.')),
   ],
-  buttons: [renameItem('groups', g), erase('groups', g, t('Delete the group'))],
+  ...renaming('groups', g),
+  buttons: (edit) => [edit, erase('groups', g, t('Delete the group'))],
 });
 
 // ---------- Catalogues: the packs of pieces of the server ----------
@@ -1260,7 +1311,7 @@ function editCatalog(p) {
   const license = field(t('License'), 'license', { value: p.license ?? '', maxLength: 60, autocomplete: 'off' });
   license.querySelector('input').setAttribute('list', 'licenses');
   license.append(el('datalist', { id: 'licenses' }, LICENSES.map((value) => el('option', { value }))));
-  const d = openDialog(t('Change its details'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { value: p.name, maxLength: 60, autocomplete: 'off' }), field(t('Whose it is'), 'author', { value: p.author ?? '', maxLength: 60, autocomplete: 'off' }), license,
+  const d = openDialog(t('Change its details'), el('div', { className: 'body' }, form([nameField(p.name), field(t('Whose it is'), 'author', { value: p.author ?? '', maxLength: 60, autocomplete: 'off' }), license,
     field(t('Version, if you want'), 'version', { value: p.version ?? '', maxLength: 20, autocomplete: 'off', required: false })], t('Save'), async (x) => {
     Object.assign(D, await request('PUT', pathOf('catalogs', p.id), x));
     d.close();
@@ -1427,49 +1478,34 @@ function pieceCard(p, x, close) {
   onOff.title = x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add');
   const card = el('section', { className: 'tile piece', 'aria-label': name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: name }), onOff, el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))), stand(x));
   dragToClose(card, card.firstChild, close);
-  const put = (...content) => {
-    while (card.children.length > 2) card.lastChild.remove();
-    card.append(...content);
-  };
-  const read = () => put(
+  const read = (edit) => [
     el('div', { className: 'pane' }, x.off && el('p', { className: 'veneer warn', textContent: t('Off: it is not offered in Add') }), x.description ? el('p', { className: 'told', textContent: x.description }) : el('p', { className: 'note', textContent: t('It has no description yet.') }),
       x.web && /^https?:\/\//.test(x.web) && el('a', { href: x.web, target: '_blank', rel: 'noopener noreferrer', className: 'link-text', textContent: x.web }),
       el('dl', {}, facts.map(([k, v]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: v })))),
       el('h3', { textContent: t('Where it is used: {0}', timesUsed(p, x)) }),
       uses.length > 0 && el('ul', { className: 'uses' }, uses.map((u) => el('li', { textContent: `${t(u.house)} · ${t(u.design)}${u.pieces[x.id] > 1 ? ` (${u.pieces[x.id]})` : ''}` })))),
-    el('div', { className: 'buttons' }, el('button', { id: 'edit-piece', className: 'button', textContent: t('Edit'), onclick: write }), exportButton(p, t('Export'), () => [x.id]),
-      p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], [x.id]) })));
+    el('div', { className: 'buttons' }, edit, exportButton(p, t('Export'), () => [x.id]),
+      p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], [x.id]) }))];
   const write = () => {
     const kinds = [...new Set(D.catalogs.flatMap((c) => c.pieces).map((q) => q.category).filter(Boolean))].map((k) => [k, t(k)]).sort((a, b) => a[1].localeCompare(b[1], LANG));
     const kind = x.type !== 'picture' && el('label', { className: 'field' }, t('Kind'), el('select', { name: 'category' }, kinds.map(([value, textContent]) => el('option', { value, textContent, selected: value === x.category }))));
-    const about = el('label', { className: 'field whole' }, t('Description'), el('textarea', { name: 'description', rows: 2, maxLength: 600, value: x.description ?? '' }));
-    const called = field(t('Name'), 'name', { value: name, maxLength: 60, autocomplete: 'off' });
-    if (!kind) called.classList.add('whole');
-    const web = field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false });
-    web.classList.add('whole');
-    const f = form([el('div', { className: 'pane' }, called, kind, about,
+    const called = nameField(name);
+    const web = wholeRow(field(t('Its page'), 'web', { type: 'url', value: x.web ?? '', maxLength: 300, placeholder: 'https://', autocomplete: 'off', required: false }));
+    return [kind ? called : wholeRow(called), kind, aboutField(x.description ?? '', 2),
       field(t('Whose design it is'), 'maker', { value: x.maker ?? '', maxLength: 80, autocomplete: 'off', required: false }),
       el('div', { className: 'field' }, el('label', { htmlFor: 'c-price', textContent: t('Price') }), el('div', { className: 'price' },
         el('input', { id: 'c-price', name: 'price', type: 'number', min: '0', max: '9999999', step: 'any', inputMode: 'decimal', value: x.price ?? '', autocomplete: 'off' }),
         el('select', { name: 'currency', 'aria-label': t('Currency') }, [...new Set([...CURRENCIES, x.currency ?? 'EUR'])].map((c) => el('option', { value: c, textContent: c, selected: c === (x.currency ?? LOOKS.now.currency) }))))),
-      web)], t('Save'), async ({ price, currency, ...v }) => {
-      // Only what changes: the name of a piece of the program is translated, and stays so
-      const before = { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' };
-      const changes = Object.fromEntries(Object.entries(v).filter(([k, y]) => y.replaceAll('\r\n', '\n').trim() !== before[k]));
-      const now = price === '' ? null : Number(price);
-      if (now !== (x.price ?? null) || (now !== null && currency !== x.currency)) Object.assign(changes, { price: now, currency });
-      if (!Object.keys(changes).length) return read();
-      if (now !== null) LOOKS.set({ currency });
-      Object.assign(D, await request('PUT', `${pathOf('catalogs', p.id)}/piece`, { piece: x.id, ...changes }));
-      say(t('Saved.'));
-      paint();
-    });
-    f.querySelector('.buttons').append(el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: read }));
-    put(f);
-    f.elements.name.focus();
+      web];
   };
-  read();
-  return card;
+  const save = ({ price, currency, ...v }) => {
+    const changes = changesOf(v, { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' });
+    const now = price === '' ? null : Number(price);
+    if (now !== (x.price ?? null) || (now !== null && currency !== x.currency)) Object.assign(changes, { price: now, currency });
+    if (now !== null && Object.keys(changes).length) LOOKS.set({ currency });
+    return saveCard(changes, `${pathOf('catalogs', p.id)}/piece`, { piece: x.id, ...changes });
+  };
+  return readOrWrite(card, read, write, save);
 }
 
 const volume = (x) => x.size.reduce((n, m) => n * m, 1);
@@ -1622,7 +1658,7 @@ const VIEWS = {
     const door = (c) => {
       const block = el('span', { className: 'block' }, plan(c));
       block.style.setProperty('--block', colors.get(c.id));
-      return el('a', { className: 'tile door', href: `/houses/${c.id}/` }, block, el('span', { className: 'text' }, el('strong', { textContent: c.name }),
+      return el('a', { className: 'tile door', href: `/houses/${c.id}/` }, block, el('span', { className: 'text' }, el('strong', { textContent: c.name }), c.description && el('span', { className: 'about', textContent: c.description }),
         c.plan && el('span', { className: 'note', textContent: sizeOf(c) }), opened[c.id] && el('span', { className: 'note', textContent: t('Opened {0}', ago(opened[c.id])) }),
         // Administrators can do everything in all of them: there is nothing to tell apart
         c.plan ? !D.me.admin && el('span', { className: `veneer ${c.permission === 'view' ? '' : 'pine'}` }, icon(PERMISSION[c.permission].icon), PERMISSION[c.permission].name) : el('span', { className: 'veneer warn', textContent: t('With mistakes') })));
@@ -1632,7 +1668,7 @@ const VIEWS = {
     const orders = { opened: (a, b) => (opened[b.id] ?? 0) - (opened[a.id] ?? 0) || byName(a, b), name: byName, large: (a, b) => (b.plan?.surface ?? 0) - (a.plan?.surface ?? 0) || byName(a, b) };
     let order = Object.hasOwn(orders, saved(HOMES_ORDER) ?? '') ? saved(HOMES_ORDER) : 'opened';
     const draw = () => {
-      const l = D.houses.filter((c) => matchesQuery(q, c.name)).sort(orders[order]);
+      const l = D.houses.filter((c) => matchesQuery(q, c.name, c.description)).sort(orders[order]);
       doors.replaceChildren(...(l.length ? l.map(door) : [el('p', { className: 'note', textContent: t('Nothing matches that search.') })]));
     };
     draw();

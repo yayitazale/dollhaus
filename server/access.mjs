@@ -51,7 +51,7 @@ async function write(file, x) {
   await rename(temporary, file);
 }
 
-const text = (x, what, max = 60) => {
+export const text = (x, what, max = 60) => {
   if (typeof x !== 'string' || !x.trim() || x.length > max) throw new Failure(400, `${what} is not valid`);
   return x.trim();
 };
