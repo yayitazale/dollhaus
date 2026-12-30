@@ -239,7 +239,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return attendPlan(req, res, { house, folder, id, action });
     }
     if (action) {
-      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a layout');
+      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a layout or a plan');
       const { locked } = (await body(req)) ?? {};
       if (typeof locked !== 'boolean') throw new Failure(400, 'It has to say whether it is locked');
       await inTurn(async () => {
@@ -251,7 +251,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     }
     // What counts is the file, not what the browser says
     const unlocked = async () => {
-      if ((await saved(file))?.locked) throw new Failure(423, 'This layout is locked');
+      if ((await saved(file))?.locked) throw new Failure(423, 'It is locked');
     };
     /** Whoever says which version they started from does not save over another one. Sending the same twice, after a cut, is not that. */
     const expected = tagIn(req.headers['if-match']);
@@ -262,6 +262,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       const spaces = await spacesOf(home);
       return isKnownWork(v, nowPlan(spaces.length > 1 ? WHOLE : spaces[0]?.id), await readVariants(folder), spaces);
     };
+    const planOf = async (of) => (VARIANT_ID.test(of) ? saved(join(folder, `${of}.json`)) : null);
     const layoutsOn = async (plan) => wholeFiles(await readVariants(folder), await spacesOf(home)).filter((v) => v.of === plan);
     /** What today's plan was, if all there is of it is from before plans were of the whole house: writing that down is not changing it */
     const fromBefore = async () => isNowPlan(id) && wholeFiles(await readVariants(folder), await spacesOf(home)).some((v) => v.id === id);
@@ -287,9 +288,11 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
         // A locked layout does not change because its plan does
         if (isPlan(v) && worksIn(before) !== worksIn(v) && (await layoutsOn(id)).some((x) => x.locked) && (before || !(await fromBefore()))) throw new Failure(423, 'This plan has locked layouts');
         if (typeof v.of === 'string' && !isNowPlan(v.of)) {
-          const plan = VARIANT_ID.test(v.of) ? await saved(join(folder, `${v.of}.json`)) : null;
+          const plan = await planOf(v.of);
           if (!isPlan(plan) || (!works && isDraft(plan))) throw new Failure(409, GONE);
         }
+        // The web keeps building work out of the layouts. With the plan locked, it does not get in that way either.
+        if (typeof v.of === 'string' && bringsWorks(v) && (await planOf(v.of))?.locked) throw new Failure(423, 'Its plan is locked');
         // A new plan is a draft. One that takes over what others already see in today's is not.
         const state = !isPlan(v) ? {} : before ? stateOf(before) : stateOf({ draft: !isNowPlan(id) && !known && !(shared === true && (await isOfToday(v))) });
         const by = { by: me.name, at: new Date().toISOString() };
@@ -312,7 +315,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
         // Without its last layout there is nothing to see of a plan. What is from before there were plans has its building work inside.
         const last = typeof of === 'string' && !isNowPlan(of) && (await layoutsOn(of)).length < 2;
         if (!works && (last || (typeof of !== 'string' && changesPlan(before)))) throw new Failure(403, NOT_ALLOWED);
-        if (last && (await saved(join(folder, `${of}.json`)))?.main) throw new Failure(409, 'This is the main plan. Choose another one first.');
+        const plan = last ? await planOf(of) : null;
+        if (plan?.main) throw new Failure(409, 'This is the main plan. Choose another one first.');
+        if (plan?.locked) throw new Failure(423, 'Its plan is locked');
       }
       await rm(file, { force: true });
     });

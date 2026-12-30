@@ -34,6 +34,8 @@ export interface Plan extends Works {
   draft?: boolean;
   /** The one that opens on entering the home. With none, today's. */
   main?: boolean;
+  /** Neither its building work nor its name changes, and it is not deleted. Its layouts can still be. */
+  locked?: boolean;
 }
 /** A plan as the web knows it */
 export interface KnownPlan {
@@ -44,6 +46,7 @@ export interface KnownPlan {
   filed: boolean;
   draft?: boolean;
   main?: boolean;
+  locked?: boolean;
 }
 /** The file of a plan */
 export const planFile = ({ id, name, works }: Pick<KnownPlan, 'id' | 'name' | 'works'>, all: Space[]): Plan => {
@@ -154,7 +157,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
     carry((x as { pieces?: unknown }).pieces);
     const on = (f: Space) => (all.length > 1 ? x.floors?.[f.id] : x.plan);
     const designs = Array.isArray(x.designs) ? agreeing(all, x.designs.filter((id) => isWhole(e, id))) : [];
-    return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id), ...(isDraft(x) && { draft: true }), ...(x.main === true && { main: true }) };
+    return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id), ...(isDraft(x) && { draft: true }), ...(x.main === true && { main: true }), ...(x.locked === true && { locked: true }) };
   });
   const known = new Map(plans.map((p) => [p.id, p]));
   /** A part as it is in its file, with the building work of its plan */

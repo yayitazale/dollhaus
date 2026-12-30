@@ -1947,8 +1947,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const boxes = checks(bringable);
     $('works-layouts').replaceChildren(...boxes.map((x) => x.l));
     $('works-here').textContent = t('Change “{0}”', plan.name);
-    $<HTMLButtonElement>('works-here').disabled = !!locked.length;
-    $('works-note').textContent = locked.length ? t('It cannot be changed because it has locked layouts: {0}.', list.format(locked.map((x) => x.name)))
+    $<HTMLButtonElement>('works-here').disabled = !!plan.locked || !!locked.length;
+    $('works-note').textContent = plan.locked ? t('It cannot be changed because it is locked.') : locked.length ? t('It cannot be changed because it has locked layouts: {0}.', list.format(locked.map((x) => x.name)))
       : others.length ? t('It also changes in its other layouts: {0}.', list.format(others.map((x) => x.name))) : '';
     d.returnValue = '';
     d.showModal();
@@ -1968,7 +1968,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const asItWas = unfiled(plan);
     // Whoever only decorates leaves the plan as it is
     if ((DECORATES || sameWorks(plan.works, works)) && typeof apart === 'boolean') return [...asItWas, layout(plan.id, id, name)];
-    const alone = !!before && !others.length && plan.id !== NOW_PLAN;
+    const alone = !!before && !others.length && plan.id !== NOW_PLAN && !plan.locked;
     const answer: Answer | null = typeof apart === 'object' ? { to: 'new', ...apart } : apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
     if (!answer) return null;
     /** Another layout of the plan with the new building work */
@@ -2091,7 +2091,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         try {
           stamp = await store.save(x, fileOf(x.id)?.version);
         } catch (err) {
-          if (err instanceof Locked) return isPlan(x) ? tell(t('It cannot be saved: someone has locked a layout of this plan.')) : tooLate(x.id);
+          if (err instanceof Locked) return isPlan(x) ? tell(t('It cannot be saved: someone has locked this plan or one of its layouts.')) : tooLate(x.id);
           throw err;
         }
         refile([], { ...x, ...stamp });
@@ -2197,7 +2197,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return '';
     } catch (err) {
       console.error(err);
-      if (err instanceof Locked) return t('It cannot be saved: someone has locked a layout of this plan.');
+      if (err instanceof Locked) return t('It cannot be saved: someone has locked this plan or one of its layouts.');
       if (err instanceof Overtaken) await refresh(true).catch(console.error);
       return err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.');
     }
@@ -2250,6 +2250,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     state(locked ? t('“{0}” is locked: nobody can change or delete it.', v.name) : t('“{0}” can be changed again.', v.name));
     paint();
   }
+  /** Locks the building work of a plan. Its layouts go on as they were, each one with its own lock. */
+  async function lockPlan(p: KnownPlan) {
+    if (!store || !vivid) return;
+    // Today's, and those from before there were plans, have no file until something is done to them
+    const wrong = p.filed ? '' : await writeAll([planFile(p, ALL)]);
+    if (wrong) return tell(wrong);
+    const file = fileOf(p.id)!;
+    try {
+      await store.lock(file, !p.locked);
+    } catch (err) {
+      console.error(err);
+      return tell(err instanceof NotAllowed ? err.message : t('It could not be done. Try again.'));
+    }
+    refile([], withLock(file, !p.locked));
+    paint();
+    tell(p.locked ? t('The plan “{0}” can be changed again.', p.name) : t('The plan “{0}” is locked: its building work cannot be changed, and it cannot be deleted. It can still be decorated.', p.name));
+  }
   /** Starts again from today's, with nothing to undo on any floor */
   function startAgain() {
     for (const e of otherFloors) pendingOnes.delete(e.id);
@@ -2259,15 +2276,17 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     future = [];
     dressUp();
   }
-  /** The last layout of a plan takes the plan with it: not if it is the main one, nor by whoever only decorates */
+  /** The last layout of a plan takes the plan with it: not if it is the main one or it is locked, nor by whoever only decorates */
   function mayErase(g: Variant) {
     const p = planOf(g);
-    if (p.id !== NOW_PLAN && layoutsIn(p).length < 2 && (p.main || DECORATES)) return false;
+    if (p.id !== NOW_PLAN && layoutsIn(p).length < 2 && (p.main || p.locked || DECORATES)) return false;
     const file = fileOf(g.id);
     return !DECORATES || g.id === NOW || !file || !!(file as Variant).of || !changesPlan(file);
   }
-  /** Today's as the files of the home say. For whoever only decorates, with the building work of its plan. */
-  const asInFiles = (e: Space) => (DECORATES ? withWorks(untouched(e), plans[0].works, e) : untouched(e));
+  /** Whether going back to the original leaves the building work of today's plan as it is */
+  const keepsWorks = () => DECORATES || !!plans[0].locked;
+  /** Today's as the files of the home say. If its plan cannot be changed, with its building work. */
+  const asInFiles = (e: Space) => (keepsWorks() ? withWorks(untouched(e), plans[0].works, e) : untouched(e));
   async function erase(g: Variant) {
     const { id } = g;
     if (!store) return;
@@ -2281,7 +2300,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const gone = [id];
     try {
       // The other layouts made on what today's plan was keep it, as a plan of their own
-      if (id === NOW && worked && others.length && !DECORATES) {
+      if (id === NOW && worked && others.length && !keepsWorks()) {
         if (others.some((x) => x.locked)) return state(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(others.filter((x) => x.locked).map((x) => x.name))));
         const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', plan.name).slice(0, 40) }, ALL);
         // Whoever could see it goes on seeing it
@@ -2290,9 +2309,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         }
       }
       // What was saved floor by floor stays, since others can go on it. That today's is as the files of the home say has to be written down.
-      if (id === NOW && ((DECORATES && worked) || files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id))))) {
+      if (id === NOW && ((keepsWorks() && worked) || files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id))))) {
         const blank = new Map(ALL.map((e) => [e.id, asInFiles(e)]));
-        for (const x of [...(DECORATES ? unfiled(plan) : [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL)]), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
+        for (const x of [...(keepsWorks() ? unfiled(plan) : [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL)]), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
         gone.pop();
@@ -2305,7 +2324,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       }
     } catch (err) {
       console.error(err);
-      if (err instanceof Locked) return tooLate(id);
+      if (err instanceof Locked) {
+        await refresh(true).catch(console.error);
+        return planOf(g).locked ? tell(t('It cannot be deleted: someone has locked its plan.')) : tooLate(id);
+      }
       if (err instanceof Overtaken) {
         await refresh(true).catch(console.error);
         return tell(t('It has not been deleted: someone has just saved it. Look at it first.'));
@@ -2334,7 +2356,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     } catch (err) {
       console.error(err);
       if (err instanceof Overtaken) await refresh(true).catch(console.error);
-      state(err instanceof Overtaken ? t('It has not been deleted: someone has just saved it. Look at it first.') : err instanceof Locked ? t('It cannot be saved: someone has locked a layout of this plan.') : err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
+      state(err instanceof Overtaken ? t('It has not been deleted: someone has just saved it. Look at it first.') : err instanceof Locked ? t('It cannot be saved: someone has locked this plan or one of its layouts.') : err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
       if (here && !savedAs()) startAgain();
       return paint();
     }
@@ -2719,6 +2741,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       line.append(text('span', p.name), ...chipOf(p));
       return line;
     };
+    /** Whoever cannot change the plans has nothing to do with their locks */
+    const signsOf = (p: KnownPlan) => (p.locked && !VIEW_ONLY && !DECORATES ? [lockSign(t('Locked'))] : []);
     const edits = new Map(plans.map((p) => [p.id, lastEdit(p)]));
     /** Who edited it last and when, as in the layouts */
     const editOf = (p: KnownPlan) => {
@@ -2728,27 +2752,28 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     // The main one first, and the others from the last one edited. Those that do not say when go at the end, by name.
     const listed = [main, ...plans.filter((p) => p !== main).sort((a, b) => (edits.get(b.id)?.at ?? '').localeCompare(edits.get(a.id)?.at ?? ''))];
     for (const id of ['choose-plan', 'choose-plan-note']) $(id).hidden = plans.length < 2;
-    $('choose-plan').replaceChildren(...listed.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [titleOf(p), ...editOf(p)], [], [])));
+    $('choose-plan').replaceChildren(...listed.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [titleOf(p), ...editOf(p)], signsOf(p), [])));
     if (!VIEW_ONLY) $('plans').replaceChildren(...listed.map((p) => {
       const on = p.id === here.id;
       const may = !!store && !NO_SAVE && p.id !== NOW_PLAN;
       const manages = !!store?.setPlan && DATA.session?.permission === 'admin' && p.id !== main.id;
       const acts: [string, string, () => void, boolean?][] = [
-        ...(may ? [['pencil', t('Change the name'), () => void renamePlan(p)] as [string, string, () => void]] : []),
+        ...(may && !p.locked ? [['pencil', t('Change the name'), () => void renamePlan(p)] as [string, string, () => void]] : []),
         ...(manages && !p.draft ? [['house', t('Make it the main plan'), () => void setPlan(p, 'main')] as [string, string, () => void]] : []),
-        ...(manages && p.id !== NOW_PLAN ? [[p.draft ? 'eye' : 'lock', p.draft ? t('Share it') : t('Make it a draft'), () => void setPlan(p, p.draft ? 'shared' : 'draft')] as [string, string, () => void]] : []),
-        ...(may && !p.main ? [['bin', t('Delete'), () => void erasePlan(p), true] as [string, string, () => void, boolean]] : []),
+        ...(manages && p.id !== NOW_PLAN ? [[p.draft ? 'eye' : 'eye-off', p.draft ? t('Share it') : t('Make it a draft'), () => void setPlan(p, p.draft ? 'shared' : 'draft')] as [string, string, () => void]] : []),
+        ...(store && !NO_SAVE && mayLock ? [[p.locked ? 'unlock' : 'lock', p.locked ? t('Unlock') : t('Lock, so that nobody changes its building work'), () => void lockPlan(p)] as [string, string, () => void]] : []),
+        ...(may && !p.main && !p.locked ? [['bin', t('Delete'), () => void erasePlan(p), true] as [string, string, () => void, boolean]] : []),
       ];
       return card(p.id, on, () => (on ? undefined : openPlan(p)), [
         titleOf(p),
         ...editOf(p),
         ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
-      ], [], acts);
+      ], signsOf(p), acts);
     }));
     document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
     $('draft-save').querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
-    $('panel-save').querySelector('span')!.textContent = !mine || fixed ? t('Save as…') : building ? t('Save plan') : t('Save layout');
+    $('panel-save').querySelector('span')!.textContent = !mine || fixed || (building && here.locked && !sameWorks(here.works, worksNow())) ? t('Save as…') : building ? t('Save plan') : t('Save layout');
     $('draft-as').hidden = !mine || fixed;
     const collides = clashText();
     $<HTMLButtonElement>('panel-save').disabled = !pending || !!collides;

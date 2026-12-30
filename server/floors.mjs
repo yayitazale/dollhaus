@@ -101,7 +101,7 @@ export function wholeFiles(files, spaces) {
     if (!ids.includes(id) || x.id === currentId(id) || x.id === nowPlan(id)) return [];
     const { version, saved, locked, of, adjust } = x;
     const kept = { id: x.id, name: called(x, id), space: WHOLE, ...(version && { version }), ...(saved && { saved }) };
-    if (isPlan(x)) return [{ kind: 'plan', ...kept, floors: { ...worksOfOthers(id), [id]: x.plan ?? {} } }];
+    if (isPlan(x)) return [{ kind: 'plan', ...kept, ...(x.draft && { draft: true }), ...(x.main && { main: true }), ...(locked && { locked }), floors: { ...worksOfOthers(id), [id]: x.plan ?? {} } }];
     return [{
       ...kept, ...(locked && { locked }), ...(of && { of: of === nowPlan(id) ? nowPlan(WHOLE) : of }), ...(adjust && { adjust }),
       ...pieces(...[...today].filter(([k]) => k !== id).map(([, t]) => t.own), x), floors: { ...others(id), [id]: partOf(x) },

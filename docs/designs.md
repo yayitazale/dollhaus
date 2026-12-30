@@ -21,7 +21,7 @@ Both are of **the whole house**: all its floors and its garages. Opening a layou
 Every home has the plan of today. Most homes never need another: only when you move something that means building work does the web ask, on saving, what to do with it.
 
 - **Create another plan** leaves the one you were in as it is. Give it a name, and choose which of the other layouts are copied to it too.
-- **Change** the plan you are in changes it in all its layouts. It cannot be done if one of them is locked.
+- **Change** the plan you are in changes it in all its layouts. It cannot be done if one of them, or the plan itself, [is locked](#lock-a-layout-or-a-plan).
 
 If a layout no longer fits in a plan that has changed, because something collides, the list says **Needs adjusting**. Open it, put it right and save it.
 
@@ -76,9 +76,13 @@ If only the plan has changed, and you have not touched it, your layout goes on t
 
 If the real home changes later, your layouts are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
 
-## Lock a layout
+## Lock a layout or a plan
 
-**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and whoever manages the home lock and unlock.
+**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name.
+
+A plan is locked in **Building work → Plans**, in its **⋯**. Its building work and its name do not change, and it is not deleted, until it is unlocked. Its layouts can still be decorated, unless they are locked too. To try something in its building work, make a copy with **New plan**, or change it and save it as another plan: the web offers it on saving. A closed padlock marks it in the lists. **Back to the original** in the layout of today leaves the building work as it is if its plan is locked.
+
+On the server, only administrators and whoever manages the home lock and unlock.
 
 ## Compare two designs
 

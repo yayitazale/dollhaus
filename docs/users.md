@@ -21,7 +21,7 @@ The link works once and expires after 7 days. It carries the address you have op
 | **View** | Walks around, switches between the shared plans and their layouts, and saves images and the plan. Changes nothing, not even to try it |
 | **Decorate** | Also redesigns the shared plans: moves and adds furniture, changes materials, and saves and deletes layouts. Downloads the design and the 3D model. Does not see the building work mode |
 | **Building work** | Also creates, changes and deletes [plans](designs.md#plans-and-layouts), and sees those that are drafts |
-| **Manage** | Also shares the plans, chooses the main one, locks layouts, decides who enters that home and creates links to show it |
+| **Manage** | Also shares the plans, chooses the main one, locks plans and layouts, decides who enters that home and creates links to show it |
 | **Administrator** | Enters every home and manages people, groups, permissions and the [catalogues](catalogue.md#manage-the-catalogues) |
 
 The first four are given home by home: someone can decorate one and only view another. Whoever was an **Editor** before there was **Decorate** has **Building work**, which is what they could already do.

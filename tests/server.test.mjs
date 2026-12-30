@@ -711,6 +711,18 @@ describe('decorating, and plans that are drafts', () => {
     expect([await to(ana, 'plan-y', 'main'), await mains()]).toEqual([204, ['plan-y']]);
     expect([await to(ana, 'plan-current', 'main'), await mains(), await to(ana, 'plan-x', 'draft', { draft: true })]).toEqual([204, [], 204]);
   });
+  it('a locked plan keeps its building work and is not deleted, and its layouts go on changing', async () => {
+    await to(ana, 'plan-x', 'draft', { draft: false });
+    expect([await to(olga, 'plan-x', 'lock', { locked: true }), await to(dora, 'plan-x', 'lock', { locked: true }), await to(ana, 'plan-x', 'lock', { locked: true })]).toEqual([403, 403, 204]);
+    expect([await put(ana, plan('plan-x', { plan: window(2) })), await put(olga, plan('plan-x', { name: 'Other' })), await erase(ana, 'plan-x')]).toEqual([423, 423, 423]);
+    // Its last layout would take it along, and one with sockets of its own would change it
+    expect([await erase(olga, 'x'), await put(olga, { id: 'y', of: 'plan-x', plan: { points: { a: { removed: true } } } })]).toEqual([423, 423]);
+    expect([await put(dora, { id: 'x', name: 'Of x', of: 'plan-x' }), await put(dora, { id: 'y', of: 'plan-x' }), await erase(dora, 'x')]).toEqual([200, 200, 204]);
+    // Who sees it is another matter, and does not unlock it
+    expect([await to(ana, 'plan-x', 'main'), await to(ana, 'plan-current', 'main'), await to(ana, 'plan-x', 'draft', { draft: true })]).toEqual([204, 204, 204]);
+    expect((await listAll(ana, 'one')).find((x) => x.id === 'plan-x')).toMatchObject({ locked: true, draft: true, plan: window(1) });
+    expect([await to(ana, 'plan-x', 'lock', { locked: false }), await put(olga, plan('plan-x', { plan: window(2) }))]).toEqual([204, 200]);
+  });
   it('a link stops showing a plan that becomes a draft, and says so before', async () => {
     await to(ana, 'plan-x', 'draft', { draft: false });
     const make = async (name, list) => (await request(ana, 'POST', '/api/admin/links', { house: 'one', name, days: 7, designs: list.map((id) => ({ space: 'home', id })) })).json();
