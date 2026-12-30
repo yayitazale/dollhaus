@@ -512,13 +512,15 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   #menu button { min-height: 48px; }
   /* Painting again does not make it come up again */
   .side:not(.rising) .piece { animation: none; }
+  /* What is behind is blurred, as in the houses */
+  .side, .veil, dialog::backdrop, .options::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .side.rising, .veil, dialog::backdrop, .options::backdrop { animation: veil 0.22s; }
   .options::backdrop { background: rgb(20 20 21 / 0.5); }
   /* Below there are the buttons of what is open */
   #done { top: 6px; bottom: auto; }
 }
 @keyframes rise { from { translate: 0 100%; } }
-@keyframes veil { from { background: transparent; } }
+@keyframes veil { from { background: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>

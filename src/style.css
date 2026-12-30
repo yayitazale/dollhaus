@@ -565,6 +565,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
   #rooms { flex: none; border-top: 0; }
   body:has(:is(#p-houses, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+  /* What is behind is blurred too, but not where the home has to be seen */
+  body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])), body::before { animation: none !important; }
