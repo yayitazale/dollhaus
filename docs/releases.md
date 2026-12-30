@@ -4,7 +4,7 @@ The image is published only with a release. Merging a pull request into `main` p
 
 1. With the first `feat` or `fix` that reaches `main`, [release-please](https://github.com/googleapis/release-please) opens a pull request titled `chore(main): release 2027.1.0`, with [the version](#the-number-of-a-version) and the notes. It keeps it up to date with each change, and on the first of each month.
 2. Before merging it, [review the documentation](#before-each-release).
-3. Merging it creates the tag, the release and then the image, as `2027.1.0` and `latest`. The image is tried before it is published: if something fails, `latest` stays on the previous one.
+3. Merging it creates the tag, the release and then the image, as `2027.1.0` and `latest`. The image is tried before it is published: if something fails, `latest` stays on the previous one. Pull requests do not try it, so a change to the `Dockerfile`, the compose files or `server/` is worth trying with `docker compose up --build` before merging it.
 
 Do not change by hand the version in `package.json`, `CHANGELOG.md` or `.release-please-manifest.json`.
 
