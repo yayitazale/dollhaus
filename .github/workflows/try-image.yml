@@ -1,22 +1,8 @@
-# Builds the image without publishing it and starts it: before a release, and in the pull requests
-# that touch how it is built or served.
+# Builds the image without publishing it and starts it. Only publish.yml calls it, with each release
+# and before its image is published, not in pull requests.
 name: Try the image
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/try-image.yml
-      - .dockerignore
-      - Dockerfile
-      - compose*.yaml
-      - tailscale/**
-      - package.json
-      - package-lock.json
-      - server/**
-      - scripts/folders.mjs
-      - index.html
-      - tests/smoke-*
-      - vite.config.ts
   workflow_call:
     inputs:
       ref:
@@ -25,7 +11,7 @@ on:
 
 concurrency:
   group: try-image-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
