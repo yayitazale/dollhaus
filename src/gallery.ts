@@ -8,11 +8,13 @@ import type { View, Viewer } from './viewer';
 import { withFixed } from './fixture-changes';
 import { closestFree, obstacles, zoneAt } from './walk';
 import { zip } from './zip';
+import { WHOLE } from './variant';
 
 /** A design that can be put next to another */
 export interface Design {
   name: string;
-  view(): { style: Style; layout: Layout };
+  /** What it is like on a floor: without saying which, the one on show */
+  view(floor?: string): { style: Style; layout: Layout };
   use(): void;
 }
 
@@ -164,7 +166,7 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
   at.addEventListener('input', divide);
   divide();
   /** Both pictures of a room are taken from the same place, one that is free in the two designs: if not, they would not match under the slider */
-  function sameSpot(z: Zone, layouts: Layout[]): View {
+  function sameSpot(z: Zone, layouts: Layout[], home: Home): View {
     const taken = layouts.flatMap((l) => obstacles(withFixed(home, l), l));
     return { ...z.view, pos: closestFree(z.view.pos, taken, (p) => zoneAt(p, home)?.id === z.id) ?? z.view.pos };
   }
@@ -173,10 +175,13 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
   async function compare() {
     const myOwn = ++turnNo;
     const view = $<HTMLSelectElement>('compare-view').value;
-    const z = zones.find((q) => q.id === view);
+    /** All the floors, or the one the plan or the room is of */
+    const several = levels.length > 1;
+    const [on, room] = several ? view.split('|') : ['', view];
+    const level = levels.find((l) => l.id === on);
+    const z = (level?.zones ?? zones).find((q) => q.id === room);
     const selected = sides.map((l) => thereIs[Number(l.list.value)]);
-    const shown = selected.map((d) => d.view());
-    const from = z ? sameSpot(z, shown.map((s) => s.layout)) : 'plan';
+    const from = view === WHOLE ? 'whole' : z ? sameSpot(z, selected.map((d) => d.view(level?.id).layout), level?.home ?? home) : 'plan';
     const table = $('compare-data');
     table.replaceChildren();
     // The old ones go together, so that a new one is never next to an old one
@@ -184,15 +189,17 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     for (const [i, l] of sides.entries()) {
       await opening();
       if (myOwn !== turnNo || !comparison.open) return;
-      const b = await viewer.portray(from, 1600, 1200, shown[i]);
+      const b = await viewer.portray(from, 1600, 1200, (floor) => selected[i].view(floor || undefined), level?.id);
       if (b && myOwn === turnNo) l.photo.replaceChildren(Object.assign(new Image(), { src: comparisonUrl(b), alt: selected[i].name }));
     }
+    for (const l of view === WHOLE ? levels : [level]) await measured(l?.id, l?.home ?? home, l?.zones ?? zones);
+    async function measured(id: string | undefined, home: Home, zones: Zone[]) {
     if (!home.measure) return;
     const reports: Report[] = [];
-    for (const { layout } of shown) {
+    for (const d of selected) {
       await opening();
       if (myOwn !== turnNo || !comparison.open) return;
-      reports.push(assess(home, layout));
+      reports.push(assess(home, d.view(id).layout));
     }
     const row = (what: string, [a, b]: (number | null)[], unit: string, missing: (boolean | undefined)[] = []) => {
       const tr = create('tr');
@@ -205,6 +212,7 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       ...home.measure.floor.map((id) => row(t('Free floor: {0}', zones.find((q) => q.id === id)!.name.toLowerCase()), [free(0, id), free(1, id)], 'm²')),
       ...reports[0].trips.map((r, i) => row(t('Narrowest gap: {0}', r.name.toLowerCase()), [r.width, reports[1].trips[i].width], 'cm', [r.missing, reports[1].trips[i].missing])),
     );
+    }
   }
   function openComparison() {
     thereIs = designs();
@@ -215,7 +223,15 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     comparison.showModal();
     void compare();
   }
-  $('compare-view').append(new Option(t('Floor plan'), ''), ...zones.map((z) => new Option(z.name, z.id)));
+  const views = (zones: Zone[], id = '') => [new Option(t('Floor plan'), id), ...zones.map((z) => new Option(z.name, id + z.id))];
+  if (levels.length > 1) {
+    $('compare-view').append(new Option(t('The whole house'), WHOLE), ...levels.map((l) => {
+      const g = Object.assign(document.createElement('optgroup'), { label: l.name });
+      g.append(...views(l.zones, `${l.id}|`));
+      return g;
+    }));
+    $<HTMLSelectElement>('compare-view').value = `${levels.find((l) => l.home === home)!.id}|`;
+  } else $('compare-view').append(...views(zones));
   $('compare-view').addEventListener('change', () => void compare());
   for (const l of sides) {
     l.list.addEventListener('change', () => void compare());

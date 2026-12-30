@@ -14,10 +14,10 @@ my-houses/flat/
   layouts/<id>.json       proposals: only what changes
 ```
 
-`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors).
+`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors), and `tests/houses/villa-garage`, with [two garages](#garages).
 
 - [Coordinates](#coordinates)
-- [house.json](#housejson): [several floors](#several-floors)
+- [house.json](#housejson): [several floors](#several-floors), [garages](#garages)
 - [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
 - [Styles](#styles)
 - [Layouts](#layouts)
@@ -51,6 +51,7 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
 ```json
 {
   "name": "Sample house",
+  "current": "Current house",
   "spaces": [
     {
       "id": "home", "name": "Home", "title": "Sample house",
@@ -61,7 +62,7 @@ An `id` has lowercase letters, numbers and hyphens, and is not repeated. Saved d
 }
 ```
 
-`id` is `home` (required), `garage` or that of [another floor](#several-floors). `current` and `whole` are what the web calls today's layout and the whole space. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
+`id` is `home` (required), that of [another floor](#several-floors) or that of [a garage](#garages). `current` and `whole` are what the web calls today's layout and the whole space. With several floors or a garage, designs are of the whole house, and the `current` over `spaces`, which can be left out, is what today's is called. `data`, `style` and `layout` are paths inside the folder. `date` is the day today's layout is from: the web shows it as “Current, 24 Dec 2026”. Without `style` and `layout`, the home is only a plan: it opens empty and in the colour of cement. Every other file in `styles/` and `layouts/` is found on its own by its `base`.
 
 ### Several floors
 
@@ -77,9 +78,27 @@ Each floor is one more space, with its own plan and its own furniture:
 
 - `home` is the floor you arrive at. `elevation` is how high the floor of each of the others is above it, in metres: `clearHeight` plus the thickness of the slab, usually 2.7 to 3.1. It is negative in a basement, which also has `"underground": true` in its plan.
 - **All the plans share one origin**, so that a wall that goes up through the house has the same coordinates on every floor. The smaller floor does not start at 0 if it is set back.
-- The `id` can be any, except `whole`. It does not change once there are designs: each floor has its own.
+- The `id` can be any, except `whole`. It does not change once there are designs: they keep what is of each floor under it.
 - Floors can share a style file: then its `rooms` has those of all of them. Layouts are one per floor, each with its own `id`.
 - `entrance` is where you start: on the other floors, the room where the stairs come out. `roof` is what is over that floor, `slab` what is under it, and `terraces` can be on top of the rooms below.
+- Two spaces cannot be at the same height. What is on one level goes in one plan.
+
+### Garages
+
+A garage is one more space, with its own plan, and there can be several. The one with the `id` `garage` is one without saying so; the others have `"garage": true`:
+
+```json
+{
+  "id": "basement-garage", "name": "Garage under the house", "garage": true, "elevation": -2.8, "title": "House over its garage",
+  "current": "Current garage", "whole": "The whole garage",
+  "data": "basement-garage.json", "style": "styles/current.json", "layout": "layouts/basement-garage.json"
+}
+```
+
+- **With `elevation`** it is one more floor: it is drawn under or over the others, with the same origin, and can be joined to them by [stairs](#stairs).
+- **Without `elevation`** it is on its own, as a garage across the street or down the block: it is reached with the button with the car, and its plan has its own origin.
+
+Either way, the plans and layouts of the house cover it. A garage at the same height as the home and next to it is drawn in the plan of the home, as one more room with its `gate`. `tests/houses/villa-garage` has one of each kind: one under the house, with stairs, and another on its own.
 
 ## home.json
 
@@ -434,7 +453,7 @@ In a house with [several floors](#several-floors), a design can change several o
 }
 ```
 
-Stairs are changed only on the floor they start from: the hole above them moves on its own. The floors that are not named stay as they are. It is chosen from any floor, in **Whole house**, and it is put on, saved and undone on all of them together. `npm run check` looks at every floor: the stairs have to start and come out in a room, go through no wall and have nothing in the way.
+Stairs are changed only on the floor they start from: the hole above them moves on its own. The floors that are not named stay as they are. It is chosen from any floor, in **Whole house**, and it is put on and undone on all of them together. When a design is saved with it, it is part of its plan, as the rest of the building work. `npm run check` looks at every floor: the stairs have to start and come out in a room, go through no wall and have nothing in the way.
 
 In `layouts/current.json`, `retired` is a list of furniture that is no longer there but that saved designs may still use.
 

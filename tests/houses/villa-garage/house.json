@@ -1,0 +1,39 @@
+{
+  "name": "House over its garage",
+  "current": "Current house",
+  "spaces": [
+    {
+      "id": "basement-garage",
+      "name": "Garage under the house",
+      "garage": true,
+      "elevation": -2.8,
+      "title": "House over its garage",
+      "current": "Current garage under the house",
+      "whole": "The whole garage",
+      "data": "basement-garage.json",
+      "style": "styles/current.json",
+      "layout": "layouts/basement-garage.json"
+    },
+    {
+      "id": "home",
+      "name": "Home",
+      "title": "House over its garage",
+      "current": "Current home",
+      "whole": "The whole home",
+      "data": "home.json",
+      "style": "styles/current.json",
+      "layout": "layouts/home.json"
+    },
+    {
+      "id": "second-garage",
+      "name": "Second garage",
+      "garage": true,
+      "title": "Second garage",
+      "current": "Current second garage",
+      "whole": "The whole garage",
+      "data": "second-garage.json",
+      "style": "styles/current.json",
+      "layout": "layouts/second-garage.json"
+    }
+  ]
+}

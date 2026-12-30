@@ -39,7 +39,7 @@ export function translateAnswer(t, texts, answer) {
 }
 
 /** Names and explanations in the files of a house and the library */
-const VISIBLE = new Set(['name', 'title', 'current', 'whole', 'reason', 'category', 'kind']);
+const VISIBLE = new Set(['name', 'title', 'current', 'houseNow', 'whole', 'reason', 'category', 'kind']);
 export function translateData(x, t) {
   if (!x || typeof x !== 'object') return x;
   for (const [k, v] of Object.entries(x)) if (typeof v === 'string' && VISIBLE.has(k)) x[k] = t(v); else translateData(v, t);

@@ -7,7 +7,9 @@
 
 ## Plans and layouts
 
-What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the building work: where the doors, windows, radiators and ceiling lights are. **Plans and layouts**, the button with the bookmark, lists each plan with its layouts under it.
+What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the building work: where the doors, windows, radiators, ceiling lights and stairs are. **Plans and layouts**, the button with the bookmark, lists each plan with its layouts under it.
+
+Both are of **the whole house**: all its floors and its garages. Opening a layout opens it on every floor, saving saves them all, and it does not matter which one you are on.
 
 Every home has the plan of today. Most homes never need another: only when you move something that means building work does the web ask, on saving, what to do with it.
 
@@ -20,14 +22,20 @@ The pencil next to a plan changes its name. Deleting the last layout of a plan d
 
 Kitchen and bathroom units, sockets and the look of doors, windows, radiators and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were.
 
+### Bring one floor from another layout
+
+In a home with several floors, or with a garage, each layout of the list has a button with the layers: **Bring only this floor**. It puts the floor you are on as that layout has it, and leaves the others alone. That is how you try the kitchen of one with the bedrooms of another. The doors, windows and stairs stay as in your plan, **Undo** brings back what there was, and nothing is saved until you do.
+
+### What was saved floor by floor
+
+Before, each floor had its own plans and layouts. They are all still there, each one now of the whole house: its floor as it was saved, and the others as the current design of then. If two had the same name, the name of the floor goes after it. Their files do not change until you save on them. A version of Dollhaus from before does not open what is saved with this one, so make a [backup](install.md#update-and-back-up) if you may go back.
+
 ## Save a layout
 
 **Changes are not saved on their own.** As soon as you change something, **Unsaved changes** appears over the home, or at the bottom of the panel if it is open, with the name of the layout you are in and its button:
 
 - **Save** (or Ctrl S) keeps the changes in the layout you are in.
 - **Save as…** asks for a name and creates a new one, in the same plan.
-
-In a home with several floors, each plan and each layout is of one floor. If what you see includes a design of the **Whole house**, such as other stairs, all the floors are saved together, with their building work, in one that goes in **Whole house** and opens on all of them.
 
 If you open another layout without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
@@ -37,7 +45,7 @@ On the server, what is saved in a home is shared: everyone who can enter sees it
 
 Under each layout, the list says who saved it last and when. What others save appears by itself in a few seconds, without reloading the page. If you were changing that same layout, yours stays as you had it, and the web tells you.
 
-Nobody saves over what they have not seen. If someone has saved the layout since you opened it, or has moved the doors, windows, radiators or lights of its plan and you have too, **Save** asks what to do:
+Nobody saves over what they have not seen. If someone has saved the layout since you opened it, or has moved the doors, windows, radiators, lights or stairs of its plan and you have too, **Save** asks what to do:
 
 - **Save as another layout** keeps both, yours with the name you write.
 - **See theirs** opens it. **Undo** brings yours back.
@@ -53,7 +61,7 @@ The padlock next to its name, in **Plans and layouts**, protects it: nobody can 
 
 ## Compare two designs
 
-**Menu → Compare two designs** puts one of them on the left and another on the right: the current house, the empty one, the proposals and your layouts. Choose the plan or a room to see both from the same place, and drag the bar to go from one to the other. **Side by side** shows the two whole pictures.
+**Menu → Compare two designs** puts one of them on the left and another on the right: the current house, the empty one, the proposals and your layouts. Choose the floor plan or a room to see both from the same place, and drag the bar to go from one to the other. **Side by side** shows the two whole pictures. With several floors, you can also choose the whole house, or a room of any of them. A garage on its own is compared from the garage.
 
 ![Two layouts of the living room of the sample house, with the slider between them](images/compare.jpg)
 

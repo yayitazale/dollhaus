@@ -1,32 +1,52 @@
+import { isPlan, nowPlan, wholeFiles } from '../server/floors.mjs';
 import { joinPlans } from './fixture-changes';
 import { cleanPlan, partsOf } from './parts';
+import { combinable } from './proposals';
 import { isRadiator } from './radiators';
 import type { Space } from './spaces';
 import type { FixedLight, Home, OpeningChange, PlanChanges, Point } from './types';
 import type { Stamp } from './storage';
-import { clashes, builtIn, currentId, inOrder, sanitize, spaceOf, type Variant } from './variant';
+import { clashes, builtIn, currentId, type HouseVariant, inOrder, spaceOf, savedUnder, type Variant, WHOLE } from './variant';
+import { agreeing, isWhole, joinVariant, type Parts, partsIn, wholeOnes } from './whole';
 
+export { isPlan, nowPlan };
+
+/** The building work of a whole house */
+export interface Works {
+  /** Designs of the home that change several floors, such as other stairs */
+  designs?: string[];
+  /** What is changed on each floor */
+  floors?: Record<string, PlanChanges>;
+}
 /**
- * A plan is the building work: where doors, windows, radiators and light points are. What it looks like inside is a layout, and each
- * layout belongs to a plan. The web handles a layout with its plan already in it, in `plan`; when saved, each one goes in its own file.
+ * A plan is the building work: where doors, windows, radiators and light points are, and which stairs there are. What it looks like inside
+ * is a layout, and each layout belongs to a plan. Both cover all the floors of the house, and its garages. The web handles a layout with its
+ * plan already in it, in `plan` and `proposals`; when saved, each one goes in its own file.
  */
-export interface Plan {
+export interface Plan extends Works {
   kind: 'plan';
   id: string;
   name: string;
-  /** Which space it belongs to. Those of the home do not have it. */
+  /** `whole` in a house with several floors. Those of a home with one do not have it, and keep their work in `plan`. */
   space?: string;
   plan?: PlanChanges;
 }
 /** A plan as the web knows it */
-export interface KnownPlan extends Plan {
+export interface KnownPlan {
+  id: string;
+  name: string;
+  works: Works;
   /** It has a file. Without it, it comes from the designs saved before there were plans, or it is the home as it is. */
   filed: boolean;
 }
-
-export const isPlan = (x: unknown): x is Plan => (x as Partial<Plan> | null)?.kind === 'plan';
-/** The plan of the home as it is today, which is always there */
-export const nowPlan = (space: Space['id']) => `plan-${currentId(space)}`;
+/** The file of a plan */
+export const planFile = ({ id, name, works }: Omit<KnownPlan, 'filed'>, all: Space[]): Plan => {
+  const { designs, floors } = works;
+  const [e] = all;
+  const own = floors?.[e.id];
+  return all.length > 1 ? { kind: 'plan', id, name, space: WHOLE, ...(designs?.length && { designs }), floors: floors ?? {} }
+    : { kind: 'plan', id, name, ...(e.id !== 'home' && { space: e.id }), ...(own && { plan: own }) };
+};
 
 const GEOMETRY = ['from', 'to', 'sill', 'lintel'] as const;
 const PLACE = ['rect', 'front', 'room', 'height'] as const;
@@ -43,6 +63,7 @@ export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanCha
   const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings } };
   const openings = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, h] as const)));
   for (const [id, c] of Object.entries(plan?.openings ?? {})) {
+    if (!c) continue;
     const h = openings.get(id);
     const { from, to, sill, lintel, ...type } = c;
     const where = pick(c, GEOMETRY);
@@ -51,6 +72,7 @@ export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanCha
   }
   const radiators = new Map(partsOf(v).filter((m) => m.part === 'fixture' && isRadiator(m)).map((m) => [m.id, m]));
   for (const [id, c] of Object.entries(plan?.fixtures ?? {})) {
+    if (!c) continue;
     const m = radiators.get(id);
     const q = v.fixtures.find((x) => x.id === id);
     // Kitchen and bathroom units are placed when decorating
@@ -65,7 +87,7 @@ export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanCha
   for (const [id, points] of Object.entries(plan?.lights ?? {})) {
     const l: FixedLight | undefined = v.lights.find((x) => x.id === id);
     const was = (key: string): Point | undefined => l?.points.find((_, i) => String(l.keys?.[i] ?? i) === key);
-    const moved = Object.entries(points).filter(([key, p]) => !near(p, was(key)));
+    const moved = Object.entries(points ?? {}).filter(([key, p]) => !near(p, was(key)));
     if (moved.length) works.lights[id] = Object.fromEntries(moved);
   }
   return { works: full(works), looks: full(looks) };
@@ -74,62 +96,90 @@ export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanCha
 /** The changes of a layout on top of those of its plan */
 export const together = (looks?: PlanChanges, works?: PlanChanges): PlanChanges | undefined => full(joinPlans(looks, works));
 
-export const sameWorks = (a?: PlanChanges, b?: PlanChanges) => JSON.stringify(inOrder(a ?? {})) === JSON.stringify(inOrder(b ?? {}));
+const inSpace = (w?: Works): Works => ({ designs: [...(w?.designs ?? [])].sort(), floors: w?.floors ?? {} });
+export const sameWorks = (a?: Works, b?: Works) => JSON.stringify(inOrder(inSpace(a))) === JSON.stringify(inOrder(inSpace(b)));
 
-/** A design with other building work */
-export const withWorks = (v: Variant, works: PlanChanges | undefined, home: Home): Variant => {
+const worksIn = (designs: string[], floors: (readonly [string, PlanChanges | undefined])[]): Works => {
+  const some = floors.filter(([, w]) => w);
+  return { ...(designs.length && { designs }), ...(some.length && { floors: Object.fromEntries(some) as Record<string, PlanChanges> }) };
+};
+/** The building work of a design */
+export const worksOf = (parts: Parts, all: Space[]): Works => worksIn(wholeOnes(all[0], parts.get(all[0].id)!), all.map((e) => [e.id, split(parts.get(e.id)!.plan, e.data).works]));
+
+/** The part of a floor, with other building work */
+export const withWorks = (v: Variant, works: Works, e: Space): Variant => {
   const { plan, ...rest } = v;
-  const both = together(split(plan, home).looks, works);
-  return { ...rest, ...(both && { plan: both }) };
+  const both = together(split(plan, e.data).looks, works.floors?.[e.id]);
+  const designs = works.designs ?? [];
+  const proposals = JSON.stringify(wholeOnes(e, v)) === JSON.stringify([...designs].sort()) ? v.proposals
+    : combinable([...designs, ...v.proposals.filter((id) => !isWhole(e, id))], e.data, e.layout, e.proposals);
+  return { ...rest, proposals, ...(both && { plan: both }) };
 };
 
 /** A layout as it is saved: its building work is in the file of its plan */
-export const layoutFile = (v: Variant, home: Home): Variant => {
-  const { plan, ...rest } = v;
-  const { looks } = split(plan, home);
-  return { ...rest, ...(looks && { plan: looks }) };
-};
+export function layoutFile(parts: Parts, all: Space[], { id, name, of, adjust }: Pick<Variant, 'id' | 'name' | 'of' | 'adjust'>): Variant | HouseVariant {
+  const own = all.map((e): [string, Variant] => {
+    const { plan, locked: _, adjust: _a, base: _b, of: _o, ...v } = structuredClone(parts.get(e.id)!);
+    const { looks } = split(plan, e.data);
+    return [e.id, { ...v, proposals: v.proposals.filter((x) => !isWhole(e, x)), ...(looks && { plan: looks }) }];
+  });
+  const more = { ...(of && { of }), ...(adjust && { adjust }) };
+  return all.length > 1 ? joinVariant(id, name, own, more) : { ...own[0][1], id, name, ...(all[0].id !== 'home' && { space: all[0].id }), ...more };
+}
+
+/** What today's design and its plan are called */
+const nowName = (e: Space) => (e.house ?? e).current;
 
 /**
- * The plans of a space and its layouts, from the files. Designs saved before there were plans carry their building work inside: those
- * with the same as a plan go in it, and the others make one of their own, called like them. Nothing is written for that.
+ * The plans of a house and its layouts, from the files. Designs saved before there were plans carry their building work inside: those
+ * with the same as a plan go in it, and the others make one of their own, called like them. Those saved floor by floor become of the whole
+ * house. Nothing is written for any of that. `all` are its floors and garages.
  */
-export function readPlans(files: unknown[], e: Space): { plans: KnownPlan[]; layouts: Variant[] } {
-  const now = nowPlan(e.id);
-  const today: KnownPlan = { kind: 'plan', id: now, name: e.current, ...(e.id !== 'home' && { space: e.id }), filed: false };
-  const plans: KnownPlan[] = files.filter((x): x is Plan => isPlan(x) && spaceOf(x) === e.id && typeof x.id === 'string' && typeof x.name === 'string').map((x) => {
-    const { works } = split(cleanPlan(x.plan, e.data), e.data);
-    return { ...today, id: x.id, name: x.id === now ? e.current : x.name.slice(0, 40), ...(works && { plan: works }), filed: true };
+export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[]; layouts: Parts[] } {
+  const [e] = all;
+  const unit = savedUnder(e);
+  const now = nowPlan(unit);
+  const today: KnownPlan = { id: now, name: nowName(e), works: {}, filed: false };
+  const read = (wholeFiles(files, all) as unknown[]).filter((x) => spaceOf(x) === unit);
+  const written = new Set(files.map((x) => (x as Partial<Plan> | null)?.id));
+  const plans = (read as Plan[]).filter((x) => isPlan(x) && typeof x.id === 'string' && typeof x.name === 'string').map((x): KnownPlan => {
+    const on = (f: Space) => (all.length > 1 ? x.floors?.[f.id] : x.plan);
+    const designs = Array.isArray(x.designs) ? agreeing(all, x.designs.filter((id) => isWhole(e, id))) : [];
+    return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id) };
   });
   const known = new Map(plans.map((p) => [p.id, p]));
-  const layouts: Variant[] = [];
-  const before: Variant[] = [];
-  for (const x of files) {
-    if (!x || typeof x !== 'object' || isPlan(x) || spaceOf(x) !== e.id) continue;
-    const { of } = x as Variant;
-    const p = of ? known.get(of) : undefined;
-    const v = sanitize(p ? { ...(x as Variant), plan: together((x as Variant).plan, p.plan) } : x, e.data, e.layout, e.proposals);
-    if (!v) continue;
-    layouts.push(v);
-    if (!p && of !== now) before.push(v);
+  /** A part as it is in its file, with the building work of its plan */
+  const put = (part: Partial<Variant> = {}, f: Space, { designs = [], floors }: Works): Partial<Variant> => {
+    const plan = together(split(part.plan, f.data).looks, floors?.[f.id]);
+    return { ...part, proposals: [...designs, ...(part.proposals ?? []).filter((id) => !designs.includes(id) && !isWhole(f, id))], plan };
+  };
+  const layouts: Parts[] = [];
+  const before: Parts[] = [];
+  for (const x of read as (Variant & HouseVariant)[]) {
+    if (isPlan(x)) continue;
+    const p = x.of ? known.get(x.of) : undefined;
+    const parts = partsIn(!p ? x : all.length > 1 ? { ...x, floors: Object.fromEntries(all.map((f) => [f.id, put(x.floors?.[f.id], f, p.works)])) } : put(x, e, p.works), all);
+    if (!parts) continue;
+    layouts.push(parts);
+    if (!p && x.of !== now) before.push(parts);
   }
-  const own = before.find((v) => v.id === currentId(e.id));
-  const works = new Map(before.map((v) => [v, split(v.plan, e.data).works]));
-  if (!known.has(now)) plans.unshift({ ...today, ...(own && works.get(own) && { plan: works.get(own) }) });
-  for (const v of before.sort((a, b) => (a.id < b.id ? -1 : 1))) {
-    const w = works.get(v);
-    let p = plans.find((q) => sameWorks(q.plan, w));
-    if (!p) plans.push((p = { ...today, id: `plan-${v.id}`, name: v.name, plan: w }));
-    v.of = p.id;
+  const idOf = (parts: Parts) => parts.get(e.id)!.id;
+  const works = new Map(before.map((v) => [v, worksOf(v, all)]));
+  if (!known.has(now)) plans.unshift({ ...today, works: works.get(before.find((v) => idOf(v) === currentId(unit))!) ?? {} });
+  for (const v of before.sort((a, b) => (idOf(a) < idOf(b) ? -1 : 1))) {
+    const w = works.get(v)!;
+    let p = plans.find((q) => sameWorks(q.works, w));
+    if (!p) plans.push((p = { id: `plan-${idOf(v)}`, name: v.get(e.id)!.name, works: w, filed: false }));
+    for (const part of v.values()) part.of = p.id;
   }
-  const versions = new Map(files.map((x) => [(x as Partial<Variant> | null)?.id, (x as Stamp | null)?.version]));
+  const versions = new Map(read.map((x) => [(x as Variant).id, (x as Stamp).version]));
   for (const v of layouts) {
-    const own = versions.get(v.id);
-    const w = plans.find((p) => p.id === v.of)?.plan;
-    if (own || w) v.base = { ...(own && { own }), ...(w && { works: w }) };
+    const own = versions.get(idOf(v));
+    const w = plans.find((p) => p.id === v.get(e.id)!.of)?.works;
+    if (own || (w && !sameWorks(w))) for (const part of v.values()) part.base = { ...(own && { own }), ...(w && !sameWorks(w) && { works: w }) };
   }
   // Today's first, and the others by name
-  const order = (p: Plan) => (p.id === now ? 0 : 1);
+  const order = (p: KnownPlan) => (p.id === now ? 0 : 1);
   return { plans: plans.sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name)), layouts };
 }
 
@@ -137,8 +187,9 @@ export function readPlans(files: unknown[], e: Space): { plans: KnownPlan[]; lay
  * What to do with the building work of a layout, `mine`, when someone may have changed that of its plan since it was opened: nothing, take
  * what the plan says now because here nobody has touched it, or ask because both have.
  */
-export const overtakenWorks = (mine?: PlanChanges, base?: PlanChanges, theirs?: PlanChanges): 'same' | 'take' | 'ask' =>
+export const overtakenWorks = (mine?: Works, base?: Works, theirs?: Works): 'same' | 'take' | 'ask' =>
   sameWorks(theirs, base) || sameWorks(theirs, mine) ? 'same' : sameWorks(mine, base) ? 'take' : 'ask';
 
-/** Whether a layout that goes to other building work has something that now collides */
-export const needsAdjusting = (before: Variant, after: Variant, e: Space) => clashes(after, [...builtIn(e), before], e.data, e.layout, e.proposals).size > 0;
+/** Whether a layout that goes to other building work has something that now collides, on any of its floors */
+export const needsAdjusting = (before: Parts, after: Parts, all: Space[]) =>
+  all.some((e) => clashes(after.get(e.id)!, [...builtIn(e), before.get(e.id)!], e.data, e.layout, e.proposals).size > 0);

@@ -8,7 +8,7 @@ import { FLOORS as NONE, floorsOf, linkFloors, type Space } from '../src/spaces'
 import { holes } from '../src/stairs';
 import type { DerivedLayout, Fixture } from '../src/types';
 import { builtIn, layoutOf, sameDesign, type Variant } from '../src/variant';
-import { agreeing, designIn, type Doing, follow, joinVariant, splitVariant, toggleWhole, wholeOnes } from '../src/whole';
+import { agreeing, type Doing, follow, joinVariant, splitVariant, toggleWhole, wholeOnes } from '../src/whole';
 
 const raw = (await readData({ house: folderOf('red-cube'), libraries: [LIBRARY] })) as Data;
 const two = (await readData({ house: folderOf('two-floors'), libraries: [LIBRARY] })) as Data;
@@ -28,7 +28,7 @@ const put = (e: Space, goes: Variant, id: string) => {
   toggleWhole(v, part(e, id), e, floors);
   return v;
 };
-const followed = (now: Doing, lead: Variant, saved: Variant[] = []) => follow(first, now, lead, ground, saved, today(first))!;
+const followed = (now: Doing, lead: Variant, saved: Variant[] = []) => follow(first, now, lead, ground, saved)!;
 /** What the checker says of the two-floor house with something else in its design */
 const broken = (how: (p: DerivedLayout, d: Data) => void) => {
   const d = structuredClone(two);
@@ -80,15 +80,13 @@ describe('designs of the whole house', () => {
     const parts = splitVariant(file, floors)!;
     for (const [id, v] of designs) expect(sameDesign(parts.get(id)!, v), id).toBe(true);
     const there = followed(clean(today(first)), parts.get('home')!, [parts.get('first-floor')!]);
-    expect(there.goes).toMatchObject({ id: 'v1', house: true, palette: raw.palettes[0].id });
+    expect(there.goes).toMatchObject({ id: 'v1', palette: raw.palettes[0].id });
     expect(followed(there, today(ground)).goes).toEqual(today(first));
   });
-  it('a variant of one floor cannot bring one, and one that is no longer there leaves all of them', () => {
-    expect(designIn({ ...today(first), proposals: [SPIRAL, 'his-room-office'] }, first, floors)!.proposals).toEqual(['his-room-office']);
+  it('one that is no longer there leaves all of them', () => {
     const file = joinVariant('v1', 'Old', floors.map((e, i) => [e.id, { ...today(e), proposals: i ? [SPIRAL] : ['gone'] }]));
     for (const v of splitVariant(file, floors)!.values()) expect(v.proposals).toEqual([]);
     expect(splitVariant(today(ground), floors)).toBeNull();
-    expect(designIn(file, { ...ground, id: 'garage' }, floors)).toBeNull();
   });
 });
 

@@ -497,6 +497,11 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #modes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
   #modes button[aria-pressed='true'] .icon { display: none; }
   .redesigning #modes button[aria-pressed='true'] span { display: inline; }
+  /* With many floors and garages there is no room for the word, and from a point on they slide */
+  #above:has(#spaces button:nth-child(4)) #modes button[aria-pressed='true'] .icon { display: block; }
+  #above:has(#spaces button:nth-child(4)) #modes button[aria-pressed='true'] span { display: none; }
+  #spaces:has(button:nth-child(4)) { grid-column: 1 / -1; max-width: calc(100% - 186px); overflow-x: auto; scrollbar-width: none; }
+  #spaces button { flex: none; }
   #redesign { padding: 0 14px; }
   #redesign .icon { display: none; }
   /* Within reach of the thumb: the buttons in a row, and the rooms over it, opening upwards */

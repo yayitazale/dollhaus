@@ -3,7 +3,8 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { chmod, chown, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { BadData, isFor, isSpace, WHOLE } from './house.mjs';
+import { WHOLE } from './floors.mjs';
+import { BadData, isFor, isSpace } from './house.mjs';
 
 export class Failure extends Error {
   constructor(code, message) {

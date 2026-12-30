@@ -4,7 +4,7 @@ import { setUpAbout } from './about';
 import { designOf, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
-import { FLOORS, SPACES, type SpaceId } from './spaces';
+import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
 import { setUpGallery } from './gallery';
 import { LOGO } from '../server/i18n.mjs';
@@ -133,16 +133,16 @@ function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, 
   putIcons();
 document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
-  $('title').textContent = (whichOne !== 'garage' && DATA.session && t(DATA.session.house)) || space.title;
+  $('title').textContent = (!space.garage && DATA.session && t(DATA.session.house)) || space.title;
   setUpHouses();
-  // The floors, from the lowest to the highest, all of them together, and the garage. It only makes sense if there are two or more.
+  // The floors, from the lowest to the highest, all of them together, and the garages on their own. It only makes sense if there are two or more.
   const level = FLOORS.findIndex((e) => e.id === whichOne);
   const ground = FLOORS.findIndex((e) => e.id === 'home');
   const several = FLOORS.length > 1;
   const choices = [
     ...(several ? [{ id: 'whole', name: t('Whole house'), sign: icon('layers') }] : []),
     ...FLOORS.map((e, i) => ({ id: e.id, name: e.name, sign: several ? Object.assign(document.createElement('b'), { textContent: String(i - ground) }) : icon('house') })),
-    ...(SPACES.garage ? [{ id: 'garage', name: SPACES.garage.name, sign: icon('car') }] : []),
+    ...ALL.filter((e) => !FLOORS.includes(e)).map((e) => ({ id: e.id, name: e.name, sign: icon('car') })),
   ];
   $('spaces').hidden = choices.length < 2;
   $('spaces').classList.toggle('several', several);
@@ -166,14 +166,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       keptOnes.set(whichOne, viewer.keep());
       viewer.turnOff();
     });
-    if (whichOne === 'garage') {
+    if (space.garage) $('lights-title').textContent = t('Garage lights');
+    if (space.garage && level < 0) {
       // Underground there is no daylight; the rest speaks of the garage
       for (const e of [...(home.underground ? ['open-light', 'row-auto'] : []), 'row-fixtures', 'row-names']) $(e).hidden = true;
       $<HTMLInputElement>('show-names').checked = false;
-      $('lights-title').textContent = t('Garage lights');
-      $('menu-reset').querySelector('span')!.textContent = t('Back to the current garage');
-      $('reset').title = t('Back to the current garage');
-      $('reset').setAttribute('aria-label', t('Back to the current garage'));
     }
 
     const tags = [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
@@ -496,7 +493,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         else fromAfar('whole');
       } else if (id === whichOne) {
         if (viewer.viewMode === 'whole') fromAfar('dollhouse');
-      } else if (level < 0 || id === 'garage') show(id);
+      } else if (level < 0 || !FLOORS.some((e) => e.id === id)) show(id);
       else show(id, { ...others(), view: viewer.viewMode === 'whole' ? 'dollhouse' : viewer.viewMode });
     }
     for (const b of spaceButtons) b.addEventListener('click', () => goToFloor(b.dataset.space!));
@@ -663,7 +660,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     async function photo() {
       const b = await viewer.photo();
-      if (b && (await deliver(`${whichOne === 'garage' ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
+      if (b && (await deliver(`${space.garage ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
     }
     const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs, level < 0 ? [] : FLOORS.map((e) => ({
       id: e.id, name: e.name, home: e.data, zones: [...e.data.rooms, ...e.data.terraces],
@@ -675,7 +672,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       notify(t('Preparing the model…'));
       // Lets the notice paint before getting to work
       await new Promise((f) => setTimeout(f, 60));
-      if (await deliver(whichOne === 'garage' ? 'garage.glb' : 'home.glb', await viewer.model3D())) notify(t('3D model saved.'));
+      if (await deliver(space.garage ? 'garage.glb' : 'home.glb', await viewer.model3D())) notify(t('3D model saved.'));
     });
     menu('hide', () => hide(true));
     $('show').addEventListener('click', () => hide(false));

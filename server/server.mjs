@@ -10,9 +10,11 @@ import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, 
 import { BASE } from './pieces.mjs';
 import { archiveOf, BadLink, download } from './remote.mjs';
 import { openUpdates } from './updates.mjs';
-import { withData, BadData, designNames, isFor, WHOLE, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
+import { currentId, floorOf, isPlan, spaceOf, wholeFiles, withPlan, WHOLE } from './floors.mjs';
+import { withData, BadData, designNames, spacesOf, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
 
-const MAX_BYTES = 256 * 1024;
+/** Of a layout, with all its floors */
+const MAX_BYTES = 1024 * 1024;
 /** Of a pack of the catalogue, with its images */
 const MAX_PACK = 32 * 1024 * 1024;
 /** How long what was brought waits for whoever brought it to say yes */
@@ -43,14 +45,10 @@ const versionOf = (v) => (v ? shortHash({ ...v, locked: undefined, saved: undefi
 /** What comes in `If-Match` and `If-None-Match`, without the quotes. A proxy that compresses adds the W/. */
 const tagIn = (header) => header?.replace(/^W\//, '').replaceAll('"', '');
 
-/** The building work of a plan has a file of its own, as `Plan` in `src/works.ts` */
-const isPlan = (v) => v?.kind === 'plan';
 /** The plan of the home as it is today is always there, even if it has no file */
 const NOW_PLAN = /^plan-current(-|$)/;
-/** What one change in the plan leaves on top of another, as `joinPlans` in `src/fixture-changes.ts` */
-const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((part) => [part, Object.fromEntries([...new Set([...Object.keys(a[part] ?? {}), ...Object.keys(b[part] ?? {})])].map((id) => [id, { ...a[part]?.[id], ...b[part]?.[id] }]))]));
-/** A layout with the building work of its plan already in it, for whoever does not read the plans */
-const withPlan = (v, files) => (v?.of && isPlan(files.get(v.of)) ? { ...v, plan: over(v.plan, files.get(v.of).plan) } : v);
+/** The building work in the file of a plan, to know whether it changes */
+const worksIn = (p) => JSON.stringify([p?.plan ?? {}, p?.floors ?? {}, p?.designs ?? []]);
 
 async function body(req, most = MAX_BYTES, tooBig = 'The layout is too big') {
   if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'JSON was expected');
@@ -147,7 +145,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   };
   const saved = (file) => readFile(file, 'utf8').then(JSON.parse).catch((err) => (err.code === 'ENOENT' || err instanceof SyntaxError ? null : Promise.reject(err)));
 
-  async function attendVariants(req, res, house, rest, me) {
+  async function attendVariants(req, res, { id: house, folder: home }, rest, me) {
     const permission = me.permission(house);
     const folder = join(data, 'variants', house);
     if (rest === '') {
@@ -183,7 +181,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const notOvertaken = (before, v) => {
       if (expected !== undefined && ![expected, v && versionOf(v)].includes(versionOf(before))) throw new Failure(412, 'Someone has saved it in the meantime');
     };
-    const layoutsOn = async (plan) => (await readVariants(folder)).filter((v) => v.of === plan);
+    const layoutsOn = async (plan) => wholeFiles(await readVariants(folder), await spacesOf(home)).filter((v) => v.of === plan);
+    /** What today's plan was, if all there is of it is from before plans were of the whole house: writing that down is not changing it */
+    const fromBefore = async () => NOW_PLAN.test(id) && wholeFiles(await readVariants(folder), await spacesOf(home)).some((v) => v.id === id);
     if (req.method === 'PUT') {
       const { locked: _, saved: _s, version: _v, ...v } = (await body(req)) ?? {};
       if (v.id !== id) throw new Failure(400, 'The identifier does not match');
@@ -194,7 +194,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
         if (isPlan(before) !== isPlan(v) && before) throw new Failure(409, 'The identifier is taken');
         notOvertaken(before, v);
         // A locked layout does not change because its plan does
-        if (isPlan(v) && JSON.stringify(before?.plan ?? {}) !== JSON.stringify(v.plan ?? {}) && (await layoutsOn(id)).some((x) => x.locked)) throw new Failure(423, 'This plan has locked layouts');
+        if (isPlan(v) && worksIn(before) !== worksIn(v) && (await layoutsOn(id)).some((x) => x.locked) && (before || !(await fromBefore()))) throw new Failure(423, 'This plan has locked layouts');
         if (typeof v.of === 'string' && !NOW_PLAN.test(v.of) && !(VARIANT_ID.test(v.of) && isPlan(await saved(join(folder, `${v.of}.json`))))) throw new Failure(409, 'Its plan is no longer there');
         const by = { by: me.name, at: new Date().toISOString() };
         await save(file, { ...v, saved: by });
@@ -218,14 +218,37 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (!c) throw new Failure(404, 'It does not exist');
     const always = await designNames(c.folder);
     // Today's design has a file once it is changed, and it is already there
-    const files = await readVariants(join(data, 'variants', id));
+    const files = wholeFiles(await readVariants(join(data, 'variants', id)), await spacesOf(c.folder));
     const plans = new Map(files.filter((v) => isPlan(v) && !NOW_PLAN.test(v.id) && typeof v.name === 'string').map((v) => [v.id, v.name]));
-    const named = files.filter((v) => !isPlan(v) && typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
-    return [...always, ...named.map((v) => {
-      if (v.space === WHOLE) return { space: WHOLE, place: 'Whole house', id: v.id, name: v.name.slice(0, 40) };
-      const { space, place } = always.find((x) => x.space === (v.space ?? 'home')) ?? { space: 'home' };
-      return { space, place, id: v.id, name: [plans.get(v.of), v.name].filter(Boolean).map((x) => x.slice(0, 40)).join(' › ') };
-    })];
+    const named = files.filter((v) => !isPlan(v) && spaceOf(v) === always[0]?.space && typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
+    return [...always, ...named.map((v) => ({ space: spaceOf(v), id: v.id, name: [plans.get(v.of), v.name].filter(Boolean).map((x) => x.slice(0, 40)).join(' › ') }))];
+  }
+
+  /**
+   * What a link shows of each of its designs, with the floors it is for: `{ design, floors }`, or null if it is no longer there. A link made
+   * when designs were of one floor goes on showing that floor, even if its design is now of the whole house.
+   */
+  function shownBy(raw, spaces) {
+    const ids = spaces.map((e) => e.id);
+    const was = new Map(raw.map((v) => [v.id, v]));
+    const files = new Map(wholeFiles(raw, spaces).map((v) => [v.id, v]));
+    const several = ids.length > 1;
+    return ({ space, id }) => {
+      if (space !== WHOLE && !ids.includes(space)) return null;
+      const before = was.get(id);
+      if (before && space !== WHOLE && ![space, WHOLE].includes(spaceOf(before))) return null;
+      const now = id === currentId(space);
+      const file = files.get(several && now ? currentId(WHOLE) : id);
+      const floors = space === WHOLE ? ids : [space];
+      const design = { space, id };
+      if (!file || isPlan(file)) return id === EMPTY || now ? { design, floors } : null;
+      const v = { ...withPlan(file, files), saved: undefined, version: undefined };
+      if (spaceOf(file) !== WHOLE) return { design: { space: spaceOf(file), id, variant: { ...v, id } }, floors: [spaceOf(file)] };
+      if (space !== WHOLE) return v.floors[space] || now ? { design: { ...design, ...(v.floors[space] && { variant: { ...floorOf(v, space), id } }) }, floors } : null;
+      // Those of the whole house left the garage out before, and so did their links
+      const its = spaceOf(before) === WHOLE && before?.floors ? ids.filter((k) => k in before.floors) : ids;
+      return { design: { ...design, variant: { ...v, floors: Object.fromEntries(Object.entries(v.floors).filter(([k]) => its.includes(k))) } }, floors: its };
+    };
   }
 
   /** The designs that use pieces of each pack, and how many times each one */
@@ -349,16 +372,13 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (!c) return refuse(410, 'This link no longer works. Ask for another one from the person who sent it.');
     try {
       // The designs go inside the page: there is nothing else to ask for with a link. Who saved them stays out.
-      const files = new Map((await readVariants(join(data, 'variants', c.id))).map((v) => [v.id, v]));
-      const always = await designNames(c.folder);
-      // What a link says is for one floor does not show the rest, nor the other way round
-      const ofThat = (d) => files.has(d.id) && !isPlan(files.get(d.id)) && (files.get(d.id).space === WHOLE) === (d.space === WHOLE);
-      const shared = l.designs.flatMap((d) => (ofThat(d) ? [{ ...d, variant: { ...withPlan(files.get(d.id), files), saved: undefined } }] : always.some((x) => x.space === d.space && x.id === d.id) ? [d] : []));
+      const shown = l.designs.map(shownBy(await readVariants(join(data, 'variants', c.id)), await spacesOf(c.folder))).filter((x) => x !== null);
+      const shared = shown.map((x) => x.design);
       const houseData = await openHouse(c);
       // Without any of its designs, what was not chosen would be seen instead
-      if (!shared.some((d) => isFor(d, 'home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
-      // The garage and the other floors are only sent if the link shows some design of them
-      for (const id of Object.keys(houseData.spaces)) if (!shared.some((d) => isFor(d, id))) delete houseData.spaces[id];
+      if (!shown.some((x) => x.floors.includes('home'))) return refuse(410, 'The designs of this link are no longer there. Ask for another one from the person who sent it.');
+      // The other floors and the garages are only sent if the link shows some design of them
+      for (const id of Object.keys(houseData.spaces)) if (!shown.some((x) => x.floors.includes(id))) delete houseData.spaces[id];
       const text = withData(linkHtml, { ...houseData, locales: await languages(), session: { house: c.name, permission: 'view', shared } });
       return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
     } catch (err) {
@@ -461,7 +481,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       const c = myHouses.find((x) => x.id === house);
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
-      if (!isPage) return attendVariants(req, res, house, rest, me);
+      if (!isPage) return attendVariants(req, res, c, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         const houseData = await openHouse(c);
