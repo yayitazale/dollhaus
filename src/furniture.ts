@@ -18,7 +18,7 @@ import { airPurifier, ceilingFan, consoleAc, dehumidifier, electricRadiator, out
 import { MICROCARS } from './microcars';
 import { GEOMETRIC, RUG_DESIGNS, type Motif } from './motifs';
 import { bordersOf, FRAME, leanOf, MOUNT, THICK } from './pictures';
-import { ON_CEILING } from './fitting';
+import { isFlush } from './fitting';
 import { MOTORBIKES } from './motorbikes';
 import { FITTED, stone, shellChair } from './fitted-furniture';
 import { FLOOR_LAMPS, PENDANTS, TABLE_LAMPS } from './lamps';
@@ -1023,7 +1023,7 @@ export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Fu
     g.add(p.g);
     const finish = canBeLikeWall(m) && m.likeWall ? wall?.(m) : undefined;
     if (finish) dressAsWall(g, finish);
-    (m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type) ? hanging : furniture).add(g);
+    (isFlush(m) ? hanging : furniture).add(g);
   }
   return { furniture, hanging };
 }

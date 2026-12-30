@@ -9,7 +9,7 @@ import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
 import { fromFile, keepImages, Unreadable, withImages } from './own-images';
-import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, underCeiling } from './fitting';
+import { withLoad, driving, heldOnes, isLocked, isPoint, problems, setOf, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
@@ -22,10 +22,10 @@ import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
-import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook } from './types';
+import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, PointPlace, Zone } from './types';
 import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, toggleWhole, wholeOnes } from './whole';
 import { wholeFiles } from '../server/floors.mjs';
-import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, type Works, worksOf } from './works';
+import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, worksOf } from './works';
 import { type RoomLook, type Setting, WHOLE, untouched, savedUnder, type HouseVariant, builtIn, currentId, layoutOf, sameDesign, startOf, range, wooden, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, spaceOf, SHEET, mount, type Lost, type New, asToday, oldLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
 import { pieceOf } from './existing';
 import { MAY_KEEP, setUpLibrary } from './library';
@@ -35,7 +35,7 @@ import { isExtendable, isItOpen, extend } from './extendable';
 import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
-import { changeOf, isPart, partLimits, openingOf, partsOf, pointChange, tryDoor, tryPart, tryType, type Part } from './parts';
+import { changeOf, isPart, isWork, NAME, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryPart, tryType, type Part } from './parts';
 import { bordersOf, FRAME, isPicture, MOUNT, PICTURE_LIMITS } from './pictures';
 import { joineryDef, joineryOf, SKIRTING, SKIRTING_LIMITS, skirtingOf, suits, wallSides, type WallSide } from './surfaces';
 import { skylightsOf } from './roofs';
@@ -75,7 +75,16 @@ function frontsLabel(m: Furniture, open: boolean) {
   return open ? t('Close doors') : t('Open the doors');
 }
 const PICTURES = t('Pictures');
-/** What is not in the furniture list because it is not chosen for its looks */
+
+/** Whether where things are is being changed, instead of what they are like. It is the same on every floor. */
+let building = false;
+/** What building work means is said once, and not for each thing that is moved */
+let told = false;
+/** A home with the names the design on show gives to its rooms */
+export const namedZones = (e: Space): Zone[] => {
+  const names = (comparedWhole ? null : pendingOnes.get(e.id)?.goes ?? firstOn(e))?.plan?.rooms;
+  return [...e.data.rooms, ...e.data.terraces].map((z) => (names?.[z.id] ? { ...z, name: names[z.id].name } : z));
+};
 
 /** Unfinished changes of each space, to find them when coming back */
 const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; savedOnes: Variant[]; unsaved: boolean }>();
@@ -89,7 +98,7 @@ let comparedWhole = false;
 /** What a space looks like now, with its unfinished changes */
 export function designOf(e: Space) {
   const goes = (comparedWhole ? null : pendingOnes.get(e.id)?.goes) ?? firstOn(e);
-  return apply(e.style, e.derived, e.layout, goes, e.proposals);
+  return apply(e.style, e.derived, e.layout, goes, e.proposals, e.data);
 }
 /** The design a space opens with */
 const firstOn = (e: Space): Variant => (SHARED ? sharedFirst(e) : savedOn(e).find((x) => x.id === NOW)) ?? builtOn(e, builtIn(e), [])[0];
@@ -162,6 +171,7 @@ const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => origina
 /** Connects the finishes, chosen item and variants panels to the viewer. */
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, item?: boolean) => void) {
   const { data: home, style: BASE, layout: LAYOUT, derived: DERIVED, proposals: PROPOSALS } = space;
+  const isHere = (e: Space) => e.id === space.id;
   const mainOne = home.rooms[0].id;
   setUpSteppers();
   // What was being changed here before moving to the other space
@@ -180,11 +190,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   let comparing = false;
   let store: Store | null = null;
   let chosen: Furniture | null = null;
+  /** The layout or plan whose actions are open */
+  let acting = '';
   /** When moving to the other space the panels no longer belong to this one, even if something is still to arrive */
   let vivid = true;
-  const zonesOn = (e: Space) => new Map([...e.data.rooms, ...e.data.terraces].filter((z) => !z.shared).map((z) => [z.id, z.name]));
-  const zoneName = zonesOn(space);
-  const isHere = (e: Space) => e.id === space.id;
+  const zonesOn = (e: Space) => new Map((isHere(e) ? [...viewer.home.rooms, ...viewer.home.terraces] : namedZones(e)).filter((z) => !z.shared).map((z) => [z.id, z.name]));
   /** The other floors, and the garages: they always have the same design as this one */
   const otherFloors = ALL.filter((e) => !isHere(e));
   /** What is on show, floor by floor */
@@ -193,7 +203,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** All of a saved design, or of one that every home has */
   const partsById = (id: string): Parts => new Map(ALL.map((e) => [e.id, everyOn(e).find((x) => x.id === id)!]));
   comparedWhole = false;
-  const shown = () => apply(BASE, DERIVED, LAYOUT, comparing ? start() : goes, PROPOSALS);
+  /** In building work only what belongs to it moves, and when decorating, everything else. Lights do not go with the furniture under them. */
+  const inMode = (d: Layout): Layout => ({ ...d, furniture: d.furniture.map((m) => {
+    if (!isPoint(m)) return building ? { ...m, locked: true } : m;
+    const { group: _, cluster: _c, ...rest } = m;
+    return { ...rest, locked: !building };
+  }) });
+  const shown = () => {
+    const { style, layout } = apply(BASE, DERIVED, LAYOUT, comparing ? start() : goes, PROPOSALS, home);
+    return { style, layout: inMode(layout) };
+  };
+  /** Whether where it is belongs to the building work */
+  const isOfWorks = (m: Furniture) => (isPart(m) ? isWork(m) : isPoint(m));
   /** The finishes it starts from: today's or, in the empty home, cement */
   const starting = () => startOf(BASE, comparing ? start() : goes);
 
@@ -270,9 +291,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
 
   // --- Room ---
   const where = $<HTMLSelectElement>('where');
-  where.append(new Option(space.whole, ''), ...[...zoneName].map(([id, n]) => new Option(n, id)));
+  /** Called when the rooms have other names */
+  let onNames: (zones: Zone[]) => void = () => {};
+  let namesNow = '';
+  function putNames() {
+    const zones = [...viewer.home.rooms, ...viewer.home.terraces];
+    const names = JSON.stringify(zones.map((z) => z.name));
+    if (names === namesNow) return;
+    namesNow = names;
+    const { value } = where;
+    where.replaceChildren(new Option(space.whole, ''), ...[...zonesOn(space)].map(([id, n]) => new Option(n, id)));
+    where.value = value;
+    onNames(zones);
+  }
+  putNames();
   $('go-where').addEventListener('click', () => where.value && goTo(where.value));
-  $('t-layout').hidden = $('s-layout').hidden = !ALL.some((e) => e.proposals.length);
   $('as-today').addEventListener('click', () => change('', (v) => asToday(v, where.value)));
   /** Over what belongs to each floor, saying why that of the others is off */
   const floorTitle = (e: Space) => {
@@ -285,7 +318,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const plural = (n: number, one: string, several: string) => (n === 1 ? one : several.replace('#', String(n)));
   /** What is locked on a floor and would move */
   const heldOn = (e: Space, before: Variant, after: Variant) => {
-    const [now, then] = [before, after].map((v) => apply(e.style, e.derived, e.layout, v, e.proposals).layout.furniture);
+    const [now, then] = [before, after].map((v) => apply(e.style, e.derived, e.layout, v, e.proposals, e.data).layout.furniture);
     const fixed = now.filter((m) => m.locked);
     return fixed.filter((m) => !then.some((q) => q.id === m.id) || heldOnes(then.filter((q) => q.id === m.id), fixed, '').length);
   };
@@ -312,16 +345,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (notices.length) say(notices.join(' '));
     });
   };
-  const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS, planOf(v).works.floors?.[space.id], planOf(v).works.designs)), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
+  const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS, split(v.plan, home).works, forAll.map((p) => p.id).filter((id) => v.proposals.includes(id)))), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
   asNow.disabled = !PROPOSALS.length;
   $('layouts').append(asNow);
+  // Whoever only looks has the designs on their own, without the panel
+  if (VIEW_ONLY) $('to-look').append($('variants'));
   const SEVERAL = 'several';
-  /** Those that change several floors go apart, above them, and are chosen from any floor */
+  /** Those that change several floors are building work, and are chosen from any floor */
   const forAll = otherFloors.length ? PROPOSALS.filter((p) => p.house) : [];
   const onlyOn = (e: Space) => (forAll.length ? e.proposals.filter((p) => !p.house) : e.proposals);
   const wholeTitle = () => Object.assign(text('p', t('Whole house')), { className: 'floor' });
   /** With proposals only for this floor, there is no need to say which one it is */
-  const titled = forAll.length > 0 || ALL.some((e) => !isHere(e) && onlyOn(e).length);
+  $('of-rooms').hidden = !ALL.some((e) => onlyOn(e).length);
+  const titled = ALL.some((e) => !isHere(e) && onlyOn(e).length);
   const layoutsOn = (e: Space, box: HTMLElement) => [...zonesOn(e), [SEVERAL, t('Several rooms')]].flatMap(([zone, title]) => {
     const withZones = onlyOn(e).map((p) => ({ p, zones: zonesOf(p, e.layout, e.data) }));
     const theirHouses = withZones.filter(({ zones }) => (zones.length === 1 ? zones[0] : SEVERAL) === zone);
@@ -358,7 +394,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   if (ofAll.length) {
     const box = document.createElement('div');
     box.append(wholeTitle(), ...ofAll.map(({ b }) => b));
-    $('layouts').append(box);
+    $('works-designs').append(box);
   }
   const layouts = [...ofAll, ...ALL.flatMap((e) => {
     if (!onlyOn(e).length) return [];
@@ -463,7 +499,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     paint();
   });
   viewer.onTapWall = ({ room, key, skirting }) => {
-    if (home.rooms.find((e) => e.id === room)?.shared) return;
+    // What it looks like is not building work
+    if (building || home.rooms.find((e) => e.id === room)?.shared) return;
     where.value = room;
     surface = skirting ? 'skirting' : 'wall';
     onlyWall = skirting ? '' : key;
@@ -650,7 +687,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return b;
     }));
     /** Some rooms are not reached by the whole house, because they have another kind of floor or wall */
-    const apartFromIt = !where.value && (s === 'wall' || (s === 'floor' && wooden(base).length > 0)) && [...zoneName.keys()].some((id) => !ids.includes(id));
+    const apartFromIt = !where.value && (s === 'wall' || (s === 'floor' && wooden(base).length > 0)) && [...zonesOn(space).keys()].some((id) => !ids.includes(id));
     $('materials-note').textContent = [
       apartFromIt && (s === 'floor' ? t('Changes every wooden floor.') : t('Changes every painted wall.')),
       s === 'wall' && where.value && !onlyWall && sides.length > 1 && t('Tap a wall in the house to change only that one.'),
@@ -683,7 +720,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     v.furniture[id] = yes ? { ...m, removed: true } : m;
   }
   function listAll(all: Furniture[]) {
-    const removedOnes = layoutOf(LAYOUT, goes, PROPOSALS).furniture.filter((m) => !comparing && goes.furniture[m.id]?.removed);
+    const removedOnes = layoutOf(LAYOUT, goes, PROPOSALS, home).furniture.filter((m) => !comparing && !isPoint(m) && goes.furniture[m.id]?.removed);
     const here = (m: Furniture) => (!where.value || m.room === where.value);
     const row = (m: Furniture, outside: boolean) => {
       const li = document.createElement('li');
@@ -695,9 +732,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       b.className = `choose${outside ? ' outside' : ''}`;
       b.setAttribute('aria-pressed', String(chosen?.id === m.id || !!gathered?.has(m.id)));
       const locked = !outside && isLocked(m);
-      const x = option(() => (locked ? hold(m, false) : remove(m.id, !outside)), icon(outside ? 'back' : locked ? 'lock' : 'bin'));
+      const wired = isPoint(m);
+      const x = option(() => (wired ? toWorks(m) : locked ? hold(m, false) : remove(m.id, !outside)), icon(outside ? 'back' : wired ? 'works' : locked ? 'lock' : 'bin'));
       x.className = 'ico';
-      x.title = outside ? t('Put back') : locked ? t('Unlock') : t('Remove');
+      x.title = outside ? t('Put back') : wired ? t('Move it in Building work') : locked ? t('Unlock') : t('Remove');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
       tone.append(thumbnailOf(m));
       li.append(b, x);
@@ -708,13 +746,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('furniture-list').replaceChildren(...rows);
     $('no-furniture').hidden = rows.length > 0;
     listPlan();
+    listWorks(all);
     $('clear').hidden = !where.value || !placements.length;
     $('remove-pictures').hidden = !where.value || !placements.some((m) => m.type === 'picture');
   }
 
   // --- Parts of the plan and padlocks ---
   /** The parts of the plan before moving any by hand */
-  const planBefore = () => partsOf(withFixed(home, layoutOf(LAYOUT, { ...goes, plan: undefined }, PROPOSALS)));
+  const planBefore = () => partsOf(withFixed(home, layoutOf(LAYOUT, { ...goes, plan: undefined, fittings: undefined }, PROPOSALS)));
   const lightOf = (id: string) => [id.slice(0, id.lastIndexOf('#')), id.slice(id.lastIndexOf('#') + 1)];
   /** Whether a part has been moved by hand */
   const changedPart = (m: Part) => {
@@ -725,42 +764,140 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   };
   function listPlan() {
     const here = (m: Part) => !where.value || m.rooms.includes(where.value);
-    const placed = viewer.planParts();
-    const gone = comparing || !goes.plan?.lights ? [] : planBefore().filter((m) => m.part === 'light' && !placed.some((q) => q.id === m.id) && changedPart(m));
-    const row = (m: Part, outside: boolean) => {
+    const row = (m: Part) => {
       const li = document.createElement('li');
-      const kind = m.part === 'light' ? 'bulb' : m.type === 'window' ? 'window' : m.part === 'opening' ? 'door' : /radiator|towel-rail/.test(m.type) ? 'radiator' : 'unit';
-      const b = option(() => (outside ? putBack(m) : viewer.choose(m.id)), icon(kind), text('span', m.name));
-      b.className = `choose${outside ? ' outside' : ''}`;
+      const b = option(() => viewer.choose(m.id), icon(signOf(m)), text('span', m.name));
+      b.className = 'choose';
       b.setAttribute('aria-pressed', String(chosen?.id === m.id));
-      const x = option(() => (outside ? putBack(m) : hold(m, !m.locked)), icon(outside ? 'back' : m.locked ? 'lock' : 'unlock'));
+      const x = option(() => (isWork(m) ? toWorks(m) : hold(m, !m.locked)), icon(isWork(m) ? 'works' : m.locked ? 'lock' : 'unlock'));
       x.className = 'ico';
-      x.title = outside ? t('Put back') : m.locked ? t('Unlock') : t('Lock');
+      x.title = isWork(m) ? t('Move it in Building work') : m.locked ? t('Unlock') : t('Lock');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
       li.append(b, x);
       return li;
     };
-    const rows = [...placed.filter(here).map((m) => row(m, false)), ...gone.filter(here).map((m) => row(m, true))];
+    const rows = viewer.planParts().filter(here).map(row);
     $('plan-list').replaceChildren(...rows);
     $('of-plan').hidden = !rows.length;
   }
-  /** Asks before unlocking something that belongs to the plan */
-  const warning = $<HTMLDialogElement>('unlock');
-  const ask = (m: Furniture) => new Promise<boolean>((done) => {
-    $('unlock-what').textContent = isPart(m) && m.part === 'opening'
-      ? t('Moving “{0}” or changing its size changes the walls of the house. In real life it means building work and perhaps a permit.', m.name)
-      : isPart(m) && m.part === 'fixture'
-        ? t('Moving “{0}” changes what is built in the house. In real life its pipes or its wiring would have to move too.', m.name)
-        : t('Moving “{0}” changes the wiring of the ceiling. In real life it means building work.', m.name);
-    warning.returnValue = '';
-    warning.addEventListener('close', () => done(warning.returnValue === 'yes'), { once: true });
-    warning.showModal();
-  });
+  const signOf = (m: Furniture) => (m.type === 'socket' || m.type === 'switch' ? 'socket' : isPoint(m) || (isPart(m) && m.part === 'light') ? 'bulb' : m.type === 'window' ? 'window' : isPart(m) && m.part === 'opening' ? 'door' : isPart(m) && isRadiator(m) ? 'radiator' : 'unit');
+  /** What belongs to the building work, with what has been taken away from it */
+  function listWorks(all: Furniture[]) {
+    if (!building) return;
+    const parts = viewer.planParts();
+    const lightsGone = parts.length && goes.plan?.lights ? planBefore().filter((m) => m.part === 'light' && goes.plan!.lights![lightOf(m.id)[0]]?.[lightOf(m.id)[1]] === null) : [];
+    const pointsGone = layoutOf(LAYOUT, { ...goes, plan: { ...goes.plan, points: undefined } }, PROPOSALS, home).furniture.filter((m) => isPoint(m) && (goes.plan?.points?.[m.id]?.removed || goes.furniture[m.id]?.removed));
+    const here = (m: Furniture) => !where.value || (isPart(m) ? m.rooms.includes(where.value) : m.room === where.value);
+    const row = (m: Furniture, outside: boolean) => {
+      const li = document.createElement('li');
+      const b = option(() => (outside ? putBack(m) : viewer.choose(m.id)), icon(signOf(m)), text('span', m.name));
+      b.className = `choose${outside ? ' outside' : ''}`;
+      b.setAttribute('aria-pressed', String(chosen?.id === m.id));
+      li.append(b);
+      if (!outside && !canTake(m)) return li;
+      const x = option(() => (outside ? putBack(m) : change('', (v) => takePoint(v, m.id))), icon(outside ? 'back' : 'bin'));
+      x.className = 'ico';
+      x.title = outside ? t('Put back') : t('Remove');
+      x.setAttribute('aria-label', `${x.title}: ${m.name}`);
+      li.append(x);
+      return li;
+    };
+    $('works-list').replaceChildren(
+      ...[...parts.filter(isWork), ...all.filter(isPoint)].filter(here).map((m) => row(m, false)),
+      ...(comparing ? [] : [...lightsGone, ...pointsGone]).filter(here).map((m) => row(m, true)),
+    );
+    if (!$('rooms-list').contains(document.activeElement)) listRooms();
+  }
+  /** What each room is called */
+  function listRooms() {
+    $('rooms-list').replaceChildren(...[...home.rooms, ...home.terraces].filter((z) => !z.shared).map((z) => {
+      const now = goes.plan?.rooms?.[z.id]?.name ?? z.name;
+      const i = Object.assign(document.createElement('input'), { type: 'text', maxLength: NAME, value: now, placeholder: z.name, autocomplete: 'off' });
+      i.setAttribute('aria-label', t('Name of the room: {0}', now));
+      i.addEventListener('keydown', (e) => e.key === 'Enter' && i.blur());
+      i.addEventListener('change', () => {
+        const name = i.value.trim();
+        i.value = name || z.name;
+        change('', (v) => {
+          const { [z.id]: _, ...rest } = v.plan?.rooms ?? {};
+          v.plan = { ...v.plan, rooms: name && name !== z.name ? { ...rest, [z.id]: { name } } : rest };
+        });
+      });
+      const li = document.createElement('li');
+      li.append(i, text('small', `${z.surface.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`));
+      return li;
+    }));
+  }
+
+  // --- Building work or decorating ---
+  /** Called when changing from one to the other */
+  let onMode: () => void = () => {};
+  const notice = $<HTMLDialogElement>('building');
+  /** Goes to building work, saying what it means the first time, or back to decorating. False if it stays as it was. */
+  async function setBuilding(yes: boolean): Promise<boolean> {
+    if (yes === building) return true;
+    if (yes && !told) {
+      if (notice.open) return false;
+      notice.returnValue = '';
+      notice.showModal();
+      await new Promise((done) => notice.addEventListener('close', done, { once: true }));
+      if (notice.returnValue !== 'yes' || !vivid) return false;
+      told = true;
+    }
+    if (gathered) gatherNoMore();
+    building = viewer.building = yes;
+    acting = '';
+    // Furniture is only to be seen through
+    if (yes && chosen && !isOfWorks(chosen)) viewer.choose(null);
+    notify('');
+    offerCatalog();
+    onMode();
+    dressUp();
+    return true;
+  }
+  /** Goes to move something that belongs to the building work */
+  async function toWorks(m: Furniture) {
+    if ((await setBuilding(true)) && viewer.item(m.id) && chosen?.id !== m.id) viewer.choose(m.id);
+  }
+  $('card-mode').addEventListener('click', () => void setBuilding(!building));
+  viewer.building = building;
+
+  // --- Sockets, switches and lights, which are in the plan ---
+  const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' : isPoint(m));
+  /** What a layout from before says of where a point is */
+  const PLACE = ['center', 'turn', 'room', 'y', 'size', 'removed'];
+  const withoutPlace = (v: Variant, id: string) => {
+    if (!v.furniture[id]) return;
+    v.furniture[id] = Object.fromEntries(Object.entries(v.furniture[id]).filter(([k]) => !PLACE.includes(k)));
+    if (!Object.keys(v.furniture[id]).length) delete v.furniture[id];
+  };
+  const putPoint = (v: Variant, id: string, p: PointPlace) => {
+    v.plan = { ...v.plan, points: { ...v.plan?.points, [id]: p } };
+  };
+  /** Writes in the plan where a point is. One that was in the layout, from before, goes to the plan. */
+  function placePoint(v: Variant, m: Furniture) {
+    if (spotlightAt(home, m.id)) return void (v.plan = joinPlans(v.plan, pointChange(m.id, m.center)));
+    const from = v.plan?.points?.[m.id]?.from ?? v.added?.find((n) => n.id === m.id)?.from;
+    if (v.added) v.added = v.added.filter((n) => n.id !== m.id);
+    withoutPlace(v, m.id);
+    putPoint(v, m.id, { ...(from && { from }), room: m.room, center: m.center, turn: m.turn, ...(m.y !== undefined && { y: m.y }), ...(isStrip(m) && { size: m.size }) });
+  }
+  function takePoint(v: Variant, id: string) {
+    if (spotlightAt(home, id)) return void (v.plan = joinPlans(v.plan, pointChange(id, null)));
+    const isAdded = v.added?.some((n) => n.id === id);
+    if (!isAdded && !v.plan?.points?.[id]?.from) return putPoint(v, id, { removed: true });
+    if (isAdded) v.added = v.added!.filter((n) => n.id !== id);
+    for (const all of [v.plan?.points, v.furniture, v.fittings, v.lights]) delete all?.[id];
+  }
+  const isStrip = (m: Furniture) => m.type === 'wall-strip' || (m.type === 'ceiling-fitting' && m.design === 'strip');
+  /** Whether a point is not where the home has it */
+  const changedPoint = (m: Furniture) => {
+    const [light, key] = lightOf(m.id);
+    const p = goes.plan?.points?.[m.id];
+    return !comparing && ((!!p && !p.from) || goes.plan?.lights?.[light]?.[key] !== undefined || (!isNew(m.id) && PLACE.some((k) => k in (goes.furniture[m.id] ?? {}))));
+  };
   /** Closes or opens the padlock of an item, or of its whole sofa */
-  async function hold(m: Furniture, yes: boolean) {
-    const ofPlan = isPart(m) || isFixedLamp(m);
-    if (!yes && ofPlan && !(await ask(m))) return;
-    if (!vivid) return;
+  function hold(m: Furniture, yes: boolean) {
     notify('');
     if (isPart(m)) {
       viewer.unlock(m.id, !yes);
@@ -771,13 +908,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     change('', (v) => {
       for (const id of ids) {
         const { locked: _, ...rest } = v.furniture[id] ?? {};
-        // Lamps of the home are locked unless it says otherwise
-        v.furniture[id] = yes === isFixedLamp(m) ? rest : { ...rest, locked: yes };
+        v.furniture[id] = yes ? { ...rest, locked: yes } : m.locked && LAYOUT.furniture.some((q) => q.id === id && q.locked) ? { ...rest, locked: false } : rest;
       }
     });
   }
   /** Takes a part of the plan back to where the house has it */
-  function putBack(m: Part) {
+  function putBack(m: Furniture) {
+    if (!isPart(m)) return change('', (v) => {
+      const [light, key] = lightOf(m.id);
+      delete v.plan?.points?.[m.id];
+      delete v.plan?.lights?.[light]?.[key];
+      withoutPlace(v, m.id);
+    });
     const before = planBefore().find((q) => q.id === m.id);
     if (!before) return;
     const now = viewer.planParts().find((q) => q.id === m.id);
@@ -846,14 +988,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (onIt && viewer.issuesOf(onIt).length) return say(reasonText(viewer.issuesOf(onIt)));
     const found = onIt ?? (beside && joinedTo(piece, beside, furniture, viewer.home)) ?? (isModule(piece) && !beside ? firstPlace(piece, (q) => viewer.spotFor(q, zone)) : viewer.spotFor(piece, zone));
     const s = found && isBuiltIn(found) ? toCeiling(found, furniture, viewer.home) : found;
-    if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zoneName.get(zone)!.toLowerCase()));
-    if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zoneName.get(zone)!.toLowerCase()));
+    if (!s && onGlass(piece)) return say(t(piece.type === 'blind' ? 'There is no window without a blind in: {0}.' : 'There is no window without a curtain in: {0}.', zonesOn(space).get(zone)!.toLowerCase()));
+    if (!s) return say(t('There is no room for “{0}” in: {1}. Remove something first.', p.name, zonesOn(space).get(zone)!.toLowerCase()));
     settle(base, s, beside);
     say(t('Added: {0}. {1}', p.credit ? p.name : p.name.toLowerCase(), hung ? t('Drag it along the wall.') : onGlass(piece) ? t('Drag it to hang it on another window.') : driving(piece) === 'ceiling' ? t('Drag it along the ceiling.') : t('Drag it to move it, and the button of the ring to turn it.')));
   }
   /** Puts a new piece in the design, where `s` says and with the fabric of the one beside it */
   function settle(base: New, s: Furniture, beside?: Furniture) {
     change('', (v) => {
+      if (isPoint(s)) return putPoint(v, base.id, { from: base.from, room: s.room, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }) });
       v.added = [...(v.added ?? []), { ...base, center: s.center, turn: s.turn, ...(s.y !== undefined && { y: s.y }), ...((onGlass(s) || isBuiltIn(s) || isEnclosure(s) || !!s.leans) && { size: s.size }), ...(s.type === 'blind' && { end: s.end as number }) }];
       if (isEnclosure(s) && s.mirror) v.furniture[base.id] = { mirror: true };
       if (s.leans) v.furniture[base.id] = { leans: true };
@@ -904,15 +1047,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     return b;
   };
   const category = $<HTMLSelectElement>('category');
-  const categoriesNow = () => [...new Set(FURNITURE_CATALOG.map((p) => p.category!)), PICTURES].sort((a, b) => a.localeCompare(b, LANG));
+  /** Sockets, switches and lights are added in building work, and everything else when decorating */
+  const onOffer = () => FURNITURE_CATALOG.filter((p) => isPoint(p) === building);
+  const pictured = () => (building ? [] : PICTURE_CATALOG);
+  const categoriesNow = () => [...new Set(onOffer().map((p) => p.category!)), ...(building ? [] : [PICTURES])].sort((a, b) => a.localeCompare(b, LANG));
   const categories = categoriesNow();
   // Everything is offered everywhere, since a home can have its garage on the same floor. In the garage, its things come first.
-  const first = space.garage ? t('Garage') : categories[0];
+  const first = space.garage && !building ? t('Garage') : categories[0];
   category.append(...categories.map((c) => new Option(c, c)));
   category.value = categories.includes(first) ? first : categories[0];
   const search = $<HTMLInputElement>('search');
-  const searchNow = () => searcher([...FURNITURE_CATALOG, ...PICTURE_CATALOG.map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
+  const searchNow = () => searcher([...onOffer(), ...pictured().map((p) => ({ ...p, category: PICTURES }))], SEARCH_WORDS, inEnglish);
   let found = searchNow();
+  const points = searcher(FURNITURE_CATALOG.filter(isPoint), SEARCH_WORDS, inEnglish);
   /** What is written, in the whole catalogue. With nothing written, the category. */
   const viewFound = () => {
     const wanted = search.value.trim();
@@ -920,6 +1067,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('search-note').textContent = '';
     if (!wanted) return viewCategory();
     const { pieces, closest } = found(wanted);
+    const wired = points(wanted);
+    $('in-works').hidden = building || !wired.pieces.length || wired.closest;
     $('own-print').hidden = true;
     $('search-note').textContent = !pieces.length ? t('There is nothing like “{0}” in the catalogue.', wanted) : closest ? t('Nothing has all of that. These are the closest:') : t('Found: {0}', pieces.length);
     $('catalog').replaceChildren(...pieces.map((p) => {
@@ -941,7 +1090,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const viewCategory = () => {
     const pictures = category.value === PICTURES;
     $('own-print').hidden = !pictures;
-    $('catalog').replaceChildren(...(pictures ? PICTURE_CATALOG : FURNITURE_CATALOG.filter((p) => p.category === category.value)).map(tile));
+    $('in-works').hidden = building || !FURNITURE_CATALOG.some((p) => isPoint(p) && p.category === category.value);
+    $('catalog').replaceChildren(...(pictures ? PICTURE_CATALOG : onOffer().filter((p) => p.category === category.value)).map(tile));
   };
   /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
   const offer = (what: 'furniture' | 'pictures') => {
@@ -955,14 +1105,20 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   };
   category.addEventListener('change', viewCategory);
   viewCategory();
+  /** What can be added has changed */
+  function offerCatalog() {
+    const now = category.value;
+    const all = categoriesNow();
+    category.replaceChildren(...all.map((c) => new Option(c, c)));
+    category.value = all.includes(now) ? now : all.includes(first) ? first : all[0];
+    found = searchNow();
+    viewFound();
+  }
+  $('in-works-go').addEventListener('click', () => void setBuilding(true));
   const library = setUpLibrary({
     say,
     onChange() {
-      const now = category.value;
-      category.replaceChildren(...categoriesNow().map((c) => new Option(c, c)));
-      category.value = now;
-      found = searchNow();
-      viewFound();
+      offerCatalog();
       // What the design was missing may be there now
       if (goes.lost) change('', (v) => Object.assign(v, { lost: undefined, added: undefined }, sanitize(v, home, LAYOUT, PROPOSALS)));
     },
@@ -1002,7 +1158,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     return [...unitOf(m, furniture), ...setOf(m, furniture)].filter((q) => q.id !== m.id);
   };
   /** What stands on the floor, on something or hangs from the ceiling. What goes on a wall stays on it. */
-  const groups = (m: Furniture) => !isPart(m) && ['floor', 'on', 'ceiling'].includes(driving({ ...m, locked: false })!) && !isFixedLamp(m);
+  const groups = (m: Furniture) => !isPart(m) && ['floor', 'on', 'ceiling'].includes(driving({ ...m, locked: false })!) && !isPoint(m);
   /** The pieces being put together with the chosen one, while they are */
   let gathered: Set<string> | null = null;
   /** The room the list was on before showing the one of the pieces being put together */
@@ -1035,7 +1191,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (!groups(chosen)) return viewer.choose(id);
       gather(true);
     }
-    if (!m || !groups(m)) return notify(t('Only furniture and hanging lamps can be grouped.'));
+    if (!m || !groups(m)) return notify(t('Only furniture can be grouped.'));
     if (m.room !== chosen.room) return notify(t('Only pieces of the same room can be grouped.'));
     notify('');
     if (!gathered!.delete(id) && id !== chosen.id) gathered!.add(id);
@@ -1133,6 +1289,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const put = (v: Variant, movedOnes: Furniture[]) => {
     for (const q of movedOnes) {
       if (isPart(q)) v.plan = joinPlans(v.plan, changeOf(q));
+      else if (isPoint(q)) placePoint(v, q);
       else v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, room: q.room, ...(q.y !== undefined && { y: q.y }), ...(q.type === 'blind' && { size: q.size, end: q.end }), ...(q.type === 'curtain' && { size: q.size }), ...(isEnclosure(q) && { size: q.size, mirror: !!q.mirror }), ...(isPicture(q) && { size: q.size, leans: !!q.leans }) };
     }
   };
@@ -1151,6 +1308,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!movedOnes.length) paint();
     if (problems.length && !movedOnes.length) return notify(reasonText(problems, withKeys ? 'further' : undefined));
     notify('');
+    // A spotlight of the home stays in its room, with the others of its light
+    const out = movedOnes.find((q) => !isPart(q) && isPoint(q) && (spotlightAt(home, q.id)?.room ?? q.room) !== q.room);
+    if (out) {
+      dressUp();
+      return notify(reasonText([t('it sticks out of the room')]));
+    }
     if (movedOnes.length) place(movedOnes, withKeys ? `${chosen!.id}|keys` : '');
   };
   viewer.onProbe = measure;
@@ -1226,7 +1389,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (m.type === 'microwave' && m.integrated) {
       // Back to the size it had, on the nearest worktop or table
       const { size: _s, y: _y, ...free } = rest;
-      const own = apply(BASE, DERIVED, LAYOUT, { ...goes, furniture: { ...goes.furniture, [m.id]: free } }, PROPOSALS).layout.furniture.find((q) => q.id === m.id)!;
+      const own = apply(BASE, DERIVED, LAYOUT, { ...goes, furniture: { ...goes.furniture, [m.id]: free } }, PROPOSALS, home).layout.furniture.find((q) => q.id === m.id)!;
       const s = findSpot({ ...own, y: own.y || 0.89 }, m.room, m.center, layout.furniture.filter((q) => q.id !== m.id), viewer.home);
       if (!s) return notify(t('There is nowhere to leave it in this room.'));
       return change('', (v) => {
@@ -1255,32 +1418,62 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   });
   $('card-save-piece').addEventListener('click', () => {
     const m = chosen!;
-    const from = goes.added?.find((n) => n.id === m.id)?.from;
-    const piece = pieceOf(m, space);
+    const from = sourceOf(m);
+    const piece = pieceOf(isPoint(m) ? { ...m, locked: undefined } : m, space);
     library.keep({ ...piece, category: FURNITURE_CATALOG.find((p) => p.id === from)?.category ?? piece.category });
   });
   $('card-remove').addEventListener('click', () => {
+    if (building) {
+      const { id } = chosen!;
+      return change('', (v) => takePoint(v, id));
+    }
     const ids = together();
     change('', (v) => {
       for (const id of ids) extract(v, id, true);
     });
   });
+  /** The lights the card turns on: that of a lamp, or those of a switch */
+  const lightsFor = (m: Furniture) => (m.type === 'switch' ? viewer.switchedBy(m.id) : [lampId(m) ?? []].flat());
+  /** Its blind, or those of the window */
+  const blindsFor = (m: Furniture) => (m.type === 'blind' ? [m.id] : viewer.openingState(m.id)?.blinds ?? []);
   $('card-light').addEventListener('click', () => {
-    const id = lampId(chosen!)!;
-    viewer.turnOn([id], !viewer.lit(id));
-    paint();
+    const ids = lightsFor(chosen!);
+    viewer.turnOn(ids, !ids.some(viewer.lit));
   });
   $('card-blind').addEventListener('click', () => {
-    viewer.moveBlind(chosen!.id);
-    paint();
+    const ids = blindsFor(chosen!);
+    const down = ids.some(viewer.isLowered);
+    for (const id of ids) if (viewer.isLowered(id) === down) viewer.moveBlind(id);
   });
+  $('card-open').addEventListener('click', () => viewer.openDoors([chosen!.id], !viewer.openingState(chosen!.id)!.open));
+  $('card-tilt').addEventListener('click', () => viewer.openDoors([chosen!.id], true, false, true));
+  /** What can be used of what is chosen: the same in both modes, and nothing of it is saved */
+  function paintUse() {
+    const m = chosen;
+    if (!m) return;
+    const state = viewer.openingState(m.id);
+    $('card-open').hidden = !state?.opens;
+    $('card-open').textContent = state?.open ? t('Close') : t('Open');
+    $('card-tilt').hidden = !state?.tilts || state.open;
+    const [lamps, blinds] = [lightsFor(m), blindsFor(m)];
+    $('card-light').hidden = !lamps.length;
+    const lit = lamps.some(viewer.lit);
+    $('card-light').textContent = m.type === 'switch' ? (lit ? t('Turn off the lights') : t('Turn on the lights')) : lit ? t('Turn off') : t('Turn on');
+    $('card-blind').hidden = !blinds.length;
+    const down = blinds.some(viewer.isLowered);
+    $('card-blind').textContent = m.type === 'blind' ? (down ? t('Raise') : t('Lower')) : down ? t('Raise the blind') : t('Lower the blind');
+    const fronts = viewer.frontsIn(m.id);
+    $('card-fronts').hidden = !fronts.length;
+    $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
+    $('card-use').hidden = [...$('card-use').children].every((b) => (b as HTMLElement).hidden);
+  }
   $('card-fronts').addEventListener('click', () => {
     const all = viewer.frontsIn(chosen!.id);
     viewer.moveFronts(all, !all.some(viewer.isFrontOpen));
     paint();
   });
-  $('card-lock').addEventListener('click', () => void hold(chosen!, !isLocked(chosen!)));
-  $('card-restore').addEventListener('click', () => putBack(chosen as Part));
+  $('card-lock').addEventListener('click', () => hold(chosen!, !isLocked(chosen!)));
+  $('card-restore').addEventListener('click', () => putBack(chosen!));
   /** What turns on with a lamp: all the points of a fixed light go together */
   const lampId = (m: Furniture): string | null => (!isPart(m) ? (isLamp(m) ? m.id : null) : m.part === 'light' ? lightOf(m.id)[0] : viewer.home.lights.find((l) => l.fixture === m.id)?.id ?? null);
   // The colour of its light and how bright it is
@@ -1319,7 +1512,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   function paintGlow(m: Furniture) {
     const id = lampId(m);
     const l = id ? viewer.lights.find((q) => q.id === id) : undefined;
-    $('card-glow').hidden = !l;
+    $('card-glow').hidden = !l || building;
     if (!l) return;
     const color = l.look.color ?? l.ownColor;
     for (const w of whites) w.b.setAttribute('aria-pressed', String(w.color === color));
@@ -1330,35 +1523,50 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('card-glow-back').hidden = comparing || !goes.lights?.[id!];
     $('card-glow-room').hidden = viewer.lights.filter((q) => q.room === l.room).length < 2;
   }
-  const isCeilingLamp = (m: Furniture) => (isPart(m) ? m.part === 'light' : isFixedLamp(m) || m.type === 'ceiling-fitting' || m.type === 'pendant');
-  const fittings = FURNITURE_CATALOG.filter((p) => p.type === 'ceiling-fitting' || p.type === 'pendant');
+  /** Which piece a point was added with, if it did not come with the home */
+  const ownSource = (m: Furniture) => goes.plan?.points?.[m.id]?.from ?? goes.added?.find((n) => n.id === m.id)?.from;
+  const sourceOf = (m: Furniture) => goes.fittings?.[m.id] ?? ownSource(m);
+  /** What can go in the same place: another light on the ceiling, or another kind of socket or switch. Strips are cut to measure, and are not changed for something else. */
+  const kindsFor = (m: Furniture): CatalogPiece[] => {
+    if (isPart(m) ? m.part !== 'light' : !isPoint(m) || isStrip(m)) return [];
+    const same = m.type === 'socket' || m.type === 'switch' || m.type === 'wall-light';
+    return FURNITURE_CATALOG.filter((p) => !isStrip(p as unknown as Furniture) && (same ? p.type === m.type : p.type === 'ceiling-fitting' || p.type === 'pendant'));
+  };
   const fitting = $<HTMLSelectElement>('card-fitting');
-  // Another type of light in the same place
+  // Another light, or another socket, in the same place
   fitting.addEventListener('change', () => {
     const m = chosen!;
-    const { furniture } = shown().layout;
-    const added = goes.added?.find((n) => n.id === m.id);
-    const look = goes.lights?.[lampId(m)!];
-    const id = added?.id ?? `n-${newId().slice(0, 13)}`;
-    const base: New = { id, from: fitting.value, room: m.room, center: m.center, turn: m.turn };
-    const piece = underCeiling(mount(base), viewer.home);
-    const why = problems(piece, furniture.filter((q) => q.id !== m.id), viewer.home, viewer.name);
+    const { id } = m;
+    const from = fitting.value;
+    const own = ownSource(m);
+    const trial = structuredClone(goes);
+    const isAdded = trial.added?.some((n) => n.id === id);
+    const { [id]: _, ...rest } = trial.fittings ?? {};
+    if (isAdded) trial.added = trial.added!.map((n) => (n.id === id ? { ...n, from } : n));
+    else trial.fittings = from && from !== own ? { ...rest, [id]: from } : rest;
+    // Its colours and its finish were those of the one before, and where it is, from before there were plans, stays
+    const { center, turn, room, y } = trial.furniture[id] ?? {};
+    trial.furniture[id] = { ...(center && { center }), ...(turn !== undefined && { turn }), ...(room && { room }), ...(y !== undefined && driving({ ...m, locked: false }) !== 'ceiling' && { y }) };
+    if (!Object.keys(trial.furniture[id]).length) delete trial.furniture[id];
+    const look = isPart(m) ? goes.lights?.[lampId(m)!] : undefined;
+    if (look) trial.lights = { ...trial.lights, [id]: look };
+    if (!from && trial.lights) delete trial.lights[id];
+    const { furniture } = apply(BASE, DERIVED, LAYOUT, trial, PROPOSALS, home).layout;
+    const now = furniture.find((q) => q.id === id);
+    // What hangs from the ceiling goes up or down with its size
+    const piece = now && { ...underCeiling({ ...now, locked: false }, viewer.home), locked: undefined };
+    if (piece && isAdded) trial.added = trial.added!.map((n) => (n.id === id ? { ...n, y: piece.y } : n));
+    const why = piece ? problems(piece, furniture.filter((q) => q.id !== id), viewer.home, viewer.name) : [];
     if (why.length) {
       paint();
       return notify(reasonText(why));
     }
+    notify('');
     change('', (v) => {
-      if (added) {
-        v.added = v.added!.map((n) => (n.id === id ? { ...base, y: piece.y } : n));
-        delete v.furniture[id];
-        return;
-      }
-      if (isPart(m)) v.plan = joinPlans(v.plan, pointChange(m.id, null));
-      else extract(v, m.id, true);
-      v.added = [...(v.added ?? []), { ...base, y: piece.y }];
-      if (look) v.lights = { ...v.lights, [id]: look };
+      for (const k of ['added', 'fittings', 'furniture', 'lights'] as const) Object.assign(v, { [k]: trial[k] });
+      if (!Object.keys(v.fittings ?? {}).length) delete v.fittings;
+      if (!Object.keys(v.lights ?? {}).length) delete v.lights;
     });
-    viewer.choose(id);
   });
   // Another type of window in the same place
   const windowType = $<HTMLSelectElement>('card-window-type');
@@ -1403,7 +1611,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   doorDesign.addEventListener('change', () => changeDoor({ design: doorDesign.value as DoorDesign }));
   $('card-other-way').addEventListener('click', () => changeDoor({ opens: openingOf(viewer.home, chosen!.id).opens === -1 ? 1 : -1 }));
   function paintDoor(m: Furniture) {
-    const h = isDoor(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
+    const h = isDoor(m) && !building ? openingOf(viewer.home, m.id) : null;
     const action = h && (h.type === 'entrance' ? 'swing' : actionOf(h));
     $('card-door').hidden = h?.type !== 'door';
     $('card-door-look').hidden = !h || action === 'none';
@@ -1424,20 +1632,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
   radiator.addEventListener('change', () => changeRadiator({ design: radiator.value as RadiatorDesign }));
   function paintRadiator(m: Furniture) {
-    const on = isPart(m) && isRadiator(m) && !isLocked(m);
+    const on = isPart(m) && isRadiator(m) && !building;
     $('card-radiator').hidden = !on;
     if (!on) return;
     radiator.replaceChildren(...radiatorDesigns(m).map((d) => new Option(d.name(), d.id)));
     radiator.value = radiatorDesign(m);
   }
   function paintWindow(m: Furniture) {
-    const h = isWindow(m) && !isLocked(m) ? openingOf(viewer.home, m.id) : null;
-    $('card-window').hidden = $('card-glazing').hidden = !h;
-    $('card-other-side').hidden = !h || !otherSide(h);
+    const h = isWindow(m) ? openingOf(viewer.home, m.id) : null;
+    $('card-window').hidden = !h;
+    $('card-glazing').hidden = !h || building;
+    $('card-other-side').hidden = !h || building || !otherSide(h);
     if (!h) return;
     const now = typeOf(h);
     // One the home came with that is not in the list is shown as it is
-    windowType.replaceChildren(...(now ? [] : [new Option(t('Its own'), '')]), ...typesFor(h).map((k) => new Option(k.name(), k.id)));
+    windowType.replaceChildren(...(now ? [] : [new Option(t('Its own'), '')]), ...typesFor(h).filter((k) => building || !k.toFloor || k === now).map((k) => new Option(k.name(), k.id)));
     windowType.value = now?.id ?? '';
     const own = h.bars ?? [1, 1];
     const offered = BARS.some((b) => b.join() === own.join()) ? BARS : [...BARS, own];
@@ -1482,6 +1691,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     notify('');
     change(`${m.id}|size`, (v) => {
+      if (isPoint(m)) return put(v, r.movedOnes);
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...((q.id === m.id || isEnclosure(q)) && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
     });
   };
@@ -1552,7 +1762,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const m = chosen!;
     if (!isExtendable(m)) return;
     const { furniture } = shown().layout;
-    const split = layoutOf(LAYOUT, goes, PROPOSALS).furniture;
+    const split = layoutOf(LAYOUT, goes, PROPOSALS, home).furniture;
     const removedSet = split.filter((q) => q.type === 'chair' && m.cluster && q.cluster === m.cluster && goes.furniture[q.id]?.removed);
     const r = extend(m, furniture, viewer.home, removedSet, split.find((q) => q.id === m.id), viewer.name);
     const why = [...r.problems, ...heldOnes(r.movedOnes, furniture, m.id, viewer.name), ...furniture.filter((q) => isLocked(q) && r.leftOver.includes(q.id)).map((q) => t('{0} is locked', viewer.name(q.id)))];
@@ -1637,8 +1847,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   // --- Variants ---
   /** With users, only whoever administers the server or the house. On its own, whoever is looking at it. */
   const mayLock = !NO_SAVE && (!DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin');
-  const name = $<HTMLInputElement>('variant-name');
-  const state = (t: string) => void (vivid && ($('variant-state').textContent = t));
+  const state = (t: string) => {
+    if (vivid) $('variant-state').textContent = $('plan-state').textContent = t;
+  };
   /** What the design on show was when it was opened or last saved. What comes from a file is not saved yet. */
   const savedAs = () => [...built(), ...named()].find((x) => x.id === goes.id);
   /** Whether it can be saved on the variant on show, or it has to be another one */
@@ -1681,20 +1892,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     dressUp();
     if (goes.lost && !leaving && !VIEW_ONLY) say(lostText(goes.lost));
   };
-  /** Puts on this floor what another layout has on it. The others stay, and so do the stairs, which are of several. */
-  const bringFloor = (g: Variant) => {
-    const { id: _, name: _n, of: _o, adjust: _a, base: _b, locked: _l, space: _s, ...theirs } = structuredClone(withWorks(g, worksIn(g), space));
-    change('', (v) => {
-      const { id, name, of, adjust, base, space: own } = v;
-      for (const k of Object.keys(v)) delete v[k as keyof Variant];
-      Object.assign(v, { id, name, ...(own && { space: own }), ...(of && { of }), ...(adjust && { adjust }), ...(base && { base }) }, theirs);
-    });
-    say(t('This floor is now as in “{0}”. Undo brings back what it had.', g.name));
-  };
-  const worksIn = (g: Variant): Works => {
-    const { works } = split(g.plan, home);
-    return { designs: wholeOnes(space, goes), ...(works && { floors: { [space.id]: works } }) };
-  };
   $('reset').addEventListener('click', () => putVariant());
   $('compare').addEventListener('click', () => {
     comparing = !comparing;
@@ -1713,7 +1910,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Said next to the name and, if that is closed, also over the home */
   const tell = (text: string) => {
     state(text);
-    if (vivid && $('p-variants').hidden) say(text);
+    if (vivid && ($('panel').hidden || $(building ? 's-plans' : 's-layout').hidden)) say(text);
   };
   /** Those that can be saved on, today's included even if nobody has changed it yet */
   const savedAll = () => [...built().filter((x) => x.id === NOW), ...named()];
@@ -1724,6 +1921,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     paint();
     tell(t('Someone has locked this layout. Save it with another name.'));
   };
+  /** Layouts to choose from */
+  const checks = (all: Variant[]) => all.map((x) => {
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: x.id });
+    const l = document.createElement('label');
+    l.className = 'check';
+    l.append(box, text('span', x.name));
+    return { box, l };
+  });
   /** What to do with a plan whose building work has changed: change it, or leave it as it is and make another one with some of its layouts */
   type Answer = { to: 'here' } | { to: 'new'; name: string; bring: string[] };
   function askWorks(plan: KnownPlan, others: Variant[]): Promise<Answer | null> {
@@ -1732,16 +1937,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const list = new Intl.ListFormat(LANG);
     const locked = others.filter((x) => x.locked);
     const bringable = others.filter((x) => !x.empty);
-    $('works-what').textContent = t('Doors, windows, radiators, lights or stairs are not as the plan “{0}” has them.', plan.name);
+    $('works-what').textContent = t('There is building work that the plan “{0}” does not have.', plan.name);
     its.value = t('Plan {0}', plans.length + 1);
     $('works-bring').hidden = !bringable.length;
-    const boxes = bringable.map((x) => {
-      const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: x.id });
-      const l = document.createElement('label');
-      l.className = 'check';
-      l.append(box, text('span', x.name));
-      return { box, l };
-    });
+    const boxes = checks(bringable);
     $('works-layouts').replaceChildren(...boxes.map((x) => x.l));
     $('works-here').textContent = t('Change “{0}”', plan.name);
     $<HTMLButtonElement>('works-here').disabled = !!locked.length;
@@ -1754,16 +1953,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       d.returnValue === 'here' ? { to: 'here' } : d.returnValue === 'new' ? { to: 'new', name: its.value.trim() || plan.name, bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value) } : null,
     ), { once: true }));
   }
+  /** A plan that has no file yet, and needs it so that a layout can go on it */
+  const unfiled = (p: KnownPlan): Saved[] => (!p.filed && (!sameWorks(p.works) || p.id !== NOW_PLAN) ? [planFile(p, ALL)] : []);
   /** What has to be written, in this order, to keep a layout with its building work. Whatever is cut half way, nothing saved changes its look. */
-  async function filesFor(name: string, id: string, before?: Variant, apart = false): Promise<Saved[] | null> {
+  async function filesFor(name: string, id: string, before?: Variant, apart: boolean | { name: string; bring: string[] } = false): Promise<Saved[] | null> {
     const plan = planOf(goes);
     const [mine, works] = [partsNow(), worksNow()];
     const layout = (of: string, id: string, name: string, parts = mine, adjust?: true) => layoutFile(parts, ALL, { id, name, of, adjust });
     const others = layoutsIn(plan).filter((x) => x.id !== id);
-    const asItWas: Saved[] = !plan.filed && (!sameWorks(plan.works) || plan.id !== NOW_PLAN) ? [planFile(plan, ALL)] : [];
-    if (sameWorks(plan.works, works)) return [...asItWas, layout(plan.id, id, name)];
+    const asItWas = unfiled(plan);
+    if (sameWorks(plan.works, works) && typeof apart === 'boolean') return [...asItWas, layout(plan.id, id, name)];
     const alone = !!before && !others.length && plan.id !== NOW_PLAN;
-    const answer: Answer | null = apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
+    const answer: Answer | null = typeof apart === 'object' ? { to: 'new', ...apart } : apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
     if (!answer) return null;
     /** Another layout of the plan with the new building work */
     const moved = (v: Variant, of: string, id: string) => {
@@ -1797,7 +1998,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const what = plan?.name ?? savedAll().find((x) => x.id === id)?.name ?? name;
     $('taken-what').textContent = [
       who ? t('{0} saved “{1}” after you opened it: {2}.', who.by, what, whenSaved(who.at)) : t('“{0}” has been saved again since you opened it.', what),
-      ...(plan ? [t('Its doors, windows, radiators, lights or stairs are now in another place.')] : []),
+      ...(plan ? [t('Its building work has changed too.')] : []),
     ].join(' ');
     const theirs = savedAll().some((x) => x.id === id);
     $('taken-theirs').hidden = !theirs;
@@ -1817,7 +2018,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     ), { once: true }));
   }
   let busy = false;
-  async function keep(name: string, before?: Variant, again = false): Promise<void> {
+  /** What is on show is now that of the file, also when undoing */
+  const rename = (now: Doing, saved: Variant) => {
+    const old = now.goes.id;
+    const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
+    for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
+      if (!saved.adjust) delete v.adjust;
+      Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), base: saved.base });
+    }
+  };
+  async function keep(name: string, before?: Variant, plan?: { name: string; bring: string[] }, again = false): Promise<void> {
     if (busy) return;
     if (clashText()) return tell(t('{0}. Put it right to save.', clashText()));
     if (!store) return tell(t('Saving is still getting ready. Try again in a few seconds.'));
@@ -1837,11 +2047,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       let taken = !!before && file?.version !== (id === from ? goes : before).base?.own;
       if (taken && file && 'locked' in file && file.locked) return tooLate(id);
       if (taken && !file && id !== NOW) return tell(t('Someone has deleted “{0}”. To keep yours, save it with a name.', before!.name));
-      const plan = planOf(goes);
-      const works = plan.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, plan.works) : 'same';
+      const its = planOf(goes);
+      const works = its.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, its.works) : 'same';
       if (works === 'take') {
         remember();
-        const taking = (v: Variant, e: Space): Variant => ({ ...withWorks(v, plan.works, e), base: { ...v.base, works: plan.works } });
+        const taking = (v: Variant, e: Space): Variant => ({ ...withWorks(v, its.works, e), base: { ...v.base, works: its.works } });
         for (const e of otherFloors) {
           const now = doingOn(e);
           pendingOnes.set(e.id, { ...now, goes: taking(now.goes, e), past: [...now.past, now.goes], future: [] });
@@ -1851,15 +2061,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         dressUp();
         if (clashText()) return tell(t('Someone has changed the plan and now something collides. Put it right to save.'));
       }
-      if (taken || works === 'ask') {
-        const choice = await askTaken(name, id, taken ? file : fileOf(plan.id), taken ? undefined : plan);
+      if (taken || (works === 'ask' && !plan)) {
+        const choice = await askTaken(name, id, taken ? file : fileOf(its.id), taken ? undefined : its);
         if (!choice) return;
         if (choice.to === 'theirs') return putVariant(savedAll().find((x) => x.id === id));
         if (choice.to === 'new') [name, id, before] = [choice.name, newId(), undefined];
         // Replacing goes on as always
         taken = choice.to === 'new';
       }
-      const all = await filesFor(name, id, before, taken && works === 'ask');
+      const all = await filesFor(name, id, before, plan ?? (taken && works === 'ask'));
       if (!all) return;
       if (all.some((x) => JSON.stringify(withPieces(x)).length > MAX_VARIANT)) return tell(t('This layout has too many images of your own. Remove one to save it.'));
       state(t('Saving…'));
@@ -1883,17 +2093,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return tell(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
     } finally {
       busy = false;
-      if (late) void keep(name, before, true);
+      if (late) void keep(name, before, plan, true);
     }
     // From here on, what is on show is that layout, also when undoing. If another one was opened in the meantime, it stays.
-    const rename = (now: Doing, saved: Variant) => {
-      const old = now.goes.id;
-      const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
-      for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
-        delete v.adjust;
-        Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), base: saved.base });
-      }
-    };
     const savedHere = savedOnes.find((x) => x.id === last.id);
     if (goes.id === from && savedHere) {
       const still = JSON.stringify([...partsNow()]) === sent;
@@ -1928,35 +2130,97 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (unsaved()) void keep(before.name, before);
     return true;
   };
-  const submit = $<HTMLButtonElement>('variant-save');
-  /** Id of another variant that is about to be replaced */
-  let replaces = '';
-  const calm = () => {
-    replaces = '';
-    submit.textContent = t('Save');
-  };
-  name.addEventListener('input', () => {
-    calm();
-    state('');
-  });
-  $('save').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const wanted = name.value.trim();
-    if (!wanted) return name.focus();
-    const is = (x: Variant) => x.name.toLowerCase() === wanted.toLowerCase();
-    // Two plans can have layouts with the same name
-    const same = savedAll().find((x) => is(x) && planOf(x).id === planOf(goes).id);
-    if (!same && built().some(is)) return state(t('“{0}” cannot be changed. Choose another name.', wanted));
-    if (same?.locked) return state(t('“{0}” is locked. Choose another name.', same.name));
-    if (same && same.id !== goes.id && replaces !== same.id) {
-      replaces = same.id;
-      submit.textContent = t('Replace');
-      return state(t('There is already a layout called “{0}”. If you go on, this one replaces it.', same.name));
+  /** Asks for a name. With layouts to bring, also which ones. */
+  function askName(title: string, first: string, { note = '', taken = [], bring = [] }: { note?: string; taken?: string[]; bring?: Variant[] } = {}): Promise<{ name: string; bring: string[] } | null> {
+    const d = $<HTMLDialogElement>('naming');
+    const its = $<HTMLInputElement>('naming-name');
+    $('naming-title').textContent = title;
+    $('naming-note').textContent = note;
+    $('naming-note').hidden = !note;
+    $('naming-bring').hidden = !bring.length;
+    const boxes = checks(bring);
+    $('naming-layouts').replaceChildren(...boxes.map((x) => x.l));
+    const used = new Set(taken.map((n) => n.toLowerCase()));
+    its.value = first;
+    for (let n = 2; used.has(its.value.toLowerCase()); n++) its.value = `${first.slice(0, 36)} ${n}`;
+    const check = () => its.setCustomValidity(!its.value.trim() ? t('Write a name') : used.has(its.value.trim().toLowerCase()) ? t('That name is already used') : '');
+    its.oninput = check;
+    check();
+    d.returnValue = '';
+    d.showModal();
+    its.select();
+    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes' ? { name: its.value.trim(), bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value) } : null), { once: true }));
+  }
+  /** Asks before what cannot be undone */
+  function askSure(title: string, what: string, yes: string): Promise<boolean> {
+    const d = $<HTMLDialogElement>('sure');
+    $('sure-title').textContent = title;
+    $('sure-what').textContent = what;
+    $('sure-yes').textContent = yes;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true }));
+  }
+  const namesIn = (p: KnownPlan) => layoutsIn(p).map((x) => x.name);
+  /** Saves what is on show as another layout of its plan */
+  async function saveAs() {
+    if (NO_SAVE || clashText()) return void saveNow();
+    const mine = savedAs();
+    const asked = await askName(t('New layout'), mine && (goes.id === NOW || !canKeep()) ? t('My design') : goes.name, { note: t('It starts as what you see now.'), taken: namesIn(planOf(goes)) });
+    if (asked) await keep(asked.name);
+  }
+  /** Another plan like the one on show, with the layout on show and those that are chosen */
+  async function newPlan() {
+    if (NO_SAVE || clashText()) return void saveNow();
+    const others = layoutsIn(planOf(goes)).filter((x) => x.id !== goes.id && !x.empty);
+    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: t('It starts as a copy of what you see now. The plan you had stays as it was.'), taken: plans.map((p) => p.name), bring: others });
+    if (asked) await keep(goes.id === NOW || goes.empty ? t('Layout {0}', 1) : goes.name, undefined, asked);
+  }
+  $('new-layout').addEventListener('click', () => void saveAs());
+  $('new-plan').addEventListener('click', () => void newPlan());
+  /** Writes files one after another. What went wrong, if anything did. */
+  async function writeAll(all: Saved[]): Promise<string> {
+    try {
+      for (const x of all) refile([], { ...x, ...(await store!.save(x, fileOf(x.id)?.version)) } as Filed);
+      return '';
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Locked) return t('It cannot be saved: someone has locked a layout of this plan.');
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
+      return err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.');
     }
-    calm();
-    name.blur();
-    void keep(wanted, same);
-  });
+  }
+  async function duplicateLayout(g: Variant) {
+    const asked = await askName(t('Duplicate “{0}”', g.name), g.name, { taken: namesIn(planOf(g)) });
+    if (!asked || !store || !vivid) return;
+    const p = planOf(g);
+    const copy = layoutFile(partsById(g.id), ALL, { id: newId(), name: asked.name, of: p.id, adjust: g.adjust });
+    const wrong = await writeAll([...unfiled(p), copy]);
+    if (wrong) return tell(wrong);
+    // It is opened, unless something would be left unsaved
+    const made = savedOnes.find((x) => x.id === copy.id);
+    if (made && !unsaved()) putVariant(made);
+    paint();
+    state(t('Saved: {0}', asked.name));
+  }
+  async function renameLayout(g: Variant) {
+    const asked = await askName(t('Change the name'), g.name, { taken: namesIn(planOf(g)).filter((n) => n !== g.name) });
+    if (!asked || asked.name === g.name || !store || !vivid) return;
+    await refresh(true).catch(console.error);
+    const now = savedOnes.find((x) => x.id === g.id);
+    if (!now) return tell(t('It could not be saved. Try again.'));
+    const p = planOf(now);
+    // What was being changed here goes on being of the file it was opened from
+    const same = goes.id === g.id && goes.base?.own === now.base?.own;
+    const wrong = await writeAll([...unfiled(p), layoutFile(partsById(g.id), ALL, { id: g.id, name: asked.name, of: p.id, adjust: now.adjust })]);
+    if (wrong) return tell(wrong);
+    if (same) for (const e of ALL) {
+      const saved = savedOn(e).find((x) => x.id === g.id);
+      if (saved) rename(isHere(e) ? { goes, past, future } : doingOn(e), saved);
+    }
+    paint();
+    state(t('Saved: {0}', asked.name));
+  }
   async function lock(v: Variant) {
     if (!store) return;
     const locked = !v.locked;
@@ -1974,18 +2238,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     state(locked ? t('“{0}” is locked: nobody can change or delete it.', v.name) : t('“{0}” can be changed again.', v.name));
     paint();
   }
-  /** Whether the plan of the layout on show has no other */
-  const lastOfPlan = () => planOf(goes).id !== NOW_PLAN && layoutsIn(planOf(goes)).length < 2;
-  $('erase').addEventListener('click', async () => {
-    const id = goes.id;
-    if (!id || !store) return;
-    const b = $('erase');
-    if (b.dataset.sure !== id) {
-      b.dataset.sure = id;
-      b.textContent = id === NOW ? t('Sure? Go back') : lastOfPlan() ? t('Sure? Its plan goes too') : t('Sure? Delete');
-      return;
-    }
-    const plan = planOf(goes);
+  /** Starts again from today's, with nothing to undo on any floor */
+  function startAgain() {
+    for (const e of otherFloors) pendingOnes.delete(e.id);
+    viewer.refreshFloors();
+    goes = structuredClone(start());
+    past = [];
+    future = [];
+    dressUp();
+  }
+  async function erase(g: Variant) {
+    const { id } = g;
+    if (!store) return;
+    const last = planOf(g).id !== NOW_PLAN && layoutsIn(planOf(g)).length < 2;
+    const sure = id === NOW ? await askSure(t('Back to the original'), t('“{0}” will be again as in the files of the home.', g.name), t('Go back'))
+      : await askSure(t('Delete “{0}”?', g.name), last ? t('It is the only layout of its plan, which is deleted too. This cannot be undone.') : t('This cannot be undone.'), t('Delete'));
+    if (!sure || !vivid) return;
+    const plan = planOf(g);
     const worked = !sameWorks(plan.works);
     const others = layoutsIn(plan).filter((x) => x.id !== id && fileOf(x.id));
     const gone = [id];
@@ -1993,7 +2262,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       // The other layouts made on what today's plan was keep it, as a plan of their own
       if (id === NOW && worked && others.length) {
         if (others.some((x) => x.locked)) return state(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(others.filter((x) => x.locked).map((x) => x.name))));
-        const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', planOf(goes).name).slice(0, 40) }, ALL);
+        const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', plan.name).slice(0, 40) }, ALL);
         for (const x of [p, ...others.map((o) => layoutFile(partsById(o.id), ALL, { ...o, of: p.id }))]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
@@ -2001,12 +2270,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       // What was saved floor by floor stays, since others can go on it. That today's is as the files of the home say has to be written down.
       if (id === NOW && files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id)))) {
         const blank = new Map(ALL.map((e) => [e.id, untouched(e)]));
-        for (const x of [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL), layoutFile(blank, ALL, { id, name: goes.name, of: NOW_PLAN })]) {
+        for (const x of [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
         gone.pop();
       } else {
-        await store.erase(id, goes.base?.own);
+        await store.erase(id, g.base?.own);
         if (plan.filed && (id === NOW ? worked : !others.length && plan.id !== NOW_PLAN)) {
           gone.push(plan.id);
           await store.erase(plan.id, fileOf(plan.id)?.version).catch(console.error);
@@ -2022,38 +2291,50 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return state(err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
     }
     refile(gone);
-    // The other floors also start again, with nothing to undo
-    for (const e of otherFloors) pendingOnes.delete(e.id);
-    viewer.refreshFloors();
-    goes = structuredClone(start());
-    past = [];
-    future = [];
-    dressUp();
+    if (goes.id === id) startAgain();
+    else paint();
     state(id === NOW ? t('It is again as in the files of the home.') : t('Layout deleted.'));
-  });
-  function renamePlan(p: KnownPlan) {
-    const d = $<HTMLDialogElement>('rename');
-    const its = $<HTMLInputElement>('rename-name');
-    its.value = p.name;
-    d.returnValue = '';
-    d.showModal();
-    its.select();
-    d.addEventListener('close', async () => {
-      const name = its.value.trim();
-      if (d.returnValue !== 'yes' || !name || name === p.name || !store) return;
-      let x = { ...(fileOf(p.id) ?? planFile(p, ALL)), name } as Filed;
-      try {
-        x = { ...x, ...(await store.save(x, fileOf(p.id)?.version)) };
-      } catch (err) {
-        console.error(err);
-        if (err instanceof Overtaken) await refresh(true).catch(console.error);
-        return state(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
-      }
-      refile([], x);
-      paint();
-    }, { once: true });
   }
-  if (NO_SAVE) for (const id of ['save', 'panel-save', 'unlock-note']) $(id).hidden = true;
+  async function erasePlan(p: KnownPlan) {
+    const its = layoutsIn(p);
+    const list = new Intl.ListFormat(LANG);
+    const locked = its.filter((x) => x.locked);
+    if (locked.length) return state(t('It cannot be deleted because it has locked layouts: {0}.', list.format(locked.map((x) => x.name))));
+    if (!(await askSure(t('Delete “{0}”?', p.name), its.length ? t('Its layouts are deleted too: {0}. This cannot be undone.', list.format(its.map((x) => x.name))) : t('This cannot be undone.'), t('Delete'))) || !store || !vivid) return;
+    const here = planOf(goes).id === p.id;
+    try {
+      for (const x of its) {
+        await store.erase(x.id, x.base?.own);
+        refile([x.id]);
+      }
+      if (fileOf(p.id)) await store.erase(p.id, fileOf(p.id)!.version);
+      refile([p.id]);
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
+      state(err instanceof Overtaken ? t('It has not been deleted: someone has just saved it. Look at it first.') : err instanceof Locked ? t('It cannot be saved: someone has locked a layout of this plan.') : err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
+      if (here && !savedAs()) startAgain();
+      return paint();
+    }
+    if (here) startAgain();
+    else paint();
+    state(t('Plan deleted.'));
+  }
+  async function renamePlan(p: KnownPlan) {
+    const asked = await askName(t('Change the name of the plan'), p.name, { taken: plans.filter((x) => x.id !== p.id).map((x) => x.name) });
+    if (!asked || asked.name === p.name || !store || !vivid) return;
+    const wrong = await writeAll([{ ...(fileOf(p.id) ?? planFile(p, ALL)), name: asked.name } as Saved]);
+    if (wrong) state(wrong);
+    paint();
+  }
+  /** Opens a plan with the layout that was seen last on it */
+  const lastOn = new Map<string, string>();
+  const openPlan = (p: KnownPlan) => {
+    const its = layoutsIn(p);
+    const g = its.find((x) => x.id === lastOn.get(p.id)) ?? its.find((x) => !x.empty) ?? its[0];
+    if (g) putVariant(g);
+  };
+  if (NO_SAVE) for (const id of ['new-layout', 'new-plan', 'panel-save', 'building-note']) $(id).hidden = true;
   /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
   function arrive(before: Variant) {
     if (goes.id !== NOW || sameDesign(before, start())) return paint();
@@ -2147,7 +2428,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const { style: e, layout: d } = shown();
     const shownOne = comparing ? start() : goes;
     const placedSet = PROPOSALS.filter((p) => !comparing && goes.proposals.includes(p.id));
-    asNow.setAttribute('aria-pressed', String(!placedSet.some((p) => !planOf(goes).works.designs?.includes(p.id)) && !shownOne.empty));
+    asNow.setAttribute('aria-pressed', String(!placedSet.some((p) => !forAll.includes(p)) && !shownOne.empty));
     for (const { p, b, collision } of layouts) {
       const placed = placedSet.includes(p);
       b.setAttribute('aria-pressed', String(placed));
@@ -2155,6 +2436,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       collision.hidden = !problems.length;
       collision.textContent = problems.length ? t('It does not combine with {0}. If you choose it, it replaces it.', new Intl.ListFormat(LANG).format(problems.map(([q, x]) => `${q} (${x})`))) : '';
     }
+    putNames();
     listAll(d.furniture);
     $<HTMLButtonElement>('go-where').disabled = !where.value;
     paintMaterials(e);
@@ -2177,8 +2459,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-credit').textContent = (m.credit as string | undefined) ?? '';
       const like = driving(m);
       const locked = isLocked(m);
-      const ofPlan = isPart(m) || isFixedLamp(m);
-      $('card-hint').textContent = locked ? (isOpening(m) ? t('It is part of the plan. Open the padlock to move it or change its type; its material and colour can be changed as it is.') : ofPlan ? t('It is part of the plan. Open the padlock to change it.') : t('It is locked where it is. Open the padlock to move it.'))
+      const ofWorks = isOfWorks(m);
+      /** It is changed in the other mode */
+      const elsewhere = building && !ofWorks;
+      $('card').classList.toggle('elsewhere', elsewhere);
+      $('card-mode').hidden = !building && !ofWorks;
+      $('card-mode').replaceChildren(icon(building ? 'sofa' : 'works'), text('span', elsewhere ? t('Change it in Decorating') : building ? t('Change what it looks like') : t('Move it in Building work')));
+      $('card-hint').textContent = elsewhere ? t('It is not building work.') : locked ? (ofWorks ? t('Where it is belongs to the building work.') : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : m.leans ? (viewer.levelOnly ? t('Drag it along the wall. It stands on what is under it.') : t('Drag it along the wall. It stands on what is under it and, if you lift it, it hangs.'))
           : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))
@@ -2191,16 +2478,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-group').textContent = withIt.length ? t('Change the group') : t('Group pieces');
       $('card-ungroup').hidden = !withIt.length;
       const padlock = $('card-lock');
-      padlock.hidden = !ofPlan && !driving({ ...m, locked: false });
+      padlock.hidden = ofWorks || elsewhere || (!isPart(m) && !driving({ ...m, locked: false }));
       padlock.replaceChildren(icon(locked ? 'lock' : 'unlock'));
       padlock.title = locked ? t('Unlock') : t('Lock');
       padlock.setAttribute('aria-label', padlock.title);
       padlock.setAttribute('aria-pressed', String(locked));
       if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
-      $('card-save-piece').hidden = !MAY_KEEP || isPart(m);
-      $('card-remove').hidden = locked || isPart(m);
-      $('card-restore').hidden = !isPart(m) || locked || !changedPart(m);
+      $('card-save-piece').hidden = !MAY_KEEP || building || isPart(m);
+      $('card-remove').hidden = locked || (isPart(m) && !canTake(m));
+      $('card-restore').hidden = locked || !(isPart(m) ? changedPart(m) : ofWorks && changedPoint(m));
       const ways = viewer.ways(m).map((q) => q.way);
       for (const b of document.querySelectorAll<HTMLElement>('#card-move [data-way]')) b.hidden = !ways.includes(b.dataset.way as Way);
       $('card-move').hidden = !ways.length;
@@ -2208,37 +2495,33 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       measure(m);
       const kind = isOpening(m) ? 'joinery' as const : finishOf(m);
       offerFinishes(kind);
-      $('card-material').hidden = !kind;
+      $('card-material').hidden = !kind || building;
       finish.value = (isOpening(m) ? !comparing && goes.openings?.[m.id]?.material : m.finish) || '';
       const tone = isOpening(m) ? joineryDef(e, openingOf(viewer.home, m.id)).color : undefined;
       for (const { k, l, i, name, text } of colors) {
         // What covers a changing table is not bedding
         name.textContent = k === 'cover' && m.type === 'changing-unit' ? t('Changing mat') : text;
         if (tone) {
-          l.hidden = k !== 'color';
+          l.hidden = k !== 'color' || building;
           if (!l.hidden && document.activeElement !== i) i.value = tone;
           continue;
         }
         const own = isPicture(m) && (k === 'frame' || k === 'mount') ? (bordersOf(m)[k] ? m[k] ?? (k === 'frame' ? FRAME : MOUNT).color : '') : m[k] ?? '';
-        l.hidden = !/^#/.test(String(own)) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || (isPart(m) && isLocked(m));
+        l.hidden = !/^#/.test(String(own)) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || building;
         if (!l.hidden && document.activeElement !== i) i.value = own as string;
       }
-      const lamp = isCeilingLamp(m);
-      $('card-kind').hidden = !lamp || locked;
-      if (lamp) {
-        const from = goes.added?.find((n) => n.id === m.id)?.from ?? '';
-        // What the home came with is not in the list: it is shown as it is
-        fitting.replaceChildren(...(from ? [] : [new Option(isPart(m) ? t('Spotlight of the house') : m.name, '')]), ...fittings.map((p) => new Option(p.name, p.id)));
-        fitting.value = from;
+      const kinds = building ? [] : kindsFor(m);
+      $('card-kind').hidden = !kinds.length;
+      if (kinds.length) {
+        const own = ownSource(m);
+        $('card-kind-name').textContent = m.type === 'socket' || m.type === 'switch' ? t('Type') : t('Type of light');
+        // What the home came with is not in the list: it goes first
+        const came = own ? undefined : spotlightAt(home, m.id) ? t('Spotlight of the house') : LAYOUT.furniture.find((q) => q.id === m.id)?.name ?? t('Its own');
+        fitting.replaceChildren(...(came ? [new Option(came, '')] : []), ...kinds.map((p) => new Option(p.name, p.id)));
+        fitting.value = goes.fittings?.[m.id] ?? own ?? '';
       }
-      $('card-light').hidden = !lampId(m);
       paintGlow(m);
-      $('card-light').textContent = viewer.lit(lampId(m) ?? '') ? t('Turn off') : t('Turn on');
-      $('card-blind').hidden = m.type !== 'blind';
-      $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
-      const fronts = viewer.frontsIn(m.id);
-      $('card-fronts').hidden = !fronts.length;
-      $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
+      paintUse();
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
@@ -2279,70 +2562,100 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const mine = savedAs();
     /** What is done on it can only be saved with another name */
     const fixed = !!mine && !canKeep();
-    if (document.activeElement !== name) name.value = fixed ? '' : goes.name;
-    /** The layouts, each one under its plan */
-    const inPlans = (all: Variant[], make: (g: Variant) => HTMLElement) => (VIEW_ONLY ? all.map(make) : plans.flatMap((p) => {
-      const its = all.filter((v) => planOf(v).id === p.id);
-      if (!its.length) return [];
-      const h = document.createElement('li');
-      h.className = 'plan';
-      h.append(icon('plan'), text('strong', p.name));
-      if (store && p.id !== NOW_PLAN) {
-        const b = option(() => renamePlan(p), icon('pencil'));
-        b.className = 'ico';
-        b.title = t('Change the name of the plan');
-        b.setAttribute('aria-label', `${b.title}: ${p.name}`);
-        h.append(b);
-      }
-      return [h, ...its.map(make)];
-    }));
-    const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
-      const on = g.id === goes.id;
+    lastOn.set(planOf(goes).id, goes.id);
+    /** A design to open, and what can be done with it */
+    const card = (id: string, on: boolean, use: () => void, inside: (Node | string)[], signs: Node[], acts: [string, string, () => void, boolean?][]) => {
       const li = document.createElement('li');
-      const by = savedBy(fileOf(g.id));
-      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []), ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
+      li.classList.toggle('on', on);
+      const b = option(use, ...inside);
       b.className = 'choose';
       b.setAttribute('aria-pressed', String(on));
-      li.append(b);
-      if (otherFloors.length && !VIEW_ONLY && !on && kind !== 'new') {
-        const only = option(() => bringFloor(g), icon('layers'));
-        only.className = 'ico';
-        only.title = t('Bring only this floor: {0}', space.name);
-        only.setAttribute('aria-label', `${only.title}. ${g.name}`);
-        li.append(only);
-      }
-      if (kind === 'saved' && mayLock) {
-        const l = option(() => void lock(g), icon(g.locked ? 'lock' : 'unlock'));
-        l.className = 'ico';
-        l.title = g.locked ? t('Unlock') : t('Lock, so that nobody changes it');
-        l.setAttribute('aria-label', `${l.title}: ${g.name}`);
-        l.setAttribute('aria-pressed', String(!!g.locked));
-        li.append(l);
-      } else if (kind === 'built' || g.locked) {
-        const l = Object.assign(document.createElement('span'), { className: 'ico', title: kind === 'built' ? t('It always stays as it is') : t('Locked') });
-        l.append(icon('lock'));
-        li.append(l);
+      li.append(b, ...signs);
+      if (!acts.length) return li;
+      const open = acting === id;
+      const more = option(() => {
+        acting = open ? '' : id;
+        paint();
+        $(building ? 'plans' : 'variants').querySelector<HTMLElement>(`[data-more="${CSS.escape(id)}"]`)?.focus();
+      }, icon('more'));
+      more.className = 'ico';
+      more.dataset.more = id;
+      more.title = t('What can be done with it');
+      more.setAttribute('aria-label', `${more.title}: ${b.querySelector('span')!.textContent}`);
+      more.setAttribute('aria-expanded', String(open));
+      li.append(more);
+      if (open) {
+        const box = document.createElement('div');
+        box.className = 'menu';
+        box.append(...acts.map(([sign, label, f, danger]) => {
+          const a = option(() => {
+            acting = '';
+            paint();
+            f();
+          }, icon(sign), text('span', label));
+          a.classList.toggle('danger', !!danger);
+          return a;
+        }));
+        li.append(box);
       }
       return li;
     };
+    const lockSign = (title: string) => {
+      const l = Object.assign(document.createElement('span'), { className: 'ico', title });
+      l.append(icon('lock'));
+      return l;
+    };
+    const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
+      const on = g.id === goes.id;
+      const by = savedBy(fileOf(g.id));
+      const may = !!store && !NO_SAVE && kind !== 'new';
+      const original = g.id === NOW && ALL.every((e) => sameDesign(firstOn(e), untouched(e)));
+      return card(g.id, on, () => (on && !pending ? undefined : putVariant(g)), [
+        text('span', g.name),
+        ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []),
+        ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
+        ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []),
+      ], kind === 'built' ? [lockSign(t('It always stays as it is'))] : g.locked ? [lockSign(t('Locked'))] : [], [
+        ...(may ? [['copy', t('Duplicate'), () => void duplicateLayout(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && g.id !== NOW && !g.locked ? [['pencil', t('Change the name'), () => void renameLayout(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock, so that nobody changes it'), () => void lock(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && !g.locked && !original ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
+      ]);
+    };
+    const here = planOf(goes);
     $('variants').replaceChildren(
-      ...inPlans([...built(), ...named()], (g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
+      ...[...built(), ...named()].filter((g) => SHARED || planOf(g).id === here.id).map((g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
       // Opened from a file, still without a place of its own
       ...(!mine ? [row(goes, 'new')] : []),
     );
+    if (!SHARED && !DEMO) $('subtitle').textContent = $('subtitle').title = here.name;
+    // Whoever has entered also finds there the way to their other homes
+    $<HTMLButtonElement>('open-plans').disabled = !!SHARED || (!DATA.session?.me && plans.length < 2);
+    $('choose-plan').replaceChildren(...plans.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [text('span', p.name)], [], [])));
+    if (!VIEW_ONLY) $('plans').replaceChildren(...plans.map((p) => {
+      const on = p.id === here.id;
+      const n = layoutsIn(p).filter((x) => !x.empty).length;
+      const may = !!store && !NO_SAVE && p.id !== NOW_PLAN;
+      return card(p.id, on, () => (on ? undefined : openPlan(p)), [
+        text('span', p.name),
+        Object.assign(text('small', plural(n, t('One layout'), t('# layouts'))), { className: 'by' }),
+        ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
+      ], [], may ? [['pencil', t('Change the name'), () => void renamePlan(p)], ['bin', t('Delete'), () => void erasePlan(p), true]] : []);
+    }));
     document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
-    for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
+    $('draft-save').querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
+    $('panel-save').querySelector('span')!.textContent = !mine || fixed ? t('Save as…') : building ? t('Save plan') : t('Save layout');
     $('draft-as').hidden = !mine || fixed;
     const collides = clashText();
     $<HTMLButtonElement>('panel-save').disabled = !pending || !!collides;
-    for (const id of ['draft-save', 'draft-as', 'variant-save']) $<HTMLButtonElement>(id).disabled = !!collides;
+    for (const id of ['draft-save', 'draft-as', 'new-layout', 'new-plan']) $<HTMLButtonElement>(id).disabled = !!collides;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clash]')) {
       b.hidden = !collides;
       b.disabled = !clash.size;
       b.querySelector('span')!.textContent = collides;
     }
-    $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new layout is created.') : t('Changes are not saved on their own.');
+    $('variant-note').textContent = DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : t('Ways to decorate the plan “{0}”. Tap one to see it.', here.name);
     const c = $<HTMLButtonElement>('compare');
     c.disabled = !changed;
     c.setAttribute('aria-pressed', String(comparing));
@@ -2351,10 +2664,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $<HTMLButtonElement>('reset').disabled = !changed;
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
-    const b = $('erase');
-    b.hidden = !mine || fixed || NO_SAVE || (mine.id === NOW && ALL.every((e) => sameDesign(firstOn(e), untouched(e))));
-    b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
-    delete b.dataset.sure;
   }
   // Direct link to a proposal, or to one of the styles in the files of the home: ?layout=one,another&style=…
   const q = new URLSearchParams(location.search);
@@ -2367,20 +2676,31 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   if (!prior && !space.bare && !VIEW_ONLY) Object.assign(goes, { style: asks('style', DERIVED), proposals: asked() });
   // Something else than what the viewer has just drawn
   if (prior || SHARED || !sameDesign(goes, untouched(space))) dressUp();
-  else paint();
+  else {
+    viewer.layout = inMode(viewer.layout);
+    paint();
+  }
 
   /** Whether there are changes made here that would go with the page */
   const toLose = () => !NO_SAVE && past.length > 0 && unsaved();
   return {
     paint,
+    paintUse,
     toLose,
-    saveNow,
-    /** Gets ready to write the name of a new one */
-    newName() {
-      name.value = '';
-      state('');
-      name.focus();
+    /** Whether it is in building work, and how to go from one to the other */
+    get building() {
+      return building;
     },
+    setBuilding,
+    set onMode(f: () => void) {
+      onMode = f;
+    },
+    set onNames(f: (zones: Zone[]) => void) {
+      onNames = f;
+      f([...viewer.home.rooms, ...viewer.home.terraces]);
+    },
+    saveNow,
+    saveAs,
     /** Keeps the unfinished changes when moving to the other space */
     rememberPending() {
       pendingOnes.set(space.id, { goes, past, future, savedOnes, unsaved: toLose() });
@@ -2398,7 +2718,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const mine = partsNow();
       const from = (n: string, parts: Parts, use: () => void) => ({ name: n, use, view: (id = space.id) => {
         const e = SPACES[id];
-        return apply(e.style, e.derived, e.layout, parts.get(id)!, e.proposals);
+        return apply(e.style, e.derived, e.layout, parts.get(id)!, e.proposals, e.data);
       } });
       const saved = (g: Variant) => from(called(g), partsById(g.id), () => putVariant(g));
       /** Today's with a proposal, which may change other floors */
@@ -2451,7 +2771,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     },
     /** On entering a room, materials refer to it */
     inZone(id: string | null) {
-      const d = id && zoneName.has(id) ? id : '';
+      const d = id && zonesOn(space).has(id) ? id : '';
       if (where.value === d) return;
       where.value = d;
       onlyWall = '';

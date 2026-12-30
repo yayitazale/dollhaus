@@ -398,6 +398,23 @@ export interface PlanChanges {
   lights?: Record<string, Record<string, Point | null>>;
   /** What the railing of each terrace, and of the stairs, looks like */
   railings?: Record<string, RailingLook>;
+  /** Sockets, switches and lights: where those of the home have been moved, or which ones have been added */
+  points?: Record<string, PointPlace>;
+  /** What the rooms and terraces are called */
+  rooms?: Record<string, { name: string }>;
+}
+/** Where a socket, a switch or a light is */
+export interface PointPlace {
+  /** Which piece of the catalogue it is, if it does not come with the home */
+  from?: string;
+  room?: string;
+  center?: Point;
+  turn?: number;
+  y?: number;
+  /** Of a strip, which is cut to measure */
+  size?: [number, number, number];
+  /** One of the home that has been taken away */
+  removed?: true;
 }
 
 /** What a proposal or a design changes in the plan. The data of the home is not touched. */
@@ -409,6 +426,7 @@ export interface FixtureChanges {
   openings?: Record<string, OpeningChange>;
   lights?: PlanChanges['lights'];
   railings?: PlanChanges['railings'];
+  rooms?: PlanChanges['rooms'];
 }
 
 /** Piece that can be added from the web */

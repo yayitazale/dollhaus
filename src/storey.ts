@@ -9,6 +9,8 @@ import { frontsOf, setLeaf } from './leaves';
 import { shine } from './glow';
 import { aperture, blendDay, dayAt, dayMap, lightsOf, silhouettes, withDoorsClosed, zoneNumber } from './lights';
 import { createMaterial } from './materials';
+import { isShown, onShow } from './fitting';
+import { isStairs } from './stairs';
 import { skylightsOf } from './roofs';
 import { lightUp, newFloorLight, putSilhouettes, putSpotlights, setDay } from './shading';
 import type { Space } from './spaces';
@@ -117,7 +119,7 @@ export class Storey {
 
   /** Where a photographer would stand to take a picture from a point, and in which room that is */
   standing(p: Point, furniture: boolean, fixtures: boolean): { at: Point; room: string | null } {
-    const at = setAside(p, obstacles(this.home, furniture ? this.layout : null, fixtures));
+    const at = setAside(p, obstacles(this.home, onShow(this.layout, furniture, fixtures), fixtures));
     return { at, room: zoneAt(at, this.home)?.id ?? null };
   }
   daylight(p: Point) {
@@ -150,11 +152,15 @@ export class Storey {
     this.root.visible = yes;
     this.house.ceilings.visible = ceilings;
     this.house.roof.visible = roof;
-    this.house.furniture.visible = furniture;
+    for (const m of this.layout.furniture) {
+      const g = this.house.furniture.getObjectByName(m.id) ?? this.house.hanging.getObjectByName(m.id);
+      if (g) g.visible = isShown(m, furniture, fixtures);
+    }
+    const stairs = new Set(this.home.fixtures.filter(isStairs).map((q) => q.id));
+    for (const g of this.house.fixtures.children) g.visible = fixtures || stairs.has(g.name);
     // From outside there are no ceilings for them to hang from
-    this.house.hanging.visible = ceilings && furniture;
+    this.house.hanging.visible = ceilings;
     this.house.points.visible = ceilings;
-    this.house.fixtures.visible = fixtures;
   }
 
   /** `day`: from 0, at night, to 1 */

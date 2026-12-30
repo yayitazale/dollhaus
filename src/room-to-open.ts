@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { heights, isOutlet } from './fitting';
+import { isStairs } from './stairs';
 import { fixedHeights } from './fixture-heights';
 import { fromRect, outlines, outlinesOverlap, stretches, type Outline } from './geometry';
 import { leafOf, QUARTER, staysIn } from './leaves';
@@ -16,7 +17,7 @@ export interface Obstacle {
 export function obstaclesFor(id: string, v: Home, d: Layout | null, withFixtures = true): Obstacle[] {
   return [
     ...v.walls.flatMap((q) => stretches(q, v.clearHeight)).map((t) => ({ outline: fromRect(t.rect), y0: t.y0, y1: t.y1 })),
-    ...(withFixtures ? v.fixtures : []).filter((q) => q.id !== id && !q.onCeiling).map((q) => {
+    ...v.fixtures.filter((q) => (withFixtures || isStairs(q)) && q.id !== id && !q.onCeiling).map((q) => {
       const [y0, y1] = fixedHeights(q);
       return { outline: fromRect(q.rect), y0, y1 };
     }),

@@ -55,7 +55,7 @@ onUnmounted(() => dark(isDark.value));
 
 header { display: grid; grid-template-columns: 1.25fr 1fr; min-height: 440px; border-bottom: var(--line); }
 .words { padding: 56px 48px 56px max(32px, calc((100vw - 1440px) / 2 + 32px)); align-self: center; }
-h1 { font-size: clamp(44px, 6vw, 84px); line-height: 0.98; letter-spacing: -0.025em; font-weight: 600; text-transform: lowercase; white-space: pre-line; }
+h1 { font-size: clamp(44px, 6vw, 84px); line-height: 0.98; letter-spacing: -0.025em; font-weight: 600; white-space: pre-line; }
 .words p { max-width: 31em; margin: 24px 0 30px; font-size: 20px; line-height: 1.45; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .emblem { display: grid; place-items: center; padding: 32px; background: var(--peach); border-left: var(--line); }
@@ -71,7 +71,7 @@ h1 { font-size: clamp(44px, 6vw, 84px); line-height: 0.98; letter-spacing: -0.02
 .blocks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5px; background: var(--edge); border-block: var(--line); }
 .blocks a { padding: 28px 32px 32px; background: var(--cream); color: var(--ink); transition: box-shadow 0.15s; }
 .blocks a:is(:hover, :focus-visible) { box-shadow: inset 0 -8px 0 currentColor; }
-.blocks h2 { font-size: 27px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; text-transform: lowercase; }
+.blocks h2 { font-size: 27px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .blocks p { margin-top: 6px; font-size: 17px; line-height: 1.45; }
 .blocks a:nth-child(1) { background: #f7a823; color: #2a1a2e; }
 .blocks a:nth-child(3) { background: #0b6e78; color: #fff; }

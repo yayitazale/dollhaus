@@ -1,5 +1,6 @@
 import { actionOf } from './doors';
 import { heights, isOutlet } from './fitting';
+import { isStairs } from './stairs';
 import { fixedHeights } from './fixture-heights';
 import { outlines, inside, fromRect, axisOf, outlinesOverlap, stretches, type Outline } from './geometry';
 import type { Layout, LeafWay, Opening, Wall, Point, Home } from './types';
@@ -92,7 +93,7 @@ export function freeTurns(v: Home, d: Layout | null, withFixtures: boolean, m: W
   const blocks = ([y0, y1]: readonly number[]) => y0 < limit - 0.01 && y1 > base + 0.01;
   const limits: Outline[] = [
     ...v.walls.filter((q) => q !== m).flatMap((q) => stretches(q, v.clearHeight)).filter((t) => blocks([t.y0, t.y1])).map((t) => fromRect(t.rect)),
-    ...(withFixtures ? v.fixtures.filter((q) => !q.onCeiling && blocks(fixedHeights(q))).map((q) => fromRect(q.rect)) : []),
+    ...v.fixtures.filter((q) => (withFixtures || isStairs(q)) && !q.onCeiling && blocks(fixedHeights(q))).map((q) => fromRect(q.rect)),
     ...(d?.furniture ?? []).filter((q) => q.type !== 'blind' && q.type !== 'curtain' && q.type !== 'pergola' && q.type !== 'shower-curtain' && !isOutlet(q) && blocks(heights(q))).flatMap(outlines),
   ];
   const side = innerSide(v, m, h);

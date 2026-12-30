@@ -4,12 +4,12 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { Controls, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
-import { driving, underCeiling, fixtureName, flatShape, isOutlet, problems, lids } from './fitting';
+import { driving, underCeiling, fixtureName, flatShape, isShown, onShow, isOutlet, isPoint, problems, lids } from './fitting';
 import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
-import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
+import { isPart, isWork, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { hung as onItsNail, isPicture, leaned, leanOf, standing } from './pictures';
 import { attracted, sofaOf } from './modules';
 import { isEnclosure, seated } from './wet-room';
@@ -65,6 +65,21 @@ const CLIMB_STEP = 1.05;
 /** Metres between floors when they are drawn apart */
 const APART = 4.2;
 const stretch = (x: number, a: number, b: number) => THREE.MathUtils.smoothstep(x, a, b);
+/** How much is seen of the decoration in building work */
+const GHOST = 0.22;
+const ghosts = new WeakMap<THREE.Material, THREE.Material>();
+/** The half transparent look of a material */
+function ghostOf(m: THREE.Material): THREE.Material {
+  let g = ghosts.get(m);
+  if (!g) {
+    g = m.clone();
+    delete g.userData.lighting;
+    Object.assign(g, { transparent: true, opacity: m.opacity * GHOST });
+    if ('color' in g && g.color instanceof THREE.Color) g.color.lerp(new THREE.Color(0.75, 0.75, 0.75), 0.55);
+    ghosts.set(m, g);
+  }
+  return g;
+}
 /** Colour by the height of the sun: night, low sun and full day */
 const bySun = (elevation: number, night: string, lowUnit: string, day: string) =>
   `#${new THREE.Color(night).lerp(new THREE.Color(lowUnit), stretch(elevation, -9, 0)).lerp(new THREE.Color(day), stretch(elevation, 1, 14)).getHexString()}`;
@@ -290,6 +305,25 @@ export class Viewer {
   /** Parts of the plan that can be moved, by id, and those that have been unlocked. The rest are locked. */
   private parts = new Map<string, Part>();
   readonly unlocked = new Set<string>();
+  /** Whether what belongs to the building work can be moved, instead of the units of kitchens and bathrooms */
+  building = false;
+  /** While the building work is being changed, the decoration lets it be seen */
+  private get ghosting() {
+    return this.building && this.changing && !this.posing;
+  }
+  private ghosted = false;
+  /** In building work, whether the plan view is a drawing with its dimensions instead of what is seen from above */
+  drawing = false;
+  get sketched() {
+    return this.drawing && this.ghosting && this.viewMode === 'plan';
+  }
+  get chosenId() {
+    return this.chosen;
+  }
+  /** What is being tried cannot stay there */
+  get isWrong() {
+    return !!this.previousOne?.problems.length || this.clashing.includes(this.chosen ?? '');
+  }
   /** An item was tapped, or nothing */
   onPick: (m: Furniture | null) => void = () => {};
   /** While redesigning, a wall or its skirting board was tapped */
@@ -347,7 +381,7 @@ export class Viewer {
   /** In the view of the whole house, a floor was tapped */
   onPickFloor: (id: string) => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, private layout: Layout, private readonly floors: Floor[] = []) {
+  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, public layout: Layout, private readonly floors: Floor[] = []) {
     const { render, surroundings } = lend(canvas);
     this.render = render;
     canvas = this.canvas = render.domElement;
@@ -609,7 +643,7 @@ export class Viewer {
   /** A piece of furniture or a part of the plan */
   item = (id: string): Furniture | undefined => {
     const part = this.parts.get(id);
-    return this.own(id) ?? (part && { ...part, locked: !this.unlocked.has(id) });
+    return this.own(id) ?? (part && { ...part, locked: isWork(part) ? !this.building : this.building || !this.unlocked.has(id) });
   };
   /** What can be moved in the plan, in the order of the home */
   planParts = (): Part[] => [...this.parts.keys()].map((id) => this.item(id) as Part);
@@ -799,7 +833,7 @@ export class Viewer {
     const shown = this.chosen ? this.shownNow(this.chosen) : undefined;
     const part = shown && isPart(shown) ? shown : null;
     const side = !this.chosen && this.changing && this.markedWall ? wallSides(this.home).find((q) => q.room === this.markedWall!.room && q.key === this.markedWall!.key) : undefined;
-    this.frame.visible = !!part || (!!g && this.withFurniture) || !!side?.box;
+    this.frame.visible = !!part || (!!g && this.shows(shown!)) || !!side?.box;
     if (side?.box) {
       const { center, size: [w, d, h] } = side.box;
       const tall = Math.min(h, this.cut());
@@ -831,7 +865,7 @@ export class Viewer {
       const f = (this.moreFrames[i] ??= this.scene.add(newFrame()).children.at(-1) as Frame);
       paintFrame(f, this.clashing.includes(id));
       const q = this.group(id);
-      f.visible = !!q && this.withFurniture;
+      f.visible = !!q && (!this.own(id) || this.shows(this.own(id)!));
       if (!q) return;
       const turn = q.rotation.y;
       q.rotation.y = 0;
@@ -847,7 +881,7 @@ export class Viewer {
   }
 
   /** An item where it is being tried or, if it is not, where it is */
-  private shownNow = (id: string) => this.previousOne?.movedOnes.find((q) => q.id === id) ?? this.item(id);
+  shownNow = (id: string) => this.previousOne?.movedOnes.find((q) => q.id === id) ?? this.item(id);
 
   /** Shows a change without settling it */
   private probe(r: Trial) {
@@ -881,7 +915,7 @@ export class Viewer {
   nudge(right: number, up: number, again: boolean): boolean {
     const m = this.chosen && this.item(this.chosen);
     const like = m && driving(m);
-    if (!m || !like || onGlass(m) || (!this.withFurniture && !isPart(m))) return false;
+    if (!m || !like || onGlass(m) || !this.shows(m)) return false;
     if (this.moving === 'drag') return true;
     if (like === 'wall' && this.levelOnly) up = 0;
     if (!right && !up) return true;
@@ -1140,9 +1174,13 @@ export class Viewer {
 
   /** Canvas pixels where a point is seen, or null if it is behind */
   private onScreen(p: THREE.Vector3): [number, number] | null {
-    const q = this.projectOnto(p.x, p.y, p.z);
+    // On the drawing nothing is higher than the rest
+    const q = this.projectOnto(p.x, this.sketched ? 0 : p.y, p.z);
     return q && [q[0] * this.canvas.clientWidth, q[1] * this.canvas.clientHeight];
   }
+
+  /** Where a point of the floor is on the screen */
+  onGround = ([x, z]: Point) => this.onScreen(new THREE.Vector3(x, 0, z));
 
   /** Which ways the chosen item can be moved little by little: in the plan, or up */
   ways(m: Furniture): { way: Way; to: Point; up: number }[] {
@@ -1162,7 +1200,7 @@ export class Viewer {
   private handles(): Handles | null {
     const m = this.chosen && this.shownNow(this.chosen);
     const like = m && driving(m);
-    if (!m || !like || this.gathering || (!this.withFurniture && !isPart(m))) return null;
+    if (!m || !like || this.gathering || !this.shows(m)) return null;
     const wrong = !!this.previousOne?.problems.length;
     const y = this.level(m.room) + (m.y ?? 0);
     const before = this.item(m.id)!;
@@ -1251,8 +1289,36 @@ export class Viewer {
     this.frameIt();
   }
 
+  /** Leaves half transparent what does not belong to the building work, or as it was */
+  private fade() {
+    this.ghosted = this.ghosting;
+    const units = this.house.fixtures.children.filter((g) => {
+      const part = this.parts.get(g.name);
+      return part && !isWork(part);
+    });
+    const furniture = [...this.house.furniture.children, ...this.house.hanging.children].filter((g) => {
+      const m = this.own(g.name);
+      return !m || !isPoint(m);
+    });
+    for (const g of [...units, ...furniture]) g.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || !!o.userData.solid === this.ghosted) return;
+      if (this.ghosted) {
+        o.userData.solid = { material: o.material, castShadow: o.castShadow };
+        o.material = Array.isArray(o.material) ? o.material.map(ghostOf) : ghostOf(o.material);
+        o.castShadow = false;
+        // It does not take light from what is around it either
+        o.layers.set(0);
+      } else {
+        Object.assign(o, o.userData.solid);
+        delete o.userData.solid;
+      }
+    });
+  }
+
   /** Connects the lights to a house just built or furniture just placed */
   private wire() {
+    this.showPieces();
+    this.fade();
     this.house.root.traverse((o) => o instanceof THREE.Mesh && [o.material].flat().forEach((m) => lightUp(m)));
     this.realism.markAs(this.house.root, [this.house.furniture, this.house.fixtures, this.house.hanging]);
     this.lights = lightsOf(this.home, this.layout);
@@ -1265,9 +1331,9 @@ export class Viewer {
     const list: (Parameters<typeof putSpotlights>[0][number] & { id: string })[] = [];
     let row = 0;
     const zone = zoneNumber(this.home);
-    const ofFurniture = new Set(this.layout.furniture.map((m) => m.id));
     for (const l of this.lights) {
-      const yes = this.litOnes.has(l.id) && (ofFurniture.has(l.id) ? this.withFurniture : this.withFixtures);
+      // Hiding things in “What is shown” does not turn off their lights
+      const yes = this.litOnes.has(l.id);
       for (const spotlight of l.spotlights) {
         if (yes) list.push({ spotlight, row, zone: zone(l.room), id: l.id });
         row++;
@@ -1298,19 +1364,36 @@ export class Viewer {
   }
 
 
+  /** Whether it is on show, with what is hidden in “What is shown” */
+  private shows = (m: Furniture) => isPart(m) || isShown(m, this.withFurniture, this.withFixtures);
+  private get onShow() {
+    return onShow(this.layout, this.withFurniture, this.withFixtures);
+  }
+  private showPieces() {
+    for (const g of [...this.house.furniture.children, ...this.house.hanging.children]) {
+      const m = this.own(g.name);
+      if (m) g.visible = this.shows(m);
+    }
+    // Without the stairs there would be a hole
+    const stairs = new Set(this.home.fixtures.filter(isStairs).map((q) => q.id));
+    for (const g of this.house.fixtures.children) {
+      g.visible = this.withFixtures || stairs.has(g.name);
+    }
+  }
+
   private refresh() {
+    if (this.ghosted !== this.ghosting) this.wire();
     this.openBalconyDoors();
     this.house.ceilings.visible = this.viewMode === 'interior';
     this.house.roof.visible = this.showsRoof();
     this.showDoors();
     if (this.viewMode === 'interior') this.scene.background = (this.guest?.storey.home ?? this.home).underground ? new THREE.Color('#2b2b2a') : this.sky;
     this.illuminate();
-    this.house.fixtures.visible = this.withFixtures;
-    this.house.furniture.visible = this.withFurniture;
+    this.showPieces();
     // From outside there are no ceilings, and what is fixed to them is only shown to change it. Enlarged, or it could not be seen.
     const inside = this.viewMode === 'interior';
     const lamps = inside || (this.changing && !this.posing);
-    this.house.hanging.visible = lamps && this.withFurniture;
+    this.house.hanging.visible = lamps;
     this.house.points.visible = lamps;
     for (const g of this.house.points.children) for (const p of g.children) p.scale.setScalar(inside ? 1 : 2.4);
     this.showFloors();
@@ -1330,6 +1413,7 @@ export class Viewer {
 
   fixtures(yes: boolean) {
     this.withFixtures = yes;
+    if (!yes) this.choose(null);
     this.recomputePassage();
     this.measureTurns();
     this.giveLight();
@@ -1447,7 +1531,7 @@ export class Viewer {
   private roomToOpen(key: string) {
     const id = ownerOf(key);
     const others = [...this.openFronts].filter(([k, p]) => p.meta && ownerOf(k) !== id && this.fronts.has(k)).map(([k, p]) => sweptBy(this.fronts.get(k)!, p.free));
-    return freeOpening(this.fronts.get(key)!, [...obstaclesFor(id, this.home, this.withFurniture ? this.layout : null, this.withFixtures), ...others]);
+    return freeOpening(this.fronts.get(key)!, [...obstaclesFor(id, this.home, this.onShow, this.withFixtures), ...others]);
   }
 
   /** The fronts of an item or, without it, all of them */
@@ -1544,7 +1628,7 @@ export class Viewer {
     for (const { id, m, h } of this.doors.values()) {
       const { limits } = this.house.doors.get(id)!;
       if (!limits) continue;
-      freeTurns(this.home, this.withFurniture ? this.layout : null, this.withFixtures, m, h).forEach((g, i) => {
+      freeTurns(this.home, this.onShow, this.withFixtures, m, h).forEach((g, i) => {
         changes ||= limits[i] !== g;
         limits[i] = g;
       });
@@ -1635,7 +1719,7 @@ export class Viewer {
   }
 
   private recomputePassage() {
-    this.obstacles = obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures, true, this.closedOnes());
+    this.obstacles = obstacles(this.home, this.onShow, this.withFixtures, true, this.closedOnes());
     // The leaf of the entrance door only takes up room when open; you do not go out to the landing
     for (const p of this.doors.values()) if (p.h.type === 'entrance' && p.meta) this.obstacles.push(...openLeaves(p.m, p.h));
     this.climbs = this.floors.length ? this.home.fixtures.filter((q) => isStairs(q) && q.rise !== undefined && this.floors[this.here + (q.type === 'stairs' ? 1 : -1)]).map((q) => {
@@ -1660,18 +1744,18 @@ export class Viewer {
   /** What blocks the camera when it goes behind the walker */
   private recomputeBoxes() {
     const fixtureList: Box[] = [];
-    if (this.withFixtures)
-      for (const q of this.home.fixtures) {
-        if (isStairs(q)) {
-          if (q.type === 'stairs' && !this.climb) for (const { outline, y } of stairsOf(q).treads) fixtureList.push({ rect: envelope(outline), y0: Math.max(0, y - 0.4), y1: y });
-          continue;
-        }
-        const g = this.house.fixtures.getObjectByName(q.id) ?? this.house.ceilings.getObjectByName(q.id);
-        if (!g) continue;
-        const b = new THREE.Box3().setFromObject(g);
-        fixtureList.push({ rect: [b.min.x, b.min.z, b.max.x, b.max.z], y0: b.min.y, y1: b.max.y });
+    for (const q of this.home.fixtures) {
+      if (!this.withFixtures && !isStairs(q)) continue;
+      if (isStairs(q)) {
+        if (q.type === 'stairs' && !this.climb) for (const { outline, y } of stairsOf(q).treads) fixtureList.push({ rect: envelope(outline), y0: Math.max(0, y - 0.4), y1: y });
+        continue;
       }
-    this.boxes = boxesOf(this.home, this.withFurniture ? this.layout : null, fixtureList, this.closedOnes());
+      const g = this.house.fixtures.getObjectByName(q.id) ?? this.house.ceilings.getObjectByName(q.id);
+      if (!g) continue;
+      const b = new THREE.Box3().setFromObject(g);
+      fixtureList.push({ rect: [b.min.x, b.min.z, b.max.x, b.max.z], y0: b.min.y, y1: b.max.y });
+    }
+    this.boxes = boxesOf(this.home, this.onShow, fixtureList, this.closedOnes());
     if (!this.climb) return;
     // On the stairs, the walls of the floor they lead to are also in the way
     const d = this.climb.on.base ? -1 : 1;
@@ -1936,7 +2020,7 @@ export class Viewer {
     const [x, z] = this.foot;
     // Closed doors do not count, because they will open; lowered blinds do
     const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m)) : [];
-    const obs = [...obstacles(this.home, this.withFurniture ? this.layout : null, this.withFixtures), ...blinds];
+    const obs = [...obstacles(this.home, this.onShow, this.withFixtures), ...blinds];
     const points = route([x, z], end, obs, this.home);
     if (!points) return false;
     const stretches = [[x, z] as Point, ...points];
@@ -2020,7 +2104,30 @@ export class Viewer {
     const c = this.canvas.getBoundingClientRect();
     const r = new THREE.Raycaster();
     r.setFromCamera(new THREE.Vector2(((x - c.left) / c.width) * 2 - 1, 1 - ((y - c.top) / c.height) * 2), this.camera);
+    // On the drawing one points straight down, and not from the camera
+    const p = this.sketched && r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    if (p) r.ray.set(p.setY(20), new THREE.Vector3(0, -1, 0));
     return r;
+  }
+
+  /** What is nearest on the drawing to a point of the screen. What goes on a wall is so thin that it is enough to be near. */
+  private drawnAt(x: number, y: number): string | null {
+    const { origin: p } = this.beam(x, y).ray;
+    const [o, metre] = [this.onGround([0, 0]), this.onGround([1, 0])];
+    if (!o || !metre) return null;
+    const reach = 14 / Math.hypot(metre[0] - o[0], metre[1] - o[1]);
+    let best: { id: string; d: number } | null = null;
+    for (const m of [...this.planParts().filter(isWork), ...this.layout.furniture.filter(isPoint)]) {
+      const a = THREE.MathUtils.degToRad(m.turn);
+      const [dx, dz] = [p.x - m.center[0], p.z - m.center[1]];
+      const [u, v] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
+      const out = Math.hypot(Math.max(0, Math.abs(u) - m.size[0] / 2), Math.max(0, Math.abs(v) - m.size[1] / 2));
+      if (out > reach) continue;
+      // Among several, the one whose middle is nearest, and before a large one, a small one
+      const d = out + Math.hypot(dx, dz) * 0.1;
+      if (!best || d < best.d) best = { id: m.id, d };
+    }
+    return best?.id ?? null;
   }
 
   /** The first thing seen at a point of the screen */
@@ -2033,7 +2140,8 @@ export class Viewer {
     // In plan view, what hangs does not hide what is below, unless it is a lamp or a blind to be moved
     const loose = (m?: Furniture) => this.redesigning && !!m && (m.type === 'blind' || driving({ ...m, locked: false }) === 'ceiling');
     const hung = (o: THREE.Object3D | null): boolean => !!o && (((this.own(o.name)?.y ?? 0) > 1.3 && !loose(this.own(o.name))) || hung(o.parent));
-    const isValid = (o: THREE.Object3D) => isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
+    // What is half transparent does not get in the way of the building work
+    const isValid = (o: THREE.Object3D) => !o.userData.solid && isValid0(o) && isVisible(o) && !(this.viewMode === 'plan' && hung(o));
     return this.beam(x, y).intersectObject(this.house.root, true).find((h) => isValid(h.object) && h.point.y <= limit + 0.3) ?? null;
   }
 
@@ -2042,7 +2150,7 @@ export class Viewer {
     if (this.viewMode === 'interior' || !this.changing) return null;
     const { left, top } = this.canvas.getBoundingClientRect();
     let best: { id: string; d: number } | null = null;
-    for (const m of only ? [this.shownNow(only)!] : [...this.planParts().filter((q) => q.part === 'light'), ...(this.withFurniture ? this.layout.furniture : [])]) {
+    for (const m of only ? [this.shownNow(only)!] : [...this.planParts().filter((q) => q.part === 'light'), ...this.onShow.furniture]) {
       const strip = m.type === 'ceiling-fitting' && m.design === 'strip';
       if (driving({ ...m, locked: false }) !== 'ceiling' || (m.size[0] > 0.2 && !strip)) continue;
       // A strip is long but so thin that it is hard to hit
@@ -2073,6 +2181,10 @@ export class Viewer {
   private tap(x: number, y: number, more = false) {
     if (this.viewMode === 'whole') return this.tapFloor(x, y);
     if (this.climb) return;
+    if (this.sketched) {
+      const id = this.drawnAt(x, y);
+      return this.pick(id === this.chosen ? null : id, more);
+    }
     const hit = this.hit(x, y);
     let o = hit?.object ?? null;
     let seen = hit;
@@ -2097,9 +2209,7 @@ export class Viewer {
     let s = this.viewMode === 'interior' && !this.redesigning ? o : null;
     while (s && this.own(s.name)?.type !== 'switch') s = s.parent;
     if (s) {
-      const room = this.lights.filter((q) => q.room === this.own(s.name)!.room);
-      const above = room.filter((q) => (this.own(q.id) ? driving({ ...this.own(q.id)!, locked: false }) === 'ceiling' : q.spotlights.some((f) => f.at[1] > 2)));
-      const ids = (above.length ? above : room).map((q) => q.id);
+      const ids = this.switchedBy(s.name);
       return this.turnOn(ids, !ids.some((id) => this.litOnes.has(id)));
     }
     const door = (q: THREE.Object3D | null): string | null => (q ? (this.doors.has(q.name) ? q.name : door(q.parent)) : null);
@@ -2123,11 +2233,23 @@ export class Viewer {
     // A bare piece of wall is chosen to change its material
     const wall = !o && hit && this.changing && !this.chosen && !this.gathering ? wallAt(this.home, hit.point.toArray(), this.style) : null;
     if (wall) return this.onTapWall(wall);
-    if (!this.withFurniture) return;
     if (!o) return this.pick(null);
     // Blinds are tapped to move them, except while redesigning; the rest is chosen
     if (this.changing || !this.blinds.has(o.name)) return this.pick(o.name === this.chosen ? null : o.name, more);
     this.moveBlind(o.name);
+  }
+
+  /** What a switch turns on: the ceiling lights of its room or, if there are none, all of them */
+  switchedBy(id: string): string[] {
+    const room = this.lights.filter((q) => q.room === this.own(id)?.room);
+    const above = room.filter((q) => (this.own(q.id) ? driving({ ...this.own(q.id)!, locked: false }) === 'ceiling' : q.spotlights.some((f) => f.at[1] > 2)));
+    return (above.length ? above : room).map((q) => q.id);
+  }
+
+  /** What can be done with a door or a window as it is now, and its blinds. Nothing if it does not open and has none. */
+  openingState(id: string) {
+    const p = this.doors.get(id);
+    return p && { opens: canOpen(p.h), tilts: canTilt(p.h), open: p.meta === 1, blinds: isGlazed(p.h) ? this.blindsOf(p.rect).map((e) => e.m.id) : [] };
   }
 
   isLowered = (id: string) => (this.blinds.get(id)?.meta ?? 0) > 0.5;
@@ -2278,6 +2400,7 @@ export class Viewer {
     this.refresh();
     this.adapt(1);
     this.posing = false;
+    if (this.ghosting) this.refresh();
     this.choose(before.chosen);
     Object.assign(this, { onZoneChange, onPick, onPaint });
     this.measure();
@@ -2514,7 +2637,9 @@ export class Viewer {
     this.change('plan');
     this.lens(16);
     this.orbit.enableRotate = false;
-    this.frameView(new THREE.Vector3(0, 1, 0.0001));
+    // The dimensions go around the house
+    const r = envelope(this.outline.map((p): Point => [p.x, p.z]));
+    this.frameView(new THREE.Vector3(0, 1, 0.0001), this.sketched ? [r[0] - 1.9, r[2] + 1.9].flatMap((x) => [r[1] - 1.9, r[3] + 1.9].map((z) => new THREE.Vector3(x, 0, z))) : undefined);
   }
 
   /** Goes into a room or, if it is said, to a place in it */
@@ -2626,9 +2751,10 @@ export class Viewer {
       this.endNudge();
       const m = this.chosen && this.item(this.chosen);
       const like = m && driving(m);
-      if (!m || !like || a || (!this.withFurniture && !isPart(m))) return false;
+      if (!m || !like || a || !this.shows(m)) return false;
+      if (this.sketched && this.drawnAt(e.clientX, e.clientY) !== m.id) return false;
       if (isPart(m) || like === 'ceiling') {
-        const near = like === 'ceiling' && this.lightNear(e.clientX, e.clientY, m.id) === m.id;
+        const near = this.sketched || (like === 'ceiling' && this.lightNear(e.clientX, e.clientY, m.id) === m.id);
         const hit = this.hit(e.clientX, e.clientY);
         if (!near && (isPart(m) ? this.partAt(e.clientX, e.clientY, hit) : ownerPiece(hit?.object ?? null)) !== m.id) return false;
         const ray = beam(e);
@@ -2652,8 +2778,8 @@ export class Viewer {
         return true;
       }
       // One that collides can be covered by the other: it is grabbed through it
-      if (ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id && !this.clashing.includes(m.id)) return false;
-      const tap = this.beam(e.clientX, e.clientY).intersectObject(this.group(m.id)!, true)[0]?.point;
+      if (!this.sketched && ownerPiece(this.lowUnit(e.clientX, e.clientY)) !== m.id && !this.clashing.includes(m.id)) return false;
+      const tap = this.sketched ? beam(e).origin.clone().setY(this.group(m.id)!.position.y) : this.beam(e.clientX, e.clientY).intersectObject(this.group(m.id)!, true)[0]?.point;
       if (!tap) return false;
       const grip = tap.clone().sub(this.group(m.id)!.position);
       if (like === 'wall') {

@@ -48,8 +48,18 @@ h2 { font-size: 18px; font-weight: 600; margin: 0; }
 
 main { position: relative; }
 /* It goes on under the redesign panel, which floats over it */
-canvas { position: absolute; left: 0; top: 0; width: calc(100% + var(--beside)); height: calc(100% + var(--below)); --beside: 0px; --below: 0px; display: block; touch-action: none; cursor: grab; outline-offset: -3px; }
+:is(canvas, #sheet) { position: absolute; left: 0; top: 0; width: calc(100% + var(--beside)); height: calc(100% + var(--below)); --beside: 0px; --below: 0px; display: block; touch-action: none; cursor: grab; outline-offset: -3px; }
 canvas:active { cursor: grabbing; }
+/* The plan as a drawing: always on white, like the one that is printed */
+#sheet { display: none; pointer-events: none; background: #ffffff; color: #0b6e78; font-family: inherit; }
+.sketched #sheet { display: block; }
+#sheet .mark { fill: rgb(11 110 120 / 0.18); stroke: #0b6e78; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+#sheet .wrong { fill: rgb(226 64 43 / 0.25); stroke: #e2402b; }
+#sheet .size { fill: #0b6e78; stroke: #ffffff; stroke-width: 0.06; paint-order: stroke; font-weight: 700; }
+#plan-look { position: absolute; z-index: 2; left: 50%; bottom: 20px; translate: -50% 0; width: max-content; padding: 0; gap: 0; grid-template-columns: auto auto; }
+#plan-look button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 15px; white-space: nowrap; }
+.planning #mini-plan { display: none; }
+#plan-look button + button { border-left: var(--border); }
 .handles { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; touch-action: none; --handle: #2f9e6e; }
 .handles.error { --handle: #e2402b; }
 .handles .ring { stroke: var(--handle); stroke-width: 3; }
@@ -70,22 +80,38 @@ canvas:active { cursor: grabbing; }
 #above { position: absolute; inset: 20px 20px auto; display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: start; pointer-events: none; }
 #above > * { pointer-events: auto; }
 /* One height for the whole row */
-#open-houses, #spaces, #modes, #tools .group, #redesign { height: 49px; }
+#open-plans, #spaces, #modes, #tools .group, #redesign { height: 49px; }
 #place { justify-self: start; display: flex; gap: 8px; }
 #spaces { display: flex; flex: none; }
 #spaces button { height: 100%; display: flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 15px; font-weight: 500; }
 #spaces.several span { display: none; }
 #spaces button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 #spaces button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
-#open-houses { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; text-align: start; }
+#open-plans { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; text-align: start; }
 .logo { flex: none; display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink); }
 .logo svg { width: 34px; height: 34px; }
 .who { display: grid; line-height: 1.25; overflow: hidden; }
 .who strong { font-weight: 600; white-space: nowrap; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 .who > span { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#open-houses > .icon { width: 18px; height: 18px; color: var(--muted); }
-#open-houses:disabled { opacity: 1; cursor: default; }
-#open-houses:disabled > .icon { display: none; }
+#open-plans > .icon { width: 18px; height: 18px; color: var(--muted); }
+#open-plans:disabled { opacity: 1; cursor: default; }
+#open-plans > .icon { transition: rotate 0.15s; }
+/* With room, the button and what it opens are a single box that gets longer. If it has to be wider, it goes over what is beside it. */
+@media (min-width: 761px) {
+  #open-plans[aria-expanded='true'] { position: relative; z-index: 1; width: var(--wide); margin-right: calc(var(--own) - var(--wide)); border-bottom-color: transparent; border-radius: 10px 10px 0 0; }
+  #open-plans[aria-expanded='true'] > .icon { rotate: 180deg; margin-left: auto; }
+  #p-plans { width: var(--wide, max-content); min-width: 210px; max-width: 340px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 10px 10px; }
+  #p-plans :is(header, .note) { display: none; }
+  :is(#p-plans, #p-variants) .designs { margin: 0; padding: 0; gap: 2px; }
+  #p-plans .designs { padding: 8px 0; border-top: 1px solid var(--line); }
+  :is(#p-plans, #p-variants) .designs li { border: 0; border-radius: 8px; }
+  :is(#p-plans, #p-variants) .designs .choose { min-height: 40px; padding: 4px 10px; }
+  :is(#p-plans, #p-variants) .designs .choose span { font-weight: 500; }
+  :is(#p-plans, #p-variants) .designs .on .choose { color: var(--action); }
+  :is(#p-plans, #p-variants) .designs .on .choose span { font-weight: 600; }
+  #p-plans .menu { margin: 0; }
+}
+#open-plans:disabled > .icon { display: none; }
 #modes { display: flex; }
 #modes button { display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 15px; font-weight: 500; }
 #modes button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -151,13 +177,15 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .popover h2 { margin-bottom: 8px; }
 .popover header.low, .popover [data-shut], #open-rooms .i-close { display: none; }
 #with-windows { margin-top: 18px; }
-#p-houses { left: 20px; top: 88px; }
-@media (min-width: 761px) {
-  #p-houses { padding: 8px; }
-  #p-houses .menu { margin: 0; }
-}
-#p-houses [aria-current] { background: var(--tint); color: var(--action); font-weight: 600; }
+#p-plans { left: 20px; top: 88px; }
 #p-variants, #p-more, #p-quality { right: 20px; top: 80px; }
+/* With room they come out of their buttons, which are over them: only the line between both goes away */
+@media (min-width: 761px) {
+  .group.joined { position: relative; z-index: 4; border-bottom-color: transparent; border-radius: 10px 10px 0 0; clip-path: inset(-2px -6px 0 -2px); }
+  :is(#p-variants, #p-more, #p-quality) { border-top-right-radius: 0; box-shadow: var(--shadow), 3px 0 0 light-dark(#2a1a2e, #000); }
+  #p-variants :is(header, .note) { display: none; }
+  #p-variants { padding: 8px; }
+}
 #p-light, #p-lamps, #p-doors, #p-view { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }
 #p-help { right: 20px; bottom: 72px; width: 400px; max-height: calc(100% - 160px); }
 #rooms { flex: 0 1 auto; min-height: 84px; overflow-y: auto; padding: 6px; border-top: var(--border); }
@@ -173,28 +201,23 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 #controls > * { padding: 6px 0; border-top: 1px solid var(--line); }
 #controls dt { font-weight: 600; }
 #controls dd { margin: 0; color: var(--muted); display: flex; gap: 8px; align-items: center; justify-content: end; }
-#variants { list-style: none; margin: 10px -6px 0; padding: 0; }
-#variants li { display: flex; align-items: center; }
-#variants .choose:disabled, #layouts button:disabled { opacity: 0.5; }
-#variants .choose:disabled { background: none; }
+.designs { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.designs li { display: flex; flex-wrap: wrap; align-items: center; border: 1.5px solid var(--line); border-radius: 10px; }
+.designs li.on { border-color: var(--edge); background: var(--tint); }
+.designs .choose { flex: 1; min-width: 0; min-height: 50px; padding: 6px 12px; text-align: start; border-radius: 9px; }
+.designs .choose span { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.designs small { display: block; font-size: 13px; font-weight: 500; color: var(--warn); }
+.designs small.by { font-weight: 400; color: var(--muted); }
+.designs .ico { color: var(--muted); }
+.designs .menu { flex: 0 0 100%; margin: 0; padding: 4px 6px 6px; border-top: 1px solid var(--line); }
+.designs .menu .danger { color: var(--danger); }
+.link.add { display: flex; align-items: center; gap: 6px; min-height: 40px; }
+.link.add .icon { width: 18px; height: 18px; }
+#layouts button:disabled { opacity: 0.5; }
 .floor { margin: 14px 0 4px; font-weight: 600; }
-#variants .floor { justify-content: space-between; flex-wrap: wrap; column-gap: 10px; margin: 12px 10px 2px; }
-#variants .floor:first-child { margin-top: 0; }
 #layouts .floor { display: flex; justify-content: space-between; flex-wrap: wrap; column-gap: 10px; }
-.floor small, #variants .floor small { display: inline; font-size: 13px; font-weight: 400; color: var(--muted); }
-#variants .plan { gap: 8px; min-height: 38px; margin-top: 8px; padding: 0 0 0 10px; }
-#variants .plan .icon { width: 17px; height: 17px; color: var(--muted); }
-#variants .plan strong { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
-#variants .plan ~ li:not(.plan, .floor) { padding-left: 25px; }
-#variants .choose { flex: 1; min-height: 38px; padding: 4px 10px; text-align: start; }
-#variants .choose span { display: block; overflow-wrap: anywhere; }
-#variants .choose[aria-pressed='true'] { background: var(--tint); color: var(--action); font-weight: 600; }
-#variants small { display: block; font-size: 13px; font-weight: 500; color: var(--warn); }
-#variants small.by { font-weight: 400; color: var(--muted); }
-#variants .ico { color: var(--muted); }
-#variants .ico[aria-pressed='true'] { background: none; color: var(--action); }
-#variant-state { color: var(--ink); font-weight: 500; }
-#save { display: flex; gap: 8px; }
+.floor small { display: inline; font-size: 13px; font-weight: 400; color: var(--muted); }
+:is(#variant-state, #plan-state) { color: var(--ink); font-weight: 500; }
 
 /* Menu */
 .menu a { color: inherit; text-decoration: none; border-radius: 10px; }
@@ -228,16 +251,25 @@ kbd { font: inherit; font-size: 13px; font-weight: 600; padding: 2px 7px; border
 .no-controls main > :not(canvas, #show, #warn, #joystick) { display: none; }
 
 /* Redesign panel */
-body:has(> #panel:not([hidden])) canvas { --beside: 371px; }
-#panel { width: 356px; margin: 12px 15px 15px 0; border: var(--border); border-radius: 12px; overflow: hidden; background: var(--panel); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; box-shadow: var(--shadow); z-index: 4; }
-#panel > header { display: flex; align-items: center; padding: 16px 12px 10px 20px; }
-#rename .buttons [value=''] { order: -1; }
-#panel > header h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; text-transform: lowercase; }
+body:has(> #panel:not([hidden])) :is(canvas, #sheet) { --beside: 371px; }
+#panel { width: 356px; margin: 12px 15px 15px 0; border: var(--border); border-radius: 12px; overflow: hidden; background: var(--edge); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; box-shadow: var(--shadow); z-index: 4; }
+#panel > header { display: flex; flex-wrap: wrap; align-items: center; padding: 10px 12px 12px 20px; }
+/* Each mode has its colour, in the header and in the chosen tab, to tell them apart at first sight */
+#panel { --mode: var(--action); --on-mode: var(--on-action); }
+#panel.works { --mode: var(--pick); --on-mode: var(--on-pick); }
+/* With the zoom of the browser there can be less than a pixel between two parts: what is seen there is the colour of the lines */
+#panel > * { background: var(--panel); }
+#panel > .tabs { background: var(--edge); }
+#panel > header { background: var(--mode); color: var(--on-mode); }
+#mode { flex: 1 0 100%; grid-template-columns: 1fr 1fr; margin: 8px 4px 0 -4px; color: var(--ink); }
+#mode button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 4px 8px; font-size: 16px; white-space: nowrap; font-weight: 600; }
+#panel > header h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; }
 .tabs { display: grid; grid-auto-flow: column; grid-auto-columns: auto; border-block: var(--border); }
-.tabs button { display: grid; justify-items: center; gap: 3px; padding: 8px 2px 7px; font-size: 13.5px; font-weight: 500; border-radius: 0; }
-.tabs button + button { border-left: var(--border); }
-.tabs button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.tabs button[aria-selected='true'] { background: var(--pick); color: var(--on-pick); font-weight: 600; }
+.tabs button { background: var(--panel); display: grid; justify-items: center; gap: 3px; padding: 8px 2px 7px; font-size: 13.5px; font-weight: 500; border-radius: 0; }
+/* Those of the other mode are hidden, and do not count */
+.tabs button:not([hidden]) ~ button { border-left: var(--border); }
+.tabs button:hover { background: color-mix(in srgb, var(--ink) 6%, var(--panel)); }
+.tabs button[aria-selected='true'] { background: var(--mode); color: var(--on-mode); font-weight: 600; }
 .body { overflow-y: auto; padding: 16px; }
 .row { display: flex; gap: 8px; margin-bottom: 8px; }
 #panel footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: var(--border); }
@@ -255,18 +287,18 @@ body:has(> #panel:not([hidden])) canvas { --beside: 371px; }
 #of-plan .choose > .icon { color: var(--muted); }
 #of-plan [hidden] { display: none; }
 .pieces .ico { color: var(--muted); }
-#layouts, #layouts > div { display: grid; gap: 8px; }
+:is(#layouts, #works-designs), :is(#layouts, #works-designs) > div { display: grid; gap: 8px; }
 #layouts { margin-top: 10px; }
-#layouts .label { margin: 10px 0 0; }
-#layouts button { position: relative; text-align: start; padding: 14px 16px; border: var(--border); border-radius: 10px; overflow: hidden; }
-#layouts button:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
-#layouts strong { display: block; font-weight: 600; }
-#layouts span { font-size: 13.5px; color: var(--muted); }
-#layouts em { display: block; font-style: normal; margin-top: 6px; font-size: 13.5px; font-weight: 600; }
-#layouts em[hidden] { display: none; }
-#layouts button[aria-pressed='true'] { box-shadow: var(--shadow); background: var(--tint); padding-right: 40px; }
+:is(#layouts, #works-designs) .label { margin: 10px 0 0; }
+:is(#layouts, #works-designs) button { position: relative; text-align: start; padding: 14px 16px; border: var(--border); border-radius: 10px; overflow: hidden; }
+:is(#layouts, #works-designs) button:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+:is(#layouts, #works-designs) strong { display: block; font-weight: 600; }
+:is(#layouts, #works-designs) span { font-size: 13.5px; color: var(--muted); }
+:is(#layouts, #works-designs) em { display: block; font-style: normal; margin-top: 6px; font-size: 13.5px; font-weight: 600; }
+:is(#layouts, #works-designs) em[hidden] { display: none; }
+:is(#layouts, #works-designs) button[aria-pressed='true'] { box-shadow: var(--shadow); background: var(--tint); padding-right: 40px; }
 /* A quarter of a circle in the corner of what is chosen */
-#layouts button[aria-pressed='true']::after { content: ''; position: absolute; right: 0; top: 0; width: 34px; height: 34px; border-radius: 0 0 0 34px; border: solid var(--edge); border-width: 0 0 1.5px 1.5px; background: #0b6e78 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") 13px 6px / 15px no-repeat; }
+:is(#layouts, #works-designs) button[aria-pressed='true']::after { content: ''; position: absolute; right: 0; top: 0; width: 34px; height: 34px; border-radius: 0 0 0 34px; border: solid var(--edge); border-width: 0 0 1.5px 1.5px; background: #0b6e78 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") 13px 6px / 15px no-repeat; }
 
 .muted { background: var(--tint); color: var(--action); border-color: transparent; font-weight: 600; margin-bottom: 10px; }
 .link { color: var(--action); font-weight: 600; font-size: 14px; min-height: 34px; padding: 0 4px; }
@@ -341,7 +373,9 @@ dialog.small .buttons { justify-content: flex-end; margin-top: 18px; }
 #keep-piece label { display: block; margin-bottom: 10px; }
 #keep-piece label > span { display: block; font-size: 14px; }
 #keep-piece select { width: 100%; }
-dialog h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; text-transform: lowercase; }
+/* Titles begin with a capital, also when the name was written without it */
+h1::first-letter, h2::first-letter { text-transform: uppercase; }
+dialog h2 { flex: 1; font-size: 27px; letter-spacing: -0.01em; }
 dialog select { flex: 0 1 auto; width: auto; }
 .frame { aspect-ratio: 3 / 2; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .frame > * { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -425,6 +459,14 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 /* A touch screen would leave it filled after the tap */
 @media (hover: hover) { .buttons button.danger:hover { background: var(--danger); border-color: var(--danger); color: var(--on-danger); } }
 #card { position: absolute; z-index: 2; right: 80px; top: 86px; width: 290px; padding: 10px 16px 16px; }
+#card-mode { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; margin: 10px 0 12px; border: var(--border); font-weight: 600; }
+#card-mode[hidden] { display: none; }
+/* What is not building work is changed in the other mode */
+#card.elsewhere > :not(header, #card-back, #card-hint, #card-use, #card-mode, #card-warn) { display: none; }
+#rooms-list { margin-top: 8px; }
+#rooms-list li { gap: 12px; padding: 8px 0; }
+#rooms-list small { flex: none; min-width: 60px; text-align: end; color: var(--muted); }
+#works-designs:not(:empty) { margin-bottom: 16px; }
 #card header { display: flex; justify-content: space-between; align-items: center; margin-right: -8px; }
 #card h2 { flex: 1; }
 #card.gathering > :not(header, #card-gather, #card-warn) { display: none; }
@@ -464,7 +506,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 }
 @media (max-width: 1240px) {
   .logo { display: none; }
-  #open-houses { padding-left: 16px; }
+  #open-plans { padding-left: 16px; }
 }
 @media (max-width: 1160px) {
   #modes button { padding: 0 10px; }
@@ -485,13 +527,13 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   /* What is always there is fixed: a bar above with the home and another below with its buttons */
   #above { inset: 0 0 auto; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; padding: 0 10px; }
   #above::before { content: ''; position: absolute; inset: 0 0 auto; height: 58px; background: var(--panel); border-bottom: var(--border); }
-  #open-houses, #tools { position: relative; height: 56.5px; align-items: center; }
-  #open-houses, #tools .group { border: 0; background: none; box-shadow: none; }
+  #open-plans, #tools { position: relative; height: 56.5px; align-items: center; }
+  #open-plans, #tools .group { border: 0; background: none; box-shadow: none; }
   #tools .ico { height: 46px; border-radius: 10px; }
   #tools .group button + button { border-left: 0; }
   #redesign { height: 42px; }
   .logo { display: none; }
-  #open-houses { padding: 0 6px; gap: 6px; }
+  #open-plans { padding: 0 6px; gap: 6px; }
   #place { display: contents; }
   #spaces { grid-row: 2; grid-column: 1; justify-self: start; }
   #modes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
@@ -526,16 +568,20 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   .redesigning #side button + button { border-left: var(--border); }
   .redesigning #side :is(span, hr ~ *) { display: none; }
   #joystick { left: 14px; bottom: var(--row); }
-  body:has(> #panel:not([hidden])) canvas { --beside: 0px; --below: 20px; }
+  body:has(> #panel:not([hidden])) :is(canvas, #sheet) { --beside: 0px; --below: 20px; }
+  #plan-look { left: auto; right: 10px; bottom: 10px; translate: none; }
+  #plan-look button { padding: 0 9px; font-size: 14px; }
+  #plan-look .icon { display: none; }
+  .planning #map { display: none; }
   /* As tall as what it has needs, so that the home has the rest. It does not move while the catalogue is searched. */
   #panel { grid-row: 2; max-height: 50dvh; margin: 0; }
   #panel:has(#search:focus) { height: 50dvh; }
   /* What a card covers does not count, and keeps its place */
   #panel:has(> #card:not([hidden], .gathering)) > .body { height: 0; }
-  #panel > header { padding: 20px 8px 4px 18px; }
+  #panel > header { padding: 18px 8px 8px 18px; }
   .tabs button { padding: 5px 2px; }
   .body { padding: 12px 16px; }
-  #card-hint { display: none; }
+  #card:not(.elsewhere) > #card-hint { display: none; }
   #card-colors { display: flex; flex-wrap: wrap; column-gap: 24px; }
   #spin { bottom: auto; top: 176px; }
   #warn { z-index: 7; bottom: auto; top: 130px; padding: 8px 14px; font-size: 14px; }
@@ -556,19 +602,19 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   :is(.popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])) { position: fixed; z-index: 6; inset: auto 0 0; translate: none; height: auto; max-height: 88dvh; margin: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; }
   /* The home is still in sight while its light or what is chosen changes */
   :is(#p-light, #p-lamps, #p-doors, #p-view, #p-quality, main > #card) { max-height: 50dvh; }
-  :is(.popover, #panel, main > #card) > header, #map:has(#rooms:not([hidden])) #open-rooms { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; background: var(--panel); touch-action: none; }
+  :is(.popover, #panel, main > #card) > header, #map:has(#rooms:not([hidden])) #open-rooms { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; background: var(--mode, var(--panel)); touch-action: none; }
   .popover { padding: 0 16px 16px; }
   .popover > header { margin: 0 -8px 6px 0; padding-top: 20px; }
   .popover > header h2 { flex: 1; margin: 0; font-size: 20px; }
   .popover [data-shut] { display: grid; width: 44px; height: 44px; }
   main > #card { padding-top: 0; }
   main > #card > header { padding-top: 20px; }
-  :is(.popover, #panel, main > #card) > header::before, #map:has(#rooms:not([hidden])) #open-rooms::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--ink) 30%, transparent); }
+  :is(.popover, #panel, main > #card) > header::before, #map:has(#rooms:not([hidden])) #open-rooms::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 35%, transparent); }
   #map:has(#rooms:not([hidden])) #open-rooms { min-height: 64px; padding: 20px 20px 0 16px; font-size: 20px; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-below { display: none; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
   #rooms { flex: none; border-top: 0; }
-  body:has(:is(#p-houses, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+  body:has(:is(#p-plans, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
   /* What is behind is blurred too, but not where the home has to be seen */
   body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 }
@@ -591,3 +637,4 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #modes button, .redesigning #modes button { padding: 0 8px; }
   #spaces button { padding: 0 12px; }
 }
+#of-rooms { margin-top: 10px; }

@@ -1,7 +1,8 @@
+import { entryTo } from './going';
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpAbout } from './about';
-import { designOf, setUpChanges, unsavedElsewhere } from './editor';
+import { designOf, namedZones, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
@@ -19,6 +20,7 @@ import { savedQuality, rememberQuality, type Quality } from './realism';
 import type { Kept } from './storey';
 import { canOpen } from './windows';
 import { Viewer, type Mode, type Passage } from './viewer';
+import { setUpWorkPlan } from './work-plan';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
@@ -62,6 +64,9 @@ const SWITCHES = ['show-furniture', 'show-fixtures', 'show-names', 'show-cut'];
 /** Whether the roof is shown, once it has been chosen */
 let roofed: boolean | null = null;
 
+/** Whether decorating was seen from somewhere else before going to the plan view of building work */
+let back = false;
+
 /** How a space is entered: looking at it in some way, or by its stairs */
 interface Entry {
   view?: Mode;
@@ -95,37 +100,28 @@ function show(whichOne: SpaceId, entry?: Entry) {
   start(whichOne, entry);
 }
 
-/** The name at the top opens the houses of whoever has entered. In a page on its own there is only one, and nothing to open. */
-function setUpHouses() {
+/** The name at the top opens the plans of the home, and the way out to the other homes for whoever has entered */
+function setUpPlace() {
   const { session } = DATA;
-  $('open-houses').toggleAttribute('disabled', !session);
-  if (session?.shared) {
-    // With a link there are no other houses
-    $('open-houses').setAttribute('disabled', '');
-    $('subtitle').textContent = t('View only');
-  }
+  // The plan on show is written by the editor, except where there is nothing to choose
+  if (session?.shared) $('subtitle').textContent = t('View only');
   if (DEMO) $('subtitle').textContent = t('Nothing is saved');
+  $('manage-plans').hidden = NO_SAVE;
   // Images and the plan can be saved; the design and the model are for whoever works on the home
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;
-  $('subtitle').textContent = session.me.name;
+  $('to-homes').hidden = false;
   setUpAbout();
   // The home page offers to go on with the last one
   if (session.id) remember('opened', JSON.stringify({ ...JSON.parse(remembered('opened') ?? '{}'), [session.id]: Date.now() }));
   $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');
-  $('houses').append(...session.houses.map(({ id, name, permission }) => {
-    const a = Object.assign(document.createElement('a'), { href: `/houses/${id}/` });
-    a.append(icon('house'), Object.assign(document.createElement('span'), { textContent: t(name) }));
-    if (permission === 'view') a.append(Object.assign(document.createElement('small'), { textContent: t('View only') }));
-    if (id === session.id) a.setAttribute('aria-current', 'page');
-    return a;
-  }));
 }
 
 function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches, left }: Entry = {}) {
   const space = SPACES[whichOne]!;
   const home = space.data;
-  const zones: Zone[] = [...home.rooms, ...home.terraces];
+  // Their names can be changed in building work
+  const zones: Zone[] = [...home.rooms, ...home.terraces].map((z) => ({ ...z }));
   const entrance = zones.find((z) => z.id === home.entrance)!;
   const end = new AbortController();
   const { signal } = end;
@@ -134,7 +130,7 @@ function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, 
 document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (!space.garage && DATA.session && t(DATA.session.house)) || space.title;
-  setUpHouses();
+  setUpPlace();
   // The floors, from the lowest to the highest, all of them together, and the garages on their own. It only makes sense if there are two or more.
   const level = FLOORS.findIndex((e) => e.id === whichOne);
   const ground = FLOORS.findIndex((e) => e.id === 'home');
@@ -165,7 +161,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       changes.rememberPending();
       keptOnes.set(whichOne, viewer.keep());
       viewer.turnOff();
+      sheet.remove();
+      document.body.classList.remove('planning');
     });
+    const sheet = setUpWorkPlan(viewer, zones, center);
     if (space.garage) $('lights-title').textContent = t('Garage lights');
     if (space.garage && level < 0) {
       // Underground there is no daylight; the rest speaks of the garage
@@ -179,7 +178,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       b.append(z.name, Object.assign(document.createElement('small'), { textContent: m2(z.surface) }));
       b.addEventListener('click', () => enter(z));
       $('tags').append(b);
-      return { b, c: center(z) };
+      return { z, b, c: center(z) };
     });
     const plan = miniPlan(home, zones);
     $('mini-plan').append(plan.s);
@@ -188,9 +187,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       loaded();
     };
     viewer.onPaint = () => {
+      sheet.paint();
       plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
-      const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
+      const view = !viewer.sketched && viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
       if (!view) return;
       const { clientWidth: W, clientHeight: H } = $('canvas');
@@ -234,8 +234,17 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       row.addEventListener('pointerenter', () => plan.point(z.id));
       row.addEventListener('pointerleave', () => plan.point(null));
       $('rooms').append(row);
-      return { z, b };
+      return { z, b, n, goTo };
     });
+    changes.onNames = (named) => {
+      for (const z of zones) z.name = named.find((q) => q.id === z.id)?.name ?? z.name;
+      for (const { z, b } of tags) b.firstChild!.textContent = z.name;
+      for (const { z, n, goTo } of list) {
+        n.textContent = z.name;
+        goTo.setAttribute('aria-label', t('Walk there: {0}', z.name));
+      }
+      if (viewer.viewMode === 'interior' && current) $('where-am-i').textContent = current.name;
+    };
 
     // The list is open from the start where there is room for it, and then as each person leaves it
     const roomy = matchMedia('(min-width: 1021px) and (min-height: 760px) and (pointer: fine)').matches;
@@ -255,6 +264,17 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
 
     // --- Popovers: only one open at a time ---
+    if (!VIEW_ONLY) {
+      $('open-designs').removeAttribute('data-opens');
+      $('open-designs').addEventListener('click', async () => {
+        if (await changes.setBuilding(false)) redesign(true, 'layout');
+      });
+    }
+    $('choose-plan').addEventListener('click', () => open(null));
+    $('manage-plans').addEventListener('click', async () => {
+      open(null);
+      if (await changes.setBuilding(true)) redesign(true, 'plans');
+    });
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
     function open(id: string | null) {
       for (const b of buttons) {
@@ -262,7 +282,38 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         b.setAttribute('aria-expanded', String(yes));
         $(b.dataset.opens!).hidden = !yes;
       }
+      joinMenus();
     }
+    /** On a computer, the menus of the bar are one box with their button */
+    function joinMenus() {
+      const group = $('open-designs').parentElement!;
+      const menus = ['p-variants', 'p-more', 'p-quality'].map($);
+      group.classList.remove('joined');
+      for (const p of menus) p.style.top = p.style.right = '';
+      const menu = menus.find((p) => !p.hidden);
+      if (menu && !narrow.matches) {
+        const [at, own] = [group.getBoundingClientRect(), $('view').getBoundingClientRect()];
+        group.classList.add('joined');
+        menu.style.top = `${at.bottom - own.top - 1.5}px`;
+        menu.style.right = `${own.right - at.right}px`;
+      }
+      joinPlans();
+    }
+    /** The plans go on from their button, both as wide as the one that needs more */
+    function joinPlans() {
+      const [b, p] = [$('open-plans'), $('p-plans')];
+      for (const e of [b, p]) e.style.removeProperty('--wide');
+      p.style.top = '';
+      if (p.hidden || narrow.matches) return;
+      b.setAttribute('aria-expanded', 'false');
+      const [at, own] = [b.getBoundingClientRect(), $('view').getBoundingClientRect()];
+      b.setAttribute('aria-expanded', 'true');
+      const wide = Math.max(at.width, p.getBoundingClientRect().width);
+      b.style.setProperty('--own', `${at.width}px`);
+      for (const e of [b, p]) e.style.setProperty('--wide', `${wide}px`);
+      p.style.top = `${at.bottom - own.top - 1.5}px`;
+    }
+    narrow.addEventListener('change', () => open(null), { signal });
     const openButton = () => buttons.find((b) => b.getAttribute('aria-expanded') === 'true');
     open(null);
     for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));
@@ -279,17 +330,20 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
-    const TABS = ['furniture', 'add', 'materials', 'layout'].filter((p) => !$(`t-${p}`).hidden);
+    const ALL_TABS = ['rooms', 'furniture', 'works', 'add', 'materials', 'layout', 'plans'];
+    /** Those of building work or those of decorating */
+    let TABS: string[] = [];
     function tab(whichOne: string) {
-      for (const p of TABS) {
+      for (const p of ALL_TABS) {
         $(`t-${p}`).setAttribute('aria-selected', String(p === whichOne));
         $(`t-${p}`).tabIndex = p === whichOne ? 0 : -1;
         $(`s-${p}`).hidden = p !== whichOne;
+        $(`t-${p}`).hidden = !TABS.includes(p);
       }
       document.querySelector('.body')!.scrollTop = 0;
       // The card of an item covers the tab, and goes back to it
       $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
-      $('row-where').hidden = whichOne === 'layout';
+      $('row-where').hidden = ['layout', 'rooms', 'plans'].includes(whichOne);
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
       changes.paint();
@@ -312,19 +366,51 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (whichOne) tab(whichOne);
       open(null);
       margins();
-      markAs();
+      if (yes && changes.building) fromAfar('plan');
+      else markAs();
     }
-    for (const [i, p] of TABS.entries()) {
+    for (const p of ALL_TABS) {
       $(`t-${p}`).addEventListener('click', () => tab(p));
       $(`t-${p}`).addEventListener('keydown', (e) => {
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
-        const q = TABS[(i + d + TABS.length) % TABS.length];
+        const q = TABS[(TABS.indexOf(p) + d + TABS.length) % TABS.length];
         tab(q);
         $(`t-${q}`).focus();
       });
     }
-    tab('furniture');
+    const showMode = () => {
+      const { building } = changes;
+      TABS = building ? ['rooms', 'works', 'add', 'plans'] : ['furniture', 'add', 'materials', 'layout'];
+      $('mode-decorate').setAttribute('aria-pressed', String(!building));
+      $('mode-works').setAttribute('aria-pressed', String(building));
+      $('panel').classList.toggle('works', building);
+      const now = ALL_TABS.find((p) => $(`t-${p}`).getAttribute('aria-selected') === 'true');
+      tab(now && TABS.includes(now) ? now : TABS[0]);
+    };
+    showMode();
+    changes.onMode = () => {
+      showMode();
+      tab(TABS[0]);
+      // Building work is seen from above, as a plan
+      if (changes.building) {
+        back = viewer.viewMode !== 'plan';
+        if (back) fromAfar('plan');
+      } else if (back && viewer.viewMode === 'plan') fromAfar('dollhouse');
+    };
+    /** The plan of building work, as a drawing with its dimensions or as it is seen from above */
+    const planLook = (drawing: boolean) => {
+      viewer.drawing = drawing;
+      $('plan-drawn').setAttribute('aria-pressed', String(drawing));
+      $('plan-seen').setAttribute('aria-pressed', String(!drawing));
+    };
+    planLook(remembered('plan-look') === 'drawn');
+    for (const [id, drawing] of [['plan-drawn', true], ['plan-seen', false]] as const) $(id).addEventListener('click', () => {
+      planLook(drawing);
+      remember('plan-look', drawing ? 'drawn' : 'seen');
+      fromAfar('plan');
+    });
+    for (const [id, yes] of [['mode-decorate', false], ['mode-works', true]] as const) $(id).addEventListener('click', () => void changes.setBuilding(yes));
     for (const what of ['furniture', 'pictures'] as const) $(`more-${what}`).addEventListener('click', () => {
       changes.offer(what);
       tab('add');
@@ -335,8 +421,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     /** On the variant on show or, if that one cannot be changed, with a name */
     function save(asNew = false) {
       if (!asNew && changes.saveNow()) return;
-      open('p-variants');
-      changes.newName();
+      void changes.saveAs();
     }
     $('panel-save').addEventListener('click', () => save());
     $('draft-save').addEventListener('click', () => save());
@@ -369,8 +454,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       }));
       return e.length > 0 && active;
     }
-    viewer.onBlindsMove = rule;
-    viewer.onZoneChange = (z) => {
+    viewer.onBlindsMove = () => {
+      rule();
+      changes.paintUse();
+    };
+    viewer.onZoneChange = ({ id }) => {
+      const z = zones.find((q) => q.id === id) ?? null;
       if (current === z) return;
       current = z;
       markAs();
@@ -397,7 +486,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('open-lamps').setAttribute('aria-pressed', String(viewer.lights.some((l) => viewer.lit(l.id))));
       changes.paint();
     }
-    viewer.onLightsChange = lamps;
+    viewer.onLightsChange = () => {
+      lamps();
+      changes.paintUse();
+    };
     const all = (yes: boolean) => viewer.turnOn(viewer.lights.map((l) => l.id), yes);
     $('all-on').addEventListener('click', () => all(true));
     $('all-off').addEventListener('click', () => all(false));
@@ -438,6 +530,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       rule();
       changes.inZone(inside ? (current?.id ?? null) : null);
       document.body.classList.toggle('inside', inside);
+      const planning = changes.building && viewer.redesigning && viewer.viewMode === 'plan';
+      $('plan-look').hidden = !planning;
+      // The small plan would say the same as the large one
+      if (planning !== document.body.classList.contains('planning')) rooms(!planning && roomy && remembered('rooms') !== 'closed');
+      document.body.classList.toggle('planning', planning);
       stop();
       lamps();
       const touch = matchMedia('(pointer: coarse)').matches;
@@ -478,7 +575,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         s.dispatchEvent(new Event('change'));
       }
       $('preparing').hidden = true;
-      if (which) redesign(true, TABS.includes(which) ? which : 'furniture');
+      if (which) redesign(true, TABS.includes(which) ? which : TABS[0]);
       document.querySelector('.body')!.scrollTop = scroll;
       if (popover) open(popover);
       rooms(list);
@@ -487,14 +584,14 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     const others = (): Entry => ({ left: asLeft(), switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
     function goToFloor(id: SpaceId) {
+      const working = changes.building && viewer.redesigning;
       if (id === 'whole') {
         // From the garage or a basement, with no daylight, the house is seen from its main floor
-        if (level < 0 || home.underground) show('home', { ...(level < 0 ? {} : others()), view: 'whole' });
+        if (level < 0 || home.underground) show('home', { ...(level < 0 ? { left: asLeft() } : others()), view: 'whole' });
         else fromAfar('whole');
       } else if (id === whichOne) {
-        if (viewer.viewMode === 'whole') fromAfar('dollhouse');
-      } else if (level < 0 || !FLOORS.some((e) => e.id === id)) show(id);
-      else show(id, { ...others(), view: viewer.viewMode === 'whole' ? 'dollhouse' : viewer.viewMode });
+        if (viewer.viewMode === 'whole') fromAfar(working ? 'plan' : 'dollhouse');
+      } else show(id, entryTo(others(), { view: viewer.viewMode, working, alike: level >= 0 && FLOORS.some((e) => e.id === id) }));
     }
     for (const b of spaceButtons) b.addEventListener('click', () => goToFloor(b.dataset.space!));
     viewer.onPickFloor = goToFloor;
@@ -604,7 +701,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('with-windows').hidden = !groups()[1][1].length;
       if (spotlight) document.querySelector<HTMLElement>(`[data-door="${spotlight}"]`)?.focus();
     }
-    viewer.onDoorsMove = leaves;
+    viewer.onDoorsMove = () => {
+      leaves();
+      changes.paintUse();
+    };
     leaves();
     viewer.onOpenFail = (name, fixed) => notify(fixed ? t('{0}: it does not open.', name) : t('{0}: there is no room to open it. Move the furniture in front of it.', name));
     for (const i of [0, 1]) {
@@ -663,7 +763,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (b && (await deliver(`${space.garage ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
     }
     const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs, level < 0 ? [] : FLOORS.map((e) => ({
-      id: e.id, name: e.name, home: e.data, zones: [...e.data.rooms, ...e.data.terraces],
+      id: e.id, name: e.name, home: e.data,
+      get zones() {
+        return e === space ? zones : namedZones(e);
+      },
       layout: () => (e === space ? changes.current() : designOf(e)).layout,
     })));
     menu('menu-gallery', gallery.openGallery);

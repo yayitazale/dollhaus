@@ -214,7 +214,20 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     );
     }
   }
+  const views = (zones: Zone[], id = '') => [new Option(t('Floor plan'), id), ...zones.map((z) => new Option(z.name, id + z.id))];
+  /** The rooms, with the names they have now. What was on show stays. */
+  function offerViews() {
+    const box = $<HTMLSelectElement>('compare-view');
+    const before = box.options.length ? box.value : levels.length > 1 ? `${levels.find((l) => l.home === home)!.id}|` : '';
+    box.replaceChildren(...(levels.length > 1 ? [new Option(t('The whole house'), WHOLE), ...levels.map((l) => {
+      const g = Object.assign(document.createElement('optgroup'), { label: l.name });
+      g.append(...views(l.zones, `${l.id}|`));
+      return g;
+    })] : views(zones)));
+    box.value = before;
+  }
   function openComparison() {
+    offerViews();
     thereIs = designs();
     for (const [i, l] of sides.entries()) {
       l.list.replaceChildren(...thereIs.map((d, k) => new Option(d.name, String(k))));
@@ -223,15 +236,6 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     comparison.showModal();
     void compare();
   }
-  const views = (zones: Zone[], id = '') => [new Option(t('Floor plan'), id), ...zones.map((z) => new Option(z.name, id + z.id))];
-  if (levels.length > 1) {
-    $('compare-view').append(new Option(t('The whole house'), WHOLE), ...levels.map((l) => {
-      const g = Object.assign(document.createElement('optgroup'), { label: l.name });
-      g.append(...views(l.zones, `${l.id}|`));
-      return g;
-    }));
-    $<HTMLSelectElement>('compare-view').value = `${levels.find((l) => l.home === home)!.id}|`;
-  } else $('compare-view').append(...views(zones));
   $('compare-view').addEventListener('change', () => void compare());
   for (const l of sides) {
     l.list.addEventListener('change', () => void compare());

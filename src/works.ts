@@ -6,7 +6,7 @@ import { isRadiator } from './radiators';
 import type { Space } from './spaces';
 import type { FixedLight, Home, OpeningChange, PlanChanges, Point } from './types';
 import type { Stamp } from './storage';
-import { clashes, builtIn, currentId, type HouseVariant, inOrder, spaceOf, savedUnder, type Variant, WHOLE } from './variant';
+import { carry, clashes, builtIn, currentId, type HouseVariant, inOrder, spaceOf, savedUnder, type Variant, WHOLE } from './variant';
 import { agreeing, isWhole, joinVariant, type Parts, partsIn, wholeOnes } from './whole';
 
 export { isPlan, nowPlan };
@@ -19,7 +19,7 @@ export interface Works {
   floors?: Record<string, PlanChanges>;
 }
 /**
- * A plan is the building work: where doors, windows, radiators and light points are, and which stairs there are. What it looks like inside
+ * A plan is the building work: where doors, windows, radiators, sockets and light points are, what the rooms are called, and which stairs there are. What it looks like inside
  * is a layout, and each layout belongs to a plan. Both cover all the floors of the house, and its garages. The web handles a layout with its
  * plan already in it, in `plan` and `proposals`; when saved, each one goes in its own file.
  */
@@ -59,8 +59,10 @@ const full = (p: PlanChanges): PlanChanges | undefined => {
 
 /** What a design changes in the plan, split into the building work and the looks: another kind of window in the same opening, the kitchen, the colour of a radiator */
 export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanChanges; looks?: PlanChanges } {
-  const works: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {} };
-  const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings } };
+  const names = new Map([...v.rooms, ...v.terraces].map((z) => [z.id, z.name]));
+  const rooms = Object.fromEntries(Object.entries(plan?.rooms ?? {}).filter(([id, x]) => x.name !== names.get(id)));
+  const works: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {}, points: { ...plan?.points }, rooms };
+  const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings }, points: {}, rooms: {} };
   const openings = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, h] as const)));
   for (const [id, c] of Object.entries(plan?.openings ?? {})) {
     if (!c) continue;
@@ -143,6 +145,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
   const read = (wholeFiles(files, all) as unknown[]).filter((x) => spaceOf(x) === unit);
   const written = new Set(files.map((x) => (x as Partial<Plan> | null)?.id));
   const plans = (read as Plan[]).filter((x) => isPlan(x) && typeof x.id === 'string' && typeof x.name === 'string').map((x): KnownPlan => {
+    carry((x as { pieces?: unknown }).pieces);
     const on = (f: Space) => (all.length > 1 ? x.floors?.[f.id] : x.plan);
     const designs = Array.isArray(x.designs) ? agreeing(all, x.designs.filter((id) => isWhole(e, id))) : [];
     return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id) };

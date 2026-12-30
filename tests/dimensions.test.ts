@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SPACES } from '../src/spaces';
-import { addDimensions, boxOf, facadeDimensions, exterior, lights } from '../src/dimensions';
+import { addDimensions, boxOf, facadeDimensions, exterior, lights, readable, type Label } from '../src/dimensions';
 import { outlines, envelope, doOverlap } from '../src/geometry';
 import type { Point, Zone } from '../src/types';
 
@@ -41,4 +41,15 @@ describe('plan with dimensions', () => {
       labels.forEach((r, i) => labels.slice(i + 1).forEach((q) => expect(doOverlap(boxOf(r), boxOf(q), 0.015), `${r.text} and ${q.text}`).toBe(false)));
     });
   }
+});
+
+describe('labels on a small screen', () => {
+  const label = (text: string, kind: Label['kind'], x: number): Label => ({ text, kind, x, y: 0, dims: 0.1, vertical: false });
+  const labels = [label('0.10', 'detail', 0.3), label('4.20', 'dimension', 0), label('2.10', 'dimension', 9)];
+  it('grow until they can be read, and the least important gives way', () => {
+    expect(readable(labels, 0.4).map((l) => l?.dims)).toEqual([undefined, 0.4, 0.4]);
+  });
+  it('stay as they are if they can be read', () => {
+    expect(readable(labels, 0.05)).toEqual(labels);
+  });
 });

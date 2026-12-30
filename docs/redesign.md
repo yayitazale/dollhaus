@@ -33,7 +33,7 @@ Without a server, images go inside the layout and are made much smaller, since o
 
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 
-**Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own: see [Images of your own](#images-of-your-own).
+**Add** has the catalogue: furniture, floor and table lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own: see [Images of your own](#images-of-your-own).
 
 An administrator can save an item as a piece of your own, and import and export catalogues from the administration: see [Your own catalogue](catalogue.md).
 
@@ -51,26 +51,54 @@ An administrator can save an item as a piece of your own, and import and export 
 
 The padlock on the card of an item fixes it: it is not moved, turned or removed until you open it, and neither moving a table under it nor choosing a layout takes it away. Its colour can still be changed. The padlock is saved with the design.
 
-## Windows, radiators and ceiling lights
+## Building work
 
-These are part of the plan, so they come **locked**. Tap one, or find it in **Furniture → Part of the house**, and open its padlock. The web reminds you that in real life it means building work. The plan of the home does not change until you save, and then you choose between [changing it or creating another](designs.md#plans-and-layouts).
+At the top of the panel you choose between **Decorate** and **Building work**, and each has its colour. Decorating is what can be done without works at home: furniture, colours, materials, and changing a door, a window, a radiator, a socket or a lamp for another in the same place. Building work is where things are, and what the rooms are called. Going to another floor or to the garage leaves you in the same one, with the same tab.
+
+![The panel in building work, over the plan with its dimensions](images/building-work.jpg)
+
+Building work opens in the plan view, with its rooms first. Its [plans](designs.md#plans-and-layouts) are in the last tab. Going back to decorating takes you to the view you came from. You can go to any other view too, to see how it looks or to change the height of something from inside. The furniture is half transparent, so that what is being changed stands out.
+
+At the bottom of the plan you choose how to see it, and it is remembered:
+
+- **With dimensions**: drawn with lines, with the measures of the walls and rooms, the windows and doors with theirs, and the sockets, switches and lights with their signs. What you choose is marked, and moves on the drawing.
+- **As it looks**: the home from above, with its materials.
+
+The first time you go in, the web reminds you that in real life it means works at home, and that whatever changes a wall has to be supervised by an architect. It is not asked again until you open the page another time. The plan of the home does not change until you save, and then you choose between [changing it or creating another](designs.md#plans-and-layouts).
+
+The card of what you choose opens and closes a door or a window, moves its blind and turns on a light, in both modes. None of that is saved.
+
+In building work, furniture stays where it is. Tap something that belongs to the other mode and its card has a button to go there with it.
+
+**Fittings** lists what can be moved on this floor, and what you have taken away, to bring it back:
 
 - **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
-- **Type of window** changes one for another in the same place: fixed, fixed down to the floor, with leaves, tilt and turn, sliding, sash, hung from the top or tilting. **Change side** makes it open on the other one, and **Glazing bars** splits its glass. Balcony doors have the types one can walk through.
-- **Material** and **Colour** can be changed with the padlock closed, on windows and on doors.
+- **Radiators** go along the walls, and their width and height can be changed.
+- **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger, so that they can be seen.
+- **Sockets, switches and wall lights** go along the walls, and up and down.
+- **Stairs**: if the home comes with others, they are the first of the list. Choosing them changes all their floors, and **Undo** takes them off all of them.
+
+**Put back** returns each one to where the home has it. Lights, sockets and switches can also be removed.
+
+**Add** has sockets, switches and lights for the ceiling and the walls, also downlights and LED strips, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall. While you walk around, tapping a switch turns on the ceiling lights of its room.
+
+**Rooms** has the name of each one, to write another. Leave it empty to go back to the one it had.
+
+## Change doors, windows and lamps for others
+
+When decorating, tap one, or find it in **Furniture → Part of the house**. It stays in its place.
+
+- **Type of window** changes one for another: fixed, with leaves, tilt and turn, sliding, sash, hung from the top or tilting. **Change side** makes it open on the other one, and **Glazing bars** splits its glass. Balcony doors have the types one can walk through. One that goes down to the floor is building work, and is offered there.
 - **Type of door** makes it turn in one leaf or two, slide into the wall or along it, fold, or takes it away and leaves the doorway. **Leaf** changes what it looks like. **Change side** moves its hinges, or the side it slides to, and **Open the other way** makes it open towards the other room. If it does not fit, the web says what is in the way.
-- **Radiators** and other things on a wall go along the walls. **Type of radiator** changes a radiator or a towel rail for another: sections, panel, columns, cast iron, bars… Their colour, width and height can be changed too. Kitchen units, wardrobes and bathroom fixtures move over the floor.
-- **Ceiling lights** are dragged along the ceiling. From outside they are drawn bigger while you redesign, so that they can be seen. **Type of light** swaps one for a round light, a panel, a rail, a pendant… in the same place.
+- **Material** and **Colour** are changed on windows and on doors.
+- **Type of radiator** changes a radiator or a towel rail for another: sections, panel, columns, cast iron, bars…
+- **Type of light** swaps a ceiling light for a round light, a panel, a rail, a pendant… **Type** does the same with sockets and switches.
 
-**Put back** returns each one to where the home has it. The padlocks close again when you open another design.
-
-**Add** also has downlights, and LED strips set into the ceiling or into a wall, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall.
+Kitchen units, wardrobes and bathroom fixtures that come with the home are moved here too. They come locked: open the padlock of their card.
 
 ### Colour and brightness of a light
 
-The card of any lamp, spotlight, strip or lit mirror has **Its light**: four whites, from candle light to cool, any other colour and the **Brightness**. **Same light in the whole room** gives it to the others in its room. It can be changed with the padlock closed, and it is saved with the design.
-
-**Add** has other ceiling lights too, and **sockets and switches** to put on the walls. While you walk around, tapping a switch turns on the ceiling lights of its room.
+The card of any lamp, spotlight, strip or lit mirror has **Its light**: four whites, from candle light to cool, any other colour and the **Brightness**. **Same light in the whole room** gives it to the others in its room. It is changed when decorating, and it is saved with the design.
 
 ## Materials
 
@@ -78,7 +106,7 @@ Choose the whole house or one room, and then what to change: floor, walls, skirt
 
 **A single wall** can be different from the rest of its room. Tap it in the home, or choose the room and then **Which wall**. **Like the rest of the room** takes it back.
 
-**Doors** and **Windows** change all those of the floor, or those of a room, in one go: a colour, or a material such as wood or steel. To change only one, tap it and use its card; its padlock can stay closed, because nothing is moved. A door is the same on both sides.
+**Doors** and **Windows** change all those of the floor, or those of a room, in one go: a colour, or a material such as wood or steel. To change only one, tap it and use its card. A door is the same on both sides.
 
 **Skirting** has its material, colour and height, and can be put in a room or taken away from it. It can also be made of the same as the floor.
 
@@ -92,11 +120,13 @@ Where there is a terrace or stairs, there is also **Railing**: bars, cables, gla
 
 ## Layout
 
-These are the proposals that come with the home, each with what is gained and what is lost. You can combine those of several rooms.
+**Layout** has the ways to decorate the plan you are in. Tap one to see it, and **New layout** to begin another: see [Save and compare](designs.md#plans-and-layouts).
+
+Below, **Proposals by room** are those that come with the home, each with what is gained and what is lost. You can combine those of several rooms.
 
 ![The proposals of the sample house](images/proposals.jpg)
 
-In a home with several floors, **Whole house** comes first, with the designs that change more than one, such as other stairs. Choosing one changes all its floors, and **Undo** takes it off all of them.
+Designs that change several floors at once, such as other stairs, are in [Building work](#building-work).
 
 To have more, ask your AI for them: see [Other things people ask for](ai-guide.md#other-things-people-ask-for).
 

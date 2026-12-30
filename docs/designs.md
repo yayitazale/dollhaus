@@ -2,12 +2,19 @@
 
 ## The two every home starts with
 
-- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in **Plans and layouts**, leaves it again as the files of the home say.
+- **Current**, with its date: the home as it is today, with its furniture. It is the one that opens. You can change it and save on it, and lock it, as any other. **Back to the original**, in its **⋯**, leaves it again as the files of the home say.
 - **Empty, in cement**: the bare home, with no furniture, kitchen or bathrooms, and everything in the colour of cement. Start here to furnish it from nothing. A home that is only a plan so far opens with this one. It never changes: what you do on it is saved with another name.
 
 ## Plans and layouts
 
-What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the building work: where the doors, windows, radiators, ceiling lights and stairs are. **Plans and layouts**, the button with the bookmark, lists each plan with its layouts under it.
+What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the [building work](redesign.md#building-work): where the doors, windows, radiators, sockets, lights and stairs are, and what the rooms are called.
+
+A plan is like a version of the home. **The button at the top left**, with the name of the home, says which one you are in and changes to another, to look at it, to decorate it or to do building work. Opening one opens the last layout you had in it. With a single plan and no other homes, there is nothing to choose and it does not open.
+
+- **Decorate → Layout**, in the panel of **Redesign**, has the layouts of the plan you are in, and only those. The button with the bookmark, at the top right, takes you there.
+- **Building work → Plans** is where plans are created, renamed and deleted. **Manage the plans**, in the button at the top left, takes you there.
+
+Tap one to change to it. **New layout** and **New plan** begin as what you see now. The **⋯** of each one has the rest: **Duplicate**, **Change the name**, **Lock** and **Delete**. Whoever can only look has no panel: they change plan at the top left too, and the button with the bookmark lists its layouts. With a link, it lists the designs that were chosen for it.
 
 Both are of **the whole house**: all its floors and its garages. Opening a layout opens it on every floor, saving saves them all, and it does not matter which one you are on.
 
@@ -18,13 +25,9 @@ Every home has the plan of today. Most homes never need another: only when you m
 
 If a layout no longer fits in a plan that has changed, because something collides, the list says **Needs adjusting**. Open it, put it right and save it.
 
-The pencil next to a plan changes its name. Deleting the last layout of a plan deletes the plan too. If the plan of today had been changed, **Back to the original** keeps that work as a plan of its own when other layouts use it.
+Deleting a plan deletes its layouts too, and the web says which ones first. Deleting the last layout of a plan deletes the plan too. If the plan of today had been changed, **Back to the original** keeps that work as a plan of its own when other layouts use it.
 
-Kitchen and bathroom units, sockets and the look of doors, windows, radiators and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were.
-
-### Bring one floor from another layout
-
-In a home with several floors, or with a garage, each layout of the list has a button with the layers: **Bring only this floor**. It puts the floor you are on as that layout has it, and leaves the others alone. That is how you try the kitchen of one with the bedrooms of another. The doors, windows and stairs stay as in your plan, **Undo** brings back what there was, and nothing is saved until you do.
+Kitchen and bathroom units and the look of doors, windows, radiators, lamps, sockets and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were. Sockets and lamps used to be saved in the layout: they stay there, as they were, until you move them.
 
 ### What was saved floor by floor
 
@@ -45,7 +48,7 @@ On the server, what is saved in a home is shared: everyone who can enter sees it
 
 Under each layout, the list says who saved it last and when. What others save appears by itself in a few seconds, without reloading the page. If you were changing that same layout, yours stays as you had it, and the web tells you.
 
-Nobody saves over what they have not seen. If someone has saved the layout since you opened it, or has moved the doors, windows, radiators, lights or stairs of its plan and you have too, **Save** asks what to do:
+Nobody saves over what they have not seen. If someone has saved the layout since you opened it, or has moved something in the building work of its plan and you have too, **Save** asks what to do:
 
 - **Save as another layout** keeps both, yours with the name you write.
 - **See theirs** opens it. **Undo** brings yours back.
@@ -57,7 +60,7 @@ If the real home changes later, your layouts are adapted to it. An item that no 
 
 ## Lock a layout
 
-The padlock next to its name, in **Plans and layouts**, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
+**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
 
 ## Compare two designs
 

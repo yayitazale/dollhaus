@@ -183,6 +183,14 @@ const FIGURES = {
   dollhouse: screen(700, 2, async () => {}, at('docs/public/dollhouse.jpg')),
   plan: screen(720, 1.5, (page) => page.click('#view-plan')),
   materials: screen(860, 1.5, redesign('#t-materials')),
+  'building-work': screen(720, 1.5, async (page) => {
+    await page.click('#redesign');
+    await page.click('#mode-works');
+    await page.click('#building [value=yes]');
+    await page.click('#plan-drawn');
+    await page.click('#t-works');
+    await page.locator('#works-list .choose', { hasText: 'Living room window' }).first().click();
+  }),
   proposals: screen(720, 1.5, redesign('#t-layout')),
   compare: screen(720, 1.5, async (page) => {
     await page.click('[data-opens="p-more"]');

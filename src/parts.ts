@@ -34,6 +34,8 @@ const mm = (n: number) => Math.round(n * 1000) / 1000;
 const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell']);
 /** Fixtures that hang on a wall */
 const ON_WALL = new Set(['radiator', 'vertical-radiator', 'towel-rail', 'wall-units', 'pantry-cupboard', 'boiler', 'wall-basin', 'wall-hung-basin', 'folding-table', 'shelf-panel', 'charging-cable', 'car-charger', 'alarm']);
+/** Longest name of a room */
+export const NAME = 40;
 /** Smallest opening, in metres */
 const MIN_OPENING = 0.3;
 
@@ -91,6 +93,18 @@ export function changeOf(m: Part): PlanChanges {
   }
   const [from, to] = m.turn ? [z0, z1] : [x0, x1];
   return { openings: { [m.id]: { from, to, sill: m.y!, lintel: mm(m.y! + m.size[2]) } } };
+}
+
+/** Whether it can be the name of a piece of the catalogue, even if it is not in this one */
+export const isSource = (x: unknown): x is string => typeof x === 'string' && /^[\w.-]{1,80}(\/[\w-]{1,40})?$/.test(x);
+/** Whether a part belongs to the building work. The units of kitchens and bathrooms are placed when decorating. */
+export const isWork = (m: Part) => m.part !== 'fixture' || isRadiator(m);
+/** The point of a fixed light of the home that an id stands for, `light#point`, where the home has it */
+export function spotlightAt(v: Home, id: string): { light: string; key: string; room: string; center: Point } | undefined {
+  const [light, key] = [id.slice(0, id.lastIndexOf('#')), id.slice(id.lastIndexOf('#') + 1)];
+  const l = v.lights.find((x) => x.id === light && !x.fixture);
+  const center = l?.points.find((_, i) => String(l.keys?.[i] ?? i) === key);
+  return l && center && { light, key, room: l.room, center };
 }
 
 /** A point of a fixed light in another place, or taken away */
@@ -274,9 +288,9 @@ export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =
 
 /** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
 export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
-  const { openings, fixtures, lights, railings } = (x ?? {}) as PlanChanges;
+  const { openings, fixtures, lights, railings, points, rooms } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {} };
+  const r: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {}, points: {}, rooms: {} };
   for (const m of partsOf(v)) {
     if (m.part === 'opening') {
       const c = openings?.[m.id];
@@ -313,11 +327,30 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
     const look = cleanRailing(railings?.[id]);
     if (look) r.railings[id] = look;
   }
+  const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
+  for (const [id, p] of Object.entries(points ?? {}).slice(0, 500)) {
+    if (!p || !/^[\w.#-]{1,80}$/.test(id)) continue;
+    if (p.removed === true) {
+      r.points[id] = { removed: true };
+      continue;
+    }
+    const zone = zones.find((z) => z.id === p.room);
+    if (!zone || !Array.isArray(p.center) || p.center.length !== 2 || !p.center.every(isNumber) || !isNumber(p.turn)) continue;
+    const size = Array.isArray(p.size) && p.size.length === 3 && p.size.every((n) => isNumber(n) && n > 0 && n < 10) && p.size;
+    r.points[id] = {
+      ...(isSource(p.from) && { from: p.from }), room: zone.id, center: [p.center[0], p.center[1]], turn: turning(p.turn),
+      ...(isNumber(p.y) && p.y >= 0 && p.y < v.clearHeight && { y: p.y }), ...(size && { size: [size[0], size[1], size[2]] }),
+    };
+  }
+  for (const z of zones) {
+    const name = rooms?.[z.id]?.name;
+    if (typeof name === 'string' && name.trim() && name.trim() !== z.name) r.rooms[z.id] = { name: name.trim().slice(0, NAME) };
+  }
   // Two openings that overlap would leave a wall with no sense
   for (const m of v.walls) {
     const list = (m.openings ?? []).map((h) => ({ ...h, ...r.openings[h.id] })).sort((a, b) => a.from - b.from);
     if (list.some((h, i) => i && h.from < list[i - 1].to - 0.001)) for (const h of list) delete r.openings[h.id];
   }
-  const plan: PlanChanges = { ...(Object.keys(r.openings).length && { openings: r.openings }), ...(Object.keys(r.fixtures).length && { fixtures: r.fixtures }), ...(Object.keys(r.lights).length && { lights: r.lights }), ...(Object.keys(r.railings).length && { railings: r.railings }) };
+  const plan: PlanChanges = Object.fromEntries(Object.entries(r).filter(([, all]) => Object.keys(all).length));
   return Object.keys(plan).length ? plan : undefined;
 }
