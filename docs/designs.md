@@ -29,10 +29,6 @@ Deleting a plan deletes its layouts too, and the web says which ones first. Dele
 
 Kitchen and bathroom units and the look of doors, windows, radiators, lamps, sockets and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were. Sockets and lamps used to be saved in the layout: they stay there, as they were, until you move them.
 
-### Decorate one floor like another layout
-
-In a home with several floors, or with a garage, the **⋯** of the other layouts has **Decorate only this floor like this one**. It puts the furniture, colours and materials that layout has on the floor you are on, and leaves the others alone. That is how you try the kitchen of one with the bedrooms of another. Nothing of the building work changes, **Undo** brings back what there was, and nothing is saved until you do.
-
 ### What was saved floor by floor
 
 Before, each floor had its own plans and layouts. They are all still there, each one now of the whole house: its floor as it was saved, and the others as the current design of then. If two had the same name, the name of the floor goes after it. Their files do not change until you save on them. A version of Dollhaus from before does not open what is saved with this one, so make a [backup](install.md#update-and-back-up) if you may go back.

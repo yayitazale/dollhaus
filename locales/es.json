@@ -1406,7 +1406,6 @@
     "Its layouts are deleted too: {0}. This cannot be undone.": "También se borran sus distribuciones: {0}. No se puede deshacer.",
     "Plan deleted.": "Plano borrado.",
     "What can be done with it": "Opciones",
-    "Decorate only this floor like this one": "Decorar solo esta planta como esta",
     "Duplicate": "Duplicar",
     "One layout": "1 distribución",
     "# layouts": "# distribuciones",
@@ -2154,8 +2153,6 @@
     "Name of the room: {0}": "Nombre de la estancia: {0}",
     "Only furniture can be grouped.": "Solo se pueden agrupar muebles.",
     "Type": "Tipo",
-    "This floor is now decorated as in “{0}”. Undo brings back what it had.": "Esta planta está ahora decorada como en «{0}». Deshacer recupera lo que tenía.",
-    "Decorate only this floor like this one: {0}": "Decorar solo esta planta como esta: {0}",
     "There is building work that the plan “{0}” does not have.": "Hay obra que el plano «{0}» no tiene.",
     "Its building work has changed too.": "También ha cambiado su obra."
   }

@@ -282,7 +282,23 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         b.setAttribute('aria-expanded', String(yes));
         $(b.dataset.opens!).hidden = !yes;
       }
+      joinPlans();
     }
+    /** The plans go on from their button, both as wide as the one that needs more */
+    function joinPlans() {
+      const [b, p] = [$('open-plans'), $('p-plans')];
+      for (const e of [b, p]) e.style.removeProperty('--wide');
+      p.style.top = '';
+      if (p.hidden || narrow.matches) return;
+      b.setAttribute('aria-expanded', 'false');
+      const [at, own] = [b.getBoundingClientRect(), $('view').getBoundingClientRect()];
+      b.setAttribute('aria-expanded', 'true');
+      const wide = Math.max(at.width, p.getBoundingClientRect().width);
+      b.style.setProperty('--own', `${at.width}px`);
+      for (const e of [b, p]) e.style.setProperty('--wide', `${wide}px`);
+      p.style.top = `${at.bottom - own.top - 1.5}px`;
+    }
+    narrow.addEventListener('change', () => open(null), { signal });
     const openButton = () => buttons.find((b) => b.getAttribute('aria-expanded') === 'true');
     open(null);
     for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));

@@ -1892,16 +1892,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     dressUp();
     if (goes.lost && !leaving && !VIEW_ONLY) say(lostText(goes.lost));
   };
-  /** Puts on this floor the furniture and the finishes another layout of the plan has on it. The other floors stay, and so does the building work. */
-  const bringFloor = (g: Variant) => {
-    const { id: _, name: _n, of: _o, adjust: _a, base: _b, locked: _l, space: _s, ...theirs } = structuredClone(withWorks(g, worksNow(), space));
-    change('', (v) => {
-      const { id, name, of, adjust, base, space: own } = v;
-      for (const k of Object.keys(v)) delete v[k as keyof Variant];
-      Object.assign(v, { id, name, ...(own && { space: own }), ...(of && { of }), ...(adjust && { adjust }), ...(base && { base }) }, theirs);
-    });
-    say(t('This floor is now decorated as in “{0}”. Undo brings back what it had.', g.name));
-  };
   $('reset').addEventListener('click', () => putVariant());
   $('compare').addEventListener('click', () => {
     comparing = !comparing;
@@ -2626,7 +2616,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
         ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []),
       ], kind === 'built' ? [lockSign(t('It always stays as it is'))] : g.locked ? [lockSign(t('Locked'))] : [], [
-        ...(otherFloors.length && !VIEW_ONLY && !on && kind !== 'new' ? [['layers', t('Decorate only this floor like this one'), () => bringFloor(g)] as [string, string, () => void]] : []),
         ...(may ? [['copy', t('Duplicate'), () => void duplicateLayout(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && g.id !== NOW && !g.locked ? [['pencil', t('Change the name'), () => void renameLayout(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock, so that nobody changes it'), () => void lock(g)] as [string, string, () => void]] : []),
