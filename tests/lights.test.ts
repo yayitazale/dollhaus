@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from './catalog';
-import { problems } from '../src/fitting';
+import { onShow, problems } from '../src/fitting';
 import { fitsIn, outlines } from '../src/geometry';
 import { cleanLook, shine } from '../src/glow';
 import { lightsOf, type Spotlight } from '../src/lights';
@@ -17,6 +17,19 @@ const room = data.rooms.find((r) => r.id === 'living-room')!;
 const piece = (id: string, more: Partial<Furniture> = {}) => ({ ...catalog.furniture.find((p) => p.id === id)!, id, room: room.id, center: [0, 0], turn: 0, ...more }) as unknown as Furniture;
 const spot = (id: string, all: Furniture[] = []) => findSpot(piece(id), room.id, room.view.pos as Point, all, data)!;
 const lightOf = (m: Furniture, glow?: Layout['glow']) => lightsOf(data, { furniture: [m], glow } as Layout).find((l) => l.id === m.id)!;
+
+describe('what is hidden in “What is shown”', () => {
+  it('goes by what each piece is, also when it comes from the catalogue', () => {
+    const types = ['toilet', 'shower-tray', 'kitchen-base', 'refrigerator', 'fitted-wardrobe', 'electric-radiator', 'sofa', 'wardrobe', 'floor-lamp', 'socket', 'switch', 'ceiling-fitting', 'pendant'];
+    const all = types.map((type, i) => ({ ...spot('round-downlight'), id: `p-${i}`, type }));
+    const hidden = (furniture: boolean, fixed: boolean) => {
+      const left = onShow({ ...layout, furniture: all }, furniture, fixed).furniture.map((m) => m.type);
+      return types.filter((q) => !left.includes(q));
+    };
+    expect(hidden(true, false)).toEqual(['toilet', 'shower-tray', 'kitchen-base', 'refrigerator', 'fitted-wardrobe', 'electric-radiator']);
+    expect(hidden(false, true)).toEqual(['sofa', 'wardrobe', 'floor-lamp']);
+  });
+});
 
 describe('what is set into the ceiling and the walls', () => {
   it('downlights are spread over the ceiling', () => {

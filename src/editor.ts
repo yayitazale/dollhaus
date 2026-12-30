@@ -1432,15 +1432,41 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       for (const id of ids) extract(v, id, true);
     });
   });
+  /** The lights the card turns on: that of a lamp, or those of a switch */
+  const lightsFor = (m: Furniture) => (m.type === 'switch' ? viewer.switchedBy(m.id) : [lampId(m) ?? []].flat());
+  /** Its blind, or those of the window */
+  const blindsFor = (m: Furniture) => (m.type === 'blind' ? [m.id] : viewer.openingState(m.id)?.blinds ?? []);
   $('card-light').addEventListener('click', () => {
-    const id = lampId(chosen!)!;
-    viewer.turnOn([id], !viewer.lit(id));
-    paint();
+    const ids = lightsFor(chosen!);
+    viewer.turnOn(ids, !ids.some(viewer.lit));
   });
   $('card-blind').addEventListener('click', () => {
-    viewer.moveBlind(chosen!.id);
-    paint();
+    const ids = blindsFor(chosen!);
+    const down = ids.some(viewer.isLowered);
+    for (const id of ids) if (viewer.isLowered(id) === down) viewer.moveBlind(id);
   });
+  $('card-open').addEventListener('click', () => viewer.openDoors([chosen!.id], !viewer.openingState(chosen!.id)!.open));
+  $('card-tilt').addEventListener('click', () => viewer.openDoors([chosen!.id], true, false, true));
+  /** What can be used of what is chosen: the same in both modes, and nothing of it is saved */
+  function paintUse() {
+    const m = chosen;
+    if (!m) return;
+    const state = viewer.openingState(m.id);
+    $('card-open').hidden = !state?.opens;
+    $('card-open').textContent = state?.open ? t('Close') : t('Open');
+    $('card-tilt').hidden = !state?.tilts || state.open;
+    const [lamps, blinds] = [lightsFor(m), blindsFor(m)];
+    $('card-light').hidden = !lamps.length;
+    const lit = lamps.some(viewer.lit);
+    $('card-light').textContent = m.type === 'switch' ? (lit ? t('Turn off the lights') : t('Turn on the lights')) : lit ? t('Turn off') : t('Turn on');
+    $('card-blind').hidden = !blinds.length;
+    const down = blinds.some(viewer.isLowered);
+    $('card-blind').textContent = m.type === 'blind' ? (down ? t('Raise') : t('Lower')) : down ? t('Raise the blind') : t('Lower the blind');
+    const fronts = viewer.frontsIn(m.id);
+    $('card-fronts').hidden = !fronts.length;
+    $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
+    $('card-use').hidden = [...$('card-use').children].every((b) => (b as HTMLElement).hidden);
+  }
   $('card-fronts').addEventListener('click', () => {
     const all = viewer.frontsIn(chosen!.id);
     viewer.moveFronts(all, !all.some(viewer.isFrontOpen));
@@ -2504,14 +2530,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         fitting.replaceChildren(...(came ? [new Option(came, '')] : []), ...kinds.map((p) => new Option(p.name, p.id)));
         fitting.value = goes.fittings?.[m.id] ?? own ?? '';
       }
-      $('card-light').hidden = !lampId(m);
       paintGlow(m);
-      $('card-light').textContent = viewer.lit(lampId(m) ?? '') ? t('Turn off') : t('Turn on');
-      $('card-blind').hidden = m.type !== 'blind';
-      $('card-blind').textContent = viewer.isLowered(m.id) ? t('Raise') : t('Lower');
-      const fronts = viewer.frontsIn(m.id);
-      $('card-fronts').hidden = !fronts.length;
-      $('card-fronts').textContent = frontsLabel(m, fronts.some(viewer.isFrontOpen));
+      paintUse();
       $('card-extend').hidden = !isExtendable(m) || locked;
       if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
       paintMeasures(m);
@@ -2672,6 +2692,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const toLose = () => !NO_SAVE && past.length > 0 && unsaved();
   return {
     paint,
+    paintUse,
     toLose,
     /** Whether it is in building work, and how to go from one to the other */
     get building() {

@@ -270,9 +270,9 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
 
     // --- Popovers: only one open at a time ---
-    if (!VIEW_ONLY) for (const id of ['open-designs', 'menu-designs']) {
-      $(id).removeAttribute('data-opens');
-      $(id).addEventListener('click', () => redesign(true, changes.building ? 'plans' : 'layout'));
+    if (!VIEW_ONLY) {
+      $('open-designs').removeAttribute('data-opens');
+      $('open-designs').addEventListener('click', () => redesign(true, changes.building ? 'plans' : 'layout'));
     }
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
     function open(id: string | null) {
@@ -298,7 +298,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
-    const ALL_TABS = ['plans', 'furniture', 'works', 'add', 'rooms', 'materials', 'layout'];
+    const ALL_TABS = ['rooms', 'furniture', 'works', 'add', 'materials', 'layout', 'plans'];
     /** Those of building work or those of decorating */
     let TABS: string[] = [];
     function tab(whichOne: string) {
@@ -351,7 +351,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     let back = false;
     const showMode = () => {
       const { building } = changes;
-      TABS = building ? ['plans', 'works', 'add', 'rooms'] : ['furniture', 'add', 'materials', 'layout'];
+      TABS = building ? ['rooms', 'works', 'add', 'plans'] : ['furniture', 'add', 'materials', 'layout'];
       $('mode-decorate').setAttribute('aria-pressed', String(!building));
       $('mode-works').setAttribute('aria-pressed', String(building));
       $('panel').classList.toggle('works', building);
@@ -424,7 +424,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       }));
       return e.length > 0 && active;
     }
-    viewer.onBlindsMove = rule;
+    viewer.onBlindsMove = () => {
+      rule();
+      changes.paintUse();
+    };
     viewer.onZoneChange = ({ id }) => {
       const z = zones.find((q) => q.id === id) ?? null;
       if (current === z) return;
@@ -453,7 +456,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('open-lamps').setAttribute('aria-pressed', String(viewer.lights.some((l) => viewer.lit(l.id))));
       changes.paint();
     }
-    viewer.onLightsChange = lamps;
+    viewer.onLightsChange = () => {
+      lamps();
+      changes.paintUse();
+    };
     const all = (yes: boolean) => viewer.turnOn(viewer.lights.map((l) => l.id), yes);
     $('all-on').addEventListener('click', () => all(true));
     $('all-off').addEventListener('click', () => all(false));
@@ -665,7 +671,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('with-windows').hidden = !groups()[1][1].length;
       if (spotlight) document.querySelector<HTMLElement>(`[data-door="${spotlight}"]`)?.focus();
     }
-    viewer.onDoorsMove = leaves;
+    viewer.onDoorsMove = () => {
+      leaves();
+      changes.paintUse();
+    };
     leaves();
     viewer.onOpenFail = (name, fixed) => notify(fixed ? t('{0}: it does not open.', name) : t('{0}: there is no room to open it. Move the furniture in front of it.', name));
     for (const i of [0, 1]) {

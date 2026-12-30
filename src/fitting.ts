@@ -10,7 +10,7 @@ import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
 import { hasSupport, hasWallBehind, isLeaning } from './pictures';
-import type { Fixture, Furniture, Point, Rect, Home } from './types';
+import type { Layout, Fixture, Furniture, Point, Rect, Home } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
 export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweeps: Rect }[] {
@@ -60,6 +60,15 @@ export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m
 export const isFixedLamp = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'linear-lamp';
 /** What needs a wire in the wall or in the ceiling: a socket, a switch or a light. Where it is belongs to the building work, and what it looks like does not. */
 export const isPoint = (m: Pick<Furniture, 'type'>) => isOutlet(m) || isFixedLamp(m) || m.type === 'ceiling-fitting' || m.type === 'pendant' || m.type === 'wall-light';
+/** What is fixed flat to the ceiling: from outside it is hidden with it */
+export const isFlush = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type);
+/** Kitchen, bathroom, their appliances, built-in wardrobes and radiators, for what they are: those of the home are fixtures, and these come from the catalogue */
+const FIXED = /^(kitchen-(base|wall|tall)|toilet|bidet|shower-.+|bathtub|bath-filler|(wall-)?vanity|(wall-)?bathroom-cabinet|mirror-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|refrigerator|dishwasher|cooker|oven|hob|(island|wall)-hood|washing-machine|dryer|laundry-tower|top-loader|microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer|fitted-wardrobe|electric-radiator)$/;
+export const isFixedElement = (m: Pick<Furniture, 'type'>) => FIXED.test(m.type);
+/** Whether it is seen with the furniture or the fixed elements hidden. Sockets, switches and the lights of ceilings and walls always are, as doors and windows. */
+export const isShown = (m: Pick<Furniture, 'type'>, furniture: boolean, fixed: boolean) => isPoint(m) || (isFixedElement(m) ? fixed : furniture);
+/** A layout without what is hidden */
+export const onShow = (d: Layout, furniture: boolean, fixed: boolean): Layout => (furniture && fixed ? d : { ...d, furniture: d.furniture.filter((m) => isShown(m, furniture, fixed)) });
 /** Whether it is held where it is */
 export const isLocked = (m: Furniture) => m.locked ?? isFixedLamp(m);
 /** Reasons not to move what is locked and would go with something else */

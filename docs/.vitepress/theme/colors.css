@@ -61,7 +61,7 @@ body { font-size: 17px; }
 .VPButton.medium.brand { border-radius: 8px 26px 26px 8px !important; padding-right: 26px !important; }
 
 /* Pages */
-.VPNavBarTitle .title { text-transform: lowercase; font-size: 21px !important; }
+.VPNavBarTitle .title { font-size: 21px !important; }
 .vp-doc h1 { letter-spacing: -0.02em; font-weight: 600; }
 .vp-doc h2 { border-top: 1.5px solid var(--edge); }
 .vp-doc :is(p > img, img) { border: 1.5px solid var(--edge); border-radius: 10px; }

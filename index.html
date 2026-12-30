@@ -125,6 +125,13 @@
     <header><h2 id="card-name"></h2><button type="button" class="ico" id="card-lock"></button><button type="button" class="ico" id="card-close" aria-label="Close"><i data-i="close"></i></button></header>
     <p class="note" id="card-credit"></p>
     <p class="note" id="card-hint"></p>
+    <div class="buttons" id="card-use">
+      <button type="button" id="card-open">Open</button>
+      <button type="button" id="card-tilt">Tilt</button>
+      <button type="button" id="card-fronts">Open the doors</button>
+      <button type="button" id="card-light">Turn on</button>
+      <button type="button" id="card-blind">Lower</button>
+    </div>
     <button type="button" id="card-mode"></button>
     <div id="card-gather" hidden>
       <p class="note" id="gather-note"></p>
@@ -188,9 +195,6 @@
     <div class="buttons">
       <button type="button" id="card-fill" title="As wide and as tall as it fits, from wall to wall and up to the ceiling">Fill the gap</button>
       <button type="button" id="card-extend">Open</button>
-      <button type="button" id="card-fronts">Open the doors</button>
-      <button type="button" id="card-light">Turn on</button>
-      <button type="button" id="card-blind">Lower</button>
       <button type="button" id="card-rotate">Turn 90°</button>
       <button type="button" id="card-whole" title="What you do to this module is done to the whole sofa">Whole sofa</button>
       <button type="button" id="card-group" title="Pieces that move and turn together">Group pieces</button>
@@ -231,7 +235,6 @@
       <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
     </div>
     <div class="menu">
-      <button type="button" id="menu-designs" data-opens="p-variants"><i data-i="mark"></i><span>Plans and layouts</span></button>
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
       <hr>
@@ -254,7 +257,7 @@
     <header><h2>What is shown</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <div class="buttons"><button type="button" id="show-all">Show everything</button></div>
     <label><input type="checkbox" id="show-furniture" checked>Furniture</label>
-    <label id="row-fixtures"><input type="checkbox" id="show-fixtures" checked>Kitchen, bathrooms and wardrobes</label>
+    <label id="row-fixtures" title="Kitchen, bathrooms, built-in wardrobes and radiators"><input type="checkbox" id="show-fixtures" checked>Fixed elements</label>
     <label id="row-names"><input type="checkbox" id="show-names" autocomplete="off">Room names</label>
     <label><input type="checkbox" id="show-cut">Cut walls</label>
   </section>
@@ -319,13 +322,13 @@
     </div>
   </header>
   <div class="tabs" role="tablist">
-    <button type="button" role="tab" id="t-plans" aria-controls="s-plans"><i data-i="plan"></i><span>Plans</span></button>
+    <button type="button" role="tab" id="t-rooms" aria-controls="s-rooms"><i data-i="pencil"></i><span>Rooms</span></button>
     <button type="button" role="tab" id="t-furniture" aria-controls="s-furniture"><i data-i="list"></i><span>Furniture</span></button>
-    <button type="button" role="tab" id="t-works" aria-controls="s-works"><i data-i="door"></i><span>In the home</span></button>
+    <button type="button" role="tab" id="t-works" aria-controls="s-works"><i data-i="socket"></i><span>Fittings</span></button>
     <button type="button" role="tab" id="t-add" aria-controls="s-add"><i data-i="plus"></i><span>Add</span></button>
     <button type="button" role="tab" id="t-materials" aria-controls="s-materials"><i data-i="layers"></i><span>Materials</span></button>
     <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="sofa"></i><span>Layout</span></button>
-    <button type="button" role="tab" id="t-rooms" aria-controls="s-rooms"><i data-i="pencil"></i><span>Rooms</span></button>
+    <button type="button" role="tab" id="t-plans" aria-controls="s-plans"><i data-i="plan"></i><span>Plans</span></button>
   </div>
   <div class="body">
     <div class="row" id="row-where"><select id="where" aria-label="Room"></select><button type="button" class="ico edge" id="go-where" title="Go to this room" aria-label="Go to this room"><i data-i="recenter"></i></button></div>

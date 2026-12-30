@@ -77,7 +77,9 @@ form { display: grid; gap: 16px; }
 .top .face { width: 36px; height: 36px; }
 .hero { display: grid; grid-template-columns: 1.25fr 1fr; border-bottom: var(--border); }
 .hero .words { display: grid; align-content: center; justify-items: start; gap: 18px; padding: 36px 40px 36px var(--page); background: var(--paper); }
-.hero h1 { font-size: clamp(40px, 5.6vw, 76px); line-height: 0.98; letter-spacing: -0.025em; text-transform: lowercase; overflow-wrap: anywhere; }
+/* Titles begin with a capital, also when the name was written without it */
+h1::first-letter, h2::first-letter { text-transform: uppercase; }
+.hero h1 { font-size: clamp(40px, 5.6vw, 76px); line-height: 0.98; letter-spacing: -0.025em; overflow-wrap: anywhere; }
 .hero h1 span { display: block; }
 .hero p { font-size: 19px; }
 .hero .button { padding-block: 8px; line-height: 1.2; text-decoration: none; }
@@ -88,7 +90,7 @@ form { display: grid; gap: 16px; }
 .band .ink { fill: light-dark(#2a1a2e, #f5eee4); } .band .dot { fill: #2a1a2e; }
 .homes { display: grid; gap: 22px; padding: 32px var(--page) 64px; }
 .homes > header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.homes h2 { flex: 1; font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; text-transform: lowercase; white-space: nowrap; }
+.homes h2 { flex: 1; font-size: 32px; line-height: 1.1; letter-spacing: -0.01em; white-space: nowrap; }
 .homes h2 small { margin-left: 8px; font-size: 17px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
 .homes .search { width: 300px; }
 .homes select { min-height: 44px; padding: 0 10px; font-size: 16px; }
@@ -135,9 +137,9 @@ dialog .body.options-of { padding: 0 10px 16px; }
 /* Administration panel: menu on one side and, on the other, a table or a card */
 .panel { height: 100dvh; display: grid; grid-template-columns: 236px minmax(0, 1fr); }
 .menu { display: flex; flex-direction: column; gap: 2px; padding: 18px 12px 12px; overflow-y: auto; }
-.mark { text-transform: lowercase; display: flex; align-items: center; gap: 0.4em; }
+.mark { display: flex; align-items: center; gap: 0.4em; }
 .mark svg { width: auto; height: 1.35em; }
-.menu .mark { padding: 4px 12px 16px; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; text-transform: lowercase; }
+.menu .mark { padding: 4px 12px 16px; font-size: 21px; font-weight: 600; letter-spacing: -0.01em; }
 .menu h2 { padding: 18px 12px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .menu button { flex: none; border: 1.5px solid transparent; width: 100%; min-height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 12px; text-align: start; font-weight: 500; border-radius: 8px; }
 .menu button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -150,7 +152,7 @@ dialog .body.options-of { padding: 0 10px 16px; }
 .menu .me .note { display: block; font-weight: 400; }
 .leaf { margin: 12px 15px 15px 0; background: var(--panel); border: var(--border); border-radius: 12px; box-shadow: var(--shadow); overflow: auto; overscroll-behavior: contain; }
 .title-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px 28px 0; min-height: 64px; }
-.title-bar h1 { flex: 1; font-size: 30px; text-transform: lowercase; }
+.title-bar h1 { flex: 1; font-size: 30px; }
 .my-button { display: none; }
 
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }

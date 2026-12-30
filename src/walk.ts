@@ -1,5 +1,5 @@
 import { inside, planRects, openingRect, stretches } from './geometry';
-import { fixtureRects } from './stairs';
+import { fixtureRects, isStairs } from './stairs';
 import { lowParts } from './roofs';
 import { isOutlet } from './fitting';
 import { openLeaves } from './doors';
@@ -35,7 +35,7 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
   for (const [a, b] of v.dividers) line(a, b, 0.06);
   // Where the roof comes down, one would have to walk bent over
   if (v.pitchedRoofs) r.push(...lowParts(v, STEP_HEIGHT));
-  if (withFixtures) for (const q of v.fixtures) if (!q.onCeiling && !HUNG.has(q.type)) r.push(...fixtureRects(q));
+  for (const q of v.fixtures) if ((withFixtures || isStairs(q)) && !q.onCeiling && !HUNG.has(q.type)) r.push(...fixtureRects(q));
   for (const m of d?.furniture ?? []) {
     const y = m.y ?? 0;
     if (m.type === 'blind' || m.type === 'curtain' || isOutlet(m) || y > STEP_HEIGHT || y + m.size[2] < 0.1) continue;

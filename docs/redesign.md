@@ -57,7 +57,7 @@ At the top of the panel you choose between **Decorate** and **Building work**, a
 
 ![The panel in building work, over the plan with its dimensions](images/building-work.jpg)
 
-Building work opens in the plan view, with its [plans](designs.md#plans-and-layouts) first. Going back to decorating takes you to the view you came from. You can go to any other view too, to see how it looks or to change the height of something from inside. The furniture is half transparent, so that what is being changed stands out.
+Building work opens in the plan view, with its rooms first. Its [plans](designs.md#plans-and-layouts) are in the last tab. Going back to decorating takes you to the view you came from. You can go to any other view too, to see how it looks or to change the height of something from inside. The furniture is half transparent, so that what is being changed stands out.
 
 At the bottom of the plan you choose how to see it, and it is remembered:
 
@@ -66,9 +66,11 @@ At the bottom of the plan you choose how to see it, and it is remembered:
 
 The first time you go in, the web reminds you that in real life it means works at home, and that whatever changes a wall has to be supervised by an architect. It is not asked again until you open the page another time. The plan of the home does not change until you save, and then you choose between [changing it or creating another](designs.md#plans-and-layouts).
 
+The card of what you choose opens and closes a door or a window, moves its blind and turns on a light, in both modes. None of that is saved.
+
 In building work, furniture stays where it is. Tap something that belongs to the other mode and its card has a button to go there with it.
 
-**In the home** lists what can be moved on this floor, and what you have taken away, to bring it back:
+**Fittings** lists what can be moved on this floor, and what you have taken away, to bring it back:
 
 - **Windows and doors** slide along their wall, and their width and height can be changed. The blind goes with its window. A window also goes up and down.
 - **Radiators** go along the walls, and their width and height can be changed.

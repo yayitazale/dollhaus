@@ -61,7 +61,7 @@ The buttons on the right, or in the bar at the bottom on a phone, change what is
 - **House lights.** They turn on by themselves at dusk, unless you untick it. Each lamp can be turned on and off. Their colour and brightness are changed [while you redesign](redesign.md#colour-and-brightness-of-a-light).
 - **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you. A tilt and turn window first tilts, with another tap it opens and with one more it closes. Fixed windows are not in the list.
 - **Cupboards and appliances.** Tap a kitchen unit, a drawer, a wardrobe, a sideboard, a washbasin unit, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. The lid of a toilet, the door of a shower and its curtain work the same way. They stop before hitting what is in front. Sliding doors go over their neighbour, so opening one closes the one it crosses. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
-- **What is shown.** Hide the furniture, or the kitchen, bathrooms and wardrobes, cut the walls and show the names of the rooms. If something is hidden, the button has a number on it: **Show everything** brings it all back.
+- **What is shown.** Hide the furniture, or the **Fixed elements**, which are the kitchen, bathrooms, built-in wardrobes and radiators, whether they came with the home or from the catalogue, cut the walls and show the names of the rooms. Doors, windows, sockets and stairs stay in view, and hiding things does not turn off their lights. If something is hidden, the button has a number on it: **Show everything** brings it all back.
 
 ## If it runs slowly
 
