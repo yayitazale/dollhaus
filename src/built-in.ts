@@ -7,7 +7,7 @@ import { builtInLimits } from './wardrobe-parts';
 
 export { builtInLimits, doorLimits, doorsOf, isBuiltIn, slides } from './wardrobe-parts';
 
-/** Rules of what is made to measure for a gap: how many doors it has, and how it fills the place it is in. Without Three.js. */
+/** Rules of what is made to measure for a gap: how it fills the place it is in. Without Three.js. */
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** How far from the wall its back can be for it to go against it */
