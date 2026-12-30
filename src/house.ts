@@ -8,6 +8,7 @@ import { curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces,
 import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
 import { drawRailing, railingColor, railingDesign, terraceOf } from './railings';
 import { holes, openSides, toLocal, wellRailings } from './stairs';
+import { ledForFixture } from './leds';
 import { isLamp, zoneNumber } from './lights';
 import { createMaterial, floorOf } from './materials';
 import { furnish } from './furniture';
@@ -1039,6 +1040,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
   ceilings.add(onCeiling);
   for (const l of v.lights) if (l.fixture) glosses.set(l.id, takeOwnership((fixtures.getObjectByName(l.fixture) ?? ceilings.getObjectByName(l.fixture))!));
+  for (const q of v.fixtures) if (q.led && ledForFixture(q)) glosses.set(q.id, takeOwnership(fixtures.getObjectByName(q.id)!));
   for (const e of [...fixtures.children, ...onCeiling.children]) mergeItem(e);
   // With the walls cut, what stands out is clipped at the same height
   trimTo(fixtures, cutHeight, v);
