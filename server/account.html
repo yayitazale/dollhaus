@@ -150,33 +150,26 @@ dialog .body.options-of { padding: 0 10px 16px; }
 .title-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 20px 28px 0; min-height: 64px; }
 .title-bar h1 { flex: 1; font-size: 30px; text-transform: lowercase; }
 .my-button { display: none; }
-.tools { position: sticky; left: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 18px 28px 14px; min-height: 76px; }
-.tools .search { width: 300px; }
-.tools .search input, .tools .button { min-height: 40px; }
-.tools .search .icon { top: 10px; }
-.tools .button { padding: 0 14px; font-size: 15px; }
-.tools > strong { min-width: 150px; font-variant-numeric: tabular-nums; }
-.cards small { font-size: 13px; opacity: 0.75; margin-left: 4px; }
 
 table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-th { position: sticky; top: 0; z-index: 2; padding: 0 12px; height: 40px; text-align: start; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--panel); box-shadow: inset 0 -1.5px var(--edge); white-space: nowrap; }
+thead td { box-shadow: inset 0 -1.5px var(--edge); }
+th { padding: 0 12px; height: 40px; text-align: start; font-size: 14px; font-weight: 600; color: var(--muted); background: var(--panel); box-shadow: inset 0 -1.5px var(--edge); white-space: nowrap; }
 th button { min-height: 40px; display: inline-flex; align-items: center; gap: 4px; font-weight: 600; border-radius: 6px; }
 th button:hover, th[aria-sort] button { color: var(--ink); }
 th .icon { width: 14px; height: 14px; opacity: 0; }
 th[aria-sort] .icon { opacity: 1; }
 th[aria-sort='descending'] .icon { rotate: 180deg; }
 td { overflow-wrap: anywhere; padding: 8px 12px; height: 56px; border-bottom: 1px solid var(--line); }
-th:first-child, td:first-child { padding-left: 28px; }
-th:last-child, td:last-child { padding-right: 28px; }
 td.switch, th.switch { width: 116px; }
 td.switch .on-switch { margin-left: -4px; }
 td.number, th.number { width: 100px; font-variant-numeric: tabular-nums; }
-.check-cell { width: 58px; }
+.check-cell { width: 38px; padding-left: 8px; }
 .check-cell + * { padding-left: 4px; }
 td input[type=checkbox], th input[type=checkbox] { display: block; width: 18px; height: 18px; margin: 0; accent-color: var(--action); }
 tbody tr { cursor: pointer; }
 tbody tr:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
 tbody tr.chosen { background: var(--tint); }
+thead td { height: 40px; border: 0; background: var(--panel); }
 .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .who .slot { width: 46px; height: 36px; flex: none; }
 .who button { font-weight: 600; text-align: start; border-radius: 6px; }
@@ -184,6 +177,7 @@ tbody tr.chosen { background: var(--tint); }
 .only-mobile { display: none !important; }
 .veneer { display: inline-block; padding: 3px 9px; border-radius: 8px; font-size: 14px; font-weight: 500; background: color-mix(in srgb, var(--ink) 7%, transparent); white-space: nowrap; }
 .veneer { margin: 2px 6px 2px 0; }
+td .veneer { white-space: normal; }
 .veneer.pine { background: var(--tint); color: var(--action); }
 .veneer.warn { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); }
 .veil { display: none; position: fixed; inset: 0; z-index: 20; background: rgb(20 20 21 / 0.5); }
@@ -269,6 +263,11 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .grid:not(.with-piece) .side { display: none; }
 .pieces h3 { padding: 16px 8px 8px; font-size: 16px; font-weight: 600; }
 .pieces h3 label { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+/* The accordions */
+.pieces h3:has(> .fold) { display: flex; align-items: center; gap: 12px; padding-block: 4px; border-top: 1px solid var(--line); }
+.fold { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: space-between; text-align: start; font-weight: 600; }
+.fold[aria-expanded='true'] .icon { rotate: 180deg; }
+.folds { padding: 10px 0; }
 .item .photo { flex: none; background: var(--tint); }
 .photo { position: relative; display: grid; place-items: center; overflow: hidden; border: var(--border); border-radius: 8px; color: var(--muted); }
 .photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -283,7 +282,7 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .list .item .photo { width: 68px; height: 51px; }
 .grid .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; padding: 4px 4px 4px 0; }
 .grid .item { position: relative; display: grid; grid-template: auto 1fr auto / auto 1fr; gap: 8px; padding: 10px; border: var(--border); border-radius: 10px; }
-.grid .item > input { position: absolute; left: 18px; top: 18px; }
+.grid .item > input { position: absolute; z-index: 1; left: 18px; top: 18px; }
 .grid .item :is(.photo, .text) { grid-column: 1 / -1; }
 .grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
 .grid .item .see { justify-self: end; }
@@ -409,6 +408,7 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .title-bar + .card { flex: 1; min-height: 0; height: auto; grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding-top: 14px; }
   .shelf .halves { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
   .shelf .half { display: flex; flex-direction: column; }
+  .shelf thead > tr > * { position: sticky; top: 0; z-index: 2; }
   .shelf .pieces { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 20px; }
 }
 @media (max-width: 820px) {
@@ -465,13 +465,9 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .breadcrumbs span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title-bar h1 { font-size: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .title-bar .button { flex: none; min-height: 42px; }
-  th, .marks { top: 58px; }
-  .tools { padding: 12px 16px; }
-  .tools .search { width: 100%; }
+  .marks { top: 58px; }
   .extra-col { display: none; }
   .only-mobile { display: block !important; }
-  th:first-child, td:first-child { padding-left: 16px; }
-  .check-cell { width: 44px; }
   td.switch, th.switch { width: 92px; }
   .card { padding: 12px 16px 32px; }
   .head { gap: 12px; margin: 16px 0 18px; }
@@ -520,12 +516,14 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
 <script type="application/json" id="data"></script>
 <script type="module">
 import { LOGO, NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
+import { LOW, controls, dragToClose, el, icon, matchesQuery, plainText, remembered, svg } from '/lists.mjs';
 const D = JSON.parse(document.getElementById('data').textContent);
 const LANGUAGE = 'dollhaus:language';
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
+const { searchBox, selectOf, strip, sheetTop, listOf } = controls(t, LANG);
 for (const c of [...(D.houses ?? []), ...(D.catalogs ?? [])]) c.name = t(c.name);
 document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
@@ -537,33 +535,6 @@ try {
   if (t) document.documentElement.dataset.theme = t;
 } catch { /* Without storage, the one of the device */ }
 
-/** Creates an element. Texts always go in as text, never as HTML. */
-function el(tag, props = {}, ...children) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) if (k.includes('-') || k === 'role') e.setAttribute(k, v); else if (v !== undefined) e[k] = v;
-  e.append(...children.flat().filter((h) => h !== null && h !== undefined && h !== false));
-  return e;
-}
-function svg(tag, attributeList, ...children) {
-  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
-  for (const [k, v] of Object.entries(attributeList)) e.setAttribute(k, v);
-  e.append(...children);
-  return e;
-}
-const STROKES = {
-  eye: 'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 9.200a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.600z',
-  pencil: 'M5 19l.9-3.900L15.8 5.200a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.700L8.9 18.100zM14 7l3 3',
-  keyIcon: 'M8 11.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.400zM10.7 12.6 19 4.300M15.5 7.800l2.7 2.7',
-  magnifier: 'M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5', below: 'M6 9l6 6 6-6',
-  group: 'M9 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM3 19c0-3.4 2.5-5.5 6-5.5s6 2.1 6 5.5M16 5.3a3 3 0 0 1 0 5.5M17.5 13.8c2.2.6 3.5 2.4 3.5 5.2',
-  house: 'M4 11l8-6.5L20 11v8.500a.5.5 0 0 1-.5.5h-15a.5.5 0 0 1-.5-.5zM10 20v-6h4v6', person: 'M12 4.500a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 0 0 0-7.4zM5 20c0-3.6 3-6 7-6s7 2.4 7 6',
-  chain: 'M10 14a4 4 0 0 0 5.700 0l3.100-3.100a4 4 0 0 0-5.700-5.700L12 6.300M14 10a4 4 0 0 0-5.700 0l-3.100 3.100a4 4 0 0 0 5.700 5.700L12 17.700',
-  box: 'M4 8l8-4 8 4v8.500l-8 4-8-4zM4 8l8 4 8-4M12 12v8.500',
-  start: 'M5 4h7a8 8 0 0 1 0 16H5zM12 4v16M5 12h15', leave: 'M10 4H5v16h5M14 8l4 4-4 4M18 12H9', globe: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM4 12h16M12 4c-5 5-5 11 0 16 5-5 5-11 0-16z',
-  book: 'M12 6.5C10 5 7 4.5 3.5 4.5V18C7 18 10 18.5 12 20c2-1.5 5-2 8.5-2V4.5C17 4.5 14 5 12 6.5zM12 6.5V20', code: 'M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 5l-3 14',
-  no: 'M7 12h10', plus: 'M12 5v14M5 12h14', close: 'M6 6l12 12M18 6 6 18', backward: 'M14.5 5.5 8 12l6.5 6.5', ok: 'M5 12.500l4.5 4.500L19 7.5',
-};
-const icon = (n) => svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: 'icon' }, svg('path', { d: STROKES[n] }));
 /** Plan of a house, with what the server sends: zones, terraces and walls */
 function plan(c) {
   const p = c.plan;
@@ -640,13 +611,7 @@ const face = (u) => {
   return e;
 };
 const badge = (type, x) => (type === 'catalogs' && x.own === false ? el('span', { className: 'face group logo', innerHTML: LOGO }) : type === 'users' || type === 'invitations' ? face(x) : type === 'groups' || type === 'links' || type === 'designs' || type === 'catalogs' ? el('span', { className: 'face group' }, icon({ groups: 'group', links: 'chain', designs: 'house', catalogs: 'box' }[type])) : el('span', { className: 'slot' }, plan(x)));
-const plainText = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const slug = (t) => plainText(t).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32).replace(/-$/, '');
-/** Every word searched for has to be somewhere */
-const matchesQuery = (q, ...texts) => {
-  const t = plainText(texts.join(' '));
-  return plainText(q).split(/\s+/).every((p) => t.includes(p));
-};
 const byName = (a, b) => a.name.localeCompare(b.name, LANG, { numeric: true });
 const countOf = (n, one, several) => `${n} ${t(n === 1 ? one : several)}`;
 
@@ -669,8 +634,8 @@ function effective(type, x, house) {
 const housesOf = (type, x) => D.houses.filter((c) => effective(type, x, c.id).permission);
 const whoEnters = (c) => D.users.filter((u) => effective('users', u, c.id).permission);
 
-/** Where you are: section, open card and tab; and in the list, the search, the filter, the order (column and whether reversed) and the marked rows */
-const E = { type: 'houses', id: null, tab: 0, query: {}, filterBy: null, order: null, markedOnes: new Set(), inside: {} };
+/** Where you are: section, open card and tab; what is looked for and selected in the list of each section; and the same inside the open card */
+const E = { type: 'houses', id: null, tab: 0, lists: {}, inside: {} };
 let closeMenu = () => {};
 let toastTimer;
 function say(text, undo, error) {
@@ -753,34 +718,6 @@ function choose(button, type, x, c) {
   m.querySelector('[aria-pressed=true]').focus({ preventScroll: true });
 }
 
-/** What comes up from below on a phone. The same as in the houses: `src/sheets.ts` */
-const LOW = matchMedia('(max-width: 820px)');
-/** The top of a sheet: what it is, and its button to close it. On wider screens it is only there if `always`. */
-const sheetTop = (title, close, always) => el('header', { className: `sheet-top ${always ? '' : 'low'}` }, el('h2', { textContent: title }), el('button', { type: 'button', className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close')));
-/** On a phone, a sheet is also put away by dragging its top down */
-function dragToClose(sheet, top, close) {
-  top.addEventListener('pointerdown', (e) => {
-    if (!LOW.matches || !e.isPrimary || e.target.closest('button')) return;
-    let down = 0;
-    const move = (q) => {
-      down = Math.max(0, q.clientY - e.clientY);
-      sheet.style.translate = `0 ${down}px`;
-    };
-    const end = (q) => {
-      top.removeEventListener('pointermove', move);
-      top.removeEventListener('pointerup', end);
-      top.removeEventListener('pointercancel', end);
-      sheet.style.translate = '';
-      if (q.type === 'pointerup' && down > 110) close();
-    };
-    top.setPointerCapture(e.pointerId);
-    top.addEventListener('pointermove', move);
-    top.addEventListener('pointerup', end);
-    top.addEventListener('pointercancel', end);
-  });
-  return sheet;
-}
-
 function openDialog(title, ...children) {
   const d = el('dialog', { 'aria-label': title }, el('div', {}, sheetTop(title, () => d.close(), true), ...children));
   dragToClose(d, d.querySelector('header'), () => d.close());
@@ -790,19 +727,6 @@ function openDialog(title, ...children) {
   d.showModal();
   return d;
 }
-const searchBox = (what, value, f, props = {}) => {
-  const i = el('input', { type: 'search', placeholder: what, 'aria-label': what, value: value, autocomplete: 'off', ...props });
-  i.addEventListener('input', () => f(i.value));
-  return el('label', { className: 'search' }, icon('magnifier'), i);
-};
-const strip = (options, placed, f, name) => {
-  const t = el('div', { className: 'strip', role: 'group', 'aria-label': name }, options.map(([id, textContent]) => el('button', { type: 'button', textContent, 'aria-pressed': String(id === placed), onclick: () => {
-    for (const b of t.children) b.setAttribute('aria-pressed', 'false');
-    [...t.children][options.findIndex(([q]) => q === id)].setAttribute('aria-pressed', 'true');
-    f(id);
-  } })));
-  return t;
-};
 /**
  * Choose several from a list with a search box. `options`: { type, x, sub }. With `withPermission`, what they can do is chosen too.
  * `f` receives the chosen ones and the permission. `before` goes on top; with `optional` it can go on with nothing chosen.
@@ -851,52 +775,71 @@ const veneer = (textContent, kind = '') => el('span', { className: `veneer ${kin
 const chips = (l) => l.sort(byName).map((g) => veneer(g.name));
 const groupsOf = (u) => D.groups.filter((g) => u.groups?.includes(g.id));
 
+const act = (textContent, onclick, kind = '') => el('button', { className: `button ${kind}`, textContent, onclick });
+/** One filter to choose, with how many there are of each: { name, passes }, by its id */
+const status = (all, every, options) => ({
+  id: 'status', name: t('Status'), options: [['', every], ...Object.entries(options).map(([id, o]) => [id, `${o.name} (${all.filter(o.passes).length})`])], passes: (x, id) => options[id].passes(x),
+});
+
 /**
- * The sections of the panel. A new one is added here: this gives it its place in the menu, its table, its search box and its cards.
- * `list`: what there is. `columns`: { title, cell, order, kind }; the first one is the name and is already there. `filters`: { name, passes }.
- * `action`: the button at the top. `batch`: what is done with several marked rows. `card`: tabs of each thing, by its type.
- * `page`: instead of the table and the cards, a page of its own.
+ * The sections of the panel. A new one is added here: this gives it its place in the menu, its list and its cards.
+ * `list`: what there is. `shows`: what its list has of its own, as `listOf` in `lists.mjs` takes it. `action`: the button at the top.
+ * `card`: tabs of the page of each thing, by its type. Without it, the list shows the card beside it.
  */
 const SECTIONS = {
-  houses: { name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses, page: housesPage },
+  houses: { name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses, looks: remembered('dollhaus:homes', { grid: true, order: 'name' }), shows: housesShow },
   users: {
-    name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf,
-    columns: [
-      { title: t('Username'), cell: (u) => el('span', { className: 'note', textContent: u.end ? '' : u.id }), order: (u) => (u.end ? '' : u.id) },
-      { title: t('Houses'), cell: (u) => (u.admin ? t('All') : housesOf(typeOf(u), u).length), order: (u) => (u.admin ? Infinity : housesOf(typeOf(u), u).length), kind: 'number' },
-      { title: t('Groups'), cell: (u) => chips(groupsOf(u)), order: (u) => groupsOf(u).map((g) => g.name).join() },
-      { title: t('Status'), cell: (u) => (u.end ? veneer(u.end < Date.now() ? t('Invitation expired') : t('Invited'), u.end < Date.now() ? 'warn' : '') : u.admin ? veneer(t('Administrator'), 'pine') : null), order: (u) => (u.end ? 2 : u.admin ? 1 : 3) },
-    ],
-    filters: [{ name: t('Invited'), passes: (u) => u.end }, { name: t('No houses'), passes: (u) => !housesOf(typeOf(u), u).length }, { name: t('Administrators'), passes: (u) => u.admin }],
+    name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf, looks: remembered('dollhaus:people', { order: 'name' }),
+    shows: () => ({
+      words: (u) => [u.name, u.end ? '' : u.id],
+      columns: [
+        { id: 'username', title: t('Username'), cell: (u) => el('span', { className: 'note', textContent: u.end ? '' : u.id }), order: (u) => (u.end ? '' : u.id) },
+        { id: 'houses', title: t('Houses'), cell: (u) => (u.admin ? t('All') : housesOf(typeOf(u), u).length), order: (u) => (u.admin ? Infinity : housesOf(typeOf(u), u).length), kind: 'number' },
+        { id: 'groups', title: t('Groups'), cell: (u) => chips(groupsOf(u)), order: (u) => groupsOf(u).map((g) => g.name).join() },
+        { id: 'status', title: t('Status'), cell: (u) => (u.end ? veneer(u.end < Date.now() ? t('Invitation expired') : t('Invited'), u.end < Date.now() ? 'warn' : '') : u.admin ? veneer(t('Administrator'), 'pine') : null), order: (u) => (u.end ? 2 : u.admin ? 1 : 3) },
+      ],
+      filters: [status(all(), t('Everybody'), {
+        invited: { name: t('Invited'), passes: (u) => u.end },
+        ...(D.me.admin && { none: { name: t('No houses'), passes: (u) => !housesOf(typeOf(u), u).length }, admins: { name: t('Administrators'), passes: (u) => u.admin } }),
+      })],
+      batch: (l) => [act(t('Give houses'), () => giveHouses(l)), D.me.admin && act(t('Add to groups'), () => giveGroups(l))],
+    }),
     action: [t('Invite'), () => invite()],
-    batch: [[t('Give houses'), (l) => giveHouses(l)], [t('Add to groups'), (l) => giveGroups(l)]],
     card: { users: [[t('Access'), personCard]], invitations: [[t('Access'), personCard]] },
   },
   groups: {
-    name: t('Groups'), one: t('Group'), icon: 'group', group: t('Access'), list: () => D.groups,
-    columns: [
-      { title: t('People'), cell: (g) => members(g).length, order: (g) => members(g).length, kind: 'number' },
-      { title: t('Houses'), cell: (g) => housesOf('groups', g).length, order: (g) => housesOf('groups', g).length, kind: 'number' },
-    ],
-    empty: t('A group gives the same houses to several people at once.'),
+    name: t('Groups'), one: t('Group'), icon: 'group', group: t('Access'), list: () => D.groups, looks: remembered('dollhaus:groups', { order: 'name' }),
+    shows: () => ({
+      columns: [
+        { id: 'people', title: t('People'), cell: (g) => members(g).length, order: (g) => members(g).length, kind: 'number' },
+        { id: 'houses', title: t('Houses'), cell: (g) => housesOf('groups', g).length, order: (g) => housesOf('groups', g).length, kind: 'number' },
+      ],
+      none: t('A group gives the same houses to several people at once.'),
+      batch: (l) => [act(t('Give houses'), () => giveHouses(l))],
+    }),
     action: [t('Add group'), () => newGroup()],
-    batch: [[t('Give houses'), (l) => giveHouses(l)]],
     card: { groups: [[t('Access'), groupCard]] },
   },
   catalogs: {
-    name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, text: (p) => p.author ?? '',
-    columns: [
-      { title: t('Pieces'), cell: (p) => p.pieces.length, order: (p) => p.pieces.length, kind: 'number' },
-      { title: t('Used'), cell: (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0), order: (p) => p.uses.length, kind: 'number' },
-      { title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
-      { title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
-      { title: t('Status'), cell: (p) => [p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
-      { title: t('On'), cell: (p) => onSwitch(!p.off, p.name, (e) => { e.stopPropagation(); turn(!p.off, { packs: [p.id] }, p.name); }), order: (p) => (p.off ? 1 : 0), kind: 'switch', always: true },
-    ],
-    filters: [{ name: t('On'), passes: (p) => !p.off }, { name: t('Off'), passes: (p) => p.off }],
+    name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, looks: remembered('dollhaus:catalogue-list', { order: 'name' }),
+    shows: () => ({
+      words: (p) => [p.name, p.id, p.author ?? ''],
+      columns: [
+        { id: 'pieces', title: t('Pieces'), cell: (p) => p.pieces.length, order: (p) => p.pieces.length, kind: 'number' },
+        { id: 'used', title: t('Used'), cell: (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0), order: (p) => p.uses.length, kind: 'number' },
+        { id: 'author', title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
+        { id: 'license', title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
+        { id: 'status', title: t('Status'), cell: (p) => [p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
+        { id: 'on', title: t('On'), cell: (p) => onSwitch(!p.off, p.name, (e) => { e.stopPropagation(); turn(!p.off, { packs: [p.id] }, p.name); }), order: (p) => (p.off ? 1 : 0), kind: 'switch', always: true },
+      ],
+      filters: [status(D.catalogs, t('On and off'), { on: { name: t('On'), passes: (p) => !p.off }, off: { name: t('Off'), passes: (p) => p.off } })],
+      batch: (l) => {
+        const [ids, names] = [l.map((p) => p.id), l.map((p) => p.name).join(', ')];
+        return [act(t('Disable'), () => turn(true, { packs: ids }, names)), act(t('Enable'), () => turn(false, { packs: ids }, names)),
+          act(t('Remove'), () => (l.some((p) => p.own) ? removeFromCatalog(l.filter((p) => p.own)) : say(t('The one that comes with {0} cannot be removed. Turn it off instead.', NAME))), 'remove')];
+      },
+    }),
     action: [t('Import'), () => importCatalog()],
-    batch: [[t('Disable'), (l) => turn(true, { packs: l.map((p) => p.id) }, l.map((p) => p.name).join(', '))], [t('Enable'), (l) => turn(false, { packs: l.map((p) => p.id) }, l.map((p) => p.name).join(', '))],
-      [t('Remove'), (l) => (l.some((p) => p.own) ? removeFromCatalog(l.filter((p) => p.own)) : say(t('The one that comes with {0} cannot be removed. Turn it off instead.', NAME)))]],
     card: { catalogs: [[t('Pieces'), piecesOf], [t('About the catalogue'), aboutCatalog]] },
   },
 };
@@ -904,10 +847,7 @@ const SECTIONS = {
 if (D.view === 'admin' && !D.me.admin) {
   delete SECTIONS.groups;
   delete SECTIONS.catalogs;
-  const { users } = SECTIONS;
-  users.batch.length = 1;
-  users.filters.length = 1;
-  delete users.group;
+  delete SECTIONS.users.group;
 }
 /** An invitation shares its list with the people: the + keeps it from being taken for a user */
 const keyOf = (x) => (x.end ? `+${x.id}` : x.id);
@@ -922,7 +862,7 @@ function readRoute() {
 }
 /** Changes the address, without painting */
 function goThere(type, id = null, tab = 0) {
-  if (type !== E.type) Object.assign(E, { filterBy: null, order: null, markedOnes: new Set() });
+  if (type !== E.type) for (const l of Object.values(E.lists)) l.marked.clear();
   Object.assign(E, { type, id, tab, inside: {} });
   history.pushState(null, '', `#${[type, id, tab || null].filter((x) => x !== null).join('/')}`);
 }
@@ -991,47 +931,15 @@ function changePassword() {
 /** In the administration, on a phone the sections are below, and who you are goes above */
 const meButton = () => el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me));
 
-/** What there is in a section, with its search box and its filters */
+/** What there is in a section */
 function listing() {
   const s = section();
-  const spot = el('div');
-  const bar = el('div', { className: 'tools' });
-  const matching = () => {
-    const order = s.columns?.[E.order?.[0]]?.order;
-    const l = s.list().filter((x) => matchesQuery(E.query[E.type] ?? '', x.name, x.end ? '' : x.id, s.text?.(x) ?? '') && (!E.filterBy || s.filters.find((f) => f.name === E.filterBy).passes(x))).sort(byName);
-    if (order) l.sort((a, b) => { const [p, q] = [order(a), order(b)]; return typeof p === 'number' ? (p === q ? 0 : p - q) : p.localeCompare(q, LANG); });
-    return E.order?.[1] ? l.reverse() : l;
-  };
-  const putBar = () => {
-    const l = s.list().filter((x) => E.markedOnes.has(keyOf(x)));
-    bar.replaceChildren(...(l.length ? [el('strong', { textContent: t('{0} selected', l.length) }), ...s.batch.map(([name, f]) => el('button', { className: 'button', textContent: name, onclick: () => f(l) })), el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => { E.markedOnes.clear(); set(); } })]
-      : [searchBox(t('Search in: {0}', s.name.toLowerCase()), E.query[E.type] ?? '', (v) => { E.query[E.type] = v; putRows(); }, { id: 'search' }),
-        s.filters && el('div', { className: 'cards' }, s.filters.map((f) => el('button', { 'aria-pressed': String(f.name === E.filterBy), onclick: () => { E.filterBy = E.filterBy === f.name ? null : f.name; set(); } }, f.name, el('small', { textContent: s.list().filter(f.passes).length }))))].filter(Boolean)));
-  };
-  const putRows = () => {
-    const l = matching();
-    spot.replaceChildren(l.length ? table(l, s, set) : el('p', { className: 'note no-nothing', textContent: E.query[E.type] || E.filterBy ? t('Nothing matches that search.') : s.empty ?? t('There is nothing yet.') }));
-  };
-  const set = () => { putBar(); putRows(); };
-  set();
-  return [el('header', { className: 'title-bar' }, el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', onclick: s.action[1] }, icon('plus'), s.action[0]), meButton()), bar, spot];
-}
-function table(rows, s, set) {
-  const columns = [{ title: s.one, order: true }, ...s.columns];
-  const markAs = (l, yes) => { for (const x of l) if (yes) E.markedOnes.add(keyOf(x)); else E.markedOnes.delete(keyOf(x)); set(); };
-  const checkboxFor = (name, l) => {
-    const n = l.filter((x) => E.markedOnes.has(keyOf(x))).length;
-    return el('input', { type: 'checkbox', 'aria-label': name, checked: n === l.length, indeterminate: n > 0 && n < l.length, onclick: (e) => e.stopPropagation(), onchange: (e) => markAs(l, e.target.checked) });
-  };
-  return el('table', {}, el('thead', {}, el('tr', {}, s.batch && el('th', { className: 'check-cell' }, checkboxFor(t('Select all'), rows)), columns.map((c, i) => {
-    const placed = (E.order?.[0] ?? -1) === i - 1;
-    const th = el('th', { className: `${c.kind ?? ''} ${i && !c.always ? 'extra-col' : ''}`, scope: 'col' }, c.order ? el('button', { onclick: () => { E.order = [i - 1, placed && !E.order?.[1]]; set(); } }, c.title, icon('below')) : c.title);
-    if (placed) th.setAttribute('aria-sort', E.order?.[1] ? 'descending' : 'ascending');
-    return th;
-  }))), el('tbody', {}, rows.map((x) => el('tr', { className: E.markedOnes.has(keyOf(x)) ? 'chosen' : '', onclick: () => (s.open ? s.open(x) : navigate(E.type, keyOf(x))) },
-    s.batch && el('td', { className: 'check-cell', onclick: (e) => e.stopPropagation() }, checkboxFor(t('Select {0}', x.name), [x])),
-    el('td', {}, el('div', { className: 'who' }, s.badge?.(x) ?? badge(typeAt(x), x), el('span', {}, el('button', { textContent: x.name }), el('span', { className: 'note only-mobile', textContent: s.sub?.(x) ?? SUB[typeAt(x)]?.(x) ?? '' })))),
-    s.columns.map((c) => el('td', { className: `${c.kind ?? ''} ${c.always ? '' : 'extra-col'}` }, c.cell(x)))))));
+  const type = E.type;
+  const { shelf } = listOf({
+    all: s.list, id: keyOf, name: (x) => x.name, words: (x) => [x.name, x.id], none: t('There is nothing yet.'), search: t('Search in: {0}', s.name.toLowerCase()), state: (E.lists[type] ??= {}), looks: s.looks,
+    title: s.one, badge: (x) => badge(typeAt(x), x), note: (x) => SUB[typeAt(x)](x), open: (x) => navigate(type, keyOf(x)), ...s.shows(),
+  });
+  return [el('header', { className: 'title-bar' }, el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', onclick: s.action[1] }, icon('plus'), s.action[0]), meButton()), el('div', { className: 'card wide' }, shelf)];
 }
 
 /** The card of a person, a group or a catalogue */
@@ -1215,9 +1123,6 @@ function accessOf(c) {
     D.me.admin && part(t('Administrators'), null, D.users.filter((u) => u.admin).sort(byName).map((u) => rowOf('users', u, t('Can enter all the houses')))),
   ].filter(Boolean);
 }
-const HOMES_SEEN_AS = 'dollhaus:homes';
-/** How each one likes to see the houses, in this device */
-const HOMES = { grid: true, order: 'name', ...JSON.parse(saved(HOMES_SEEN_AS) ?? '{}') };
 const HOME_ORDERS = {
   name: byName,
   people: (a, b) => whoEnters(b).length - whoEnters(a).length || byName(a, b),
@@ -1230,96 +1135,41 @@ const HOME_STATES = {
   links: (c) => linksOf(c).length > 0,
   wrong: (c) => !c.plan,
 };
-/** The houses, as the pieces of a catalogue: found, as a list or as a grid, and the card of the chosen one beside them */
-function housesPage() {
-  const F = (E.homes ??= { groups: new Set(), state: '' });
-  for (const g of F.groups) if (!D.groups.some((x) => x.name === g)) F.groups.delete(g);
-  const [tools, bar, list, side] = ['shelf-tools', 'marks', 'pieces', 'side'].map((className) => el('div', { className }));
-  const shelf = el('div', {}, tools, el('div', { className: 'halves' }, el('div', { className: 'half' }, bar, list), side));
-  const items = new Map();
+function houseCard(c, picture, close) {
+  const e = el('section', { className: 'tile piece of-house', 'aria-label': c.name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: c.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
+    el('div', { className: 'stand' }, picture),
+    el('div', { className: 'pane' }, c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), accessOf(c)),
+    el('div', { className: 'buttons' }, el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })));
+  return dragToClose(e, e.firstChild, close);
+}
+/** The list of the houses. The card of the chosen one goes in the address. */
+function housesShow() {
+  const state = (E.lists.houses ??= {});
+  state.open = E.id;
   const colors = colorsOf(D.houses);
-  const block = (c) => {
+  const picture = (c) => {
     const e = el('span', { className: 'photo block' }, plan(c));
     e.style.setProperty('--block', colors.get(c.id));
     return e;
   };
-  const found = () => D.houses.filter((c) => matchesQuery(E.query.houses ?? '', c.name, c.id) && (!F.groups.size || D.groups.some((g) => F.groups.has(g.name) && g.houses?.[c.id])) && (HOME_STATES[F.state]?.(c) ?? true)).sort(HOME_ORDERS[HOMES.order] ?? byName);
-  const markAs = (l, yes) => {
-    for (const c of l) {
-      if (yes) E.markedOnes.add(c.id); else E.markedOnes.delete(c.id);
-      const box = items.get(c.id)?.querySelector('input');
-      if (box) box.checked = yes;
-    }
-    count();
+  return {
+    search: t('Search for a house'), picture, hint: t('Open the card of a house to see it here.'),
+    note: (c) => [c.plan ? sizeOf(c) : t('With mistakes'), SUB.houses(c), linksOf(c).length > 0 && countOf(linksOf(c).length, 'link', 'links')].filter(Boolean).join(' · '),
+    filters: [
+      D.groups.length > 0 && { id: 'groups', name: t('Groups'), every: t('Every group'), several: '{0} groups', options: [...D.groups].sort(byName).map((g) => [g.name, housesOf('groups', g).length]), passes: (c, names) => D.groups.some((g) => names.has(g.name) && g.houses?.[c.id]) },
+      { id: 'state', name: t('Status'), options: [['', t('Every house')], ['nobody', t('Only administrators enter')], ['links', t('With view-only links')], ['wrong', t('With mistakes')]], passes: (c, x) => HOME_STATES[x](c) },
+    ],
+    orders: [['name', t('By name'), HOME_ORDERS.name], ['people', t('Most people first'), HOME_ORDERS.people], ['large', t('Largest first'), HOME_ORDERS.large], ['small', t('Smallest first'), HOME_ORDERS.small]],
+    batch: (l) => [act(t('Give access'), () => giveAccess(l))],
+    card: (c, close) => houseCard(c, picture(c), close),
+    /** Another card, without painting the list again */
+    opened: (id, c) => {
+      goThere('houses', id);
+      body.dataset.where = whereNow();
+      document.title = `${c?.name ?? t('Houses')} · ${NAME}`;
+    },
   };
-  const count = () => {
-    const l = found();
-    const some = D.houses.filter((c) => E.markedOnes.has(c.id));
-    const every = l.length > 0 && l.every((c) => E.markedOnes.has(c.id));
-    const again = document.activeElement?.id === 'mark-all';
-    bar.replaceChildren(...[
-      el('label', {}, el('input', { id: 'mark-all', type: 'checkbox', checked: every, indeterminate: some.length > 0 && !every, onchange: (e) => markAs(l, e.target.checked) }), some.length ? t('{0} selected', some.length) : t('Select all ({0})', l.length)),
-      some.length > 0 && el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Give access'), onclick: () => giveAccess(some) }), el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => markAs(some, false) })),
-    ].filter(Boolean));
-    if (again) document.getElementById('mark-all')?.focus();
-  };
-  const houseCard = (c, close) => {
-    const e = el('section', { className: 'tile piece of-house', 'aria-label': c.name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: c.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
-      el('div', { className: 'stand' }, block(c)),
-      el('div', { className: 'pane' }, c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), accessOf(c)),
-      el('div', { className: 'buttons' }, el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })));
-    return dragToClose(e, e.firstChild, close);
-  };
-  /** The card of the house that is open, if there is one. It comes up only when it is another one, not when painting again. */
-  const show = () => {
-    const c = D.houses.find((x) => x.id === E.id);
-    for (const [id, e] of items) e.classList.toggle('open', id === c?.id);
-    shelf.classList.toggle('with-piece', !!c);
-    side.classList.toggle('rising', !!c && F.shown !== c.id);
-    F.shown = c?.id;
-    const close = () => { const { id } = c; put(null); items.get(id)?.querySelector('.see')?.focus({ preventScroll: true }); };
-    side.onclick = (e) => { if (c && e.target === side) close(); };
-    side.replaceChildren(c ? houseCard(c, close) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a house to see it here.') }));
-    document.title = `${c?.name ?? t('Houses')} · ${NAME}`;
-  };
-  /** Another card, without painting the list again */
-  const put = (id) => {
-    goThere('houses', id);
-    body.dataset.where = whereNow();
-    show();
-  };
-  const item = (c) => {
-    const e = el('div', { className: 'item' },
-      el('input', { type: 'checkbox', checked: E.markedOnes.has(c.id), 'aria-label': t('Select {0}', c.name), onchange: (ev) => markAs([c], ev.target.checked) }),
-      block(c),
-      el('span', { className: 'text' }, el('strong', { textContent: c.name }), el('span', { className: 'note', textContent: [c.plan ? sizeOf(c) : t('With mistakes'), SUB.houses(c), linksOf(c).length > 0 && countOf(linksOf(c).length, 'link', 'links')].filter(Boolean).join(' · ') })),
-      el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', c.name), onclick: () => put(c.id) }));
-    items.set(c.id, e);
-    return e;
-  };
-  const draw = () => {
-    const l = found();
-    items.clear();
-    shelf.className = `shelf ${HOMES.grid ? 'grid' : 'list'} ${E.id ? 'with-piece' : ''}`;
-    list.replaceChildren(l.length ? el('div', { className: 'items' }, l.map(item)) : el('p', { className: 'note no-nothing', textContent: D.houses.length ? t('Nothing matches that search.') : t('There is nothing yet.') }));
-    items.get(E.id)?.classList.add('open');
-    count();
-  };
-  const looks = (x) => {
-    Object.assign(HOMES, x);
-    try { localStorage.setItem(HOMES_SEEN_AS, JSON.stringify(HOMES)); } catch { /* Without storage it is not remembered */ }
-    draw();
-  };
-  tools.append(...[searchBox(t('Search for a house'), E.query.houses ?? '', (v) => { E.query.houses = v; draw(); }, { id: 'search' }),
-    ...(D.groups.length ? chooser(t('Groups'), t('Every group'), '{0} groups', [...D.groups].sort(byName).map((g) => [g.name, housesOf('groups', g).length]), F.groups, draw) : []),
-    selectOf(t('Status'), [['', t('Every house')], ['nobody', t('Only administrators enter')], ['links', t('With view-only links')], ['wrong', t('With mistakes')]], F.state, (v) => { F.state = v; draw(); }),
-    selectOf(t('Order'), [['name', t('By name')], ['people', t('Most people first')], ['large', t('Largest first')], ['small', t('Smallest first')]], HOMES.order, (v) => looks({ order: v })),
-    strip([['', t('List')], ['grid', t('Grid')]], HOMES.grid ? 'grid' : '', (v) => looks({ grid: !!v }), t('How to see them'))]);
-  draw();
-  show();
-  return [el('header', { className: 'title-bar' }, el('h1', { textContent: t('Houses') }), meButton()), el('div', { className: 'card wide' }, shelf)];
 }
-const selectOf = (name, options, now, f) => el('select', { 'aria-label': name, title: name, onchange: (e) => f(e.target.value) }, options.map(([value, textContent]) => el('option', { value, textContent, selected: value === (now ?? '') })));
 function personCard(u, type) {
   const me = u.id === D.me.id;
   if (!D.me.admin && !u.whole) return columns([theirHouses(type, u)], [part(t('Groups'), null, groupsOf(u).sort(byName).map((g) => rowOf('groups', g)), t('Not in any.'))]);
@@ -1381,8 +1231,6 @@ function removeFromCatalog(l, pieces) {
     else {
       if (E.id) navigate('catalogs');
       for (const p of l) if (!(await perform('DELETE', pathOf('catalogs', p.id), null, t('{0}: deleted.', l.map((q) => q.name).join(', '))))) break;
-      E.markedOnes.clear();
-      paint();
     }
     d.close();
   };
@@ -1530,13 +1378,8 @@ function stand(x) {
   return box;
 }
 
-const SEEN_AS = 'dollhaus:catalogues';
 /** How each one likes to see them, in this device */
-const LOOKS = { grid: false, grouped: true, order: '', currency: 'EUR', ...JSON.parse(saved(SEEN_AS) ?? '{}') };
-const setLooks = (x) => {
-  Object.assign(LOOKS, x);
-  try { localStorage.setItem(SEEN_AS, JSON.stringify(LOOKS)); } catch { /* Without storage it is not remembered */ }
-};
+const LOOKS = remembered('dollhaus:catalogues', { grid: false, grouped: true, order: '', currency: 'EUR' });
 const kindOf = (x) => (x.type === 'picture' ? t('Pictures') : t(x.category));
 /** How many times a piece is in the saved designs, all together */
 const timesUsed = (p, x) => p.uses.reduce((n, u) => n + (u.pieces[x.id] ?? 0), 0);
@@ -1587,7 +1430,7 @@ function pieceCard(p, x, close) {
       field(t('Whose design it is'), 'maker', { value: x.maker ?? '', maxLength: 80, autocomplete: 'off', required: false }),
       el('div', { className: 'field' }, el('label', { htmlFor: 'c-price', textContent: t('Price') }), el('div', { className: 'price' },
         el('input', { id: 'c-price', name: 'price', type: 'number', min: '0', max: '9999999', step: 'any', inputMode: 'decimal', value: x.price ?? '', autocomplete: 'off' }),
-        el('select', { name: 'currency', 'aria-label': t('Currency') }, [...new Set([...CURRENCIES, x.currency ?? 'EUR'])].map((c) => el('option', { value: c, textContent: c, selected: c === (x.currency ?? LOOKS.currency) }))))),
+        el('select', { name: 'currency', 'aria-label': t('Currency') }, [...new Set([...CURRENCIES, x.currency ?? 'EUR'])].map((c) => el('option', { value: c, textContent: c, selected: c === (x.currency ?? LOOKS.now.currency) }))))),
       web)], t('Save'), async ({ price, currency, ...v }) => {
       // Only what changes: the name of a piece of the program is translated, and stays so
       const before = { name, category: x.category, description: x.description ?? '', maker: x.maker ?? '', web: x.web ?? '' };
@@ -1595,7 +1438,7 @@ function pieceCard(p, x, close) {
       const now = price === '' ? null : Number(price);
       if (now !== (x.price ?? null) || (now !== null && currency !== x.currency)) Object.assign(changes, { price: now, currency });
       if (!Object.keys(changes).length) return read();
-      if (now !== null) setLooks({ currency });
+      if (now !== null) LOOKS.set({ currency });
       Object.assign(D, await request('PUT', `${pathOf('catalogs', p.id)}/piece`, { piece: x.id, ...changes }));
       say(t('Saved.'));
       paint();
@@ -1608,170 +1451,45 @@ function pieceCard(p, x, close) {
   return card;
 }
 
-const ORDERS = {
-  name: (p) => (a, b) => t(a.name).localeCompare(t(b.name), LANG, { numeric: true }),
-  used: (p) => (a, b) => timesUsed(p, b) - timesUsed(p, a),
-  unused: (p) => (a, b) => timesUsed(p, a) - timesUsed(p, b),
-  large: () => (a, b) => volume(b) - volume(a),
-  small: () => (a, b) => volume(a) - volume(b),
-};
 const volume = (x) => x.size.reduce((n, m) => n * m, 1);
-/** A dropdown to choose several, with its search box. `options`: [name, how many]. `chosen` is changed as they are ticked. */
-function chooser(name, none, several, options, chosen, f) {
-  const said = el('span');
-  const b = el('button', { type: 'button', className: 'chooser', 'aria-label': name }, said, icon('below'));
-  const tell = () => {
-    said.textContent = !chosen.size ? none : chosen.size === 1 ? [...chosen][0] : t(several, chosen.size);
-    b.title = [...chosen].join(', ') || none;
-    b.setAttribute('aria-label', `${name}: ${b.title}`);
-    b.classList.toggle('some', chosen.size > 0);
-    clear.disabled = !chosen.size;
-  };
-  const rows = options.map(([option, n]) => el('label', { className: 'row' }, el('input', { type: 'checkbox', value: option, checked: chosen.has(option), onchange: (e) => {
-    if (e.target.checked) chosen.add(option); else chosen.delete(option);
-    tell();
-    f();
-  } }), el('span', { className: 'text', textContent: option }), el('span', { className: 'note', textContent: n })));
-  const nothing = el('p', { className: 'note', hidden: true, textContent: t('Nothing matches that search.') });
-  const clear = el('button', { type: 'button', className: 'button', textContent: none, onclick: () => {
-    chosen.clear();
-    for (const r of rows) r.querySelector('input').checked = false;
-    tell();
-    f();
-  } });
-  const search = searchBox(t('Search in: {0}', name.toLowerCase()), '', (q) => {
-    options.forEach(([option], i) => (rows[i].hidden = !matchesQuery(q, option)));
-    nothing.hidden = rows.some((r) => !r.hidden);
-  });
-  const panel = el('div', { className: 'tile options', popover: 'auto', role: 'dialog', 'aria-label': name }, sheetTop(name, () => panel.hidePopover()), search, el('div', { className: 'list-of' }, rows, nothing), clear);
-  dragToClose(panel, panel.firstChild, () => panel.hidePopover());
-  panel.addEventListener('toggle', (e) => {
-    if (e.newState !== 'open') return;
-    // On a phone it comes up from below, and the keyboard would cover it
-    if (LOW.matches) return;
-    const r = b.getBoundingClientRect();
-    panel.style.left = `${Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, r.left))}px`;
-    panel.style.top = `${Math.max(12, Math.min(innerHeight - panel.offsetHeight - 12, r.bottom + 6))}px`;
-    search.querySelector('input').focus();
-  });
-  b.popoverTargetElement = panel;
-  tell();
-  return [b, panel];
-}
-
-/** The pieces of a catalogue: found, grouped, as a list or as a grid, and the card of the chosen one beside them */
+/** The list of the pieces of a catalogue */
 function piecesOf(p) {
-  const I = E.inside;
-  I.marked ??= new Set();
-  for (const id of I.marked) if (!p.pieces.some((x) => x.id === id)) I.marked.delete(id);
-  const [tools, bar, list, side] = ['shelf-tools', 'marks', 'pieces', 'side'].map((className) => el('div', { className }));
-  const shelf = el('div', {}, tools, el('div', { className: 'halves' }, el('div', { className: 'half' }, bar, list), side));
-  const items = new Map();
   const kinds = Object.entries(Object.groupBy(p.pieces, kindOf)).sort(([a], [b]) => a.localeCompare(b, LANG));
-  I.kinds = new Set([...I.kinds ?? []].filter((k) => kinds.some(([q]) => q === k)));
+  const used = (x) => timesUsed(p, x);
+  const states = { on: (x) => !x.off, off: (x) => x.off, used: (x) => used(x) > 0, unused: (x) => !used(x) };
+  const state = (E.inside.pieces ??= {});
   /** The search of “Add”, once the program of the houses has arrived. Until then, by the letters. */
   let search = null;
   /** What is looked for, the closest first, and whether it is only what most resembles it */
-  const looked = () => {
-    const q = (I.q ?? '').trim();
-    if (!q) return [p.pieces, false];
+  const find = (q) => {
     const { pieces, closest } = search?.(q) ?? { pieces: [], closest: false };
     const byLetters = p.pieces.filter((x) => matchesQuery(q, ...(search ? [] : [t(x.name), kindOf(x)]), x.maker ?? '', x.description ?? ''));
-    if (closest && byLetters.length) return [byLetters, false];
-    const l = pieces.map(({ id }) => p.pieces.find((x) => x.id === id));
-    return [[...new Set([...l, ...byLetters])], closest];
+    if (closest && byLetters.length) return { found: byLetters };
+    return { found: [...new Set([...pieces.map(({ id }) => p.pieces.find((x) => x.id === id)), ...byLetters])], closest };
   };
-  const found = () => looked()[0].filter((x) => (!I.kinds.size || I.kinds.has(kindOf(x))) && (!I.state || { on: !x.off, off: x.off, used: timesUsed(p, x) > 0, unused: !timesUsed(p, x) }[I.state]));
-  const markAs = (l, yes) => {
-    for (const x of l) {
-      if (yes) I.marked.add(x.id); else I.marked.delete(x.id);
-      const box = items.get(x.id)?.querySelector('input');
-      if (box) box.checked = yes;
-    }
-    count();
-  };
-  const several = (name, l) => el('input', { type: 'checkbox', 'aria-label': name, onchange: (e) => markAs(l, e.target.checked) });
-  const boxes = [];
-  const count = () => {
-    for (const [box, l] of boxes) {
-      const n = l.filter((x) => I.marked.has(x.id)).length;
-      box.checked = n > 0 && n === l.length;
-      box.indeterminate = n > 0 && n < l.length;
-    }
-    const some = p.pieces.filter((x) => I.marked.has(x.id));
-    const n = some.length;
-    const l = found();
-    const everything = several(t('Select all'), l);
-    everything.checked = l.length > 0 && l.every((x) => I.marked.has(x.id));
-    everything.indeterminate = n > 0 && !everything.checked;
-    everything.id = 'mark-all';
-    const again = document.activeElement?.id === 'mark-all';
-    const what = n === 1 ? t(some[0].name) : t('{0} pieces', n);
-    bar.replaceChildren(...[
-      el('label', {}, everything, n ? t('{0} selected', n) : t('Select all ({0})', l.length)),
-      n > 0 && el('div', { className: 'buttons' },
-        some.some((x) => !x.off) && el('button', { className: 'button', textContent: t('Disable'), onclick: () => turn(true, { pieces: some.filter((x) => !x.off).map((x) => x.id) }, what) }),
-        some.some((x) => x.off) && el('button', { className: 'button', textContent: t('Enable'), onclick: () => turn(false, { pieces: some.filter((x) => x.off).map((x) => x.id) }, what) }),
-        exportButton(p, t('Export'), () => some.map((x) => x.id)),
-        p.own && el('button', { className: 'button remove', textContent: t('Remove'), onclick: () => removeFromCatalog([p], some.map((x) => x.id)) }),
-        el('button', { className: 'button', textContent: t('Clear the selection'), onclick: () => markAs(some, false) })),
-    ].filter(Boolean));
-    if (again) document.getElementById('mark-all')?.focus();
-  };
-  const show = (id) => {
-    items.get(I.piece)?.classList.remove('open');
-    const last = I.piece;
-    I.piece = id;
-    const x = p.pieces.find((q) => q.id === id);
-    items.get(id)?.classList.add('open');
-    shelf.classList.toggle('with-piece', !!x);
-    side.classList.toggle('rising', !!x && last !== id);
-    side.onclick = (e) => { if (x && e.target === side) close(); };
-    const close = () => { show(null); items.get(id)?.querySelector('.see')?.focus({ preventScroll: true }); };
-    side.replaceChildren(x ? pieceCard(p, x, close) : el('p', { className: 'note no-nothing', textContent: t('Open the card of a piece to see it here.') }));
-  };
-  const item = (x) => {
-    const name = t(x.name);
-    const n = timesUsed(p, x);
-    const e = el('div', { className: `item ${x.off ? 'off' : ''}` },
-      el('input', { type: 'checkbox', checked: I.marked.has(x.id), 'aria-label': t('Select {0}', name), onchange: (ev) => markAs([x], ev.target.checked) }),
-      photo(x),
-      el('span', { className: 'text' }, el('strong', { textContent: name }), el('span', { className: 'note', textContent: [LOOKS.grouped ? null : kindOf(x), LOOKS.grid ? null : `${metres(x.size)} m`, priceOf(x), n ? t('used: {0}', n) : t('not used')].filter(Boolean).join(' · ') })),
-      onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name)),
-      el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', name), onclick: () => show(x.id) }));
-    items.set(x.id, e);
-    return e;
-  };
-  const draw = () => {
-    const l = found();
-    if (LOOKS.order) l.sort(ORDERS[LOOKS.order]?.(p));
-    items.clear();
-    boxes.length = 0;
-    shelf.className = `shelf ${LOOKS.grid ? 'grid' : 'list'}`;
-    const groups = LOOKS.grouped ? Object.entries(Object.groupBy(l, kindOf)) : [['', l]];
-    // When something is looked for, the kind of what is closest goes first
-    if (!I.q?.trim()) groups.sort(([a], [b]) => a.localeCompare(b, LANG));
-    list.scrollTop = 0;
-    list.replaceChildren(...(l.length && looked()[1] ? [el('p', { className: 'note', textContent: t('Nothing has all of that. These are the closest:') })] : []), ...(l.length ? groups.map(([kind, some]) => {
-      const box = kind && several(t('Select {0}', kind), some);
-      if (box) boxes.push([box, some]);
-      return el('section', {}, kind && el('h3', {}, el('label', {}, box, `${kind} (${some.length})`)), el('div', { className: 'items' }, some.map(item)));
-    }) : [el('p', { className: 'note no-nothing', textContent: p.pieces.length ? t('Nothing matches that search.') : t('It has no pieces.') })]));
-    count();
-    show(I.piece ?? null);
-  };
-  const choice = (name, options, now, f) => selectOf(name, options, now, (v) => { f(v); draw(); });
-  const looks = strip([['', t('List')], ['grid', t('Grid')]], LOOKS.grid ? 'grid' : '', (v) => { setLooks({ grid: !!v }); draw(); }, t('How to see them'));
-  const grouped = el('button', { type: 'button', className: 'on-switch grouping', role: 'switch', 'aria-checked': String(LOOKS.grouped), onclick: () => { setLooks({ grouped: !LOOKS.grouped }); grouped.setAttribute('aria-checked', String(LOOKS.grouped)); draw(); } }, el('i'), t('Group by kind'));
-  tools.append(searchBox(t('Search in: {0}', p.name), I.q ?? '', (v) => { I.q = v; draw(); }, { id: 'search' }),
-    ...chooser(t('Kind'), t('Every kind'), '{0} kinds', kinds.map(([k, l]) => [k, l.length]), I.kinds, draw),
-    choice(t('Status'), [['', t('On and off')], ['on', t('Only those on')], ['off', t('Only those off')], ['used', t('Only those used')], ['unused', t('Only those not used')]], I.state, (v) => (I.state = v)),
-    choice(t('Order'), [['', t('As in the catalogue')], ['name', t('By name')], ['used', t('Most used first')], ['unused', t('Least used first')], ['large', t('Largest first')], ['small', t('Smallest first')]], LOOKS.order, (v) => setLooks({ order: v })),
-    grouped, looks);
-  draw();
+  const { shelf, draw } = listOf({
+    all: () => p.pieces, id: (x) => x.id, name: (x) => t(x.name), none: t('It has no pieces.'), search: t('Search in: {0}', p.name), find, state, looks: LOOKS,
+    filters: [
+      { id: 'kinds', name: t('Kind'), every: t('Every kind'), several: '{0} kinds', options: kinds.map(([k, l]) => [k, l.length]), passes: (x, some) => some.has(kindOf(x)) },
+      { id: 'state', name: t('Status'), options: [['', t('On and off')], ['on', t('Only those on')], ['off', t('Only those off')], ['used', t('Only those used')], ['unused', t('Only those not used')]], passes: (x, s) => states[s](x) },
+    ],
+    orders: [['', t('As in the catalogue')], ['name', t('By name'), (a, b) => t(a.name).localeCompare(t(b.name), LANG, { numeric: true })], ['used', t('Most used first'), (a, b) => used(b) - used(a)], ['unused', t('Least used first'), (a, b) => used(a) - used(b)],
+      ['large', t('Largest first'), (a, b) => volume(b) - volume(a)], ['small', t('Smallest first'), (a, b) => volume(a) - volume(b)]],
+    kinds: { name: t('Group by kind'), of: kindOf, select: (kind) => t('Select {0}', kind) },
+    picture: (x) => photo(x), off: (x) => x.off, extra: (x) => onSwitch(!x.off, t(x.name), () => turn(!x.off, { pieces: [x.id] }, t(x.name))),
+    note: (x) => [LOOKS.now.grouped ? null : kindOf(x), LOOKS.now.grid ? null : `${metres(x.size)} m`, priceOf(x), used(x) ? t('used: {0}', used(x)) : t('not used')].filter(Boolean).join(' · '),
+    batch: (some) => {
+      const what = some.length === 1 ? t(some[0].name) : t('{0} pieces', some.length);
+      const ids = (l) => l.map((x) => x.id);
+      const [on, off] = [some.filter((x) => !x.off), some.filter((x) => x.off)];
+      return [on.length > 0 && act(t('Disable'), () => turn(true, { pieces: ids(on) }, what)), off.length > 0 && act(t('Enable'), () => turn(false, { pieces: ids(off) }, what)),
+        exportButton(p, t('Export'), () => ids(some)), p.own && act(t('Remove'), () => removeFromCatalog([p], ids(some)), 'remove')];
+    },
+    card: (x, close) => pieceCard(p, x, close), hint: t('Open the card of a piece to see it here.'),
+  });
   openStudio().then(({ window: w }) => {
     search = w.searcher(p.pieces.map((x) => ({ ...x, name: t(x.name), category: kindOf(x) })));
-    if (I.q?.trim() && shelf.isConnected) draw();
+    if (state.q?.trim() && shelf.isConnected) draw();
   });
   return shelf;
 }
@@ -1925,7 +1643,7 @@ const VIEWS = {
     body.className = 'panel';
     const x = E.id && section().list().find((q) => keyOf(q) === E.id);
     document.title = `${x ? x.name : section().name} · ${NAME}`;
-    return [menu(), el('div', { className: 'leaf' }, ...(section().page?.() ?? (x ? [card(x)] : listing())))];
+    return [menu(), el('div', { className: 'leaf' }, ...(x && section().card ? [card(x)] : listing()))];
   },
 };
 const LANGUAGES = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];

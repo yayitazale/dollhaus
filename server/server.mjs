@@ -113,7 +113,7 @@ const LINK_COOKIE_DAYS = 90;
 const secretIn = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1];
 const cardOf = (req) => secretIn(req, COOKIE);
 /** What a page of a link needs is also under /view: that way it is enough to give access to that path */
-const FOR_LINKS = [["'/i18n.mjs'", "'/view/i18n.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
+const FOR_LINKS = [["'/i18n.mjs'", "'/view/i18n.mjs'"], ["'/lists.mjs'", "'/view/lists.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
 const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), page);
 
 /**
@@ -129,7 +129,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
   const [linkHtml, linkPage] = [html, account].map(forLinks);
   const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
-  const i18n = await readFile(new URL('i18n.mjs', import.meta.url), 'utf8');
+  /** What the account page imports */
+  const modules = new Map(await Promise.all(['/i18n.mjs', '/lists.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
   await mkdir(data, { recursive: true });
   const access = await openAccess(data, options);
   const updates = openUpdates(updateOptions);
@@ -521,11 +522,11 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     let { pathname: path, search } = new URL(req.url, 'http://localhost');
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (path === '/health') return res.writeHead(200).end('ok');
-    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/(i18n\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
+    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/((i18n|lists)\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
     path = path.replace(/^\/view(?=\/)/, '');
     if (path.startsWith('/api/')) return attendApi(req, res, path);
 
-    if (path === '/i18n.mjs' && read) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(i18n);
+    if (modules.has(path) && read) return res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(modules.get(path));
     const still = path === '/manifest.webmanifest' ? [MANIFEST, 'application/manifest+json'] : path.startsWith('/icons/') && icons.has(path.slice(7)) ? [icons.get(path.slice(7)), ICONS[path.slice(7)]] : null;
     if (still && read) return res.writeHead(200, { 'content-type': still[1], 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' }).end(still[0]);
     if (path === '/invitation' && read) return sendAccountPage(res, 200, { view: 'link' });
