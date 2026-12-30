@@ -80,22 +80,22 @@ canvas:active { cursor: grabbing; }
 #above { position: absolute; inset: 20px 20px auto; display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: start; pointer-events: none; }
 #above > * { pointer-events: auto; }
 /* One height for the whole row */
-#open-houses, #spaces, #modes, #tools .group, #redesign { height: 49px; }
+#open-plans, #spaces, #modes, #tools .group, #redesign { height: 49px; }
 #place { justify-self: start; display: flex; gap: 8px; }
 #spaces { display: flex; flex: none; }
 #spaces button { height: 100%; display: flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 15px; font-weight: 500; }
 #spaces.several span { display: none; }
 #spaces button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 #spaces button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
-#open-houses { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; text-align: start; }
+#open-plans { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; text-align: start; }
 .logo { flex: none; display: grid; place-items: center; width: 36px; height: 36px; color: var(--ink); }
 .logo svg { width: 34px; height: 34px; }
 .who { display: grid; line-height: 1.25; overflow: hidden; }
 .who strong { font-weight: 600; white-space: nowrap; max-width: 22ch; overflow: hidden; text-overflow: ellipsis; }
 .who > span { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#open-houses > .icon { width: 18px; height: 18px; color: var(--muted); }
-#open-houses:disabled { opacity: 1; cursor: default; }
-#open-houses:disabled > .icon { display: none; }
+#open-plans > .icon { width: 18px; height: 18px; color: var(--muted); }
+#open-plans:disabled { opacity: 1; cursor: default; }
+#open-plans:disabled > .icon { display: none; }
 #modes { display: flex; }
 #modes button { display: flex; align-items: center; gap: 8px; padding: 0 16px; font-size: 15px; font-weight: 500; }
 #modes button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
@@ -161,12 +161,7 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .popover h2 { margin-bottom: 8px; }
 .popover header.low, .popover [data-shut], #open-rooms .i-close { display: none; }
 #with-windows { margin-top: 18px; }
-#p-houses { left: 20px; top: 88px; }
-@media (min-width: 761px) {
-  #p-houses { padding: 8px; }
-  #p-houses .menu { margin: 0; }
-}
-#p-houses [aria-current] { background: var(--tint); color: var(--action); font-weight: 600; }
+#p-plans { left: 20px; top: 88px; }
 #p-variants, #p-more, #p-quality { right: 20px; top: 80px; }
 #p-light, #p-lamps, #p-doors, #p-view { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }
 #p-help { right: 20px; bottom: 72px; width: 400px; max-height: calc(100% - 160px); }
@@ -484,7 +479,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 }
 @media (max-width: 1240px) {
   .logo { display: none; }
-  #open-houses { padding-left: 16px; }
+  #open-plans { padding-left: 16px; }
 }
 @media (max-width: 1160px) {
   #modes button { padding: 0 10px; }
@@ -505,13 +500,13 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   /* What is always there is fixed: a bar above with the home and another below with its buttons */
   #above { inset: 0 0 auto; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; padding: 0 10px; }
   #above::before { content: ''; position: absolute; inset: 0 0 auto; height: 58px; background: var(--panel); border-bottom: var(--border); }
-  #open-houses, #tools { position: relative; height: 56.5px; align-items: center; }
-  #open-houses, #tools .group { border: 0; background: none; box-shadow: none; }
+  #open-plans, #tools { position: relative; height: 56.5px; align-items: center; }
+  #open-plans, #tools .group { border: 0; background: none; box-shadow: none; }
   #tools .ico { height: 46px; border-radius: 10px; }
   #tools .group button + button { border-left: 0; }
   #redesign { height: 42px; }
   .logo { display: none; }
-  #open-houses { padding: 0 6px; gap: 6px; }
+  #open-plans { padding: 0 6px; gap: 6px; }
   #place { display: contents; }
   #spaces { grid-row: 2; grid-column: 1; justify-self: start; }
   #modes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
@@ -592,7 +587,7 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-below { display: none; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
   #rooms { flex: none; border-top: 0; }
-  body:has(:is(#p-houses, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+  body:has(:is(#p-plans, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
   /* What is behind is blurred too, but not where the home has to be seen */
   body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 }

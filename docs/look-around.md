@@ -9,7 +9,7 @@
 | **Dollhouse** | The whole home from above, without its roof. If the home has one, the house button puts it on, and **Redesign** takes it off |
 | **Floor plan** | Straight down, like a plan |
 
-The button at the top left, with the name of the home, opens your other homes and your account. If the home has a garage on its own, the car next to it takes you there; with several, there is one for each.
+The button at the top left has the name of the home and, under it, the [plan](designs.md#plans-and-layouts) you are in. It opens the others, to look at them or to work on them, and has the way to the home page, where your other homes and your account are. If the home has a garage on its own, the car next to it takes you there; with several, there is one for each.
 
 ## Several floors
 

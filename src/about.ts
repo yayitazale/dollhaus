@@ -35,8 +35,8 @@ export function setUpAbout() {
     notice.replaceChildren(Object.assign(document.createElement('strong'), { textContent: text }), link(update.notes, t("What's new")), link(update.docs, t('Documentation')));
     notice.hidden = false;
     // The menu is closed: its button has a mark
-    const button = document.getElementById('open-houses')!;
+    const button = document.getElementById('open-plans')!;
     button.classList.add('marked');
-    button.title = `${t('Your houses')} · ${text}`;
+    button.title = `${t('Plans of the home')} · ${text}`;
   });
 }

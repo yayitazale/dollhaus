@@ -63,7 +63,7 @@
 
   <header id="above">
     <div id="place">
-      <button type="button" class="tile" id="open-houses" data-opens="p-houses" title="Your houses">
+      <button type="button" class="tile" id="open-plans" data-opens="p-plans" title="Plans of the home">
       <span class="logo"></span>
       <span class="who"><strong id="title">Dollhaus</strong><span id="subtitle">Dollhaus</span></span>
       <i data-i="below"></i>
@@ -78,7 +78,7 @@
     </nav>
     <div id="tools">
       <div class="tile group">
-        <button type="button" class="ico" id="open-designs" data-opens="p-variants" title="Plans and layouts" aria-label="Plans and layouts"><i data-i="mark"></i></button>
+        <button type="button" class="ico" id="open-designs" data-opens="p-variants" title="Layouts" aria-label="Layouts"><i data-i="mark"></i></button>
         <button type="button" class="ico" data-opens="p-more" title="Menu" aria-label="Menu"><i data-i="more"></i></button>
       </div>
       <button type="button" class="primary" id="redesign" aria-expanded="false" aria-controls="panel"><i data-i="sofa"></i><span>Redesign</span></button>
@@ -213,19 +213,21 @@
     <p class="note warn" id="card-warn" role="status"></p>
   </section>
 
-  <section class="tile popover" id="p-houses" aria-label="Your houses" hidden>
-    <header class="low"><h2>Your houses</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
-    <nav class="menu" id="houses"></nav>
-    <div class="menu">
+  <section class="tile popover" id="p-plans" aria-label="Plans of the home" hidden>
+    <header><h2>Plans</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+    <p class="note">Each plan is a version of the home, with its own layouts.</p>
+    <ul class="designs" id="choose-plan"></ul>
+    <div class="menu" id="manage-plans"><button type="button"><i data-i="works"></i><span>Manage the plans</span></button></div>
+    <div class="menu" id="to-homes" hidden>
       <hr>
-      <a href="/account"><i data-i="start"></i><span>Home page</span></a>
+      <a href="/account"><i data-i="start"></i><span>Home page and your houses</span></a>
       <a href="/admin" id="to-admin"><i data-i="key"></i><span>Administration</span></a>
     </div>
     <p class="new-version" id="new-version" hidden></p>
     <p class="about" id="about" hidden></p>
   </section>
-  <section class="tile popover" id="p-variants" aria-label="Plans and layouts" hidden>
-    <header><h2>Plans and layouts</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+  <section class="tile popover" id="p-variants" aria-label="Layouts" hidden>
+    <header><h2>Layouts</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
     <p class="note">Choose the design you want to see.</p>
     <div id="to-look"></div>
   </section>

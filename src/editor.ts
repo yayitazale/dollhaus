@@ -2635,10 +2635,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     };
     const here = planOf(goes);
     $('variants').replaceChildren(
-      ...[...built(), ...named()].filter((g) => VIEW_ONLY || planOf(g).id === here.id).map((g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
+      ...[...built(), ...named()].filter((g) => SHARED || planOf(g).id === here.id).map((g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
       // Opened from a file, still without a place of its own
       ...(!mine ? [row(goes, 'new')] : []),
     );
+    if (!SHARED && !DEMO) $('subtitle').textContent = $('subtitle').title = here.name;
+    // Whoever has entered also finds there the way to their other homes
+    $<HTMLButtonElement>('open-plans').disabled = !!SHARED || (!DATA.session?.me && plans.length < 2);
+    $('choose-plan').replaceChildren(...plans.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [text('span', p.name)], [], [])));
     if (!VIEW_ONLY) $('plans').replaceChildren(...plans.map((p) => {
       const on = p.id === here.id;
       const n = layoutsIn(p).filter((x) => !x.empty).length;

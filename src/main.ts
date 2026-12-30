@@ -96,31 +96,21 @@ function show(whichOne: SpaceId, entry?: Entry) {
   start(whichOne, entry);
 }
 
-/** The name at the top opens the houses of whoever has entered. In a page on its own there is only one, and nothing to open. */
-function setUpHouses() {
+/** The name at the top opens the plans of the home, and the way out to the other homes for whoever has entered */
+function setUpPlace() {
   const { session } = DATA;
-  $('open-houses').toggleAttribute('disabled', !session);
-  if (session?.shared) {
-    // With a link there are no other houses
-    $('open-houses').setAttribute('disabled', '');
-    $('subtitle').textContent = t('View only');
-  }
+  // The plan on show is written by the editor, except where there is nothing to choose
+  if (session?.shared) $('subtitle').textContent = t('View only');
   if (DEMO) $('subtitle').textContent = t('Nothing is saved');
+  $('manage-plans').hidden = NO_SAVE;
   // Images and the plan can be saved; the design and the model are for whoever works on the home
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;
-  $('subtitle').textContent = session.me.name;
+  $('to-homes').hidden = false;
   setUpAbout();
   // The home page offers to go on with the last one
   if (session.id) remember('opened', JSON.stringify({ ...JSON.parse(remembered('opened') ?? '{}'), [session.id]: Date.now() }));
   $('to-admin').hidden = !session.me.admin && !session.houses.some((c) => c.permission === 'admin');
-  $('houses').append(...session.houses.map(({ id, name, permission }) => {
-    const a = Object.assign(document.createElement('a'), { href: `/houses/${id}/` });
-    a.append(icon('house'), Object.assign(document.createElement('span'), { textContent: t(name) }));
-    if (permission === 'view') a.append(Object.assign(document.createElement('small'), { textContent: t('View only') }));
-    if (id === session.id) a.setAttribute('aria-current', 'page');
-    return a;
-  }));
 }
 
 function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches, left }: Entry = {}) {
@@ -136,7 +126,7 @@ function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, 
 document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (!space.garage && DATA.session && t(DATA.session.house)) || space.title;
-  setUpHouses();
+  setUpPlace();
   // The floors, from the lowest to the highest, all of them together, and the garages on their own. It only makes sense if there are two or more.
   const level = FLOORS.findIndex((e) => e.id === whichOne);
   const ground = FLOORS.findIndex((e) => e.id === 'home');
@@ -272,8 +262,15 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     // --- Popovers: only one open at a time ---
     if (!VIEW_ONLY) {
       $('open-designs').removeAttribute('data-opens');
-      $('open-designs').addEventListener('click', () => redesign(true, changes.building ? 'plans' : 'layout'));
+      $('open-designs').addEventListener('click', async () => {
+        if (await changes.setBuilding(false)) redesign(true, 'layout');
+      });
     }
+    $('choose-plan').addEventListener('click', () => open(null));
+    $('manage-plans').addEventListener('click', async () => {
+      open(null);
+      if (await changes.setBuilding(true)) redesign(true, 'plans');
+    });
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
     function open(id: string | null) {
       for (const b of buttons) {

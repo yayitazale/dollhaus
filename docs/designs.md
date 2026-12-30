@@ -7,12 +7,14 @@
 
 ## Plans and layouts
 
-What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the [building work](redesign.md#building-work): where the doors, windows, radiators, sockets, lights and stairs are, and what the rooms are called. Both are in the panel of **Redesign**:
+What you save is a **layout**: the furniture, the colours and the materials. Each layout belongs to a **plan**, which is the [building work](redesign.md#building-work): where the doors, windows, radiators, sockets, lights and stairs are, and what the rooms are called.
 
-- **Decorate → Layout** lists the layouts of the plan you are in. The button with the bookmark, at the top right, takes you there.
-- **Building work → Plans** lists the plans. Opening one opens the last layout you had in it.
+A plan is like a version of the home. **The button at the top left**, with the name of the home, says which one you are in and changes to another, to look at it, to decorate it or to do building work. Opening one opens the last layout you had in it. With a single plan and no other homes, there is nothing to choose and it does not open.
 
-Tap one to change to it. **New layout** and **New plan** begin as what you see now. The **⋯** of each one has the rest: **Duplicate**, **Change the name**, **Lock** and **Delete**. With a link to look, there is no panel, and the button with the bookmark lists what has been shared.
+- **Decorate → Layout**, in the panel of **Redesign**, has the layouts of the plan you are in, and only those. The button with the bookmark, at the top right, takes you there.
+- **Building work → Plans** is where plans are created, renamed and deleted. **Manage the plans**, in the button at the top left, takes you there.
+
+Tap one to change to it. **New layout** and **New plan** begin as what you see now. The **⋯** of each one has the rest: **Duplicate**, **Change the name**, **Lock** and **Delete**. Whoever can only look has no panel: they change plan at the top left too, and the button with the bookmark lists its layouts. With a link, it lists the designs that were chosen for it.
 
 Both are of **the whole house**: all its floors and its garages. Opening a layout opens it on every floor, saving saves them all, and it does not matter which one you are on.
 
