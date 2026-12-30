@@ -33,6 +33,8 @@ On a [server](users.md#what-each-person-can-do), not everybody who enters a home
 - **Shared**: everybody who enters the home sees it. They decorate it or only look at it, depending on their permission.
 - **Main**: the shared plan that opens on entering the home. There is always one: until another is chosen, it is that of today.
 
+Whoever does building work sees which one each plan is, in its colour. The main one goes first in the lists, and the others from the last one edited: the last time that the plan or one of its layouts was saved.
+
 Whoever manages the home changes it in **Building work → Plans**, in the **⋯** of each plan: **Share it**, **Make it a draft** and **Make it the main plan**. The main plan cannot be made a draft or deleted: choose another one first. The plan of today is always shared, since all the others are drawn from it.
 
 If someone has a plan open when it becomes a draft, the web tells them and takes them to the main one. **Undo** brings what they had not saved, on the main plan.

@@ -1994,6 +1994,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const whenSaved = (at: string) => new Date(at).toLocaleString(LANG, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', ...(new Date(at).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
   /** Who saved a file last, and when. Those saved before this was kept do not say. */
   const savedBy = (file?: Filed) => (file?.saved?.by && !Number.isNaN(Date.parse(file.saved.at)) ? file.saved : undefined);
+  /** The last time that a plan, or a layout of it, was saved. Sharing it or making it the main one does not count. */
+  const lastEdit = (p: KnownPlan) => {
+    // Today's may still be in the files of each floor
+    const before = p.id === NOW_PLAN ? ALL.flatMap((e) => [currentId(e.id), nowPlan(e.id)]) : [];
+    return [p.id, ...layoutsIn(p).map((x) => x.id), ...before].map((id) => savedBy(fileOf(id))).filter((x) => x !== undefined).sort((a, b) => b.at.localeCompare(a.at))[0];
+  };
   /** What to do when someone has saved the same since it was opened: save it apart, see what they did or replace it */
   type Choice = { to: 'new'; name: string } | { to: 'theirs' } | { to: 'here' };
   function askTaken(name: string, id: string, file: Filed | undefined, plan?: KnownPlan): Promise<Choice | null> {
@@ -2703,12 +2709,28 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $<HTMLButtonElement>('open-plans').disabled = !!SHARED || (!DATA.session?.me && plans.length < 2);
     /** What is said of a plan where others enter too. Whoever does not see the drafts has nothing to tell apart. */
     const main = mainPlan();
-    const says = (p: KnownPlan) => (!SEES_DRAFTS || plans.length < 2 ? '' : p.draft ? t('Draft') : p.id === main.id ? t('Main') : t('Shared'));
+    const chipOf = (p: KnownPlan) => {
+      if (!SEES_DRAFTS || plans.length < 2) return [];
+      const [kind, name] = p.draft ? ['sketch', t('Draft')] : p.id === main.id ? ['main', t('Main')] : ['shared', t('Shared')];
+      return [Object.assign(text('b', name), { className: `chip ${kind}` })];
+    };
+    const titleOf = (p: KnownPlan) => {
+      const line = document.createElement('div');
+      line.append(text('span', p.name), ...chipOf(p));
+      return line;
+    };
+    const edits = new Map(plans.map((p) => [p.id, lastEdit(p)]));
+    /** Who edited it last and when, as in the layouts */
+    const editOf = (p: KnownPlan) => {
+      const by = edits.get(p.id);
+      return by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who edited it last, and when') })] : [];
+    };
+    // The main one first, and the others from the last one edited. Those that do not say when go at the end, by name.
+    const listed = [main, ...plans.filter((p) => p !== main).sort((a, b) => (edits.get(b.id)?.at ?? '').localeCompare(edits.get(a.id)?.at ?? ''))];
     for (const id of ['choose-plan', 'choose-plan-note']) $(id).hidden = plans.length < 2;
-    $('choose-plan').replaceChildren(...plans.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [text('span', p.name), ...(says(p) && (p.draft || p.id === main.id) ? [Object.assign(text('small', says(p)), { className: 'by' })] : [])], [], [])));
-    if (!VIEW_ONLY) $('plans').replaceChildren(...plans.map((p) => {
+    $('choose-plan').replaceChildren(...listed.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [titleOf(p), ...editOf(p)], [], [])));
+    if (!VIEW_ONLY) $('plans').replaceChildren(...listed.map((p) => {
       const on = p.id === here.id;
-      const n = layoutsIn(p).filter((x) => !x.empty).length;
       const may = !!store && !NO_SAVE && p.id !== NOW_PLAN;
       const manages = !!store?.setPlan && DATA.session?.permission === 'admin' && p.id !== main.id;
       const acts: [string, string, () => void, boolean?][] = [
@@ -2718,8 +2740,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(may && !p.main ? [['bin', t('Delete'), () => void erasePlan(p), true] as [string, string, () => void, boolean]] : []),
       ];
       return card(p.id, on, () => (on ? undefined : openPlan(p)), [
-        text('span', p.name),
-        Object.assign(text('small', [says(p), plural(n, t('One layout'), t('# layouts'))].filter(Boolean).join(' · ')), { className: 'by' }),
+        titleOf(p),
+        ...editOf(p),
         ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
       ], [], acts);
     }));
