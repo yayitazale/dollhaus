@@ -429,9 +429,10 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   .shelf:not(.with-piece) .side { display: none; }
   /* The card comes up from below, over the list. It is put away with its button, by dragging it down or by touching outside. */
   .side { position: fixed; inset: 0; z-index: 15; padding: 0; display: flex; align-items: flex-end; background: rgb(20 20 21 / 0.5); }
-  .piece { height: 88dvh; }
+  /* As tall as what it has needs, up to the limit of all that comes up from below */
+  .piece { height: auto; }
   .piece .stand { height: clamp(96px, 88dvh - 446px, 380px); }
-  .options .list-of { height: 46dvh; }
+  .options .list-of { max-height: 46dvh; }
   .list .item { flex-wrap: wrap; }
   .list .item .text { min-width: 130px; }
   .list .item .on-switch { margin-left: 30px; }
@@ -512,13 +513,15 @@ label.language select { min-height: 38px; padding: 0 10px; font: inherit; color:
   #menu button { min-height: 48px; }
   /* Painting again does not make it come up again */
   .side:not(.rising) .piece { animation: none; }
+  /* What is behind is blurred, as in the houses */
+  .side, .veil, dialog::backdrop, .options::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .side.rising, .veil, dialog::backdrop, .options::backdrop { animation: veil 0.22s; }
   .options::backdrop { background: rgb(20 20 21 / 0.5); }
   /* Below there are the buttons of what is open */
   #done { top: 6px; bottom: auto; }
 }
 @keyframes rise { from { translate: 0 100%; } }
-@keyframes veil { from { background: transparent; } }
+@keyframes veil { from { background: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>

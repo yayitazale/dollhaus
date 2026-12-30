@@ -527,7 +527,11 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   .redesigning #side :is(span, hr ~ *) { display: none; }
   #joystick { left: 14px; bottom: var(--row); }
   body:has(> #panel:not([hidden])) canvas { --beside: 0px; --below: 20px; }
-  #panel { grid-row: 2; height: 50dvh; margin: 0; }
+  /* As tall as what it has needs, so that the home has the rest. It does not move while the catalogue is searched. */
+  #panel { grid-row: 2; max-height: 50dvh; margin: 0; }
+  #panel:has(#search:focus) { height: 50dvh; }
+  /* What a card covers does not count, and keeps its place */
+  #panel:has(> #card:not([hidden], .gathering)) > .body { height: 0; }
   #panel > header { padding: 20px 8px 4px 18px; }
   .tabs button { padding: 5px 2px; }
   .body { padding: 12px 16px; }
@@ -565,6 +569,8 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
   #rooms { flex: none; border-top: 0; }
   body:has(:is(#p-houses, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+  /* What is behind is blurred too, but not where the home has to be seen */
+  body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 }
 @media (max-width: 760px) and (prefers-reduced-motion: reduce) {
   :is(#panel, .popover, main > #card, dialog.small), #map:has(#rooms:not([hidden])), body::before { animation: none !important; }

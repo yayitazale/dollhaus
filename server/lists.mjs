@@ -120,8 +120,10 @@ export function controls(t, lang) {
     dragToClose(panel, panel.firstChild, () => panel.hidePopover());
     panel.addEventListener('toggle', (e) => {
       if (e.newState !== 'open') return;
-      // On a phone it comes up from below, and the keyboard would cover it
-      if (LOW.matches) return;
+      // On a phone it comes up from below, and the keyboard would cover it. As tall as its list, also while looking for something in it.
+      const [list] = panel.getElementsByClassName('list-of');
+      list.style.minHeight = '';
+      if (LOW.matches) return void (list.style.minHeight = `${list.offsetHeight}px`);
       const r = b.getBoundingClientRect();
       panel.style.left = `${Math.max(12, Math.min(innerWidth - panel.offsetWidth - 12, r.left))}px`;
       panel.style.top = `${Math.max(12, Math.min(innerHeight - panel.offsetHeight - 12, r.bottom + 6))}px`;
