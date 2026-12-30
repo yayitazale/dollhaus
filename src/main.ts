@@ -282,6 +282,21 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         b.setAttribute('aria-expanded', String(yes));
         $(b.dataset.opens!).hidden = !yes;
       }
+      joinMenus();
+    }
+    /** On a computer, the menus of the bar are one box with their button */
+    function joinMenus() {
+      const group = $('open-designs').parentElement!;
+      const menus = ['p-variants', 'p-more', 'p-quality'].map($);
+      group.classList.remove('joined');
+      for (const p of menus) p.style.top = p.style.right = '';
+      const menu = menus.find((p) => !p.hidden);
+      if (menu && !narrow.matches) {
+        const [at, own] = [group.getBoundingClientRect(), $('view').getBoundingClientRect()];
+        group.classList.add('joined');
+        menu.style.top = `${at.bottom - own.top - 1.5}px`;
+        menu.style.right = `${own.right - at.right}px`;
+      }
       joinPlans();
     }
     /** The plans go on from their button, both as wide as the one that needs more */

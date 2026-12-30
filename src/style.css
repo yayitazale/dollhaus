@@ -102,12 +102,13 @@ canvas:active { cursor: grabbing; }
   #open-plans[aria-expanded='true'] > .icon { rotate: 180deg; margin-left: auto; }
   #p-plans { width: var(--wide, max-content); min-width: 210px; max-width: 340px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 10px 10px; }
   #p-plans :is(header, .note) { display: none; }
-  #p-plans .designs { margin: 0; padding: 8px 0; gap: 2px; border-top: 1px solid var(--line); }
-  #p-plans .designs li { border: 0; border-radius: 8px; }
-  #p-plans .designs .choose { min-height: 40px; padding: 4px 10px; }
-  #p-plans .designs .choose span { font-weight: 500; }
-  #p-plans .designs .on .choose { color: var(--action); }
-  #p-plans .designs .on .choose span { font-weight: 600; }
+  :is(#p-plans, #p-variants) .designs { margin: 0; padding: 0; gap: 2px; }
+  #p-plans .designs { padding: 8px 0; border-top: 1px solid var(--line); }
+  :is(#p-plans, #p-variants) .designs li { border: 0; border-radius: 8px; }
+  :is(#p-plans, #p-variants) .designs .choose { min-height: 40px; padding: 4px 10px; }
+  :is(#p-plans, #p-variants) .designs .choose span { font-weight: 500; }
+  :is(#p-plans, #p-variants) .designs .on .choose { color: var(--action); }
+  :is(#p-plans, #p-variants) .designs .on .choose span { font-weight: 600; }
   #p-plans .menu { margin: 0; }
 }
 #open-plans:disabled > .icon { display: none; }
@@ -178,6 +179,13 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 #with-windows { margin-top: 18px; }
 #p-plans { left: 20px; top: 88px; }
 #p-variants, #p-more, #p-quality { right: 20px; top: 80px; }
+/* With room they come out of their buttons, which are over them: only the line between both goes away */
+@media (min-width: 761px) {
+  .group.joined { position: relative; z-index: 4; border-bottom-color: transparent; border-radius: 10px 10px 0 0; clip-path: inset(-2px -6px 0 -2px); }
+  :is(#p-variants, #p-more, #p-quality) { border-top-right-radius: 0; box-shadow: var(--shadow), 3px 0 0 light-dark(#2a1a2e, #000); }
+  #p-variants :is(header, .note) { display: none; }
+  #p-variants { padding: 8px; }
+}
 #p-light, #p-lamps, #p-doors, #p-view { right: 80px; top: 50%; translate: 0 -50%; max-height: calc(100% - 200px); }
 #p-help { right: 20px; bottom: 72px; width: 400px; max-height: calc(100% - 160px); }
 #rooms { flex: 0 1 auto; min-height: 84px; overflow-y: auto; padding: 6px; border-top: var(--border); }
