@@ -5,6 +5,7 @@ import { translateData } from '../server/i18n.mjs';
 import { LANG, ORIGINALS, t } from './i18n';
 import { finishOf } from './finish';
 import { builderOf } from './furniture';
+import { isFile } from './own-images';
 import { cleanLook } from './glow';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
@@ -105,7 +106,7 @@ export interface New {
   size?: Furniture['size'];
   /** Height a blind comes down to */
   end?: number;
-  /** Own print, embedded and shrunk */
+  /** Own print: the name of its file in the server, or embedded and shrunk */
   image?: string;
   /** Chair added when opening a table: it goes with its other chairs and is dressed like one of them */
   cluster?: string;
@@ -432,7 +433,7 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
   return { style, layout: { ...dist, furniture, ...(goes.lights && { glow: goes.lights }) } };
 }
 
-const isImage = (x: unknown) => typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
+const isImage = (x: unknown): x is string => isFile(x) || typeof x === 'string' && x.length < 90_000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 
 const isPlanId = (x: unknown): x is string => typeof x === 'string' && /^plan-[A-Za-z0-9-]{1,59}$/.test(x);
 

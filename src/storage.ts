@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { IMAGES } from './own-images';
 import type { HouseVariant, Variant } from './variant';
 import type { Plan } from './works';
 
@@ -18,6 +19,8 @@ export interface Store {
   erase(id: string, known?: string): Promise<void>;
   /** All that is saved, if it is not what it was with that tag. Only where others save too. */
   news?(tag: string): Promise<{ tag: string; list: unknown[] } | null>;
+  /** Keeps an image of one's own, in JPEG, and gives the name the designs have for it. Without a server it goes inside the design. */
+  keepImage?(jpeg: Blob): Promise<string>;
   /** Protects a saved variant, or stops protecting it */
   lock(v: Saved, locked: boolean): Promise<void>;
 }
@@ -84,7 +87,9 @@ async function onServer(): Promise<Store | null> {
   if (r && r.status >= 500) throw new Error(t('The server answered {0}', r.status));
   if (!r?.ok || !r.headers.get('content-type')?.includes('application/json')) return null;
   const request = async (id: string, options: RequestInit, action = '') => {
-    const res = await fetch(`${API}/${encodeURIComponent(id)}${action}`, options);
+    return check(await fetch(`${API}/${encodeURIComponent(id)}${action}`, options));
+  };
+  const check = (res: Response) => {
     if (res.status === 423) throw new Locked();
     if (res.status === 412 || res.status === 409) throw new Overtaken();
     if (res.status === 401) throw new NotAllowed(t('Your session has ended. Export the design if you do not want to lose it, reload the page and log in again.'));
@@ -108,6 +113,7 @@ async function onServer(): Promise<Store | null> {
       return { tag: res.headers.get('etag') ?? '', list: await res.json() };
     },
     save: async (v, known) => (await request(v.id, put(bare(v), from(known)))).json(),
+    keepImage: async (jpeg) => (await check(await fetch(IMAGES, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: jpeg })).json()).image,
     lock: async (v, locked) => void (await request(v.id, put({ locked }), '/lock')),
     erase: async (id, known) => void (await request(id, { method: 'DELETE', headers: from(known) })),
   };

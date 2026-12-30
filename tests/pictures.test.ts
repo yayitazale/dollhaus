@@ -1,3 +1,4 @@
+import { keepImages } from '../src/own-images';
 import { describe, expect, it } from 'vitest';
 import catalog from './catalog';
 import { problems, withLoad } from '../src/fitting';
@@ -77,6 +78,27 @@ describe('pictures', () => {
     const image = 'data:image/jpeg;base64,AAAA';
     const saved = (x: Partial<Furniture>) => sanitize({ ...inWhite(), id: 'x', name: 'x', furniture: { [m.id]: x } }, home, layout)!.furniture[m.id];
     expect(saved({ frameWidth: 0, mountWidth: 0.05, mount: '#ffffff', leans: true, image })).toEqual({ frameWidth: 0, mountWidth: 0.05, mount: '#ffffff', leans: true, image });
+    const file = `${'0a'.repeat(32)}.jpg`;
+    expect(saved({ image: file })).toEqual({ image: file });
+    expect(saved({ image: `../${file}` })).toEqual({});
     expect(saved({ frameWidth: 3, mountWidth: 'x', leans: 1, image: 'https://example.com/a.jpg' } as Partial<Furniture>)).toEqual({});
   });
+});
+
+describe('images of their own', () => {
+  const image = 'data:image/jpeg;base64,AAAA';
+  const file = `${'0a'.repeat(32)}.jpg`;
+  const design = { floors: { home: { added: [{ id: 'n-1', image }], furniture: { a: { image }, b: { image: file } } } }, pieces: { 'mine/a': { image } } };
+  it('a design from a file leaves its images in the server, each one once, and those of its pieces as they are', async () => {
+    const sent: Blob[] = [];
+    const r = await keepImages(design, async (b) => (sent.push(b), file));
+    expect(sent.map((b) => [b.type, b.size])).toEqual([['image/jpeg', 3]]);
+    expect(r).toEqual({ floors: { home: { added: [{ id: 'n-1', image: file }], furniture: { a: { image: file }, b: { image: file } } } }, pieces: { 'mine/a': { image } } });
+  });
+  it('without a server they go on inside, and what is not a design does not matter', async () => {
+    expect(await keepImages(design)).toEqual(design);
+    expect(await keepImages(null)).toBe(null);
+    expect(await keepImages({ image: 'https://example.com/a.jpg' }, async () => file)).toEqual({ image: 'https://example.com/a.jpg' });
+  });
+  it('if one cannot be kept, it is known', () => expect(keepImages(design, () => Promise.reject(new Error('No')))).rejects.toThrow('No'));
 });
