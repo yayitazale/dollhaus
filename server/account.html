@@ -101,6 +101,8 @@ form { display: grid; gap: 16px; }
 :is(.block, .emblem) .plan { --floor: #fff8ec; --open-air: rgb(255 248 236 / 0.55); --wall: #2a1a2e; }
 .door .text { display: grid; align-content: start; justify-items: start; gap: 3px; padding: 14px 16px 16px; }
 .door strong { font-size: 20px; line-height: 1.2; font-weight: 600; overflow-wrap: anywhere; }
+/* Shortened: whole in its card, in the administration */
+.door .about { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 15px; line-height: 1.4; }
 .door .veneer { margin: 8px 0 0; }
 .door .veneer .icon { width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 .notice { margin: 24px var(--page) 0; padding: 20px; }
@@ -533,7 +535,12 @@ const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
 const { searchBox, selectOf, strip, sheetTop, listOf } = controls(t, LANG);
-for (const c of [...(D.houses ?? []), ...(D.catalogs ?? [])]) c.name = t(c.name);
+/** The names of the samples and of what comes with the program are translated */
+const inLanguage = (d) => {
+  for (const c of [...(d?.houses ?? []), ...(d?.catalogs ?? [])]) c.name = t(c.name);
+  return d;
+};
+inLanguage(D);
 document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
@@ -561,7 +568,7 @@ async function request(method, path, x) {
   if (!r) throw new Error(t('Cannot reach the server. Check the connection.'));
   const d = r.status === 204 ? null : await r.json().catch(() => null);
   if (!r.ok) throw new Error((d?.error && translateAnswer(t, TEXTS, d.error)) ?? t('The server answered {0}', r.status));
-  return d;
+  return inLanguage(d);
 }
 /** Form that submits, says if something fails and does not allow submitting twice */
 function form(children, button, submit) {
@@ -1164,10 +1171,23 @@ function sideCard(x, close, { face, stand, parts, buttons }) {
     stand && el('div', { className: 'stand' }, stand), el('div', { className: 'pane' }, parts), buttons && el('div', { className: 'buttons' }, buttons));
   return dragToClose(e, e.firstChild, close);
 }
+function editHouse(c) {
+  const about = el('label', { className: 'field' }, t('Description, if you want'), el('textarea', { name: 'description', rows: 4, maxLength: 600, value: c.description }));
+  const d = openDialog(t('Edit the house'), el('div', { className: 'body' }, form([field(t('Name'), 'name', { value: c.name, maxLength: 60, autocomplete: 'off' }), about], t('Save'), async (v) => {
+    // Only what changes: the name of a sample is translated, and stays so
+    const changes = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.replaceAll('\r\n', '\n').trim()]).filter(([k, x]) => x !== c[k]));
+    if (Object.keys(changes).length) {
+      Object.assign(D, await request('PUT', pathOf('houses', c.id), { ...changes, version: c.version }));
+      say(t('Saved.'));
+      paint();
+    }
+    d.close();
+  })));
+}
 const houseCard = (c, picture, close) => sideCard(c, close, {
   stand: picture,
-  parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), ...accessOf(c)],
-  buttons: [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })],
+  parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), c.description && el('p', { className: 'told', textContent: c.description }), ...accessOf(c)],
+  buttons: [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open') }), el('button', { className: 'button', textContent: t('Edit'), onclick: () => editHouse(c) })],
 });
 /** What the list of the houses has of its own */
 function housesShow() {
@@ -1178,7 +1198,7 @@ function housesShow() {
     return e;
   };
   return {
-    search: t('Search for a house'), picture, hint: t('Open the card of a house to see it here.'),
+    search: t('Search for a house'), words: (c) => [c.name, c.id, c.description], picture, hint: t('Open the card of a house to see it here.'),
     note: (c) => [c.plan ? sizeOf(c) : t('With mistakes'), SUB.houses(c), linksOf(c).length > 0 && countOf(linksOf(c).length, 'link', 'links')].filter(Boolean).join(' · '),
     filters: [
       D.groups.length > 0 && { id: 'groups', name: t('Groups'), every: t('Every group'), several: '{0} groups', options: [...D.groups].sort(byName).map((g) => [g.name, housesOf('groups', g).length]), passes: (c, names) => D.groups.some((g) => names.has(g.name) && g.houses?.[c.id]) },
@@ -1622,7 +1642,7 @@ const VIEWS = {
     const door = (c) => {
       const block = el('span', { className: 'block' }, plan(c));
       block.style.setProperty('--block', colors.get(c.id));
-      return el('a', { className: 'tile door', href: `/houses/${c.id}/` }, block, el('span', { className: 'text' }, el('strong', { textContent: c.name }),
+      return el('a', { className: 'tile door', href: `/houses/${c.id}/` }, block, el('span', { className: 'text' }, el('strong', { textContent: c.name }), c.description && el('span', { className: 'about', textContent: c.description }),
         c.plan && el('span', { className: 'note', textContent: sizeOf(c) }), opened[c.id] && el('span', { className: 'note', textContent: t('Opened {0}', ago(opened[c.id])) }),
         // Administrators can do everything in all of them: there is nothing to tell apart
         c.plan ? !D.me.admin && el('span', { className: `veneer ${c.permission === 'view' ? '' : 'pine'}` }, icon(PERMISSION[c.permission].icon), PERMISSION[c.permission].name) : el('span', { className: 'veneer warn', textContent: t('With mistakes') })));
@@ -1632,7 +1652,7 @@ const VIEWS = {
     const orders = { opened: (a, b) => (opened[b.id] ?? 0) - (opened[a.id] ?? 0) || byName(a, b), name: byName, large: (a, b) => (b.plan?.surface ?? 0) - (a.plan?.surface ?? 0) || byName(a, b) };
     let order = Object.hasOwn(orders, saved(HOMES_ORDER) ?? '') ? saved(HOMES_ORDER) : 'opened';
     const draw = () => {
-      const l = D.houses.filter((c) => matchesQuery(q, c.name)).sort(orders[order]);
+      const l = D.houses.filter((c) => matchesQuery(q, c.name, c.description)).sort(orders[order]);
       doors.replaceChildren(...(l.length ? l.map(door) : [el('p', { className: 'note', textContent: t('Nothing matches that search.') })]));
     };
     draw();

@@ -166,8 +166,8 @@ export async function listHouses(folders) {
     for (const d of await readdir(c, { withFileTypes: true }).catch(() => []))
       if ((d.isDirectory() || d.isSymbolicLink()) && /^[a-z0-9][a-z0-9-]{0,31}$/.test(d.name) && !houses.has(d.name)) houses.set(d.name, join(c, d.name));
   const list = await Promise.all([...houses].map(async ([id, folder]) => {
-    const name = await readJson(join(folder, 'house.json')).then((x) => x?.name, () => null);
-    return { id, folder, name: typeof name === 'string' && name ? name : id };
+    const { name, description } = (await readJson(join(folder, 'house.json')).catch(() => null)) ?? {};
+    return { id, folder, name: typeof name === 'string' && name ? name : id, description: typeof description === 'string' ? description : '' };
   }));
   return list.sort((a, b) => a.name.localeCompare(b.name));
 }

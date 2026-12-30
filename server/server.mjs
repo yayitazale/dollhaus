@@ -4,7 +4,7 @@ import { lchown, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile }
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openAccess, Failure, VARIANT_ID } from './access.mjs';
+import { openAccess, Failure, text, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
 import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, removePack, turnOff, writePack } from './packs.mjs';
 import { BASE } from './pieces.mjs';
@@ -23,12 +23,19 @@ const MAX_IMAGE = 2 * 1024 * 1024;
 const IMAGE = /^[0-9a-f]{64}\.jpg$/;
 const IMAGES = 'pictures';
 const DAY = 86_400_000;
+const MAX_DESCRIPTION = 600;
 /** How long an image stays after nothing uses it: someone may undo, or save a design they had open */
 const KEEP_IMAGE = 7 * DAY;
 /** How long what was brought waits for whoever brought it to say yes */
 const WAIT = 15 * 60_000;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
 const EMPTY = 'empty';
+/** It may be left empty, and have several lines */
+const aboutHouse = (x) => {
+  const plain = typeof x === 'string' ? x.replaceAll('\r\n', '\n').trim() : null;
+  if (plain === null || plain.length > MAX_DESCRIPTION) throw new Failure(400, 'The description is not valid');
+  return plain;
+};
 
 async function readVariants(data) {
   const names = (await readdir(data).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => n.endsWith('.json')).sort();
@@ -136,10 +143,42 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const updates = openUpdates(updateOptions);
 
   // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
-  const all = async () => {
+  const filesOfHouses = async () => {
     const own = await listHouses([join(data, 'houses')]);
     return own.length ? own : listHouses([houses]);
   };
+  /** The names and descriptions written in the administration, by id. They go apart from the files of each house, which may be prepared again. */
+  const namesFile = join(data, 'homes.json');
+  const readNames = () => readFile(namesFile, 'utf8').then((x) => JSON.parse(x) ?? {}).catch((err) => {
+    if (err.code === 'ENOENT') return {};
+    throw new BadData(`${namesFile}: ${err.message}`);
+  });
+  const all = async () => {
+    const [list, names] = await Promise.all([filesOfHouses(), readNames().catch((err) => {
+      // Badly written, the houses are called as their files say
+      console.error(err.message);
+      return {};
+    })]);
+    const own = (c, k) => (Object.hasOwn(names, c.id) && typeof names[c.id]?.[k] === 'string' ? names[c.id][k] : c[k]);
+    return list.map((c) => ({ ...c, name: own(c, 'name') || c.name, description: own(c, 'description') })).sort((a, b) => a.name.localeCompare(b.name));
+  };
+  /** Of what can be changed of a house: whoever saves says which one they were seeing */
+  const versionOfHouse = ({ name, description }) => shortHash({ name, description });
+  /** What the account page says of some houses */
+  const describe = (list, me) => Promise.all(list.map(async ({ folder, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder) })));
+  /** Only what comes is changed. What is again as in its files stops being kept apart. */
+  const nameHouse = (id, { name, description, version }) => inTurn(async () => {
+    const now = (await all()).find((c) => c.id === id);
+    if (!now) throw new Failure(404, 'It does not exist');
+    if (version !== versionOfHouse(now)) throw new Failure(412, 'Someone has changed it in the meantime. Reload the page to see how it is now.');
+    const x = { name: name === undefined ? now.name : text(name, 'The name'), description: description === undefined ? now.description : aboutHouse(description) };
+    const file = (await filesOfHouses()).find((c) => c.id === id);
+    const names = await readNames();
+    const changed = Object.entries(x).filter(([k, v]) => v !== file[k]);
+    if (changed.length) names[id] = Object.fromEntries(changed);
+    else delete names[id];
+    await writeWhole(namesFile, `${JSON.stringify(names, null, 2)}\n`);
+  });
   const libraries = [join(data, 'library'), library];
   const openHouse = ({ folder }) => readData({ house: folder, libraries, leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
@@ -371,6 +410,13 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     'POST links': (_, x, me, scope) => access.createLink(me.id, x, scope),
     'POST links :id': (id, _, __, scope) => access.renewLink(id, scope),
     'DELETE links :id': async (id, _, __, scope) => void (await access.removeLink(id, scope)),
+    'PUT houses :id': async (id, x, me, scope) => {
+      if (scope && !scope.includes(id)) throw new Failure(404, 'It does not exist');
+      await nameHouse(id, x);
+      const list = await all();
+      // The catalogues say in which houses they are used
+      return { houses: await describe(scope ? list.filter((c) => scope.includes(c.id)) : list, me), ...(me.admin && { catalogs: await catalogs() }) };
+    },
     'POST changes': async (_, x, me, scope) => void (await access.changeMany(x.changes, me.id, scope)),
   };
   /** What only administrators do. What it returns goes to the web along with the updated list. */
@@ -544,7 +590,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return (await access.notSetUp()) ? sendAccountPage(res, 200, { view: 'setUp' }) : sendAccountPage(res, 401, { view: 'enter' });
     }
     const myHouses = (await all()).filter((c) => me.permission(c.id));
-    const withAccount = async (x) => ({ ...x, about: updates.about(), me: { id: me.id, name: me.name, admin: me.admin }, houses: await Promise.all(myHouses.map(async ({ id, name, folder }) => ({ id, name, permission: me.permission(id), plan: await planOf(folder) }))) });
+    const withAccount = async (x) => ({ ...x, about: updates.about(), me: { id: me.id, name: me.name, admin: me.admin }, houses: await describe(myHouses, me) });
     if (house) {
       // The same if it does not exist as if it is not theirs: that way nobody learns which houses there are
       const c = myHouses.find((x) => x.id === house);
