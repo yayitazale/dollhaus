@@ -16,7 +16,7 @@ import { joinPlans, withFixed } from './fixture-changes';
 import { LEVELS, WHITES } from './glow';
 import { icon } from './icons';
 import { isLamp } from './lights';
-import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
+import { DATA, DECORATES, DEMO, NO_SAVE, SEES_DRAFTS, VIEW_ONLY } from './data';
 import { ALL, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
@@ -24,7 +24,7 @@ import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
 import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, PointPlace, Zone } from './types';
 import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, toggleWhole, wholeOnes } from './whole';
-import { wholeFiles } from '../server/floors.mjs';
+import { changesPlan, wholeFiles } from '../server/floors.mjs';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, worksOf } from './works';
 import { type RoomLook, type Setting, WHOLE, untouched, savedUnder, type HouseVariant, builtIn, currentId, layoutOf, sameDesign, startOf, range, wooden, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, spaceOf, SHEET, mount, type Lost, type New, asToday, oldLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
 import { pieceOf } from './existing';
@@ -124,6 +124,8 @@ const NOW_PLAN = nowPlan(savedUnder(ALL[0]));
 let plans = readPlans([], ALL).plans;
 /** The plan a layout belongs to. What is not in any goes with that of today. */
 const planOf = (v: Variant) => plans.find((p) => p.id === v.of) ?? plans[0];
+/** The plan that opens on entering the home */
+const mainPlan = () => plans.find((p) => p.main) ?? plans[0];
 function readFiles() {
   const read = readPlans(files, ALL);
   plans = read.plans;
@@ -738,7 +740,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       x.title = outside ? t('Put back') : wired ? t('Move it in Building work') : locked ? t('Unlock') : t('Remove');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
       tone.append(thumbnailOf(m));
-      li.append(b, x);
+      li.append(b, ...(wired && DECORATES ? [] : [x]));
       return li;
     };
     const placements = all.filter(here);
@@ -773,7 +775,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       x.className = 'ico';
       x.title = isWork(m) ? t('Move it in Building work') : m.locked ? t('Unlock') : t('Lock');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
-      li.append(b, x);
+      li.append(b, ...(isWork(m) && DECORATES ? [] : [x]));
       return li;
     };
     const rows = viewer.planParts().filter(here).map(row);
@@ -836,6 +838,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Goes to building work, saying what it means the first time, or back to decorating. False if it stays as it was. */
   async function setBuilding(yes: boolean): Promise<boolean> {
     if (yes === building) return true;
+    if (yes && DECORATES) return false;
     if (yes && !told) {
       if (notice.open) return false;
       notice.returnValue = '';
@@ -1068,7 +1071,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!wanted) return viewCategory();
     const { pieces, closest } = found(wanted);
     const wired = points(wanted);
-    $('in-works').hidden = building || !wired.pieces.length || wired.closest;
+    $('in-works').hidden = building || DECORATES || !wired.pieces.length || wired.closest;
     $('own-print').hidden = true;
     $('search-note').textContent = !pieces.length ? t('There is nothing like “{0}” in the catalogue.', wanted) : closest ? t('Nothing has all of that. These are the closest:') : t('Found: {0}', pieces.length);
     $('catalog').replaceChildren(...pieces.map((p) => {
@@ -1090,7 +1093,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const viewCategory = () => {
     const pictures = category.value === PICTURES;
     $('own-print').hidden = !pictures;
-    $('in-works').hidden = building || !FURNITURE_CATALOG.some((p) => isPoint(p) && p.category === category.value);
+    $('in-works').hidden = building || DECORATES || !FURNITURE_CATALOG.some((p) => isPoint(p) && p.category === category.value);
     $('catalog').replaceChildren(...(pictures ? PICTURE_CATALOG : onOffer().filter((p) => p.category === category.value)).map(tile));
   };
   /** Opens the catalogue at the pictures, or at the furniture if it was at the pictures */
@@ -1879,7 +1882,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Which pieces of the design are not drawn because they are not in the catalogue */
   const lostText = (lost: Lost[]) => t('Not in the catalogue, so not drawn: {0}.', new Intl.ListFormat(LANG).format([...new Set(lost.map((n) => n.name ?? n.from))]));
   $('forget-lost').addEventListener('click', () => change('', (v) => void delete v.lost));
-  const opened = (v: Variant, lost: Lost[]) => say([DEMO ? t('“{0}” opened.', v.name) : t('“{0}” opened. Save it as a layout to keep it.', v.name), ...(lost.length ? [lostText(lost)] : [])].join(' '));
+  const opened = (v: Variant, lost: Lost[], without?: KnownPlan) => say([DEMO ? t('“{0}” opened.', v.name) : t('“{0}” opened. Save it as a layout to keep it.', v.name), ...(without ? [t('Its building work is left out: it is on the plan “{0}”.', without.name)] : []), ...(lost.length ? [lostText(lost)] : [])].join(' '));
   const putVariant = (g: Variant = start()) => {
     const leaving = unsaved() && !VIEW_ONLY;
     if (leaving) say(DEMO ? t('Undo brings your changes back.') : t('You left without saving “{0}”. Undo brings your changes back.', goes.name));
@@ -1939,6 +1942,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const bringable = others.filter((x) => !x.empty);
     $('works-what').textContent = t('There is building work that the plan “{0}” does not have.', plan.name);
     its.value = t('Plan {0}', plans.length + 1);
+    $('works-draft').hidden = !DATA.session;
     $('works-bring').hidden = !bringable.length;
     const boxes = checks(bringable);
     $('works-layouts').replaceChildren(...boxes.map((x) => x.l));
@@ -1962,7 +1966,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const layout = (of: string, id: string, name: string, parts = mine, adjust?: true) => layoutFile(parts, ALL, { id, name, of, adjust });
     const others = layoutsIn(plan).filter((x) => x.id !== id);
     const asItWas = unfiled(plan);
-    if (sameWorks(plan.works, works) && typeof apart === 'boolean') return [...asItWas, layout(plan.id, id, name)];
+    // Whoever only decorates leaves the plan as it is
+    if ((DECORATES || sameWorks(plan.works, works)) && typeof apart === 'boolean') return [...asItWas, layout(plan.id, id, name)];
     const alone = !!before && !others.length && plan.id !== NOW_PLAN;
     const answer: Answer | null = typeof apart === 'object' ? { to: 'new', ...apart } : apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
     if (!answer) return null;
@@ -2048,7 +2053,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (taken && file && 'locked' in file && file.locked) return tooLate(id);
       if (taken && !file && id !== NOW) return tell(t('Someone has deleted “{0}”. To keep yours, save it with a name.', before!.name));
       const its = planOf(goes);
-      const works = its.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, its.works) : 'same';
+      const works = DECORATES && !sameWorks(worksNow(), its.works) ? 'take' : its.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, its.works) : 'same';
       if (works === 'take') {
         remember();
         const taking = (v: Variant, e: Space): Variant => ({ ...withWorks(v, its.works, e), base: { ...v.base, works: its.works } });
@@ -2169,11 +2174,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const asked = await askName(t('New layout'), mine && (goes.id === NOW || !canKeep()) ? t('My design') : goes.name, { note: t('It starts as what you see now.'), taken: namesIn(planOf(goes)) });
     if (asked) await keep(asked.name);
   }
+  const DRAFT = t('It starts as a draft: only those who do building work see it until it is shared.');
   /** Another plan like the one on show, with the layout on show and those that are chosen */
   async function newPlan() {
     if (NO_SAVE || clashText()) return void saveNow();
     const others = layoutsIn(planOf(goes)).filter((x) => x.id !== goes.id && !x.empty);
-    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: t('It starts as a copy of what you see now. The plan you had stays as it was.'), taken: plans.map((p) => p.name), bring: others });
+    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: [t('It starts as a copy of what you see now. The plan you had stays as it was.'), ...(DATA.session ? [DRAFT] : [])].join(' '), taken: plans.map((p) => p.name), bring: others });
     if (asked) await keep(goes.id === NOW || goes.empty ? t('Layout {0}', 1) : goes.name, undefined, asked);
   }
   $('new-layout').addEventListener('click', () => void saveAs());
@@ -2247,6 +2253,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     future = [];
     dressUp();
   }
+  /** The last layout of a plan takes the plan with it: not if it is the main one, nor by whoever only decorates */
+  function mayErase(g: Variant) {
+    const p = planOf(g);
+    if (p.id !== NOW_PLAN && layoutsIn(p).length < 2 && (p.main || DECORATES)) return false;
+    const file = fileOf(g.id);
+    return !DECORATES || g.id === NOW || !file || !!(file as Variant).of || !changesPlan(file);
+  }
+  /** Today's as the files of the home say. For whoever only decorates, with the building work of its plan. */
+  const asInFiles = (e: Space) => (DECORATES ? withWorks(untouched(e), plans[0].works, e) : untouched(e));
   async function erase(g: Variant) {
     const { id } = g;
     if (!store) return;
@@ -2260,17 +2275,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const gone = [id];
     try {
       // The other layouts made on what today's plan was keep it, as a plan of their own
-      if (id === NOW && worked && others.length) {
+      if (id === NOW && worked && others.length && !DECORATES) {
         if (others.some((x) => x.locked)) return state(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(others.filter((x) => x.locked).map((x) => x.name))));
         const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', plan.name).slice(0, 40) }, ALL);
-        for (const x of [p, ...others.map((o) => layoutFile(partsById(o.id), ALL, { ...o, of: p.id }))]) {
+        // Whoever could see it goes on seeing it
+        for (const x of [{ ...p, shared: true }, ...others.map((o) => layoutFile(partsById(o.id), ALL, { ...o, of: p.id }))]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
       }
       // What was saved floor by floor stays, since others can go on it. That today's is as the files of the home say has to be written down.
-      if (id === NOW && files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id)))) {
-        const blank = new Map(ALL.map((e) => [e.id, untouched(e)]));
-        for (const x of [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
+      if (id === NOW && ((DECORATES && worked) || files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id))))) {
+        const blank = new Map(ALL.map((e) => [e.id, asInFiles(e)]));
+        for (const x of [...(DECORATES ? unfiled(plan) : [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL)]), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
         gone.pop();
@@ -2334,6 +2350,58 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const g = its.find((x) => x.id === lastOn.get(p.id)) ?? its.find((x) => !x.empty) ?? its[0];
     if (g) putVariant(g);
   };
+  /** On entering, or when the plan on show is no longer there: nothing of before is left to undo */
+  const openMain = () => {
+    openPlan(mainPlan());
+    forget();
+    paint();
+  };
+  const forget = () => {
+    past = [];
+    future = [];
+    for (const e of otherFloors) Object.assign(pendingOnes.get(e.id) ?? {}, { past: [], future: [] });
+  };
+  /** The plan on show is no longer shared. What was not saved goes to the main one, one Undo away and without the building work of the other. */
+  function leavePlan(was: KnownPlan, left: boolean) {
+    const main = mainPlan();
+    forget();
+    if (left) {
+      const moved = (v: Variant, e: Space): Variant => ({ ...withWorks(v, main.works, e), id: '', name: t('My design'), of: main.id, base: { works: main.works } });
+      for (const e of otherFloors) {
+        const now = doingOn(e);
+        pendingOnes.set(e.id, { ...now, goes: moved(now.goes, e) });
+      }
+      goes = moved(goes, space);
+      openPlan(main);
+    } else openMain();
+    say([t('“{0}” is no longer shared with you. You are now in “{1}”.', was.name, main.name), ...(left ? [t('Undo brings what you had not saved, on this plan.')] : [])].join(' '));
+  }
+  /** Who sees a plan, and whether it is the main one */
+  async function setPlan(p: KnownPlan, to: 'draft' | 'shared' | 'main') {
+    if (!store?.setPlan || !vivid) return;
+    let wrong = '';
+    try {
+      if (to === 'draft') {
+        const links = p.filed ? await store.linksOf!(p.id) : [];
+        const what = [t('Only those who do building work will see it, with its layouts.'), ...(links.length ? [t('These links stop showing them: {0}.', new Intl.ListFormat(LANG).format(links))] : [])].join(' ');
+        if (!(await askSure(t('Make “{0}” a draft?', p.name), what, t('Make it a draft'))) || !vivid) return;
+        // Those from before there were plans do not say which one is theirs, and would still be seen
+        const loose = layoutsIn(p).filter((x) => fileOf(x.id) && !(fileOf(x.id) as Variant).of);
+        const locked = loose.filter((x) => x.locked).map((x) => x.name);
+        if (locked.length) return tell(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(locked)));
+        wrong = await writeAll([...unfiled(p), ...loose.map((x) => layoutFile(partsById(x.id), ALL, { ...x, of: p.id }))]);
+      } else if (p.id !== NOW_PLAN) wrong = await writeAll(unfiled(p));
+      if (wrong) return tell(wrong);
+      await store.setPlan(p.id, to);
+      await refresh(true);
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
+      return tell(err instanceof NotAllowed ? err.message : t('It could not be done. Try again.'));
+    }
+    paint();
+    tell(to === 'draft' ? t('“{0}” is a draft now.', p.name) : to === 'main' ? t('“{0}” is the main plan now: it opens on entering the home.', p.name) : t('“{0}” is shared now: everyone who enters the home sees it.', p.name));
+  }
   if (NO_SAVE) for (const id of ['new-layout', 'new-plan', 'panel-save', 'building-note']) $(id).hidden = true;
   /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
   function arrive(before: Variant) {
@@ -2359,10 +2427,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Whoever has not touched a design sees at once what others have saved on it. What is being changed stays as it is. */
   function takeIn(read: unknown[], saving: boolean) {
     const saidOn = () => ALL.map((e) => everyOn(e).find((x) => x.id === goes.id));
-    const [was, calm] = [saidOn(), !unsaved()];
+    const [was, calm, on] = [saidOn(), !unsaved(), planOf(goes)];
     files = filed(read);
     readFiles();
     savedOnes = readOnes.get(space.id)!;
+    if (DATA.session && !SEES_DRAFTS && goes.of === on.id && !plans.some((p) => p.id === on.id)) return leavePlan(on, !calm && !VIEW_ONLY);
     const said = saidOn();
     const now = savedAs();
     const parts = [...partsNow().values()];
@@ -2415,6 +2484,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       savedOnes = readOnes.get(space.id)!;
       if (otherFloors.some((e, i) => !sameDesign(firstOn(e), beside[i]))) viewer.refreshFloors();
       arrive(before);
+      if (mainPlan().id !== NOW_PLAN && !past.length && !unsaved()) openMain();
     })
     .catch((err) => {
       console.error(err);
@@ -2463,9 +2533,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       /** It is changed in the other mode */
       const elsewhere = building && !ofWorks;
       $('card').classList.toggle('elsewhere', elsewhere);
-      $('card-mode').hidden = !building && !ofWorks;
+      $('card-mode').hidden = DECORATES || (!building && !ofWorks);
       $('card-mode').replaceChildren(icon(building ? 'sofa' : 'works'), text('span', elsewhere ? t('Change it in Decorating') : building ? t('Change what it looks like') : t('Move it in Building work')));
-      $('card-hint').textContent = elsewhere ? t('It is not building work.') : locked ? (ofWorks ? t('Where it is belongs to the building work.') : t('It is locked where it is. Open the padlock to move it.'))
+      $('card-hint').textContent = elsewhere ? t('It is not building work.') : locked ? (ofWorks ? (DECORATES ? t('It is fixed in place.') : t('Where it is belongs to the building work.')) : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : m.leans ? (viewer.levelOnly ? t('Drag it along the wall. It stands on what is under it.') : t('Drag it along the wall. It stands on what is under it and, if you lift it, it hangs.'))
           : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))
@@ -2609,7 +2679,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const on = g.id === goes.id;
       const by = savedBy(fileOf(g.id));
       const may = !!store && !NO_SAVE && kind !== 'new';
-      const original = g.id === NOW && ALL.every((e) => sameDesign(firstOn(e), untouched(e)));
+      const original = g.id === NOW && ALL.every((e) => sameDesign(firstOn(e), asInFiles(e)));
       return card(g.id, on, () => (on && !pending ? undefined : putVariant(g)), [
         text('span', g.name),
         ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []),
@@ -2619,7 +2689,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(may ? [['copy', t('Duplicate'), () => void duplicateLayout(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && g.id !== NOW && !g.locked ? [['pencil', t('Change the name'), () => void renameLayout(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock, so that nobody changes it'), () => void lock(g)] as [string, string, () => void]] : []),
-        ...(may && kind === 'saved' && !g.locked && !original ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
+        ...(may && kind === 'saved' && !g.locked && !original && mayErase(g) ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
       ]);
     };
     const here = planOf(goes);
@@ -2631,16 +2701,27 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (!SHARED && !DEMO) $('subtitle').textContent = $('subtitle').title = here.name;
     // Whoever has entered also finds there the way to their other homes
     $<HTMLButtonElement>('open-plans').disabled = !!SHARED || (!DATA.session?.me && plans.length < 2);
-    $('choose-plan').replaceChildren(...plans.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [text('span', p.name)], [], [])));
+    /** What is said of a plan where others enter too. Whoever does not see the drafts has nothing to tell apart. */
+    const main = mainPlan();
+    const says = (p: KnownPlan) => (!SEES_DRAFTS || plans.length < 2 ? '' : p.draft ? t('Draft') : p.id === main.id ? t('Main') : t('Shared'));
+    for (const id of ['choose-plan', 'choose-plan-note']) $(id).hidden = plans.length < 2;
+    $('choose-plan').replaceChildren(...plans.map((p) => card(p.id, p.id === here.id, () => (p.id === here.id ? undefined : openPlan(p)), [text('span', p.name), ...(says(p) && (p.draft || p.id === main.id) ? [Object.assign(text('small', says(p)), { className: 'by' })] : [])], [], [])));
     if (!VIEW_ONLY) $('plans').replaceChildren(...plans.map((p) => {
       const on = p.id === here.id;
       const n = layoutsIn(p).filter((x) => !x.empty).length;
       const may = !!store && !NO_SAVE && p.id !== NOW_PLAN;
+      const manages = !!store?.setPlan && DATA.session?.permission === 'admin' && p.id !== main.id;
+      const acts: [string, string, () => void, boolean?][] = [
+        ...(may ? [['pencil', t('Change the name'), () => void renamePlan(p)] as [string, string, () => void]] : []),
+        ...(manages && !p.draft ? [['house', t('Make it the main plan'), () => void setPlan(p, 'main')] as [string, string, () => void]] : []),
+        ...(manages && p.id !== NOW_PLAN ? [[p.draft ? 'eye' : 'lock', p.draft ? t('Share it') : t('Make it a draft'), () => void setPlan(p, p.draft ? 'shared' : 'draft')] as [string, string, () => void]] : []),
+        ...(may && !p.main ? [['bin', t('Delete'), () => void erasePlan(p), true] as [string, string, () => void, boolean]] : []),
+      ];
       return card(p.id, on, () => (on ? undefined : openPlan(p)), [
         text('span', p.name),
-        Object.assign(text('small', plural(n, t('One layout'), t('# layouts'))), { className: 'by' }),
+        Object.assign(text('small', [says(p), plural(n, t('One layout'), t('# layouts'))].filter(Boolean).join(' · ')), { className: 'by' }),
         ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
-      ], [], may ? [['pencil', t('Change the name'), () => void renamePlan(p)], ['bin', t('Delete'), () => void erasePlan(p), true]] : []);
+      ], [], acts);
     }));
     document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
@@ -2671,7 +2752,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const asked = () => {
     const ids = combinable(q.get('layout')?.split(',') ?? [], home, LAYOUT, PROPOSALS);
     const whole = agreeing(ALL, ids.filter((id) => PROPOSALS.some((p) => p.house && p.id === id)));
-    return ids.filter((id) => whole.includes(id) || !PROPOSALS.some((p) => p.house && p.id === id));
+    return ids.filter((id) => (whole.includes(id) && !DECORATES) || !PROPOSALS.some((p) => p.house && p.id === id));
   };
   if (!prior && !space.bare && !VIEW_ONLY) Object.assign(goes, { style: asks('style', DERIVED), proposals: asked() });
   // Something else than what the viewer has just drawn
@@ -2728,7 +2809,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       }));
       const others = [
         ...built().map(saved),
-        ...(VIEW_ONLY ? [] : PROPOSALS).map((p) => from(p.name, proposed(p), () => putVariant(proposed(p).get(space.id)))),
+        ...(VIEW_ONLY ? [] : PROPOSALS.filter((p) => !DECORATES || !p.house)).map((p) => from(p.name, proposed(p), () => putVariant(proposed(p).get(space.id)))),
         ...named().map(saved),
       ];
       return hasChanges() ? [from(t('What you see now'), mine, () => {}), ...others] : others;
@@ -2762,12 +2843,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (!parts) return bad();
       // With the same building work as a plan, it goes in it. Otherwise, saving it asks.
       const works = worksOf(parts, ALL);
-      const of = plans.find((p) => sameWorks(p.works, works))?.id;
+      let of = plans.find((p) => sameWorks(p.works, works))?.id;
+      // Whoever only decorates opens it on the plan they are in
+      const without = !of && DECORATES ? planOf(goes) : undefined;
+      if (without) {
+        of = without.id;
+        for (const e of ALL) parts.set(e.id, withWorks(parts.get(e.id)!, without.works, e));
+      }
       for (const v of parts.values()) Object.assign(v, { of, base: { works: planOf({ ...v, of }).works } });
       const v = parts.get(space.id)!;
       broughtOnes.set(v.id, parts);
       putVariant(v);
-      opened(v, [...parts.values()].flatMap((q) => q.lost ?? []));
+      opened(v, [...parts.values()].flatMap((q) => q.lost ?? []), without);
     },
     /** On entering a room, materials refer to it */
     inZone(id: string | null) {

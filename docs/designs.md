@@ -25,6 +25,22 @@ Every home has the plan of today. Most homes never need another: only when you m
 
 If a layout no longer fits in a plan that has changed, because something collides, the list says **Needs adjusting**. Open it, put it right and save it.
 
+### Drafts, shared plans and the main one
+
+On a [server](users.md#what-each-person-can-do), not everybody who enters a home sees every plan:
+
+- **Draft**: only whoever does building work sees it, with its layouts. A new plan starts like this.
+- **Shared**: everybody who enters the home sees it. They decorate it or only look at it, depending on their permission.
+- **Main**: the shared plan that opens on entering the home. There is always one: until another is chosen, it is that of today.
+
+Whoever manages the home changes it in **Building work → Plans**, in the **⋯** of each plan: **Share it**, **Make it a draft** and **Make it the main plan**. The main plan cannot be made a draft or deleted: choose another one first. The plan of today is always shared, since all the others are drawn from it.
+
+If someone has a plan open when it becomes a draft, the web tells them and takes them to the main one. **Undo** brings what they had not saved, on the main plan.
+
+Plans saved before there were drafts are shared, so nobody stops seeing what they saw.
+
+### Delete a plan
+
 Deleting a plan deletes its layouts too, and the web says which ones first. Deleting the last layout of a plan deletes the plan too. If the plan of today had been changed, **Back to the original** keeps that work as a plan of its own when other layouts use it.
 
 Kitchen and bathroom units and the look of doors, windows, radiators, lamps, sockets and railings go in the layout. Designs saved before there were plans are sorted into them by themselves, and stay as they were. Sockets and lamps used to be saved in the layout: they stay there, as they were, until you move them.
@@ -42,7 +58,7 @@ Before, each floor had its own plans and layouts. They are all still there, each
 
 If you open another layout without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
-On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
+On the server, what is saved in a home is shared: everyone who can enter sees it, except the plans that are drafts, and those with permission to decorate can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
 
 ### Several people in the same home
 
@@ -60,7 +76,7 @@ If the real home changes later, your layouts are adapted to it. An item that no 
 
 ## Lock a layout
 
-**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
+**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and whoever manages the home lock and unlock.
 
 ## Compare two designs
 

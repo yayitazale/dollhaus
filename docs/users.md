@@ -18,18 +18,21 @@ The link works once and expires after 7 days. It carries the address you have op
 
 | Permission | |
 | --- | --- |
-| **Viewer** | Walks around, switches between the designs and saves images and the plan. Changes nothing, not even to try it |
-| **Editor** | Also redesigns: moves and adds furniture, changes materials, and saves and deletes designs. Downloads the design and the 3D model |
-| **House admin** | Also locks designs, decides who enters that home and creates links to show it |
+| **View** | Walks around, switches between the shared plans and their layouts, and saves images and the plan. Changes nothing, not even to try it |
+| **Decorate** | Also redesigns the shared plans: moves and adds furniture, changes materials, and saves and deletes layouts. Downloads the design and the 3D model. Does not see the building work mode |
+| **Building work** | Also creates, changes and deletes [plans](designs.md#plans-and-layouts), and sees those that are drafts |
+| **Manage** | Also shares the plans, chooses the main one, locks layouts, decides who enters that home and creates links to show it |
 | **Administrator** | Enters every home and manages people, groups, permissions and the [catalogues](catalogue.md#manage-the-catalogues) |
 
-The first three are given home by home: someone can be an editor in one and a viewer in another.
+The first four are given home by home: someone can decorate one and only view another. Whoever was an **Editor** before there was **Decorate** has **Building work**, which is what they could already do.
 
-A house admin finds **Administration** in the same place, with only their homes and the people who enter them. They can invite someone new to those homes, and change or remove the access of others, but not their own. They do not see what other homes there are, and cannot change groups or passwords. To add someone who already has a user but is not in any of their homes, they have to ask an administrator.
+The last layout of a plan can only be deleted by whoever does building work, because the plan goes with it.
+
+Whoever manages a home finds **Administration** in the same place, with only their homes and the people who enter them. They can invite someone new to those homes, and change or remove the access of others, but not their own. They do not see what other homes there are, and cannot change groups or passwords. To add someone who already has a user but is not in any of their homes, they have to ask an administrator.
 
 In **Homes**, as in the catalogues, the homes are a list or a grid with their plans, with a search box, filters and order. **See card** opens the one of a home beside them, with who can enter it and its links. There you can give access to several people and groups at once, and marking several homes, to all of them.
 
-**Edit**, in that card, changes the name of the home and its description, which administrators and house admins of that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say.
+**Edit**, in that card, changes the name of the home and its description, which administrators and whoever manages that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say.
 
 **People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. **Edit**, in the card, changes the name. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
 
@@ -39,14 +42,14 @@ A group gives the same homes to several people. If someone has a home on their o
 
 ## Show a home without a user
 
-To show a home to a client or a friend, without giving them a user, create a link. It is on the card of the home, in **View-only links**, and administrators and house admins can create it.
+To show a home to a client or a friend, without giving them a user, create a link. It is on the card of the home, in **View-only links**, and administrators and whoever manages the home can create it.
 
 1. Write who it is for, choose when it expires and which designs it shows. It opens on the first one you choose.
 2. Copy the link and send it. **Copy link** gives it again whenever you need it.
 
-Whoever has the link sees that home as a viewer does: they walk around it, open doors, change the light, switch between the designs you chose and save images and the plan. They cannot redesign, move or try anything, or download the design or the 3D model. They do not see the other homes, the other designs by name, or who else enters. Each design is of the whole house, with its floors and its garages. Links made when designs were of one floor go on showing only that one. They see each design as it is saved at that moment.
+Whoever has the link only looks: they walk around it, open doors, change the light, switch between the designs you chose and save images and the plan. They cannot redesign, move or try anything, or download the design or the 3D model. They do not see the other homes, the other designs by name, or who else enters. Each design is of the whole house, with its floors and its garages. Links made when designs were of one floor go on showing only that one. They see each design as it is saved at that moment. Layouts of a plan that is a draft cannot be chosen, and if a plan becomes a draft, the links stop showing its layouts: the web says which links before doing it.
 
-Each link has a secret part that cannot be guessed. The server keeps it in the data folder, in a file that only it can read, and gives it only to administrators and house admins of that home. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
+Each link has a secret part that cannot be guessed. The server keeps it in the data folder, in a file that only it can read, and gives it only to administrators and whoever manages that home. Anyone it is forwarded to can also open it, so create one for each person: that way you can cancel one without touching the others. Cancelling it closes it at once to whoever loads the page again; what is already open on a screen stays there until it is closed.
 
 The files of the home travel to the browser of whoever looks at it, as with any web: someone with technical knowledge could keep a copy, including the present layout and the proposals of the home.
 

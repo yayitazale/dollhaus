@@ -215,7 +215,7 @@
 
   <section class="tile popover" id="p-plans" aria-label="Plans of the home" hidden>
     <header><h2>Plans</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
-    <p class="note">Each plan is a version of the home, with its own layouts.</p>
+    <p class="note" id="choose-plan-note">Each plan is a version of the home, with its own layouts.</p>
     <ul class="designs" id="choose-plan"></ul>
     <div class="menu" id="manage-plans"><button type="button"><i data-i="works"></i><span>Manage the plans</span></button></div>
     <div class="menu" id="to-homes" hidden>
@@ -341,7 +341,7 @@
       <div class="title-bar"><button type="button" class="link" id="remove-pictures">Remove the pictures</button><button type="button" class="link" id="clear">Empty the room</button></div>
       <details id="of-plan">
         <summary>Part of the house</summary>
-        <p class="note">Here you change what they look like. Doors, windows and the rest of the fittings are moved in Building work.</p>
+        <p class="note" id="of-plan-note">Here you change what they look like. Doors, windows and the rest of the fittings are moved in Building work.</p>
         <ul id="plan-list" class="pieces"></ul>
       </details>
     </section>
@@ -446,6 +446,7 @@
   <form method="dialog">
     <label class="field"><span>Name of the new plan</span><input type="text" id="works-name" maxlength="40" autocomplete="off"></label>
     <div id="works-bring"><p class="label">Layouts that are copied to it too</p><div id="works-layouts"></div></div>
+    <p class="note" id="works-draft">It starts as a draft: only those who do building work see it until it is shared.</p>
     <div class="buttons"><button value="new" class="primary">Create another plan</button></div>
     <hr>
     <p class="note" id="works-note"></p>
