@@ -142,9 +142,10 @@ export function controls(t, lang) {
    * - `state`: kept between paints, but not remembered: what is looked for, the filters, those selected and the card that is open.
    * - `looks`: what each person likes, from `remembered`.
    * - `orders`: [value, text, compare]. Without `compare`, as they come.
-   * - `kinds`: { name, of(x), select(kind), folds }. They are seen by groups if `looks` says `grouped`. `of` can give several, and it is then in each one.
+   * - `kinds`: { name, of(x), select(kind), folds, last }. They are seen by groups if `looks` says `grouped`. `of` can give several, and it is then in each one.
    *   With `folds` they are accordions, and `folds(n)` says whether they start open when there are `n` things.
-   * - `picture(x)`, `note(x)`, `extra(x)` and `off(x)`: what is seen of each one, as a list or as a grid.
+   *   `last` is the one that goes after the others.
+   * - `picture(x)`, `note(x)`, `tags(x)`, `extra(x)` and `off(x)`: what is seen of each one, as a list or as a grid.
    * - `columns`: { id, title, cell(x), order(x), kind, always }: it is a table instead. `title` and `badge(x)` are of the first one, the name, and `note(x)` goes under it on a phone.
    * - `batch(some)`: the buttons for those selected.
    * - `card(x, close)`, `hint` while there is none, and `opened(id, x)` when another one is chosen. Or `open(x)`, to go to a page of its own.
@@ -243,8 +244,12 @@ export function controls(t, lang) {
       items.set(id, [...(items.get(id) ?? []), e]);
       return e;
     };
+    const tagsOf = (x) => {
+      const l = (own.tags?.(x) ?? []).filter(Boolean);
+      return l.length > 0 && el('span', { className: 'tags' }, l);
+    };
     const item = (x) => drawn(x, el('div', { className: `item ${own.off?.(x) ? 'off' : ''}` }, tick(x), own.picture(x),
-      el('span', { className: 'text' }, el('strong', { textContent: own.name(x) }), el('span', { className: 'note', textContent: own.note(x) })), own.extra?.(x),
+      el('span', { className: 'text' }, el('strong', { textContent: own.name(x) }), el('span', { className: 'note', textContent: own.note(x) }), tagsOf(x)), own.extra?.(x),
       el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', own.name(x)), onclick: () => (own.card ? choose(own.id(x)) : own.open(x)) })));
     const itemsOf = (l) => el('div', { className: 'items' }, l.map(item));
 
@@ -279,7 +284,7 @@ export function controls(t, lang) {
       const r = new Map();
       for (const x of l) for (const kind of [kinds.of(x)].flat()) if (r.has(kind)) r.get(kind).push(x); else r.set(kind, [x]);
       // When something is looked for, the group of what is closest goes first
-      return asked() ? [...r] : [...r].sort(([a], [b]) => a.localeCompare(b, lang));
+      return asked() ? [...r] : [...r].sort(([a], [b]) => (a === kinds.last) - (b === kinds.last) || a.localeCompare(b, lang));
     };
     const groupOf = ([kind, l], i) => {
       const box = tickAll(l, { 'aria-label': kinds.select(kind) });

@@ -29,7 +29,7 @@ A house admin finds **Administration** in the same place, with only their homes 
 
 In **Homes**, as in the catalogues, the homes are a list or a grid with their plans, with a search box, filters and order. **See card** opens the one of a home beside them, with who can enter it and its links. There you can give access to several people and groups at once, and marking several homes, to all of them.
 
-**People** and **Groups** have their search box too, and people a filter: those invited, those without homes and the administrators. Click a heading to put them in that order. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
+**People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
 
 ## Groups
 
@@ -54,7 +54,7 @@ The link carries the address you have open, and only works for those who can rea
 
 A session lasts 90 days on each device. Changing the password closes it on the others.
 
-If someone forgets theirs, their page has a button that creates a link to set another, valid for 24 hours. If it is the only administrator who forgets it, on the server:
+If someone forgets theirs, their card has a button that creates a link to set another, valid for 24 hours. If it is the only administrator who forgets it, on the server:
 
 ```sh
 docker compose exec dollhaus node server/password.mjs <username>

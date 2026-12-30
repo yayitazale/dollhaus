@@ -236,7 +236,7 @@ button.row:hover, label.row:hover { background: color-mix(in srgb, var(--ink) 6%
 .on-switch[aria-checked='true'] i::after { translate: 16px 0; }
 .state { display: flex; align-items: center; gap: 8px; font-weight: 500; }
 .shelf-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.shelf-tools .search { flex: 1; min-width: 140px; max-width: 300px; }
+.shelf-tools .search { flex: 1; min-width: 180px; max-width: 300px; }
 .shelf-tools > select, .chooser { min-height: 44px; width: 158px; padding: 0 8px; font-size: 15px; }
 .chooser { display: flex; align-items: center; gap: 6px; border: var(--border); background: var(--panel); text-align: start; }
 .chooser span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -287,6 +287,15 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .grid .item .photo { aspect-ratio: 4 / 3; border: 0; }
 .grid .item .see { justify-self: end; }
 .grid .item .on-switch { align-self: center; }
+/* People and groups */
+.portrait .face { width: 52px; height: 52px; font-size: 21px; }
+.grid .item .portrait { aspect-ratio: 5 / 2; background: none; }
+.list .item .portrait { width: 44px; height: 44px; border: 0; background: none; }
+.list .portrait .face { width: 40px; height: 40px; font-size: 16px; }
+.item.open .face.group { background: var(--panel); }
+.item .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.item .tags .veneer { margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.with-parts > header .face { width: 40px; height: 40px; }
 .item .photo.block { background: var(--block); padding: 14px; }
 .list .item .photo.block { padding: 5px; }
 .side { padding: 12px 4px 16px 0; }
@@ -302,11 +311,11 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .stand .photo { background: #efe9e0; }
 .stand .photo img { object-fit: contain; }
 .stand .photo.block { background: var(--block); padding: 14px; }
-.piece.of-house .stand { height: clamp(96px, 20dvh, 170px); }
-.piece.of-house .pane { gap: 18px; margin: -2px; padding: 2px; }
-.piece.of-house .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
-.piece.of-house .row:has(> .buttons) > .text { min-width: 60%; }
-.piece.of-house .row > .buttons { padding-left: 50px; }
+.piece.with-parts .stand { height: clamp(96px, 20dvh, 170px); }
+.piece.with-parts .pane { gap: 18px; margin: -2px; padding: 2px; }
+.piece.with-parts .row:has(> .buttons) { flex-wrap: wrap; padding-bottom: 14px; }
+.piece.with-parts .row:has(> .buttons) > .text { min-width: 60%; }
+.piece.with-parts .row > .buttons { padding-left: 50px; }
 .piece a.button { text-decoration: none; color: inherit; }
 .stand canvas { border: var(--border); border-radius: 8px; cursor: grab; }
 .stand canvas:active { cursor: grabbing; }
@@ -764,9 +773,10 @@ function pickMany(title, options, withPermission, button, f, { before, placedSet
 }
 
 const deadline = (i) => (i.end < Date.now() ? t('Invitation expired') : t('Invitation sent · expires in {0}', countOf(Math.ceil((i.end - Date.now()) / 86_400_000), t('day'), t('days'))));
+const countHouses = (type, x) => (housesOf(type, x).length ? countOf(housesOf(type, x).length, 'house', 'houses') : t('No houses'));
 const SUB = {
   houses: (c) => countOf(whoEnters(c).length, 'person', 'people'),
-  users: (u) => (u.admin ? t('Administrator') : housesOf('users', u).length ? countOf(housesOf('users', u).length, 'house', 'houses') : t('No houses')) + (u.id === D.me.id ? t(' · You') : ''),
+  users: (u) => (u.admin ? t('Administrator') : countHouses('users', u)) + (u.id === D.me.id ? t(' · You') : ''),
   invitations: deadline,
   catalogs: (p) => [p.off && t('Off'), p.author, p.license, p.version, t('pieces: {0}', p.pieces.length)].filter(Boolean).join(' · '),
   groups: (g) => `${countOf(members(g).length, 'person', 'people')} · ${countOf(housesOf('groups', g).length, 'house', 'houses')}`,
@@ -781,44 +791,53 @@ const status = (all, every, options) => ({
   id: 'status', name: t('Status'), options: [['', every], ...Object.entries(options).map(([id, o]) => [id, `${o.name} (${all.filter(o.passes).length})`])], passes: (x, id) => options[id].passes(x),
 });
 
+/** Which houses, to find who enters them. `enters(x, house)` */
+const byHouse = (enters, all) => ({ id: 'houses', name: t('Houses'), every: t('Every house'), several: '{0} houses', options: [...D.houses].sort(byName).map((c) => [c.name, all.filter((x) => enters(x, c)).length]), passes: (x, names) => D.houses.some((c) => names.has(c.name) && enters(x, c)) });
+/** The initial of a person, or the drawing of a group, as the picture of its card */
+const portrait = (x) => el('span', { className: 'photo portrait' }, badge(typeAt(x), x));
+/** With this many or fewer, the accordions start open */
+const FEW = 12;
+
 /**
  * The sections of the panel. A new one is added here: this gives it its place in the menu, its list and its cards.
  * `list`: what there is. `shows`: what its list has of its own, as `listOf` in `lists.mjs` takes it. `action`: the button at the top.
- * `card`: tabs of the page of each thing, by its type. Without it, the list shows the card beside it.
+ * `tabs`: those of the page of each thing. Without them, the list shows its card beside it, and it goes in the address.
  */
 const SECTIONS = {
   houses: { name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses, looks: remembered('dollhaus:homes', { grid: true, order: 'name' }), shows: housesShow },
   users: {
-    name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf, looks: remembered('dollhaus:people', { order: 'name' }),
+    name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf, looks: remembered('dollhaus:people', { grid: true, grouped: true, order: 'name' }),
     shows: () => ({
       words: (u) => [u.name, u.end ? '' : u.id],
-      columns: [
-        { id: 'username', title: t('Username'), cell: (u) => el('span', { className: 'note', textContent: u.end ? '' : u.id }), order: (u) => (u.end ? '' : u.id) },
-        { id: 'houses', title: t('Houses'), cell: (u) => (u.admin ? t('All') : housesOf(typeOf(u), u).length), order: (u) => (u.admin ? Infinity : housesOf(typeOf(u), u).length), kind: 'number' },
-        { id: 'groups', title: t('Groups'), cell: (u) => chips(groupsOf(u)), order: (u) => groupsOf(u).map((g) => g.name).join() },
-        { id: 'status', title: t('Status'), cell: (u) => (u.end ? veneer(u.end < Date.now() ? t('Invitation expired') : t('Invited'), u.end < Date.now() ? 'warn' : '') : u.admin ? veneer(t('Administrator'), 'pine') : null), order: (u) => (u.end ? 2 : u.admin ? 1 : 3) },
+      picture: portrait,
+      note: (u) => (u.admin ? t('Can enter all the houses') : countHouses(typeOf(u), u)) + (u.id === D.me.id ? t(' · You') : ''),
+      tags: (u) => [u.end && veneer(u.end < Date.now() ? t('Invitation expired') : t('Invited'), 'warn'), u.admin && veneer(t('Administrator'), 'pine'), ...chips(groupsOf(u))],
+      filters: [
+        ...(D.groups.length ? [{ id: 'groups', name: t('Groups'), every: t('Every group'), several: '{0} groups', options: [...D.groups].sort(byName).map((g) => [g.name, members(g).length]), passes: (u, names) => groupsOf(u).some((g) => names.has(g.name)) }] : []),
+        byHouse((u, c) => effective(typeOf(u), u, c.id).permission, all()),
+        status(all(), t('Everybody'), {
+          invited: { name: t('Invited'), passes: (u) => u.end },
+          ...(D.me.admin && { none: { name: t('No houses'), passes: (u) => !housesOf(typeOf(u), u).length }, admins: { name: t('Administrators'), passes: (u) => u.admin } }),
+        }),
       ],
-      filters: [status(all(), t('Everybody'), {
-        invited: { name: t('Invited'), passes: (u) => u.end },
-        ...(D.me.admin && { none: { name: t('No houses'), passes: (u) => !housesOf(typeOf(u), u).length }, admins: { name: t('Administrators'), passes: (u) => u.admin } }),
-      })],
+      orders: [['name', t('By name'), byName], ['houses', t('Most houses first'), (a, b) => housesOf(typeOf(b), b).length - housesOf(typeOf(a), a).length || byName(a, b)]],
+      kinds: D.groups.length > 0 && { name: t('By groups'), of: (u) => (groupsOf(u).length ? groupsOf(u).map((g) => g.name) : t('In no group')), last: t('In no group'), select: (g) => t('Select {0}', g), folds: (n) => n <= FEW },
       batch: (l) => [act(t('Give houses'), () => giveHouses(l)), D.me.admin && act(t('Add to groups'), () => giveGroups(l))],
+      card: personCard, hint: t('Open the card of a person to see it here.'),
     }),
     action: [t('Invite'), () => invite()],
-    card: { users: [[t('Access'), personCard]], invitations: [[t('Access'), personCard]] },
   },
   groups: {
-    name: t('Groups'), one: t('Group'), icon: 'group', group: t('Access'), list: () => D.groups, looks: remembered('dollhaus:groups', { order: 'name' }),
+    name: t('Groups'), one: t('Group'), icon: 'group', group: t('Access'), list: () => D.groups, looks: remembered('dollhaus:groups', { grid: true, order: 'name' }),
     shows: () => ({
-      columns: [
-        { id: 'people', title: t('People'), cell: (g) => members(g).length, order: (g) => members(g).length, kind: 'number' },
-        { id: 'houses', title: t('Houses'), cell: (g) => housesOf('groups', g).length, order: (g) => housesOf('groups', g).length, kind: 'number' },
-      ],
+      picture: portrait, note: SUB.groups,
+      filters: [byHouse((g, c) => g.houses?.[c.id], D.groups), status(D.groups, t('Every group'), { nobody: { name: t('With nobody'), passes: (g) => !members(g).length } })],
+      orders: [['name', t('By name'), byName], ['people', t('Most people first'), (a, b) => members(b).length - members(a).length || byName(a, b)], ['houses', t('Most houses first'), (a, b) => housesOf('groups', b).length - housesOf('groups', a).length || byName(a, b)]],
+      card: groupCard, hint: t('Open the card of a group to see it here.'),
       none: t('A group gives the same houses to several people at once.'),
       batch: (l) => [act(t('Give houses'), () => giveHouses(l))],
     }),
     action: [t('Add group'), () => newGroup()],
-    card: { groups: [[t('Access'), groupCard]] },
   },
   catalogs: {
     name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, looks: remembered('dollhaus:catalogue-list', { order: 'name' }),
@@ -840,7 +859,7 @@ const SECTIONS = {
       },
     }),
     action: [t('Import'), () => importCatalog()],
-    card: { catalogs: [[t('Pieces'), piecesOf], [t('About the catalogue'), aboutCatalog]] },
+    tabs: [[t('Pieces'), piecesOf], [t('About the catalogue'), aboutCatalog]],
   },
 };
 // Whoever administers only some houses sees the people in them, and does not touch the groups, which may give other houses
@@ -935,29 +954,33 @@ const meButton = () => el('button', { className: 'round my-button', 'aria-label'
 function listing() {
   const s = section();
   const type = E.type;
+  const state = (E.lists[type] ??= {});
+  /** Another card, without painting the list again */
+  const opened = (id, x) => {
+    goThere(type, id);
+    body.dataset.where = whereNow();
+    document.title = `${x?.name ?? s.name} · ${NAME}`;
+  };
+  if (!s.tabs) state.open = E.id;
   const { shelf } = listOf({
-    all: s.list, id: keyOf, name: (x) => x.name, words: (x) => [x.name, x.id], none: t('There is nothing yet.'), search: t('Search in: {0}', s.name.toLowerCase()), state: (E.lists[type] ??= {}), looks: s.looks,
-    title: s.one, badge: (x) => badge(typeAt(x), x), note: (x) => SUB[typeAt(x)](x), open: (x) => navigate(type, keyOf(x)), ...s.shows(),
+    all: s.list, id: keyOf, name: (x) => x.name, words: (x) => [x.name, x.id], none: t('There is nothing yet.'), search: t('Search in: {0}', s.name.toLowerCase()), state, looks: s.looks,
+    title: s.one, badge: (x) => badge(typeAt(x), x), note: (x) => SUB[typeAt(x)](x), ...(s.tabs ? { open: (x) => navigate(type, keyOf(x)) } : { opened }), ...s.shows(),
   });
   return [el('header', { className: 'title-bar' }, el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', onclick: s.action[1] }, icon('plus'), s.action[0]), meButton()), el('div', { className: 'card wide' }, shelf)];
 }
 
-/** The card of a person, a group or a catalogue */
-function card(x) {
+/** The page of a catalogue */
+function page(p) {
   const s = section();
-  const type = typeAt(x);
-  const tabs = s.card[type];
-  const [, paints] = tabs[E.tab] ?? tabs[0];
-  return el('div', { className: `card ${type === 'catalogs' ? 'wide' : ''}` },
-    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), el('span', { textContent: x.name }), meButton()),
-    head(type, x),
-    tabs.length > 1 && el('div', { className: 'tabs', role: 'tablist' }, tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, keyOf(x), i) }))),
-    paints(x, type));
+  const [, paints] = s.tabs[E.tab] ?? s.tabs[0];
+  return el('div', { className: 'card wide' },
+    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), el('span', { textContent: p.name }), meButton()),
+    el('header', { className: 'head' }, badge(E.type, p), el('div', { className: 'text' }, el('h1', { textContent: p.name }), el('p', { className: 'note', textContent: SUB.catalogs(p) })),
+      el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On'))),
+    el('div', { className: 'tabs', role: 'tablist' }, s.tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, p.id, i) }))),
+    paints(p));
 }
 const columns = (wide, side) => el('div', { className: 'columns' }, el('div', {}, ...wide.filter(Boolean)), el('div', {}, ...side.filter(Boolean)));
-const ACTION = { catalogs: (p) => el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On')) };
-const SUBTITLE = { users: (u) => t('Username {0}', u.id) };
-const head = (type, x) => el('header', { className: 'head' }, badge(type, x), el('div', { className: 'text' }, el('h1', { textContent: x.name }), el('p', { className: 'note', textContent: (SUBTITLE[type] ?? SUB[type])(x) })), ACTION[type]?.(x));
 
 /** A part of the card. With many rows it has its own search box. */
 function part(title, button, rows, empty) {
@@ -1135,17 +1158,19 @@ const HOME_STATES = {
   links: (c) => linksOf(c).length > 0,
   wrong: (c) => !c.plan,
 };
-function houseCard(c, picture, close) {
-  const e = el('section', { className: 'tile piece of-house', 'aria-label': c.name }, el('header', { className: 'sheet-top' }, el('h2', { textContent: c.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
-    el('div', { className: 'stand' }, picture),
-    el('div', { className: 'pane' }, c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), accessOf(c)),
-    el('div', { className: 'buttons' }, el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })));
+/** The card of a house, a person or a group, beside its list. `face` goes next to its name, and `stand` under it. `buttons` are always in sight. */
+function sideCard(x, close, { face, stand, parts, buttons }) {
+  const e = el('section', { className: 'tile piece with-parts', 'aria-label': x.name }, el('header', { className: 'sheet-top' }, face, el('h2', { textContent: x.name }), el('button', { className: 'round', 'aria-label': t('Close'), onclick: close }, icon('close'))),
+    stand && el('div', { className: 'stand' }, stand), el('div', { className: 'pane' }, parts), buttons && el('div', { className: 'buttons' }, buttons));
   return dragToClose(e, e.firstChild, close);
 }
-/** The list of the houses. The card of the chosen one goes in the address. */
+const houseCard = (c, picture, close) => sideCard(c, close, {
+  stand: picture,
+  parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), ...accessOf(c)],
+  buttons: [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open the house') })],
+});
+/** What the list of the houses has of its own */
 function housesShow() {
-  const state = (E.lists.houses ??= {});
-  state.open = E.id;
   const colors = colorsOf(D.houses);
   const picture = (c) => {
     const e = el('span', { className: 'photo block' }, plan(c));
@@ -1162,40 +1187,36 @@ function housesShow() {
     orders: [['name', t('By name'), HOME_ORDERS.name], ['people', t('Most people first'), HOME_ORDERS.people], ['large', t('Largest first'), HOME_ORDERS.large], ['small', t('Smallest first'), HOME_ORDERS.small]],
     batch: (l) => [act(t('Give access'), () => giveAccess(l))],
     card: (c, close) => houseCard(c, picture(c), close),
-    /** Another card, without painting the list again */
-    opened: (id, c) => {
-      goThere('houses', id);
-      body.dataset.where = whereNow();
-      document.title = `${c?.name ?? t('Houses')} · ${NAME}`;
-    },
   };
 }
-function personCard(u, type) {
+function personCard(u, close) {
+  const type = typeOf(u);
   const me = u.id === D.me.id;
-  if (!D.me.admin && !u.whole) return columns([theirHouses(type, u)], [part(t('Groups'), null, groupsOf(u).sort(byName).map((g) => rowOf('groups', g)), t('Not in any.'))]);
-  return columns([theirHouses(type, u)], [D.me.admin && theirGroups(u), ...(type === 'invitations' ? [
-    el('div', { className: 'buttons' }, el('button', { className: 'button', textContent: t('Create another link'), onclick: async () => {
+  const about = el('p', { className: 'note', textContent: u.end ? deadline(u) : t('Username {0}', u.id) });
+  if (!D.me.admin && !u.whole) return sideCard(u, close, { face: badge(type, u), parts: [about, theirHouses(type, u), part(t('Groups'), null, groupsOf(u).sort(byName).map((g) => rowOf('groups', g)), t('Not in any.'))] });
+  const admin = () => perform('PUT', pathOf(type, u.id), { ...u, admin: !u.admin }, u.admin ? t('{0} is no longer an administrator.', u.name) : t('{0} is now an administrator.', u.name), () => perform('PUT', pathOf(type, u.id), u, t('Undone.')));
+  return sideCard(u, close, {
+    face: badge(type, u),
+    parts: [about, theirHouses(type, u), D.me.admin && theirGroups(u), !u.end && switchRow(t('Administrator'), me ? t('This is you: someone else has to take it away from you') : t('Can enter all the houses and decides who else can'), !!u.admin, admin, me)],
+    buttons: u.end ? [act(t('Create another link'), async () => {
       const r = await requestLink(pathOf(type, u.id));
       paint();
       if (r) showLink(t('Link for {0}', u.name), r.token, t('{0} The previous one no longer works.', SEVEN_DAYS));
-    } }), erase(type, u, t('Cancel the invitation'))),
-  ] : [
-    switchRow(t('Administrator'), me ? t('This is you: someone else has to take it away from you') : t('Can enter all the houses and decides who else can'), !!u.admin, () => perform('PUT', pathOf(type, u.id), { ...u, admin: !u.admin }, u.admin ? t('{0} is no longer an administrator.', u.name) : `${u.name} administra.`, () => perform('PUT', pathOf(type, u.id), u, t('Undone.'))), me),
-    el('div', { className: 'buttons' }, renameItem(type, u),
-      !me && el('button', { className: 'button', textContent: t('Forgot their password'), onclick: async () => {
-        const r = await requestLink(`${pathOf(type, u.id)}/link`);
-        if (r) showLink(t('Link for {0}', u.name), r.token, t('Send it to them. When they open it, they set a new password. Until then, the old one still works. It expires in 24 hours.'));
-      } }),
-      !me && erase(type, u, t('Delete'))),
-  ])]);
+    }), erase(type, u, t('Cancel the invitation'))] : [renameItem(type, u), !me && act(t('Forgot their password'), async () => {
+      const r = await requestLink(`${pathOf(type, u.id)}/link`);
+      if (r) showLink(t('Link for {0}', u.name), r.token, t('Send it to them. When they open it, they set a new password. Until then, the old one still works. It expires in 24 hours.'));
+    }), !me && erase(type, u, t('Delete'))],
+  });
 }
-function groupCard(g) {
-  return columns([theirHouses('groups', g)], [
+const groupCard = (g, close) => sideCard(g, close, {
+  face: badge('groups', g),
+  parts: [
+    el('p', { className: 'note', textContent: SUB.groups(g) }), theirHouses('groups', g),
     part(t('People'), [t('Add'), () => pickMany(t('People for {0}', g.name), all().filter((u) => !u.groups?.includes(g.id)).map((x) => ({ type: typeOf(x), x, sub: SUB[typeOf(x)](x) })), false, (n) => (n ? t('Add {0}', countOf(n, 'person', 'people')) : t('Choose someone')), (l) => change(l.map((o) => ({ type: o.type, id: o.x.id, group: g.id, here: true })), t('{0} in {1}.', countOf(l.length, t('more person'), t('more people')), g.name)))],
       members(g).map((u) => rowOf(typeOf(u), u, u.end ? deadline(u) : u.admin && t('Administrator: can already enter them all'), extract(t('Take {0} out', u.name), () => insert(g, u, false)))), t('There is nobody yet.')),
-    el('div', { className: 'buttons' }, renameItem('groups', g), erase('groups', g, t('Delete the group'))),
-  ]);
-}
+  ],
+  buttons: [renameItem('groups', g), erase('groups', g, t('Delete the group'))],
+});
 
 // ---------- Catalogues: the packs of pieces of the server ----------
 const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'AGPL-3.0-only'];
@@ -1475,7 +1496,7 @@ function piecesOf(p) {
     ],
     orders: [['', t('As in the catalogue')], ['name', t('By name'), (a, b) => t(a.name).localeCompare(t(b.name), LANG, { numeric: true })], ['used', t('Most used first'), (a, b) => used(b) - used(a)], ['unused', t('Least used first'), (a, b) => used(a) - used(b)],
       ['large', t('Largest first'), (a, b) => volume(b) - volume(a)], ['small', t('Smallest first'), (a, b) => volume(a) - volume(b)]],
-    kinds: { name: t('Group by kind'), of: kindOf, select: (kind) => t('Select {0}', kind) },
+    kinds: { name: t('Group by kind'), of: kindOf, select: (kind) => t('Select {0}', kind), folds: (n) => n <= FEW },
     picture: (x) => photo(x), off: (x) => x.off, extra: (x) => onSwitch(!x.off, t(x.name), () => turn(!x.off, { pieces: [x.id] }, t(x.name))),
     note: (x) => [LOOKS.now.grouped ? null : kindOf(x), LOOKS.now.grid ? null : `${metres(x.size)} m`, priceOf(x), used(x) ? t('used: {0}', used(x)) : t('not used')].filter(Boolean).join(' · '),
     batch: (some) => {
@@ -1643,7 +1664,7 @@ const VIEWS = {
     body.className = 'panel';
     const x = E.id && section().list().find((q) => keyOf(q) === E.id);
     document.title = `${x ? x.name : section().name} · ${NAME}`;
-    return [menu(), el('div', { className: 'leaf' }, ...(x && section().card ? [card(x)] : listing()))];
+    return [menu(), el('div', { className: 'leaf' }, ...(x && section().tabs ? [page(x)] : listing()))];
   },
 };
 const LANGUAGES = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
@@ -1656,7 +1677,7 @@ const languagePicker = () => (D.me || LANGUAGES.length < 2 ? null : el('label', 
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = whereNow();
-  const heights = body.dataset.where === where ? ['.leaf', '.pieces', '.of-house .pane'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
+  const heights = body.dataset.where === where ? ['.leaf', '.pieces', '.with-parts .pane'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
   const focused = document.activeElement?.id;
   body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
   body.dataset.where = where;
