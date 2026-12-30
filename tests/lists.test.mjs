@@ -154,6 +154,10 @@ describe('by groups', () => {
     $('.grouping').click();
     expect([titles(), kept().grouped]).toEqual([[], false]);
   });
+  it('the last one goes after the others, whatever its name', () => {
+    put({ kinds: { ...kinds, last: 'green' } }, { grouped: true });
+    expect(titles()).toEqual(['red (2)', 'green (2)']);
+  });
   it('one can be in several, and is selected in all of them', () => {
     put({ kinds: { ...kinds, of: (x) => (x.id === 'plum' ? ['red', 'purple'] : x.colour) } }, { grouped: true });
     expect(titles()).toEqual(['green (2)', 'purple (1)', 'red (2)']);

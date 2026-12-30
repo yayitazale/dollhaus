@@ -17,7 +17,7 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 
 Open one to see its **pieces**:
 
-- as a **list** or as a **grid** with their pictures, grouped by kind or not, whichever you prefer: this device remembers it;
+- as a **list** or as a **grid** with their pictures, grouped by kind or not, whichever you prefer: this device remembers it, and also which kinds you leave open;
 - search them as in **Add**, and filter them by one or several kinds, by whether they are on, and by whether any design uses them;
 - order them by name, by how much they are used or by size;
 - tick them one by one, by kind or **all** of those found, to turn them off or on, export them as a `.zip` or remove them.
