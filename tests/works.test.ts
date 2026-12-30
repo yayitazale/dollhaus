@@ -54,6 +54,10 @@ describe('plans and their layouts', () => {
   it('a home with nothing saved has only today’s plan', () => {
     expect(readPlans([], all)).toEqual({ plans: [{ id: nowPlan('home'), name: space.current, works: {}, filed: false }], layouts: [] });
   });
+  it('what was saved before there were plans does not go in a draft with the same building work', () => {
+    const r = readPlans([variant('a', { plan: moved }), plan('plan-x', { plan: moved, draft: true })], all);
+    expect([by(r, 'a').of, r.plans.map((p) => [p.id, p.draft])]).toEqual(['plan-a', [['plan-current', undefined], ['plan-a', undefined], ['plan-x', true]]]);
+  });
   it('what was saved before there were plans looks the same, in today’s plan or in one of its own', () => {
     const files = [variant('b', { plan: moved }), variant('a', { palette: undefined }), variant('c', { plan: moved, furniture: {} })];
     const r = readPlans(files, all);

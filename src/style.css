@@ -208,6 +208,11 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .designs .choose span { display: block; font-weight: 600; overflow-wrap: anywhere; }
 .designs small { display: block; font-size: 13px; font-weight: 500; color: var(--warn); }
 .designs small.by { font-weight: 400; color: var(--muted); }
+.designs .choose > div { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.chip { padding: 0 7px; border: 1.5px solid; border-radius: 7px; font-size: 13px; font-weight: 600; line-height: 19px; white-space: nowrap; }
+.chip.main { background: var(--action); border-color: var(--action); color: var(--on-action); }
+.chip.shared { background: var(--panel); border-color: var(--action); color: var(--action); }
+.chip.sketch { background: light-dark(#f1e2c6, #4d4029); border-color: light-dark(#f1e2c6, #4d4029); color: light-dark(#5c4312, #f3dcae); }
 .designs .ico { color: var(--muted); }
 .designs .menu { flex: 0 0 100%; margin: 0; padding: 4px 6px 6px; border-top: 1px solid var(--line); }
 .designs .menu .danger { color: var(--danger); }

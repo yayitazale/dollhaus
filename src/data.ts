@@ -3,8 +3,8 @@ import type { SpaceId, Spaces } from './spaces';
 import type { SearchWords } from './search';
 import type { Material, Palette, CatalogPiece } from './types';
 
-/** `admin` also decides who enters the house */
-export type Permission = 'view' | 'save' | 'admin';
+/** Each one can do what the previous ones do. `save` also does building work, and `admin` decides who enters the house and which plans they see. */
+export type Permission = 'view' | 'decorate' | 'save' | 'admin';
 export interface Color { name: string; color: string }
 /** Mesh stored as integers, in base64, with where each part starts */
 export interface MeshData { credit?: string; data: string; unit: number; parts: Record<string, { pos: number; nor: number; idx: number; vertices: number; indices: number }> }
@@ -38,6 +38,10 @@ export { DATA };
 
 /** Whoever can only view the home, with a link or with their user, looks and does not touch: nothing is chosen, moved or changed, not even to try it */
 export const VIEW_ONLY = DATA.session?.permission === 'view';
+/** Whoever only decorates changes the layouts, and sees nothing of the building work mode */
+export const DECORATES = DATA.session?.permission === 'decorate';
+/** Whoever sees the plans that are drafts. Without a server there are none. */
+export const SEES_DRAFTS = DATA.session?.permission === 'save' || DATA.session?.permission === 'admin';
 export const DEMO = !!DATA.demo;
 /** Designs cannot be saved, and nothing offers to */
 export const NO_SAVE = VIEW_ONLY || DEMO;

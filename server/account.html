@@ -344,7 +344,8 @@ dialog h3 { font-size: 17px; font-weight: 600; }
 .permission .icon { width: 18px; height: 18px; }
 .permission .icon:last-child { margin-left: auto; width: 15px; height: 15px; }
 .permission.view { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.permission.save { background: var(--tint); color: var(--action); }
+.permission.decorate { background: var(--tint); color: var(--action); }
+.permission.save { background: color-mix(in srgb, var(--pick) 32%, transparent); }
 .permission.admin { background: var(--pick); color: var(--on-pick); }
 button.permission:hover { filter: brightness(0.95); }
 .names { padding: 0 0 14px 50px; display: flex; flex-wrap: wrap; gap: 6px; }
@@ -616,11 +617,12 @@ function newPassword(label, name) {
 }
 
 // ---------- Who can enter each house ----------
-const LEVELS = ['', 'view', 'save', 'admin'];
+const LEVELS = ['', 'view', 'decorate', 'save', 'admin'];
 const PERMISSION = {
-  view: { name: t('Viewer'), what: t('Walks around, sees the designs and saves images and the plan. Changes nothing'), icon: 'eye' },
-  save: { name: t('Editor'), what: t('Also saves, changes and deletes designs'), icon: 'pencil' },
-  admin: { name: t('House admin'), what: t('Also decides who enters this house and creates links to show it'), icon: 'keyIcon' },
+  view: { name: t('View'), what: t('Looks at the shared plans and walks around them. Changes nothing'), icon: 'eye' },
+  decorate: { name: t('Decorate'), what: t('Also creates and changes layouts in the shared plans'), icon: 'sofa' },
+  save: { name: t('Building work'), what: t('Also creates and changes plans, and sees the drafts'), icon: 'works' },
+  admin: { name: t('Manage'), what: t('Also gives permissions, shares the plans, chooses the main one and creates links'), icon: 'keyIcon' },
 };
 const level = (p) => LEVELS.indexOf(p ?? '');
 const COLORS = ['#a35f44', '#4c6f88', '#8d6a1f', '#617a52', '#84516f', '#34506b', '#9a4b52'];

@@ -1,4 +1,4 @@
-import { isPlan, nowPlan, wholeFiles } from '../server/floors.mjs';
+import { isDraft, isPlan, nowPlan, wholeFiles } from '../server/floors.mjs';
 import { joinPlans } from './fixture-changes';
 import { cleanPlan, partsOf } from './parts';
 import { combinable } from './proposals';
@@ -30,6 +30,12 @@ export interface Plan extends Works {
   /** `whole` in a house with several floors. Those of a home with one do not have it, and keep their work in `plan`. */
   space?: string;
   plan?: PlanChanges;
+  /** Only whoever does building work sees it. Written by the server, as the next one. */
+  draft?: boolean;
+  /** The one that opens on entering the home. With none, today's. */
+  main?: boolean;
+  /** Neither its building work nor its name changes, and it is not deleted. Its layouts can still be. */
+  locked?: boolean;
 }
 /** A plan as the web knows it */
 export interface KnownPlan {
@@ -38,9 +44,12 @@ export interface KnownPlan {
   works: Works;
   /** It has a file. Without it, it comes from the designs saved before there were plans, or it is the home as it is. */
   filed: boolean;
+  draft?: boolean;
+  main?: boolean;
+  locked?: boolean;
 }
 /** The file of a plan */
-export const planFile = ({ id, name, works }: Omit<KnownPlan, 'filed'>, all: Space[]): Plan => {
+export const planFile = ({ id, name, works }: Pick<KnownPlan, 'id' | 'name' | 'works'>, all: Space[]): Plan => {
   const { designs, floors } = works;
   const [e] = all;
   const own = floors?.[e.id];
@@ -148,7 +157,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
     carry((x as { pieces?: unknown }).pieces);
     const on = (f: Space) => (all.length > 1 ? x.floors?.[f.id] : x.plan);
     const designs = Array.isArray(x.designs) ? agreeing(all, x.designs.filter((id) => isWhole(e, id))) : [];
-    return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id) };
+    return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id), ...(isDraft(x) && { draft: true }), ...(x.main === true && { main: true }), ...(x.locked === true && { locked: true }) };
   });
   const known = new Map(plans.map((p) => [p.id, p]));
   /** Lights under the wall units that a plan took away when they were building work. Now each layout says it. */
@@ -173,7 +182,8 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
   if (!known.has(now)) plans.unshift({ ...today, works: works.get(before.find((v) => idOf(v) === currentId(unit))!) ?? {} });
   for (const v of before.sort((a, b) => (idOf(a) < idOf(b) ? -1 : 1))) {
     const w = works.get(v)!;
-    let p = plans.find((q) => sameWorks(q.works, w));
+    // Not in a draft, where whoever sees it now would stop seeing it
+    let p = plans.find((q) => !q.draft && sameWorks(q.works, w));
     if (!p) plans.push((p = { id: `plan-${idOf(v)}`, name: v.get(e.id)!.name, works: w, filed: false }));
     for (const part of v.values()) part.of = p.id;
   }
