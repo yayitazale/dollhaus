@@ -23,11 +23,17 @@ Tap an item in the home, or choose it in the list. Its card takes the place of t
 
 **Pictures** can be dressed on their card: with a frame or without it, with a mount, how wide each one is and its colour, and another image of yours in any of them, which fills it without being stretched. **Empty picture**, in **Add**, waits for one. Its width and height change together unless you take off **Keep the proportions**. **Lean it** leaves it without a nail, standing on the floor or on the furniture under it and leaning against the wall. From inside, dragging it near that edge does the same, and lifting it hangs it again. It goes with the furniture it stands on.
 
+### Images of your own
+
+On a server, each image is kept in a file, with up to 1600 pixels on its long side, enough to see it up close. The same one in several pictures or layouts is kept once. Only those who can enter the home see it, and those with a link to a layout that has it. When no layout uses an image any more, it is deleted after a week.
+
+Without a server, images go inside the layout and are made much smaller, since only a few fit. **Export the design** takes the images inside its file in both cases, and **Open a design** puts them where they go.
+
 **Sizes** are written on the card, or changed with **−** and **+**, which go on while you hold them.
 
 An item cannot go through a wall or another item, or keep a door from opening. When it does not fit, the web says what is in the way.
 
-**Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own; it is made smaller and saved only with your design.
+**Add** has the catalogue: furniture, lamps, plants, pictures and vehicles, the same in the home and in the garage. Tap one and it goes to a free place of the room, or drag it to where you want it: it is seen in the house, in red where it does not fit, before you let go. On a touch screen, hold it for a moment first. **Esc**, or going back to the panel, leaves it out. For a picture, you can use an image of your own: see [Images of your own](#images-of-your-own).
 
 An administrator can save an item as a piece of your own, and import and export catalogues from the administration: see [Your own catalogue](catalogue.md).
 

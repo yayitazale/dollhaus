@@ -8,6 +8,7 @@ import { openStore, type Filed, type Saved, type Stamp, type Store, Locked, NotA
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
+import { fromFile, keepImages, Unreadable, withImages } from './own-images';
 import { withLoad, driving, heldOnes, isFixedLamp, isLocked, problems, setOf, underCeiling } from './fitting';
 import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
@@ -75,23 +76,6 @@ function frontsLabel(m: Furniture, open: boolean) {
 }
 const PICTURES = t('Pictures');
 /** What is not in the furniture list because it is not chosen for its looks */
-
-/** Image chosen by the person, shrunk to fit in the variant, with the size it would have on the wall */
-async function shrink(f: File): Promise<{ image: string; size: Furniture['size'] }> {
-  const b = await createImageBitmap(f);
-  const side = Math.max(b.width, b.height);
-  let image = '';
-  for (let [px, quality] = [520, 0.8]; ; px *= 0.8, quality -= 0.05) {
-    const c = document.createElement('canvas');
-    c.width = Math.max(1, Math.round((b.width * px) / side));
-    c.height = Math.max(1, Math.round((b.height * px) / side));
-    c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
-    image = c.toDataURL('image/jpeg', quality);
-    if (image.length < 75_000) break;
-  }
-  const m = (n: number) => Math.max(0.1, Math.round((n / side) * 70) / 100);
-  return { image, size: [m(b.width), 0.03, m(b.height)] };
-}
 
 /** Unfinished changes of each space, to find them when coming back */
 const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; savedOnes: Variant[]; unsaved: boolean }>();
@@ -983,15 +967,24 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (goes.lost) change('', (v) => Object.assign(v, { lost: undefined, added: undefined }, sanitize(v, home, LAYOUT, PROPOSALS)));
     },
   });
+  /** An image chosen by the person, already kept where it goes. If it cannot be, it is said and there is nothing. */
+  const ownImage = async (f: File) => {
+    try {
+      return await fromFile(f, store?.keepImage);
+    } catch (err) {
+      console.error(err);
+      say(err instanceof Unreadable ? t('That image could not be read.') : err instanceof NotAllowed ? err.message : t('The image could not be saved. Try again.'));
+      return null;
+    }
+  };
   $('upload-print').addEventListener('click', () => $('print').click());
   $('print').addEventListener('change', async (e) => {
     const i = e.target as HTMLInputElement;
     const f = i.files?.[0];
     i.value = '';
     if (!f) return;
-    const r = await shrink(f).catch(() => null);
-    if (!r) return say(t('That image could not be read.'));
-    add(SHEET, { image: r.image, size: r.size });
+    const r = await ownImage(f);
+    if (r) add(SHEET, r);
   });
 
   // --- Chosen item ---
@@ -1607,9 +1600,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const id = chosen?.id;
     i.value = '';
     if (!f || !id) return;
-    const r = await shrink(f).catch(() => null);
-    if (!r) return say(t('That image could not be read.'));
-    change('', (v) => (v.furniture[id] = { ...v.furniture[id], image: r.image }));
+    const r = await ownImage(f);
+    if (r) change('', (v) => (v.furniture[id] = { ...v.furniture[id], image: r.image }));
   });
   $('card-own-image').addEventListener('click', () => {
     const { id } = chosen!;
@@ -2424,14 +2416,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     async exportAll() {
       const { of: _, adjust: _a, base: _b, ...own } = goes;
       const called = ORIGINAL.some((g) => g.id === goes.id) ? t('My design') : goes.name;
-      const design = otherFloors.length ? joinVariant('', called, partsNow()) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) };
-      const ok = await deliver(`house-${forFile(called)}.json`, new Blob([JSON.stringify(withPieces(design, true), null, 2)], { type: 'application/json' }));
+      const layout = otherFloors.length ? joinVariant('', called, partsNow()) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) };
+      const design = await withImages(withPieces(layout, true)).catch(console.error);
+      if (!design) return say(t('The images of the design could not be read. Try again.'));
+      const ok = await deliver(`house-${forFile(called)}.json`, new Blob([JSON.stringify(design, null, 2)], { type: 'application/json' }));
       if (ok) say(t('Design exported.'));
     },
     async open(f: File) {
-      const x = await f.text().then(JSON.parse).catch(() => null);
+      const read = await f.text().then(JSON.parse).catch(() => null);
       const bad = () => say(t('That file is not a design for this house.'));
-      if (!x || typeof x !== 'object' || isPlan(x) || (spaceOf(x) !== WHOLE && !ALL.some((e) => e.id === spaceOf(x)))) return bad();
+      if (!read || typeof read !== 'object' || isPlan(read) || (spaceOf(read) !== WHOLE && !ALL.some((e) => e.id === spaceOf(read)))) return bad();
+      let x;
+      try {
+        x = await keepImages(read, store?.keepImage);
+      } catch (err) {
+        console.error(err);
+        return say(err instanceof NotAllowed ? err.message : t('The images of that design could not be saved. Try again.'));
+      }
       // One of a single floor, from before, takes the others from today's. A plan of another house means nothing here.
       const own = { ...x, id: `~${newId()}`, locked: false, of: undefined, adjust: undefined };
       const file = (wholeFiles([own], ALL) as HouseVariant[]).find((y) => y.id === own.id);

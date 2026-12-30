@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -857,5 +857,85 @@ describe('the version', () => {
     expect(leo.update).toBeUndefined();
     expect(leo.docs).toMatch(/\/v0\.3\.0\/$/);
     expect(asked).toBe(1);
+  });
+});
+
+describe('images of their own', () => {
+  const jpeg = (x) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(x)]);
+  const send = (cookie, x, { house = 'one', type = 'image/jpeg' } = {}) => fetch(`${url}/houses/${house}/api/pictures`, { method: 'POST', headers: { cookie, 'content-type': type }, body: x });
+  const put = async (...a) => (await (await send(...a)).json()).image;
+  const at = (image, house = 'one') => `/houses/${house}/api/pictures/${image}`;
+  const withImage = (id, image) => ({ id, name: id, style: 'current', proposals: [], rooms: {}, furniture: { a: { image } } });
+  const folder = () => join(data, 'variants', 'one', 'pictures');
+
+  it('each one is a file, kept once, and only for whoever enters the house', async () => {
+    const ana = await setUp();
+    await signUp(ana, 'eva', { houses: { one: 'view' } });
+    await signUp(ana, 'leo', { houses: { other: 'save' } });
+    const [eva, leo] = [await enter('eva'), await enter('leo')];
+    const image = await put(ana, jpeg('a'));
+    expect(image).toMatch(/^[0-9a-f]{64}\.jpg$/);
+    expect(await put(ana, jpeg('a'))).toBe(image);
+    expect(await readdir(folder())).toEqual([image]);
+    const r = await request(eva, 'GET', at(image));
+    expect([r.status, r.headers.get('content-type'), Buffer.from(await r.arrayBuffer())]).toEqual([200, 'image/jpeg', jpeg('a')]);
+    expect([await state(leo, 'GET', at(image)), await state(leo, 'GET', at(image, 'other')), await state(null, 'GET', at(image))]).toEqual([404, 404, 401]);
+    expect([(await send(eva, jpeg('b'))).status, (await send(leo, jpeg('b'))).status]).toEqual([403, 404]);
+    // The designs are read as before, without the folder of the images
+    expect((await save(ana, 'one', 'a', withImage('a', image))).status).toBe(200);
+    expect(await list(ana, 'one')).toEqual([withImage('a', image)]);
+  });
+  it('takes nothing else, nor anything too big', async () => {
+    const ana = await setUp();
+    expect((await send(ana, '<svg/>')).status).toBe(400);
+    expect((await send(ana, jpeg('a'), { type: 'text/plain' })).status).toBe(415);
+    expect((await send(ana, jpeg('a'.repeat(2 * 1024 * 1024)))).status).toBe(413);
+    for (const wrong of ['a.jpg', '..%2Fa.json', `${'0'.repeat(64)}.png`]) expect(await state(ana, 'GET', at(wrong)), wrong).toBe(404);
+    expect(await state(ana, 'DELETE', at(`${'0'.repeat(64)}.jpg`))).toBe(405);
+  });
+  it('a link only gives those of the designs it shows', async () => {
+    const ana = await setUp();
+    const [shown, hidden] = [await put(ana, jpeg('a')), await put(ana, jpeg('b'))];
+    await save(ana, 'one', 'a', withImage('a', shown));
+    await save(ana, 'one', 'b', withImage('b', hidden));
+    const { token, links } = await (await request(ana, 'POST', '/api/admin/links', { house: 'one', name: 'Client', days: 7, designs: [{ space: 'home', id: 'a' }] })).json();
+    const guest = cookieOf(await request(null, 'POST', '/view/open', { token }));
+    const path = (image) => `/view/${links[0].id}/api/pictures/${image}`;
+    expect([await state(guest, 'GET', path(shown)), await state(guest, 'GET', path(hidden)), await state(null, 'GET', path(shown)), await state(guest, 'GET', at(shown))]).toEqual([200, 404, 401, 401]);
+    await request(ana, 'DELETE', `/api/admin/links/${links[0].id}`);
+    expect(await state(guest, 'GET', path(shown))).toBe(410);
+  });
+  it('those on every floor of a design of the whole house are shown and kept, and a link of one floor does not give the others', async () => {
+    const ana = await setUp();
+    const [below, garage] = [await put(ana, jpeg('a')), await put(ana, jpeg('b'))];
+    const part = (image) => ({ added: [{ id: 'n1', from: 'x', image }] });
+    await save(ana, 'one', 'a', { id: 'a', name: 'A', space: 'whole', floors: { home: part(below), garage: part(garage) } });
+    const seen = async (space) => {
+      const { token, id } = await (await request(ana, 'POST', '/api/admin/links', { house: 'one', name: 'Client', days: 7, designs: [{ space, id: 'a' }] })).json();
+      const guest = cookieOf(await request(null, 'POST', '/view/open', { token }));
+      return Promise.all([below, garage].map((image) => state(guest, 'GET', `/view/${id}/api/pictures/${image}`)));
+    };
+    expect([await seen('whole'), await seen('home')]).toEqual([[200, 200], [200, 404]]);
+    const before = new Date(Date.now() - 8 * 86_400_000);
+    for (const n of [below, garage]) await utimes(join(folder(), n), before, before);
+    await stop();
+    await launchServer();
+    expect((await readdir(folder())).sort()).toEqual([below, garage].sort());
+  });
+  it('they are deleted some days after nothing uses them, and never because a design is damaged', async () => {
+    const ana = await setUp();
+    const [used, unused, recent, damaged] = [await put(ana, jpeg('a')), await put(ana, jpeg('b')), await put(ana, jpeg('c')), await put(ana, jpeg('d'))];
+    await save(ana, 'one', 'a', withImage('a', used));
+    await writeFile(join(data, 'variants', 'one', 'b.json'), `{"image":"${damaged}"`);
+    const before = new Date(Date.now() - 8 * 86_400_000);
+    for (const n of [used, unused, damaged]) await utimes(join(folder(), n), before, before);
+    await stop();
+    await launchServer();
+    expect((await readdir(folder())).sort()).toEqual([used, recent, damaged].sort());
+    // Whoever has just stopped using one has time to undo
+    expect(await state(ana, 'DELETE', '/houses/one/api/variants/a')).toBe(204);
+    await stop();
+    await launchServer();
+    expect(await readdir(folder())).toContain(used);
   });
 });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { urlOf } from './own-images';
 import { COOKERS, HOBS, REFRIGERATORS, canIntegrate, dishwasher, integrated, islandHood, ovenUnit, wallHood } from './appliances';
 import { BEDS, NIGHTSTANDS, wallNightstand } from './bedroom';
 import { BARS } from './kitchen-bar';
@@ -179,17 +180,30 @@ const MOTIFS: Record<string, Motif> = {
   },
 };
 
+/** Images of files already seen: a picture that is drawn again does not go blank while its image comes back */
+const seen = new Map<string, HTMLImageElement>();
+function textureOf(url: string, fit: (t: THREE.Texture) => void): THREE.Texture {
+  const image = seen.get(url);
+  if (!image) return new THREE.TextureLoader().load(url, (q) => {
+    if (!url.startsWith('data:')) seen.set(url, q.image as HTMLImageElement);
+    fit(q);
+    prints.onLoad();
+  });
+  const t = new THREE.Texture(image);
+  t.needsUpdate = true;
+  fit(t);
+  return t;
+}
 /** Material of what a picture shows: its image or the drawing of its motif */
 function print(m: Furniture, w: number, h: number) {
   const k = 512 / Math.max(w, h);
   const t = m.image
-    ? new THREE.TextureLoader().load(m.image as string, (q) => {
+    ? textureOf(urlOf(m.image as string), (q) => {
         // It fills its frame without being stretched: what is left over is cut on both sides
         const image = q.image as { width: number; height: number };
         const k = image.width / image.height / (w / h);
         q.repeat.set(Math.min(1, 1 / k), Math.min(1, k));
         q.offset.set((1 - q.repeat.x) / 2, (1 - q.repeat.y) / 2);
-        prints.onLoad();
       })
     : drawing(Math.round(w * k), Math.round(h * k), (g) => {
         const { width: W, height: H } = g.canvas;
