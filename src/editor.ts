@@ -2716,7 +2716,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       ], kind === 'built' ? [lockSign(t('It always stays as it is'))] : g.locked ? [lockSign(t('Locked'))] : [], [
         ...(may ? [['copy', t('Duplicate'), () => void duplicateLayout(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && g.id !== NOW && !g.locked ? [['pencil', t('Change the name'), () => void renameLayout(g)] as [string, string, () => void]] : []),
-        ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock, so that nobody changes it'), () => void lock(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock'), () => void lock(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && !g.locked && !original && mayErase(g) ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
       ]);
     };
@@ -2761,7 +2761,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(may && !p.locked ? [['pencil', t('Change the name'), () => void renamePlan(p)] as [string, string, () => void]] : []),
         ...(manages && !p.draft ? [['house', t('Make it the main plan'), () => void setPlan(p, 'main')] as [string, string, () => void]] : []),
         ...(manages && p.id !== NOW_PLAN ? [[p.draft ? 'eye' : 'eye-off', p.draft ? t('Share it') : t('Make it a draft'), () => void setPlan(p, p.draft ? 'shared' : 'draft')] as [string, string, () => void]] : []),
-        ...(store && !NO_SAVE && mayLock ? [[p.locked ? 'unlock' : 'lock', p.locked ? t('Unlock') : t('Lock, so that nobody changes its building work'), () => void lockPlan(p)] as [string, string, () => void]] : []),
+        ...(store && !NO_SAVE && mayLock ? [[p.locked ? 'unlock' : 'lock', p.locked ? t('Unlock') : t('Lock'), () => void lockPlan(p)] as [string, string, () => void]] : []),
         ...(may && !p.main && !p.locked ? [['bin', t('Delete'), () => void erasePlan(p), true] as [string, string, () => void, boolean]] : []),
       ];
       return card(p.id, on, () => (on ? undefined : openPlan(p)), [
