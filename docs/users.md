@@ -31,7 +31,7 @@ In **Homes**, as in the catalogues, the homes are a list or a grid with their pl
 
 **Edit**, in that card, changes the name of the home and its description, which administrators and house admins of that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say.
 
-**People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
+**People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. **Edit**, in the card, changes the name. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
 
 ## Groups
 
