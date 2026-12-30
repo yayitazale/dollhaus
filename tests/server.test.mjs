@@ -440,6 +440,9 @@ describe('links that show a house without a user', () => {
   it('a layout brings the building work of its plan, and plans are not offered on their own', async () => {
     await save(ana, 'one', 'plan-x', { kind: 'plan', id: 'plan-x', name: 'New kitchen', plan: { openings: { w: { from: 1, to: 2 } } } });
     await save(ana, 'one', 'p', { id: 'p', name: 'Blue', of: 'plan-x', plan: { openings: { w: { from: 0, slim: true } }, railings: { t: { color: 'x' } } } });
+    // A new plan is a draft, and its layouts are not offered until it is shared
+    expect(JSON.stringify(await (await request(ana, 'GET', '/api/admin/designs/one')).json())).not.toMatch(/plan-x|New kitchen|"p"/);
+    await request(ana, 'PUT', '/houses/one/api/variants/plan-x/draft', { draft: false });
     const all = await (await request(ana, 'GET', '/api/admin/designs/one')).json();
     expect(all.find((x) => x.id === 'p').name).toBe('New kitchen › Blue');
     expect(all.some((x) => x.id === 'plan-x')).toBe(false);
@@ -630,6 +633,129 @@ describe('variants', () => {
     await save(ana, 'one', 'good');
     await writeFile(join(data, 'variants', 'one', 'wrong.json'), '{');
     expect(await list(ana, 'one')).toEqual([{ id: 'good' }]);
+  });
+});
+
+describe('decorating, and plans that are drafts', () => {
+  const window = (from) => ({ openings: { w: { from, to: 3, sill: 1, lintel: 2 } } });
+  const plan = (id, more) => ({ kind: 'plan', id, name: `Name of ${id}`, plan: window(1), ...more });
+  /** As the web writes them in a house with a garage */
+  const whole = (from) => ({ space: 'whole', plan: undefined, floors: { home: window(from) } });
+  const at = (id) => `/houses/one/api/variants/${id}`;
+  const put = async (who, v) => (await save(who, 'one', v.id, v)).status;
+  const erase = (who, id) => state(who, 'DELETE', at(id));
+  const to = (who, id, what, x = {}) => state(who, 'PUT', `${at(id)}/${what}`, x);
+  const ids = async (who) => (await listAll(who, 'one')).map((x) => x.id);
+  const mains = async () => (await listAll(ana, 'one')).filter((x) => x.main).map((x) => x.id);
+  let ana, vera, dora, olga;
+  beforeEach(async () => {
+    ana = await setUp();
+    for (const [id, one] of [['vera', 'view'], ['dora', 'decorate'], ['olga', 'save']]) await signUp(ana, id, { houses: { one } });
+    [vera, dora, olga] = [await enter('vera'), await enter('dora'), await enter('olga')];
+    expect([await put(ana, plan('plan-x')), await put(ana, { id: 'x', name: 'Of x', of: 'plan-x' }), await put(ana, { id: 'today', name: 'Today', of: 'plan-current' })]).toEqual([200, 200, 200]);
+  });
+  it('whoever decorates saves layouts, and the server refuses everything about the plans', async () => {
+    expect(await to(ana, 'plan-x', 'draft', { draft: false })).toBe(204);
+    expect((await dataOf(await request(dora, 'GET', '/houses/one/'))).session.permission).toBe('decorate');
+    expect([await put(dora, { id: 'y', name: 'Mine', of: 'plan-x' }), await put(dora, { id: 'y', name: 'Again', of: 'plan-x' }), await put(dora, { id: 'z', of: 'plan-current' })]).toEqual([200, 200, 200]);
+    expect([await put(dora, plan('plan-x', { name: 'Other' })), await put(dora, plan('plan-new')), await put(dora, plan('plan-current')), await put(dora, { id: 'plan-x', name: 'No longer a plan', of: 'plan-current' })]).toEqual([403, 403, 403, 403]);
+    // Nor with a layout that brings its own building work, or that does not say on which plan it goes
+    expect([await put(dora, { id: 'q', name: 'Q', plan: window(1) }), await put(dora, { id: 'q', of: 'plan-x', plan: { points: { a: { removed: true } } } }), await put(dora, { id: 'q', of: 'plan-x', floors: { home: { plan: { rooms: { a: { name: 'B' } } } } } })]).toEqual([403, 403, 403]);
+    // Nor its walls, nor doors that are new or closed up
+    for (const works of [{ walls: { a: { removed: true } } }, { openings: { a: { removed: true } } }, { openings: { a: { wall: 'w', type: 'door', from: 1, to: 2 } } }]) expect(await put(dora, { id: 'q', of: 'plan-x', plan: works })).toBe(403);
+    expect([await to(dora, 'plan-x', 'draft', { draft: true }), await to(dora, 'plan-x', 'main'), await to(olga, 'plan-x', 'main'), await to(olga, 'plan-x', 'draft', { draft: true }), await state(dora, 'GET', `${at('plan-x')}/links`)]).toEqual([403, 403, 403, 403, 403]);
+    // The last layout of a plan takes the plan with it
+    expect([await erase(dora, 'plan-x'), await erase(dora, 'y'), await erase(dora, 'x'), await erase(dora, 'today')]).toEqual([403, 204, 403, 204]);
+    expect(await ids(dora)).toEqual(['plan-x', 'x', 'z']);
+  });
+  it('editors of before go on doing building work', async () => {
+    expect([await put(olga, plan('plan-o')), await put(olga, { id: 'o', of: 'plan-o' }), await put(olga, plan('plan-x', { plan: window(2) })), await erase(olga, 'x'), await erase(olga, 'plan-x')]).toEqual([200, 200, 200, 204, 204]);
+    expect(await ids(olga)).toEqual(['o', 'plan-o', 'today']);
+  });
+  it('a draft does not reach whoever cannot see it, nor its layouts, nor that there is one', async () => {
+    expect((await listAll(olga, 'one')).find((x) => x.id === 'plan-x').draft).toBe(true);
+    const tag = async (who) => (await request(who, 'GET', '/houses/one/api/variants')).headers.get('etag');
+    const before = await tag(dora);
+    await put(ana, { id: 'x2', name: 'Another', of: 'plan-x' });
+    expect(await tag(dora)).toBe(before);
+    for (const who of [vera, dora]) {
+      expect(await ids(who)).toEqual(['today']);
+      expect(await (await request(who, 'GET', '/houses/one/')).text()).not.toMatch(/plan-x/);
+    }
+    // The same as with a plan that does not exist
+    expect([await put(dora, { id: 'n', of: 'plan-x' }), await put(dora, { id: 'n', of: 'plan-none' })]).toEqual([409, 409]);
+    expect([await put(dora, { id: 'x', of: 'plan-current' }), await erase(dora, 'x'), await erase(dora, 'plan-x'), await erase(dora, 'none')]).toEqual([409, 204, 204, 204]);
+    expect(await ids(ana)).toEqual(['plan-x', 'today', 'x', 'x2']);
+    // If its file is damaged, its layouts do not come out either
+    await writeFile(join(data, 'variants', 'one', 'plan-x.json'), '{');
+    expect(await ids(dora)).toEqual(['today']);
+  });
+  it('an image that is only in a draft is not given', async () => {
+    const image = async (x) => (await (await fetch(`${url}/houses/one/api/pictures`, { method: 'POST', headers: { cookie: ana, 'content-type': 'image/jpeg' }, body: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(x)]) })).json()).image;
+    const [hidden, both] = [await image('a'), await image('b')];
+    await put(ana, { id: 'x', of: 'plan-x', furniture: { a: { image: hidden }, b: { image: both } } });
+    await put(ana, { id: 'today', of: 'plan-current', furniture: { b: { image: both } } });
+    const get = (who, n) => state(who, 'GET', `/houses/one/api/pictures/${n}`);
+    expect([await get(dora, hidden), await get(vera, hidden), await get(olga, hidden), await get(dora, both)]).toEqual([404, 404, 200, 200]);
+  });
+  it('there is always one main plan, which is shared and is not deleted', async () => {
+    expect([await to(ana, 'plan-x', 'main'), await to(ana, 'plan-current', 'draft', { draft: true }), await to(ana, 'plan-none', 'draft', { draft: true }), await to(ana, 'today', 'main'), await to(ana, 'plan-x', 'draft', {})]).toEqual([409, 409, 404, 404, 400]);
+    expect([await to(ana, 'plan-x', 'draft', { draft: false }), await to(ana, 'plan-x', 'main')]).toEqual([204, 204]);
+    expect(await mains()).toEqual(['plan-x']);
+    expect([await to(ana, 'plan-x', 'draft', { draft: true }), await erase(ana, 'plan-x'), await erase(ana, 'x')]).toEqual([409, 409, 409]);
+    // Saving it changes neither, and nobody chooses them by saving
+    expect(await put(olga, plan('plan-x', { name: 'New name', draft: true, main: false }))).toBe(200);
+    expect(await put(olga, plan('plan-y', { draft: false, main: true, shared: true }))).toBe(200);
+    expect(await mains()).toEqual(['plan-x']);
+    expect((await listAll(vera, 'one')).find((x) => x.id === 'plan-x')).toMatchObject({ name: 'New name', main: true });
+    expect(await ids(vera)).not.toContain('plan-y');
+    await to(ana, 'plan-y', 'draft', { draft: false });
+    expect([await to(ana, 'plan-y', 'main'), await mains()]).toEqual([204, ['plan-y']]);
+    expect([await to(ana, 'plan-current', 'main'), await mains(), await to(ana, 'plan-x', 'draft', { draft: true })]).toEqual([204, [], 204]);
+  });
+  it('a locked plan keeps its building work and is not deleted, and its layouts go on changing', async () => {
+    await to(ana, 'plan-x', 'draft', { draft: false });
+    expect([await to(olga, 'plan-x', 'lock', { locked: true }), await to(dora, 'plan-x', 'lock', { locked: true }), await to(ana, 'plan-x', 'lock', { locked: true })]).toEqual([403, 403, 204]);
+    expect([await put(ana, plan('plan-x', { plan: window(2) })), await put(olga, plan('plan-x', { name: 'Other' })), await erase(ana, 'plan-x')]).toEqual([423, 423, 423]);
+    // Its last layout would take it along, and one with sockets of its own would change it
+    expect([await erase(olga, 'x'), await put(olga, { id: 'y', of: 'plan-x', plan: { points: { a: { removed: true } } } })]).toEqual([423, 423]);
+    expect([await put(dora, { id: 'x', name: 'Of x', of: 'plan-x' }), await put(dora, { id: 'y', of: 'plan-x' }), await erase(dora, 'x')]).toEqual([200, 200, 204]);
+    // Who sees it is another matter, and does not unlock it
+    expect([await to(ana, 'plan-x', 'main'), await to(ana, 'plan-current', 'main'), await to(ana, 'plan-x', 'draft', { draft: true })]).toEqual([204, 204, 204]);
+    expect((await listAll(ana, 'one')).find((x) => x.id === 'plan-x')).toMatchObject({ locked: true, draft: true, plan: window(1) });
+    expect([await to(ana, 'plan-x', 'lock', { locked: false }), await put(olga, plan('plan-x', { plan: window(2) }))]).toEqual([204, 200]);
+  });
+  it('a link stops showing a plan that becomes a draft, and says so before', async () => {
+    await to(ana, 'plan-x', 'draft', { draft: false });
+    const make = async (name, list) => (await request(ana, 'POST', '/api/admin/links', { house: 'one', name, days: 7, designs: list.map((id) => ({ space: 'home', id })) })).json();
+    const { token, id } = await make('Client', ['x', 'today']);
+    await make('Friend', ['today']);
+    const guest = cookieOf(await request(null, 'POST', '/view/open', { token }));
+    const seen = async () => (await dataOf(await request(guest, 'GET', `/view/${id}/`))).session.shared.map((x) => x.id);
+    expect(await seen()).toEqual(['x', 'today']);
+    expect(await (await request(ana, 'GET', `${at('plan-x')}/links`)).json()).toEqual(['Client']);
+    await to(ana, 'plan-x', 'draft', { draft: true });
+    expect(await seen()).toEqual(['today']);
+    expect((await (await request(ana, 'GET', '/api/admin/designs/one')).json()).map((x) => x.id)).not.toContain('x');
+  });
+  it('what was saved before there were plans stays shared, and whoever decorates can go on with it', async () => {
+    await mkdir(join(data, 'variants', 'one'), { recursive: true });
+    const old = (id, v) => writeFile(join(data, 'variants', 'one', `${id}.json`), JSON.stringify({ id, name: id, ...v }));
+    await old('old', { plan: window(1) });
+    await old('looks', { palette: 'x' });
+    expect(await ids(dora)).toEqual(['looks', 'old', 'today']);
+    // Deleting it would take its building work away
+    expect([await erase(dora, 'old'), await erase(dora, 'looks')]).toEqual([403, 204]);
+    // Its plan is written down when it is saved, as it is and not otherwise
+    expect([await put(dora, plan('plan-old', whole(2))), await put(dora, plan('plan-old', whole(1))), await put(dora, { id: 'old', name: 'old', of: 'plan-old' }), await put(dora, plan('plan-old', whole(1)))]).toEqual([403, 200, 200, 403]);
+    expect(await ids(vera)).toEqual(['old', 'plan-old', 'today']);
+  });
+  it('the work of today’s plan that goes to another one stays shared', async () => {
+    await put(ana, plan('plan-current-whole', whole(1)));
+    expect([await put(olga, plan('plan-copy', { ...whole(1), shared: true })), await put(olga, plan('plan-other', { ...whole(2), shared: true })), await put(olga, plan('plan-same', whole(1)))]).toEqual([200, 200, 200]);
+    const all = await listAll(ana, 'one');
+    expect(all.filter((x) => x.kind === 'plan' && !x.draft).map((x) => x.id)).toEqual(['plan-copy', 'plan-current-whole']);
+    expect(all.some((x) => 'shared' in x)).toBe(false);
   });
 });
 

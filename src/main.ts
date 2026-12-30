@@ -3,7 +3,7 @@ import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpAbout } from './about';
 import { designOf, namedZones, roomsOf, setUpChanges, unsavedElsewhere } from './editor';
-import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
+import { DATA, DECORATES, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
@@ -106,7 +106,8 @@ function setUpPlace() {
   // The plan on show is written by the editor, except where there is nothing to choose
   if (session?.shared) $('subtitle').textContent = t('View only');
   if (DEMO) $('subtitle').textContent = t('Nothing is saved');
-  $('manage-plans').hidden = NO_SAVE;
+  $('manage-plans').hidden = NO_SAVE || DECORATES;
+  if (DECORATES) for (const id of ['mode', 'of-plan-note']) $(id).hidden = true;
   // Images and the plan can be saved; the design and the model are for whoever works on the home
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
   if (!session?.me || !session.houses) return;

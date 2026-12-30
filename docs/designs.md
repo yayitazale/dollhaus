@@ -21,9 +21,27 @@ Both are of **the whole house**: all its floors and its garages. Opening a layou
 Every home has the plan of today. Most homes never need another: only when you move something that means building work does the web ask, on saving, what to do with it.
 
 - **Create another plan** leaves the one you were in as it is. Give it a name, and choose which of the other layouts are copied to it too.
-- **Change** the plan you are in changes it in all its layouts. It cannot be done if one of them is locked.
+- **Change** the plan you are in changes it in all its layouts. It cannot be done if one of them, or the plan itself, [is locked](#lock-a-layout-or-a-plan).
 
 If a layout no longer fits in a plan that has changed, because something collides, the list says **Needs adjusting**. Open it, put it right and save it.
+
+### Drafts, shared plans and the main one
+
+On a [server](users.md#what-each-person-can-do), not everybody who enters a home sees every plan:
+
+- **Draft**: only whoever does building work sees it, with its layouts. A new plan starts like this.
+- **Shared**: everybody who enters the home sees it. They decorate it or only look at it, depending on their permission.
+- **Main**: the shared plan that opens on entering the home. There is always one: until another is chosen, it is that of today.
+
+Whoever does building work sees which one each plan is, in its colour. The main one goes first in the lists, and the others from the last one edited: the last time that the plan or one of its layouts was saved.
+
+Whoever manages the home changes it in **Building work → Plans**, in the **⋯** of each plan: **Share it**, **Make it a draft** and **Make it the main plan**. The main plan cannot be made a draft or deleted: choose another one first. The plan of today is always shared, since all the others are drawn from it.
+
+If someone has a plan open when it becomes a draft, the web tells them and takes them to the main one. **Undo** brings what they had not saved, on the main plan.
+
+Plans saved before there were drafts are shared, so nobody stops seeing what they saw.
+
+### Delete a plan
 
 Deleting a plan deletes its layouts too, and the web says which ones first. Deleting the last layout of a plan deletes the plan too. If the plan of today had been changed, **Back to the original** keeps that work as a plan of its own when other layouts use it.
 
@@ -42,7 +60,7 @@ Before, each floor had its own plans and layouts. They are all still there, each
 
 If you open another layout without saving, **Undo** brings your changes back. If you close the page, the browser asks first.
 
-On the server, what is saved in a home is shared: everyone who can enter sees it, and those with permission to save can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
+On the server, what is saved in a home is shared: everyone who can enter sees it, except the plans that are drafts, and those with permission to decorate can also change and delete it. Without a server, it stays in your browser. In the demo nothing is saved.
 
 ### Several people in the same home
 
@@ -58,9 +76,13 @@ If only the plan has changed, and you have not touched it, your layout goes on t
 
 If the real home changes later, your layouts are adapted to it. An item that no longer fits goes back to its place or is removed, and the web tells you.
 
-## Lock a layout
+## Lock a layout or a plan
 
-**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name. On the server, only administrators and house admins lock and unlock.
+**Lock**, in the **⋯** of a layout, protects it: nobody can change or delete it, nor the building work of its plan, until it is unlocked. It can still be opened, and what is changed on it can be saved with another name.
+
+A plan is locked in **Building work → Plans**, in its **⋯**. Its building work and its name do not change, and it is not deleted, until it is unlocked. Its layouts can still be decorated, unless they are locked too. To try something in its building work, make a copy with **New plan**, or change it and save it as another plan: the web offers it on saving. A closed padlock marks it in the lists. **Back to the original** in the layout of today leaves the building work as it is if its plan is locked.
+
+On the server, only administrators and whoever manages the home lock and unlock.
 
 ## Compare two designs
 

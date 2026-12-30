@@ -13,8 +13,13 @@ export class Failure extends Error {
   }
 }
 
-/** What can be done in a house, from least to most. `admin` decides who enters that house; administrators can do everything in all of them. */
-export const PERMISSIONS = ['view', 'save', 'admin'];
+/**
+ * What can be done in a house, from least to most: look at it, change its layouts, change its plans too, and decide who enters it and
+ * which plans they see. Administrators can do everything in all of them. `save` is from before there was `decorate`, and is still building work.
+ */
+export const PERMISSIONS = ['view', 'decorate', 'save', 'admin'];
+/** Whether someone with that permission changes the plans and sees those that are drafts */
+export const doesWorks = (permission) => PERMISSIONS.indexOf(permission) >= PERMISSIONS.indexOf('save');
 export const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export const VARIANT_ID = /^[A-Za-z0-9-]{1,64}$/;
 const ID_NODE = 1000;

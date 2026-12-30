@@ -4,13 +4,13 @@ import { lchown, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile }
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openAccess, Failure, text, VARIANT_ID } from './access.mjs';
+import { doesWorks, openAccess, Failure, text, VARIANT_ID } from './access.mjs';
 import { NAME } from './i18n.mjs';
 import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, removePack, turnOff, writePack } from './packs.mjs';
 import { BASE } from './pieces.mjs';
 import { archiveOf, BadLink, download } from './remote.mjs';
 import { openUpdates } from './updates.mjs';
-import { currentId, floorOf, isPlan, spaceOf, wholeFiles, withPlan, WHOLE } from './floors.mjs';
+import { bringsWorks, changesPlan, currentId, floorOf, isDraft, isKnownWork, isNowPlan, isPlan, nowPlan, sharedOnly, spaceOf, wholeFiles, withPlan, WHOLE } from './floors.mjs';
 import { withData, BadData, designNames, spacesOf, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
 
 /** Of a layout, with all its floors */
@@ -54,14 +54,14 @@ async function readVariants(data) {
 const shortHash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 20);
 /**
  * Tells what a variant says from what it said before, so that nobody saves over what they have not seen. It comes out of the file itself:
- * those saved before this have it too, and so do those changed by hand. Neither the lock nor who saved it count.
+ * those saved before this have it too, and so do those changed by hand. Neither the lock, nor who saved it, nor whether a plan is a draft or the main one count.
  */
-const versionOf = (v) => (v ? shortHash({ ...v, locked: undefined, saved: undefined }) : 'none');
+const versionOf = (v) => (v ? shortHash({ ...v, locked: undefined, saved: undefined, ...(isPlan(v) && stateOf({})) }) : 'none');
 /** What comes in `If-Match` and `If-None-Match`, without the quotes. A proxy that compresses adds the W/. */
 const tagIn = (header) => header?.replace(/^W\//, '').replaceAll('"', '');
 
-/** The plan of the home as it is today is always there, even if it has no file */
-const NOW_PLAN = /^plan-current(-|$)/;
+/** Who sees a plan, and whether it is the one that opens on entering. It is not changed by saving it. */
+const stateOf = ({ draft, main }) => ({ draft: draft || undefined, main: main || undefined });
 /** The building work in the file of a plan, to know whether it changes */
 const worksIn = (p) => JSON.stringify([p?.plan ?? {}, p?.floors ?? {}, p?.designs ?? []]);
 
@@ -222,19 +222,24 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const folder = join(data, 'variants', house);
     if (rest === '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
-      const all = (await readVariants(folder)).map((v) => ({ ...v, version: versionOf(v) }));
+      // Whoever does not see the drafts is not told that there are any
+      const all = (await filesFor(permission, folder)).map((v) => ({ ...v, version: versionOf(v) }));
       // The web asks again every few seconds, to show what others save
       const tag = shortHash(all);
       res.setHeader('etag', `"${tag}"`);
       return tagIn(req.headers['if-none-match']) === tag ? res.writeHead(304).end() : json(res, 200, all);
     }
-    const [, id, action] = /^\/([^/]*)(?:\/(lock))?$/.exec(rest) ?? [];
+    const [, id, action] = /^\/([^/]*)(?:\/(lock|draft|main|links))?$/.exec(rest) ?? [];
     if (!VARIANT_ID.test(id ?? '') || id === EMPTY) throw new Failure(400, 'The identifier is not valid');
-    if (req.method !== 'PUT' && (action || req.method !== 'DELETE')) throw new Failure(405, 'Method not allowed');
+    if (action === 'links' ? req.method !== 'GET' : req.method !== 'PUT' && (action || req.method !== 'DELETE')) throw new Failure(405, 'Method not allowed');
     if (permission === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     const file = join(folder, `${id}.json`);
+    if (action && action !== 'lock') {
+      if (permission !== 'admin') throw new Failure(403, 'Only whoever manages the home chooses who sees each plan');
+      return attendPlan(req, res, { house, folder, id, action });
+    }
     if (action) {
-      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a layout');
+      if (!me.admin && permission !== 'admin') throw new Failure(403, 'Only an administrator can lock or unlock a layout or a plan');
       const { locked } = (await body(req)) ?? {};
       if (typeof locked !== 'boolean') throw new Failure(400, 'It has to say whether it is locked');
       await inTurn(async () => {
@@ -246,40 +251,104 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     }
     // What counts is the file, not what the browser says
     const unlocked = async () => {
-      if ((await saved(file))?.locked) throw new Failure(423, 'This layout is locked');
+      if ((await saved(file))?.locked) throw new Failure(423, 'It is locked');
     };
     /** Whoever says which version they started from does not save over another one. Sending the same twice, after a cut, is not that. */
     const expected = tagIn(req.headers['if-match']);
     const notOvertaken = (before, v) => {
       if (expected !== undefined && ![expected, v && versionOf(v)].includes(versionOf(before))) throw new Failure(412, 'Someone has saved it in the meantime');
     };
+    const isOfToday = async (v) => {
+      const spaces = await spacesOf(home);
+      return isKnownWork(v, nowPlan(spaces.length > 1 ? WHOLE : spaces[0]?.id), await readVariants(folder), spaces);
+    };
+    const planOf = async (of) => (VARIANT_ID.test(of) ? saved(join(folder, `${of}.json`)) : null);
     const layoutsOn = async (plan) => wholeFiles(await readVariants(folder), await spacesOf(home)).filter((v) => v.of === plan);
     /** What today's plan was, if all there is of it is from before plans were of the whole house: writing that down is not changing it */
-    const fromBefore = async () => NOW_PLAN.test(id) && wholeFiles(await readVariants(folder), await spacesOf(home)).some((v) => v.id === id);
+    const fromBefore = async () => isNowPlan(id) && wholeFiles(await readVariants(folder), await spacesOf(home)).some((v) => v.id === id);
+    const works = doesWorks(permission);
+    const [NOT_ALLOWED, GONE] = ['In this house you can change the layouts, but not the plans', 'Its plan is no longer there'];
+    /** Whoever only decorates cannot touch what they do not see, nor learn that it is there */
+    const isHidden = async () => !works && !!(await saved(file)) && !(await filesFor(permission, folder)).some((x) => x.id === id);
     if (req.method === 'PUT') {
       const { locked: _, saved: _s, version: _v, ...v } = (await body(req)) ?? {};
       if (v.id !== id) throw new Failure(400, 'The identifier does not match');
+      const { shared } = v;
+      if (isPlan(v)) for (const k of ['draft', 'main', 'shared']) delete v[k];
       await mkdir(folder, { recursive: true });
       const stamp = await inTurn(async () => {
+        if (await isHidden()) throw new Failure(409, 'The identifier is taken');
         await unlocked();
         const before = await saved(file);
+        /** Whether it only writes down the plan of designs that were already there. The web does it when one of them is saved. */
+        const known = isPlan(v) && !before && isKnownWork(v, id, await readVariants(folder), await spacesOf(home));
+        if (!works && (isPlan(v) ? !known : isPlan(before) || typeof v.of !== 'string' || bringsWorks(v))) throw new Failure(403, NOT_ALLOWED);
         if (isPlan(before) !== isPlan(v) && before) throw new Failure(409, 'The identifier is taken');
         notOvertaken(before, v);
         // A locked layout does not change because its plan does
         if (isPlan(v) && worksIn(before) !== worksIn(v) && (await layoutsOn(id)).some((x) => x.locked) && (before || !(await fromBefore()))) throw new Failure(423, 'This plan has locked layouts');
-        if (typeof v.of === 'string' && !NOW_PLAN.test(v.of) && !(VARIANT_ID.test(v.of) && isPlan(await saved(join(folder, `${v.of}.json`))))) throw new Failure(409, 'Its plan is no longer there');
+        if (typeof v.of === 'string' && !isNowPlan(v.of)) {
+          const plan = await planOf(v.of);
+          if (!isPlan(plan) || (!works && isDraft(plan))) throw new Failure(409, GONE);
+        }
+        // The web keeps building work out of the layouts. With the plan locked, it does not get in that way either.
+        if (typeof v.of === 'string' && bringsWorks(v) && (await planOf(v.of))?.locked) throw new Failure(423, 'Its plan is locked');
+        // A new plan is a draft. One that takes over what others already see in today's is not.
+        const state = !isPlan(v) ? {} : before ? stateOf(before) : stateOf({ draft: !isNowPlan(id) && !known && !(shared === true && (await isOfToday(v))) });
         const by = { by: me.name, at: new Date().toISOString() };
-        await save(file, { ...v, saved: by });
-        return { version: versionOf(v), saved: by };
+        await save(file, { ...v, ...state, saved: by });
+        return { version: versionOf(v), saved: by, ...state };
       });
       return json(res, 200, stamp);
     }
     await inTurn(async () => {
+      if (await isHidden()) return;
       await unlocked();
       const before = await saved(file);
       if (before) notOvertaken(before);
-      if (isPlan(before) && (await layoutsOn(id)).length) throw new Failure(409, 'This plan has layouts');
+      if (isPlan(before)) {
+        if (!works) throw new Failure(403, NOT_ALLOWED);
+        if (before.main) throw new Failure(409, 'This is the main plan. Choose another one first.');
+        if ((await layoutsOn(id)).length) throw new Failure(409, 'This plan has layouts');
+      } else if (before) {
+        const { of } = before;
+        // Without its last layout there is nothing to see of a plan. What is from before there were plans has its building work inside.
+        const last = typeof of === 'string' && !isNowPlan(of) && (await layoutsOn(of)).length < 2;
+        if (!works && (last || (typeof of !== 'string' && changesPlan(before)))) throw new Failure(403, NOT_ALLOWED);
+        const plan = last ? await planOf(of) : null;
+        if (plan?.main) throw new Failure(409, 'This is the main plan. Choose another one first.');
+        if (plan?.locked) throw new Failure(423, 'Its plan is locked');
+      }
       await rm(file, { force: true });
+    });
+    return res.writeHead(204).end();
+  }
+
+  /** What a permission lets see of what is saved in a house */
+  const filesFor = async (permission, folder) => (doesWorks(permission) ? readVariants(folder) : sharedOnly(await readVariants(folder)));
+  /** Who sees a plan and which one opens on entering, for whoever manages the home */
+  async function attendPlan(req, res, { house, folder, id, action }) {
+    const file = join(folder, `${id}.json`);
+    if (action === 'links') {
+      const its = new Set((await readVariants(folder)).filter((x) => x.of === id).map((x) => x.id));
+      const { links } = await access.listAll([house]);
+      return json(res, 200, links.filter((l) => !(l.end < Date.now()) && l.designs.some((d) => its.has(d.id))).map((l) => l.name));
+    }
+    const { draft } = (await body(req)) ?? {};
+    if (action === 'draft' && typeof draft !== 'boolean') throw new Failure(400, 'It has to say whether it is a draft');
+    await inTurn(async () => {
+      const now = isNowPlan(id);
+      if (action === 'draft' && now) throw new Failure(409, 'The plan of the home as it is today is always shared');
+      const p = await saved(file);
+      if (!now && !isPlan(p)) throw new Failure(404, 'It does not exist');
+      if (action === 'draft') {
+        if (draft && p.main) throw new Failure(409, 'This is the main plan. Choose another one first.');
+        return save(file, { ...p, draft: draft || undefined });
+      }
+      if (!now && isDraft(p)) throw new Failure(409, 'A draft cannot be the main plan. Share it first.');
+      // With none marked, the main one is today's
+      if (!now) await save(file, { ...p, main: true });
+      for (const x of await readVariants(folder)) if (isPlan(x) && x.main && x.id !== id && VARIANT_ID.test(x.id)) await save(join(folder, `${x.id}.json`), { ...x, main: undefined });
     });
     return res.writeHead(204).end();
   }
@@ -293,7 +362,16 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   }
   /** The images of their own that people put in the pictures of a house. The designs only have their name. */
   async function attendImages(req, res, house, name, me) {
-    if (name && (req.method === 'GET' || req.method === 'HEAD')) return sendImage(res, house, name);
+    if (name && (req.method === 'GET' || req.method === 'HEAD')) {
+      const folder = join(data, 'variants', house);
+      if (!doesWorks(me.permission(house))) {
+        const all = await readVariants(folder);
+        const seen = sharedOnly(all);
+        const [here, hidden] = [seen, all.filter((x) => !seen.includes(x))].map((l) => JSON.stringify(l).includes(`"${name}"`));
+        if (hidden && !here) throw new Failure(404, 'It does not exist');
+      }
+      return sendImage(res, house, name);
+    }
     if (name || req.method !== 'POST') throw new Failure(405, 'Method not allowed');
     if (me.permission(house) === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
     if (!/^image\/jpeg\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'A JPEG image was expected');
@@ -320,8 +398,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (!c) throw new Failure(404, 'It does not exist');
     const always = await designNames(c.folder);
     // Today's design has a file once it is changed, and it is already there
-    const files = wholeFiles(await readVariants(join(data, 'variants', id)), await spacesOf(c.folder));
-    const plans = new Map(files.filter((v) => isPlan(v) && !NOW_PLAN.test(v.id) && typeof v.name === 'string').map((v) => [v.id, v.name]));
+    const files = wholeFiles(sharedOnly(await readVariants(join(data, 'variants', id))), await spacesOf(c.folder));
+    const plans = new Map(files.filter((v) => isPlan(v) && !isNowPlan(v.id) && typeof v.name === 'string').map((v) => [v.id, v.name]));
     const named = files.filter((v) => !isPlan(v) && spaceOf(v) === always[0]?.space && typeof v.id === 'string' && typeof v.name === 'string' && !always.some((x) => x.id === v.id));
     return [...always, ...named.map((v) => ({ space: spaceOf(v), id: v.id, name: [plans.get(v.of), v.name].filter(Boolean).map((x) => x.slice(0, 40)).join(' › ') }))];
   }
@@ -481,7 +559,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (!c) return refuse(410, 'This link no longer works. Ask for another one from the person who sent it.');
     try {
       // The designs go inside the page: there is nothing else to ask for with a link. Who saved them stays out.
-      const shown = l.designs.map(shownBy(await readVariants(join(data, 'variants', c.id)), await spacesOf(c.folder))).filter((x) => x !== null);
+      const shown = l.designs.map(shownBy(sharedOnly(await readVariants(join(data, 'variants', c.id))), await spacesOf(c.folder))).filter((x) => x !== null);
       const shared = shown.map((x) => x.design);
       if (image) {
         // Only those of the designs it shows
