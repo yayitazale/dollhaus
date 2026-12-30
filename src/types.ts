@@ -132,6 +132,10 @@ export interface Fixture {
   front: Side;
   /** It hangs from the ceiling: not in the way, and only seen from inside */
   onCeiling?: boolean;
+  /** With a light of its own: under it, if it is a wall unit, or inside it, if it is a wardrobe */
+  led?: boolean;
+  /** What that light is like */
+  glow?: LightLook;
   [option: string]: unknown;
 }
 
@@ -235,6 +239,8 @@ export interface Home {
   bulkheads: { id: string; room: string; rect: Rect; elevation: number; color?: string }[];
   fixtures: Fixture[];
   lights: FixedLight[];
+  /** Points of fixed lights that are now the light of the wall unit they were under. `server/strips.mjs` works it out. */
+  strips?: { light: string; key: string; fixture: string }[];
   railings: Point[][];
   /** How far you can walk where there is no wall */
   bounds?: Point[][];
@@ -369,6 +375,8 @@ export interface Furniture {
   footprint?: Rect[];
   /** The light it gives, if it is a lamp */
   glow?: LightLook;
+  /** With a light of its own: under it, if it is a wall unit, or inside it, if it is a built-in wardrobe */
+  led?: boolean;
   [option: string]: unknown;
 }
 
@@ -396,6 +404,8 @@ export interface PlanChanges {
   openings?: Record<string, OpeningChange>;
   fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
   lights?: Record<string, Record<string, Point | null>>;
+  /** Whether each wall unit or wardrobe of the home has its light */
+  leds?: Record<string, boolean>;
   /** What the railing of each terrace, and of the stairs, looks like */
   railings?: Record<string, RailingLook>;
   /** Sockets, switches and lights: where those of the home have been moved, or which ones have been added */
@@ -425,6 +435,7 @@ export interface FixtureChanges {
   added?: Fixture[];
   openings?: Record<string, OpeningChange>;
   lights?: PlanChanges['lights'];
+  leds?: PlanChanges['leds'];
   railings?: PlanChanges['railings'];
   rooms?: PlanChanges['rooms'];
 }

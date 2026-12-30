@@ -15,6 +15,7 @@ import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { joinPlans, withFixed } from './fixture-changes';
 import { LEVELS, WHITES } from './glow';
 import { icon } from './icons';
+import { ledFor, ledForFixture } from './leds';
 import { isLamp } from './lights';
 import { DATA, DECORATES, DEMO, NO_SAVE, SEES_DRAFTS, VIEW_ONLY } from './data';
 import { ALL, SPACES, type Space, type SpaceId } from './spaces';
@@ -1384,6 +1385,22 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         v.furniture[m.id] = { ...v.furniture[m.id], [k]: !m[k] };
       });
     });
+  /** The light a wall unit or a wardrobe can have */
+  const ledIn = (m: Furniture) => {
+    if (!isPart(m)) return ledFor(m);
+    const q = viewer.home.fixtures.find((x) => x.id === m.id);
+    return q && ledForFixture(q);
+  };
+  $('card-led').addEventListener('click', () => {
+    const m = chosen!;
+    const led = !m.led;
+    change('', (v) => {
+      if (isPart(m)) v.plan = joinPlans(v.plan, { leds: { [m.id]: led } });
+      else v.furniture[m.id] = { ...v.furniture[m.id], led };
+    });
+    if (led) showLights([m.id]);
+    paint();
+  });
   /** Behind fronts like those of the kitchen in its room, or on its own again with its colours */
   $('card-integrate').addEventListener('click', () => {
     const m = chosen!;
@@ -1436,7 +1453,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
   });
   /** The lights the card turns on: that of a lamp, or those of a switch */
-  const lightsFor = (m: Furniture) => (m.type === 'switch' ? viewer.switchedBy(m.id) : [lampId(m) ?? []].flat());
+  const lightsFor = (m: Furniture) => (m.type === 'switch' ? viewer.switchedBy(m.id) : [lampId(m) ?? []].flat().filter((id) => !byDoors(id)));
   /** Its blind, or those of the window */
   const blindsFor = (m: Furniture) => (m.type === 'blind' ? [m.id] : viewer.openingState(m.id)?.blinds ?? []);
   $('card-light').addEventListener('click', () => {
@@ -1478,13 +1495,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   $('card-lock').addEventListener('click', () => hold(chosen!, !isLocked(chosen!)));
   $('card-restore').addEventListener('click', () => putBack(chosen!));
   /** What turns on with a lamp: all the points of a fixed light go together */
-  const lampId = (m: Furniture): string | null => (!isPart(m) ? (isLamp(m) ? m.id : null) : m.part === 'light' ? lightOf(m.id)[0] : viewer.home.lights.find((l) => l.fixture === m.id)?.id ?? null);
+  const lampId = (m: Furniture): string | null => (!isPart(m) ? (isLamp(m) ? m.id : null) : m.part === 'light' ? lightOf(m.id)[0] : (viewer.home.lights.find((l) => l.fixture === m.id) ?? viewer.lights.find((l) => l.led && l.id === m.id))?.id ?? null);
+  const byDoors = (id: string) => viewer.lights.some((l) => l.id === id && l.led === 'inside');
+  /** Turns on some lights to see them. Those inside a wardrobe, by opening it. */
+  const showLights = (ids: string[]) => {
+    viewer.turnOn(ids.filter((id) => !byDoors(id) && !viewer.lit(id)), true);
+    for (const id of ids) if (byDoors(id) && !viewer.lit(id)) viewer.moveFronts(viewer.frontsIn(id), true);
+  };
   // The colour of its light and how bright it is
   const [glowColor, glowLevel] = [$<HTMLInputElement>('card-glow-color'), $<HTMLInputElement>('card-glow-level')];
   [glowLevel.min, glowLevel.max] = LEVELS.map((n) => String(n * 100));
   /** Gives some lights another look, or the one they came with, and turns them on to see it */
   function changeGlow(ids: string[], look: LightLook | null, key = '') {
-    if (look) viewer.turnOn(ids.filter((id) => !viewer.lit(id)), true);
+    if (look) showLights(ids);
     change(key, (v) => {
       const lights = { ...v.lights };
       for (const id of ids) {
@@ -2640,6 +2663,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);
       $('card-integrate').hidden = locked || !canIntegrate(m);
       $('card-integrate').textContent = m.integrated ? t('Make free-standing') : t('Build in');
+      const led = ledIn(m);
+      $('card-led').hidden = !led || building;
+      $('card-led').textContent = led === 'under' ? (m.led ? t('Remove the light under it') : t('Add a light under it')) : m.led ? t('Remove the light inside') : t('Add a light inside');
       $('card-washes').hidden = locked || !canWash(m);
       $('card-washes').textContent = m.washes ? t('Plain seat') : t('Japanese seat');
       $('card-like-wall').hidden = locked || !canBeLikeWall(m);

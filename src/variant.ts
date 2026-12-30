@@ -7,6 +7,7 @@ import { finishOf } from './finish';
 import { builderOf } from './furniture';
 import { isFile } from './own-images';
 import { cleanLook } from './glow';
+import { ledFor, ledForFixture } from './leds';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
 import { withLoad, driving, isPoint, problems, underCeiling } from './fitting';
@@ -259,7 +260,7 @@ export function range(s: Surface, base: Style, v: Home): string[] {
 const PICTURE_KEYS = ['frameWidth', 'mountWidth', 'image'];
 const LOOK_KEYS = [...COLORS.map(([k]) => k), 'finish'];
 /** Leaves only the looks of what was changed on an item, whether it is locked and what it is grouped with */
-const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...Object.fromEntries(PICTURE_KEYS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]])), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
+const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.fromEntries(LOOK_KEYS.filter((k) => m[k]).map((k) => [k, m[k]])), ...Object.fromEntries(PICTURE_KEYS.filter((k) => m[k] !== undefined).map((k) => [k, m[k]])), ...(m.led !== undefined && { led: m.led }), ...(m.locked !== undefined && { locked: m.locked }), ...(m.group !== undefined && { group: m.group }) });
 
 /** What worktops and fronts are like when only their colour is changed */
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
@@ -577,6 +578,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
     if (c.integrated === true && canIntegrate(m)) q.integrated = true;
     if (typeof c.washes === 'boolean' && canWash(m)) q.washes = c.washes;
+    if (typeof c.led === 'boolean' && ledFor({ ...m, ...q })) q.led = c.led;
     if (typeof c.likeWall === 'boolean' && canBeLikeWall(m)) q.likeWall = c.likeWall;
     if (isPicture(m)) {
       const width = (n: unknown, most: number) => numb(n) && (n as number) >= 0 && (n as number) <= most;
@@ -601,8 +603,10 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (c.removed === true) q.removed = true;
     r.furniture[m.id] = q;
   }
-  const withLight = new Set([...[...v.lights, ...dist.furniture, ...proposed, ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id), ...Object.keys(r.fittings ?? {}), ...Object.keys(r.plan?.points ?? {})]);
-  const lights = Object.entries(o.lights ?? {}).flatMap(([id, x]) => {
+  const withLight = new Set([...[...v.lights, ...v.fixtures.filter(ledForFixture), ...dist.furniture, ...proposed, ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id), ...Object.keys(r.fittings ?? {}), ...Object.keys(r.plan?.points ?? {})]);
+  // The light under some units was one of the home, with its own id
+  const formerly = (v.strips ?? []).flatMap((s) => (o.lights?.[s.light] ? [[s.fixture, o.lights[s.light]] as const] : []));
+  const lights = Object.entries({ ...Object.fromEntries(formerly), ...o.lights }).flatMap(([id, x]) => {
     const look = withLight.has(id) && cleanLook(x);
     return look ? [[id, look] as const] : [];
   });

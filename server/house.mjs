@@ -5,6 +5,7 @@ import { bareStyle } from './bare.mjs';
 import { bend, outlineOf } from './curves.mjs';
 import { currentId, WHOLE } from './floors.mjs';
 import { readCatalog } from './packs.mjs';
+import { unitLights } from './strips.mjs';
 
 /** A house or library file that is missing or badly written. The message says which one and why. */
 export class BadData extends Error {}
@@ -90,10 +91,10 @@ async function readCard(folder) {
   return card;
 }
 
-/** The plan of a floor, with its curved walls worked out */
+/** The plan of a floor, with its curved walls worked out and the light of its wall units in them */
 const bent = (home, file) => {
   try {
-    return bend(home);
+    return unitLights(bend(home));
   } catch (err) {
     return wrong(file, err.message);
   }

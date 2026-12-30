@@ -70,8 +70,8 @@ const full = (p: PlanChanges): PlanChanges | undefined => {
 export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanChanges; looks?: PlanChanges } {
   const names = new Map([...v.rooms, ...v.terraces].map((z) => [z.id, z.name]));
   const rooms = Object.fromEntries(Object.entries(plan?.rooms ?? {}).filter(([id, x]) => x.name !== names.get(id)));
-  const works: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: {}, points: { ...plan?.points }, rooms };
-  const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, railings: { ...plan?.railings }, points: {}, rooms: {} };
+  const works: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, leds: {}, railings: {}, points: { ...plan?.points }, rooms };
+  const looks: Required<PlanChanges> = { openings: {}, fixtures: {}, lights: {}, leds: { ...plan?.leds }, railings: { ...plan?.railings }, points: {}, rooms: {} };
   const openings = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, h] as const)));
   for (const [id, c] of Object.entries(plan?.openings ?? {})) {
     if (!c) continue;
@@ -160,9 +160,11 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
     return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id), ...(isDraft(x) && { draft: true }), ...(x.main === true && { main: true }), ...(x.locked === true && { locked: true }) };
   });
   const known = new Map(plans.map((p) => [p.id, p]));
+  /** Lights under the wall units that a plan took away when they were building work. Now each layout says it. */
+  const unlit = new Map((read as Plan[]).filter((x) => known.has(x.id) && isPlan(x)).map((x) => [x.id, new Map(all.map((f) => [f.id, cleanPlan(all.length > 1 ? x.floors?.[f.id] : x.plan, f.data)?.leds]))]));
   /** A part as it is in its file, with the building work of its plan */
-  const put = (part: Partial<Variant> = {}, f: Space, { designs = [], floors }: Works): Partial<Variant> => {
-    const plan = together(split(part.plan, f.data).looks, floors?.[f.id]);
+  const put = (part: Partial<Variant> = {}, f: Space, { id, works: { designs = [], floors } }: KnownPlan): Partial<Variant> => {
+    const plan = together(joinPlans({ leds: unlit.get(id)?.get(f.id) }, split(part.plan, f.data).looks), floors?.[f.id]);
     return { ...part, proposals: [...designs, ...(part.proposals ?? []).filter((id) => !designs.includes(id) && !isWhole(f, id))], plan };
   };
   const layouts: Parts[] = [];
@@ -170,7 +172,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
   for (const x of read as (Variant & HouseVariant)[]) {
     if (isPlan(x)) continue;
     const p = x.of ? known.get(x.of) : undefined;
-    const parts = partsIn(!p ? x : all.length > 1 ? { ...x, floors: Object.fromEntries(all.map((f) => [f.id, put(x.floors?.[f.id], f, p.works)])) } : put(x, e, p.works), all);
+    const parts = partsIn(!p ? x : all.length > 1 ? { ...x, floors: Object.fromEntries(all.map((f) => [f.id, put(x.floors?.[f.id], f, p)])) } : put(x, e, p), all);
     if (!parts) continue;
     layouts.push(parts);
     if (!p && x.of !== now) before.push(parts);

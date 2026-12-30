@@ -3,39 +3,11 @@ import { axisOf, doOverlap, envelope, isStraight, openingRect, outlines } from '
 import { carry, gapsOf, type Trial } from './move';
 import { ceilingOver } from './roofs';
 import type { Furniture, Home, Point } from './types';
+import { builtInLimits } from './wardrobe-parts';
 
-/** Rules of what is made to measure for a gap: how many doors it has, and how it fills the place it is in. Without Three.js. */
+export { builtInLimits, doorLimits, doorsOf, isBuiltIn, slides } from './wardrobe-parts';
 
-export const isBuiltIn = (m: Pick<Furniture, 'type'>) => m.type === 'fitted-wardrobe';
-/** Whether its doors slide: any design but the hinged one */
-export const slides = (m: Furniture) => m.design !== 'hinged';
-/** Width of the frame that closes the gap with the walls and the ceiling */
-export const FRAME = 0.02;
-
-type Limits = [number, number];
-/** Width, depth and height, in metres. A design is not saved with a piece of 5 m or more. */
-export const BUILT_IN_LIMITS: Record<'hinged' | 'sliding', [Limits, Limits, Limits]> = {
-  hinged: [[0.4, 4.9], [0.35, 0.8], [1.8, 3.2]],
-  // Two doors, and room behind them for the hangers
-  sliding: [[1.1, 4.9], [0.45, 0.8], [1.8, 3.2]],
-};
-export const builtInLimits = (m: Furniture) => BUILT_IN_LIMITS[slides(m) ? 'sliding' : 'hinged'];
-
-/** Narrowest, usual and widest door */
-const DOOR = { hinged: [0.3, 0.5, 0.7], sliding: [0.5, 0.95, 1.35] };
-/** Between how many doors its width can be shared */
-export function doorLimits(m: Furniture): Limits {
-  const inner = m.size[0] - 2 * FRAME;
-  const [narrow, , wide] = DOOR[slides(m) ? 'sliding' : 'hinged'];
-  const least = Math.max(slides(m) ? 2 : 1, Math.ceil(inner / wide - 1e-6));
-  return [least, Math.max(least, Math.floor(inner / narrow + 1e-6))];
-}
-/** How many doors it has: the ones chosen, as long as they fit, or the usual ones for its width */
-export function doorsOf(m: Furniture): number {
-  const [least, most] = doorLimits(m);
-  const usual = Math.round((m.size[0] - 2 * FRAME) / DOOR[slides(m) ? 'sliding' : 'hinged'][1]);
-  return Math.min(Math.max((m.doors as number | undefined) ?? usual, least), most);
-}
+/** Rules of what is made to measure for a gap: how it fills the place it is in. Without Three.js. */
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** How far from the wall its back can be for it to go against it */

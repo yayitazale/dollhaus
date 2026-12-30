@@ -46,7 +46,11 @@ export const changesPlan = (v) => [v, ...Object.values(isObject(v.floors) ? v.fl
 export const bringsWorks = (v) => [v, ...Object.values(isObject(v.floors) ? v.floors : {})].some((x) => ['points', 'rooms', 'lights'].some((k) => Object.keys(x?.plan?.[k] ?? {}).length));
 
 /** What one change in the plan leaves on top of another, as `joinPlans` in `src/fixture-changes.ts` */
-const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((part) => [part, Object.fromEntries([...new Set([...Object.keys(a[part] ?? {}), ...Object.keys(b[part] ?? {})])].map((id) => [id, { ...a[part]?.[id], ...b[part]?.[id] }]))]));
+const over = (a = {}, b = {}) => Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((part) => [part, Object.fromEntries([...new Set([...Object.keys(a[part] ?? {}), ...Object.keys(b[part] ?? {})])].map((id) => {
+  const [x, y] = [a[part]?.[id], b[part]?.[id]];
+  // Whether something has its light is only yes or no
+  return [id, typeof (y ?? x) === 'boolean' ? y ?? x : { ...x, ...y }];
+}))]));
 
 /** A layout with the building work of its plan already in it, for whoever does not read the plans */
 export function withPlan(v, files) {

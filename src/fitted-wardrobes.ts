@@ -1,22 +1,14 @@
 import type * as THREE from 'three';
-import { doorsOf, FRAME, slides } from './built-in';
+import { bodiesOf, cutOf, DOOR_THICKNESS, doorsOf, FRAME, OVERLAP, PLINTH, slides, slidingTop, stepOf, TRACK } from './wardrobe-parts';
 import { M, type Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { hollow, storage, wardrobeInside } from './inside';
 import { mat } from './paint';
+import type { Furniture } from './types';
 
 /** Built-in wardrobes: a frame that closes the gap with walls and ceiling, bodies with their inside, and as many doors as fit */
 
-const PLINTH = 0.07;
-/** Thickness of a door */
-const T = 0.02;
-/** From this height on, the hinged ones have cupboards on top. The doors below end at `LOW`, or lower if there is little left. */
-const TALL = 2.35;
-const LOW = 2.08;
-/** Highest sliding door. What is left up to the ceiling is closed with a panel. */
-const SLIDING = 2.7;
-/** What a sliding door covers of the next one */
-const OVERLAP = 0.03;
+const T = DOOR_THICKNESS;
 const LINING = mat('#e4dccd', 0.7);
 const EDGE = mat('#b9bcbe', 0.35, 0.6);
 
@@ -42,17 +34,15 @@ function body(p: Piece, x0: number, x1: number, y0: number, y1: number, z1: numb
   else wardrobeInside(p, LINING, ...inner, seed, what === 'rail');
 }
 
-function hinged(p: Piece, c: THREE.Material, h: number, n: number) {
+function hinged(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture) {
   frame(p, c, h);
   const top = h - FRAME;
-  const cut = h > TALL ? Math.min(LOW, top - 0.36) : top;
+  const cut = cutOf(h);
   const a = (p.w - 2 * FRAME) / n;
-  const back = p.d - T - 0.002;
   // One body for each pair of doors, and another for the one that is left
-  for (let i = 0; i < n; i += 2) {
-    const [x0, x1] = [FRAME + i * a, FRAME + Math.min(i + 2, n) * a];
-    body(p, x0, x1, PLINTH, cut, back, i / 2, n > 1 && i === n - 1 ? 'shelves' : 'rail');
-    if (cut < top) body(p, x0, x1, cut, top, back, i / 2, 'boxes');
+  for (const [k, { x0, x1, y0, y1, front }] of bodiesOf(m).entries()) {
+    body(p, x0, x1, y0, y1, front, k, n > 1 && 2 * k === n - 1 ? 'shelves' : 'rail');
+    if (cut < top) body(p, x0, x1, cut, top, front, k, 'boxes');
   }
   for (const [y0, y1] of cut < top ? [[PLINTH, cut], [cut, top]] : [[PLINTH, top]])
     for (let i = 0; i < n; i++) {
@@ -68,38 +58,34 @@ function hinged(p: Piece, c: THREE.Material, h: number, n: number) {
     }
 }
 
-function sliding(p: Piece, c: THREE.Material, h: number, n: number, mirror: boolean) {
-  const top = Math.min(h - FRAME, SLIDING);
+function sliding(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture) {
+  const top = slidingTop(h);
   frame(p, c, h, h - top);
   const [x0, x1] = [FRAME, p.w - FRAME];
   // Two tracks, one behind the other
-  const track = T + 0.006;
-  const back = p.d - 2 * track - 0.004;
+  const back = p.d - 2 * TRACK - 0.004;
   p.box(EDGE, x0, x1, PLINTH, PLINTH + 0.008, back, p.d - 0.002);
   p.box(EDGE, x0, x1, top - 0.03, top, back, p.d - 0.002);
-  const a = (x1 - x0 + (n - 1) * OVERLAP) / n;
-  const step = a - OVERLAP;
-  // A body behind each door, divided where two of them meet
-  const at = (i: number) => (i === 0 ? x0 : i === n ? x1 : x0 + i * step + OVERLAP / 2);
-  for (let i = 0; i < n; i++) body(p, at(i), at(i + 1), PLINTH, top, back, i, i % 3 === 2 ? 'shelves' : 'rail');
+  const step = stepOf(p.w, n);
+  const a = step + OVERLAP;
+  for (const [i, b] of bodiesOf(m).entries()) body(p, b.x0, b.x1, b.y0, b.y1, b.front, i, i % 3 === 2 ? 'shelves' : 'rail');
   for (let i = 0; i < n; i++) {
     const [b0, b1] = [x0 + i * step, x0 + i * step + a];
     const [y0, y1] = [PLINTH + 0.01, top - 0.012];
-    const z = p.d - (i % 2 ? 0 : track);
+    const z = p.d - (i % 2 ? 0 : TRACK);
     // Towards the next one, except the last
     const right = i % 2 === 0 && i < n - 1;
     p.leaf(right ? 'slide-right' : 'slide-left', [b0, b1, y0, y1], z, () => {
       const e = 0.022;
       for (const x of [b0, b1 - e]) p.box(EDGE, x, x + e, y0, y1, z - T, z);
       for (const y of [y0, y1 - e]) p.box(EDGE, b0 + e, b1 - e, y, y + e, z - T, z);
-      p.box(mirror ? M.moon : c, b0 + e, b1 - e, y0 + e, y1 - e, z - T + 0.004, z - 0.003);
+      p.box(m.design === 'mirror' ? M.moon : c, b0 + e, b1 - e, y0 + e, y1 - e, z - T + 0.004, z - 0.003);
     }, step);
   }
 }
 
 export const fittedWardrobe: Constructor = (p, m, h) => {
   const c = mat(m.color!, 0.5);
-  const n = doorsOf({ ...m, size: [p.w, p.d, h] });
-  if (slides(m)) sliding(p, c, h, n, m.design === 'mirror');
-  else hinged(p, c, h, n);
+  const drawn = { ...m, size: [p.w, p.d, h] as Furniture['size'] };
+  (slides(m) ? sliding : hinged)(p, c, h, doorsOf(drawn), drawn);
 };
