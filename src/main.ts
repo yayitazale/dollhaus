@@ -19,6 +19,7 @@ import { savedQuality, rememberQuality, type Quality } from './realism';
 import type { Kept } from './storey';
 import { canOpen } from './windows';
 import { Viewer, type Mode, type Passage } from './viewer';
+import { setUpWorkPlan } from './work-plan';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
@@ -166,7 +167,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       changes.rememberPending();
       keptOnes.set(whichOne, viewer.keep());
       viewer.turnOff();
+      sheet.remove();
+      document.body.classList.remove('planning');
     });
+    const sheet = setUpWorkPlan(viewer, zones, center);
     if (space.garage) $('lights-title').textContent = t('Garage lights');
     if (space.garage && level < 0) {
       // Underground there is no daylight; the rest speaks of the garage
@@ -189,9 +193,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       loaded();
     };
     viewer.onPaint = () => {
+      sheet.paint();
       plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
-      const view = viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
+      const view = !viewer.sketched && viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
       $('tags').hidden = !view;
       if (!view) return;
       const { clientWidth: W, clientHeight: H } = $('canvas');
@@ -265,6 +270,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
 
     // --- Popovers: only one open at a time ---
+    if (!VIEW_ONLY) for (const id of ['open-designs', 'menu-designs']) {
+      $(id).removeAttribute('data-opens');
+      $(id).addEventListener('click', () => redesign(true, changes.building ? 'plans' : 'layout'));
+    }
     const buttons = [...document.querySelectorAll<HTMLElement>('[data-opens]')];
     function open(id: string | null) {
       for (const b of buttons) {
@@ -289,7 +298,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
-    const ALL_TABS = ['furniture', 'works', 'add', 'rooms', 'materials', 'layout'];
+    const ALL_TABS = ['plans', 'furniture', 'works', 'add', 'rooms', 'materials', 'layout'];
     /** Those of building work or those of decorating */
     let TABS: string[] = [];
     function tab(whichOne: string) {
@@ -302,7 +311,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       document.querySelector('.body')!.scrollTop = 0;
       // The card of an item covers the tab, and goes back to it
       $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
-      $('row-where').hidden = whichOne === 'layout' || whichOne === 'rooms';
+      $('row-where').hidden = ['layout', 'rooms', 'plans'].includes(whichOne);
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
       changes.paint();
@@ -325,7 +334,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (whichOne) tab(whichOne);
       open(null);
       margins();
-      markAs();
+      if (yes && changes.building) fromAfar('plan');
+      else markAs();
     }
     for (const p of ALL_TABS) {
       $(`t-${p}`).addEventListener('click', () => tab(p));
@@ -337,16 +347,39 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         $(`t-${q}`).focus();
       });
     }
-    changes.onMode = () => {
+    /** Whether decorating was seen from somewhere else before going to the plan view of building work */
+    let back = false;
+    const showMode = () => {
       const { building } = changes;
-      TABS = building ? ['works', 'add', 'rooms'] : ['furniture', 'add', 'materials', ...(changes.hasLayouts ? ['layout'] : [])];
+      TABS = building ? ['plans', 'works', 'add', 'rooms'] : ['furniture', 'add', 'materials', 'layout'];
       $('mode-decorate').setAttribute('aria-pressed', String(!building));
       $('mode-works').setAttribute('aria-pressed', String(building));
-      // With the panel closed, its button says so
-      $('redesign').replaceChildren(icon(building ? 'works' : 'sofa'), Object.assign(document.createElement('span'), { textContent: building ? t('Building work') : t('Redesign') }));
+      $('panel').classList.toggle('works', building);
       const now = ALL_TABS.find((p) => $(`t-${p}`).getAttribute('aria-selected') === 'true');
       tab(now && TABS.includes(now) ? now : TABS[0]);
     };
+    showMode();
+    changes.onMode = () => {
+      showMode();
+      tab(TABS[0]);
+      // Building work is seen from above, as a plan
+      if (changes.building) {
+        back = viewer.viewMode !== 'plan';
+        if (back) fromAfar('plan');
+      } else if (back && viewer.viewMode === 'plan') fromAfar('dollhouse');
+    };
+    /** The plan of building work, as a drawing with its dimensions or as it is seen from above */
+    const planLook = (drawing: boolean) => {
+      viewer.drawing = drawing;
+      $('plan-drawn').setAttribute('aria-pressed', String(drawing));
+      $('plan-seen').setAttribute('aria-pressed', String(!drawing));
+    };
+    planLook(remembered('plan-look') === 'drawn');
+    for (const [id, drawing] of [['plan-drawn', true], ['plan-seen', false]] as const) $(id).addEventListener('click', () => {
+      planLook(drawing);
+      remember('plan-look', drawing ? 'drawn' : 'seen');
+      fromAfar('plan');
+    });
     for (const [id, yes] of [['mode-decorate', false], ['mode-works', true]] as const) $(id).addEventListener('click', () => void changes.setBuilding(yes));
     for (const what of ['furniture', 'pictures'] as const) $(`more-${what}`).addEventListener('click', () => {
       changes.offer(what);
@@ -358,8 +391,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     /** On the variant on show or, if that one cannot be changed, with a name */
     function save(asNew = false) {
       if (!asNew && changes.saveNow()) return;
-      open('p-variants');
-      changes.newName();
+      void changes.saveAs();
     }
     $('panel-save').addEventListener('click', () => save());
     $('draft-save').addEventListener('click', () => save());
@@ -462,6 +494,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       rule();
       changes.inZone(inside ? (current?.id ?? null) : null);
       document.body.classList.toggle('inside', inside);
+      const planning = changes.building && viewer.redesigning && viewer.viewMode === 'plan';
+      $('plan-look').hidden = !planning;
+      // The small plan would say the same as the large one
+      if (planning !== document.body.classList.contains('planning')) rooms(!planning && roomy && remembered('rooms') !== 'closed');
+      document.body.classList.toggle('planning', planning);
       stop();
       lamps();
       const touch = matchMedia('(pointer: coarse)').matches;

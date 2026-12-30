@@ -5,7 +5,7 @@ import { stairDrawings, svg } from './drawings';
 import { isStairs } from './stairs';
 import { withFixed } from './fixture-changes';
 import { outlines, axisOf, envelope } from './geometry';
-import { flatShape } from './fitting';
+import { flatShape, isPoint } from './fitting';
 import { lowRooms, skylightsOf, USEFUL_HEIGHT } from './roofs';
 import type { Layout, Point, Home, Zone } from './types';
 import { actionOf, EDGE } from './doors';
@@ -21,12 +21,12 @@ const text = (t: string, x: number, y: number, attributeList: Record<string, str
   return e;
 };
 
-/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. */
-export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point): SVGElement {
+/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. `onScreen`: only the drawing, to change the plan on it. */
+export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point, onScreen = false): SVGElement {
   const v = withFixed(home, d);
   const points = (p: Point[]) => p.map((q) => q.join()).join(' ');
   // Furniture, faint: here the dimensions rule
-  const furniture = d.furniture.filter((m) => m.type !== 'blind' && m.type !== 'curtain' && (m.y ?? 0) < 1).flatMap((m) =>
+  const furniture = d.furniture.filter((m) => !(onScreen && isPoint(m)) && m.type !== 'blind' && m.type !== 'curtain' && (m.y ?? 0) < 1).flatMap((m) =>
     outlines(m).map((c) => ({ c, underneath: flatShape(m) || m.type === 'pergola', drawing: svg('polygon', { points: points(c), fill: flatShape(m) ? '#fbfaf7' : '#ffffff', stroke: '#d3d0c6', 'stroke-width': 0.012, ...(m.type === 'pergola' && { fill: 'none', 'stroke-dasharray': '0.12 0.08' }) }) })));
   furniture.sort((a, b) => Number(b.underneath) - Number(a.underneath));
   const fixtures = v.fixtures.filter((e) => !e.onCeiling && e.type !== 'stripes');
@@ -82,6 +82,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     'font-size': r.dims, 'dominant-baseline': 'central', ...HALO,
     fill: r.kind === 'name' || r.kind === 'datum' ? '#2a1a2e' : DIMENSIONS,
     ...(r.kind === 'name' && { 'font-weight': 600 }),
+    ...(onScreen && { 'data-kind': r.kind }),
     ...(r.vertical && { transform: `rotate(-90 ${r.x} ${r.y})` }),
   }));
   // At the bottom, outside the drawing: the note, the north and the scale
@@ -99,8 +100,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     g.querySelector('.outline')!.setAttribute('fill', '#f7f6f2');
     g.querySelector('.way')!.setAttribute('stroke', '#6d756f');
   }
-  const s = svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
-    svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
+  const plan = [
     ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
     ...lowRooms(v, USEFUL_HEIGHT).map((p) => svg('polygon', { points: points(p), fill: '#ecebe6' })),
     ...furniture.map((m) => m.drawing),
@@ -110,6 +110,11 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     ...openings,
     ...skylightsOf(v).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#dbe7ee', 'fill-opacity': 0.5, stroke: '#5c86a0', 'stroke-width': 0.025, 'stroke-dasharray': '0.1 0.06' })),
     ...lines, marks, ...texts,
+  ];
+  if (onScreen) return svg('g', {}, ...plan);
+  return svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
+    svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
+    ...plan,
     note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
     note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
     ...(v.pitchedRoofs?.length ? [note(t('Grey: less than 1.5 m high, under the roof. Dashed: roof windows.'), footNote + 0.5)] : []),
@@ -117,7 +122,6 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#2a1a2e', 'stroke-width': 0.025 }),
     text('2 m', R - 3, foot + 0.3, { 'font-size': 0.17 }),
   );
-  return s;
 }
 
 /** The plan as an image, with `side` pixels on its long side */

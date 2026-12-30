@@ -53,9 +53,16 @@ The padlock on the card of an item fixes it: it is not moved, turned or removed 
 
 ## Building work
 
-At the top of the panel you choose between **Decorate** and **Building work**. Decorating is what can be done without works at home: furniture, colours, materials, and changing a door, a window, a radiator, a socket or a lamp for another in the same place. Building work is where things are, and what the rooms are called.
+At the top of the panel you choose between **Decorate** and **Building work**, and each has its colour. Decorating is what can be done without works at home: furniture, colours, materials, and changing a door, a window, a radiator, a socket or a lamp for another in the same place. Building work is where things are, and what the rooms are called.
 
-![The panel in building work](images/building-work.jpg)
+![The panel in building work, over the plan with its dimensions](images/building-work.jpg)
+
+Building work opens in the plan view, with its [plans](designs.md#plans-and-layouts) first. Going back to decorating takes you to the view you came from. You can go to any other view too, to see how it looks or to change the height of something from inside. The furniture is half transparent, so that what is being changed stands out.
+
+At the bottom of the plan you choose how to see it, and it is remembered:
+
+- **With dimensions**: drawn with lines, with the measures of the walls and rooms, the windows and doors with theirs, and the sockets, switches and lights with their signs. What you choose is marked, and moves on the drawing.
+- **As it looks**: the home from above, with its materials.
 
 The first time you go in, the web reminds you that in real life it means works at home, and that whatever changes a wall has to be supervised by an architect. It is not asked again until you open the page another time. The plan of the home does not change until you save, and then you choose between [changing it or creating another](designs.md#plans-and-layouts).
 
@@ -111,7 +118,9 @@ Where there is a terrace or stairs, there is also **Railing**: bars, cables, gla
 
 ## Layout
 
-These are the proposals that come with the home, each with what is gained and what is lost. You can combine those of several rooms.
+**Layout** has the ways to decorate the plan you are in. Tap one to see it, and **New layout** to begin another: see [Save and compare](designs.md#plans-and-layouts).
+
+Below, **Proposals by room** are those that come with the home, each with what is gained and what is lost. You can combine those of several rooms.
 
 ![The proposals of the sample house](images/proposals.jpg)
 

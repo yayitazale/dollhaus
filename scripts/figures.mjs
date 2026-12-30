@@ -187,6 +187,8 @@ const FIGURES = {
     await page.click('#redesign');
     await page.click('#mode-works');
     await page.click('#building [value=yes]');
+    await page.click('#plan-drawn');
+    await page.click('#t-works');
     await page.locator('#works-list .choose', { hasText: 'Living room window' }).first().click();
   }),
   proposals: screen(720, 1.5, redesign('#t-layout')),

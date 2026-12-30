@@ -190,6 +190,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   let comparing = false;
   let store: Store | null = null;
   let chosen: Furniture | null = null;
+  /** The layout or plan whose actions are open */
+  let acting = '';
   /** When moving to the other space the panels no longer belong to this one, even if something is still to arrive */
   let vivid = true;
   const zonesOn = (e: Space) => new Map((isHere(e) ? [...viewer.home.rooms, ...viewer.home.terraces] : namedZones(e)).filter((z) => !z.shared).map((z) => [z.id, z.name]));
@@ -346,12 +348,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const asNow = option(() => choose((v) => withoutProposals(v, home, LAYOUT, PROPOSALS, split(v.plan, home).works, forAll.map((p) => p.id).filter((id) => v.proposals.includes(id)))), text('strong', t('As it is now')), text('span', t('The furniture where you have it today.')));
   asNow.disabled = !PROPOSALS.length;
   $('layouts').append(asNow);
+  // Whoever only looks has the designs on their own, without the panel
+  if (VIEW_ONLY) $('to-look').append($('variants'));
   const SEVERAL = 'several';
   /** Those that change several floors are building work, and are chosen from any floor */
   const forAll = otherFloors.length ? PROPOSALS.filter((p) => p.house) : [];
   const onlyOn = (e: Space) => (forAll.length ? e.proposals.filter((p) => !p.house) : e.proposals);
   const wholeTitle = () => Object.assign(text('p', t('Whole house')), { className: 'floor' });
   /** With proposals only for this floor, there is no need to say which one it is */
+  $('of-rooms').hidden = !ALL.some((e) => onlyOn(e).length);
   const titled = ALL.some((e) => !isHere(e) && onlyOn(e).length);
   const layoutsOn = (e: Space, box: HTMLElement) => [...zonesOn(e), [SEVERAL, t('Several rooms')]].flatMap(([zone, title]) => {
     const withZones = onlyOn(e).map((p) => ({ p, zones: zonesOf(p, e.layout, e.data) }));
@@ -494,7 +499,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     paint();
   });
   viewer.onTapWall = ({ room, key, skirting }) => {
-    if (home.rooms.find((e) => e.id === room)?.shared) return;
+    // What it looks like is not building work
+    if (building || home.rooms.find((e) => e.id === room)?.shared) return;
     where.value = room;
     surface = skirting ? 'skirting' : 'wall';
     onlyWall = skirting ? '' : key;
@@ -840,6 +846,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     if (gathered) gatherNoMore();
     building = viewer.building = yes;
+    acting = '';
+    // Furniture is only to be seen through
+    if (yes && chosen && !isOfWorks(chosen)) viewer.choose(null);
     notify('');
     offerCatalog();
     onMode();
@@ -1812,8 +1821,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   // --- Variants ---
   /** With users, only whoever administers the server or the house. On its own, whoever is looking at it. */
   const mayLock = !NO_SAVE && (!DATA.session || DATA.session.me?.admin || DATA.session.permission === 'admin');
-  const name = $<HTMLInputElement>('variant-name');
-  const state = (t: string) => void (vivid && ($('variant-state').textContent = t));
+  const state = (t: string) => {
+    if (vivid) $('variant-state').textContent = $('plan-state').textContent = t;
+  };
   /** What the design on show was when it was opened or last saved. What comes from a file is not saved yet. */
   const savedAs = () => [...built(), ...named()].find((x) => x.id === goes.id);
   /** Whether it can be saved on the variant on show, or it has to be another one */
@@ -1884,7 +1894,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Said next to the name and, if that is closed, also over the home */
   const tell = (text: string) => {
     state(text);
-    if (vivid && $('p-variants').hidden) say(text);
+    if (vivid && ($('panel').hidden || $(building ? 's-plans' : 's-layout').hidden)) say(text);
   };
   /** Those that can be saved on, today's included even if nobody has changed it yet */
   const savedAll = () => [...built().filter((x) => x.id === NOW), ...named()];
@@ -1895,6 +1905,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     paint();
     tell(t('Someone has locked this layout. Save it with another name.'));
   };
+  /** Layouts to choose from */
+  const checks = (all: Variant[]) => all.map((x) => {
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: x.id });
+    const l = document.createElement('label');
+    l.className = 'check';
+    l.append(box, text('span', x.name));
+    return { box, l };
+  });
   /** What to do with a plan whose building work has changed: change it, or leave it as it is and make another one with some of its layouts */
   type Answer = { to: 'here' } | { to: 'new'; name: string; bring: string[] };
   function askWorks(plan: KnownPlan, others: Variant[]): Promise<Answer | null> {
@@ -1906,13 +1924,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('works-what').textContent = t('There is building work that the plan “{0}” does not have.', plan.name);
     its.value = t('Plan {0}', plans.length + 1);
     $('works-bring').hidden = !bringable.length;
-    const boxes = bringable.map((x) => {
-      const box = Object.assign(document.createElement('input'), { type: 'checkbox', value: x.id });
-      const l = document.createElement('label');
-      l.className = 'check';
-      l.append(box, text('span', x.name));
-      return { box, l };
-    });
+    const boxes = checks(bringable);
     $('works-layouts').replaceChildren(...boxes.map((x) => x.l));
     $('works-here').textContent = t('Change “{0}”', plan.name);
     $<HTMLButtonElement>('works-here').disabled = !!locked.length;
@@ -1925,16 +1937,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       d.returnValue === 'here' ? { to: 'here' } : d.returnValue === 'new' ? { to: 'new', name: its.value.trim() || plan.name, bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value) } : null,
     ), { once: true }));
   }
+  /** A plan that has no file yet, and needs it so that a layout can go on it */
+  const unfiled = (p: KnownPlan): Saved[] => (!p.filed && (!sameWorks(p.works) || p.id !== NOW_PLAN) ? [planFile(p, ALL)] : []);
   /** What has to be written, in this order, to keep a layout with its building work. Whatever is cut half way, nothing saved changes its look. */
-  async function filesFor(name: string, id: string, before?: Variant, apart = false): Promise<Saved[] | null> {
+  async function filesFor(name: string, id: string, before?: Variant, apart: boolean | { name: string; bring: string[] } = false): Promise<Saved[] | null> {
     const plan = planOf(goes);
     const [mine, works] = [partsNow(), worksNow()];
     const layout = (of: string, id: string, name: string, parts = mine, adjust?: true) => layoutFile(parts, ALL, { id, name, of, adjust });
     const others = layoutsIn(plan).filter((x) => x.id !== id);
-    const asItWas: Saved[] = !plan.filed && (!sameWorks(plan.works) || plan.id !== NOW_PLAN) ? [planFile(plan, ALL)] : [];
-    if (sameWorks(plan.works, works)) return [...asItWas, layout(plan.id, id, name)];
+    const asItWas = unfiled(plan);
+    if (sameWorks(plan.works, works) && typeof apart === 'boolean') return [...asItWas, layout(plan.id, id, name)];
     const alone = !!before && !others.length && plan.id !== NOW_PLAN;
-    const answer: Answer | null = apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
+    const answer: Answer | null = typeof apart === 'object' ? { to: 'new', ...apart } : apart ? { to: 'new', name, bring: [] } : alone ? { to: 'here' } : await askWorks(plan, others);
     if (!answer) return null;
     /** Another layout of the plan with the new building work */
     const moved = (v: Variant, of: string, id: string) => {
@@ -1988,7 +2002,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     ), { once: true }));
   }
   let busy = false;
-  async function keep(name: string, before?: Variant, again = false): Promise<void> {
+  /** What is on show is now that of the file, also when undoing */
+  const rename = (now: Doing, saved: Variant) => {
+    const old = now.goes.id;
+    const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
+    for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
+      if (!saved.adjust) delete v.adjust;
+      Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), base: saved.base });
+    }
+  };
+  async function keep(name: string, before?: Variant, plan?: { name: string; bring: string[] }, again = false): Promise<void> {
     if (busy) return;
     if (clashText()) return tell(t('{0}. Put it right to save.', clashText()));
     if (!store) return tell(t('Saving is still getting ready. Try again in a few seconds.'));
@@ -2008,11 +2031,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       let taken = !!before && file?.version !== (id === from ? goes : before).base?.own;
       if (taken && file && 'locked' in file && file.locked) return tooLate(id);
       if (taken && !file && id !== NOW) return tell(t('Someone has deleted “{0}”. To keep yours, save it with a name.', before!.name));
-      const plan = planOf(goes);
-      const works = plan.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, plan.works) : 'same';
+      const its = planOf(goes);
+      const works = its.id === goes.of ? overtakenWorks(worksNow(), goes.base?.works, its.works) : 'same';
       if (works === 'take') {
         remember();
-        const taking = (v: Variant, e: Space): Variant => ({ ...withWorks(v, plan.works, e), base: { ...v.base, works: plan.works } });
+        const taking = (v: Variant, e: Space): Variant => ({ ...withWorks(v, its.works, e), base: { ...v.base, works: its.works } });
         for (const e of otherFloors) {
           const now = doingOn(e);
           pendingOnes.set(e.id, { ...now, goes: taking(now.goes, e), past: [...now.past, now.goes], future: [] });
@@ -2022,15 +2045,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         dressUp();
         if (clashText()) return tell(t('Someone has changed the plan and now something collides. Put it right to save.'));
       }
-      if (taken || works === 'ask') {
-        const choice = await askTaken(name, id, taken ? file : fileOf(plan.id), taken ? undefined : plan);
+      if (taken || (works === 'ask' && !plan)) {
+        const choice = await askTaken(name, id, taken ? file : fileOf(its.id), taken ? undefined : its);
         if (!choice) return;
         if (choice.to === 'theirs') return putVariant(savedAll().find((x) => x.id === id));
         if (choice.to === 'new') [name, id, before] = [choice.name, newId(), undefined];
         // Replacing goes on as always
         taken = choice.to === 'new';
       }
-      const all = await filesFor(name, id, before, taken && works === 'ask');
+      const all = await filesFor(name, id, before, plan ?? (taken && works === 'ask'));
       if (!all) return;
       if (all.some((x) => JSON.stringify(withPieces(x)).length > MAX_VARIANT)) return tell(t('This layout has too many images of your own. Remove one to save it.'));
       state(t('Saving…'));
@@ -2054,17 +2077,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return tell(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
     } finally {
       busy = false;
-      if (late) void keep(name, before, true);
+      if (late) void keep(name, before, plan, true);
     }
     // From here on, what is on show is that layout, also when undoing. If another one was opened in the meantime, it stays.
-    const rename = (now: Doing, saved: Variant) => {
-      const old = now.goes.id;
-      const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
-      for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
-        delete v.adjust;
-        Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), base: saved.base });
-      }
-    };
     const savedHere = savedOnes.find((x) => x.id === last.id);
     if (goes.id === from && savedHere) {
       const still = JSON.stringify([...partsNow()]) === sent;
@@ -2099,35 +2114,97 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (unsaved()) void keep(before.name, before);
     return true;
   };
-  const submit = $<HTMLButtonElement>('variant-save');
-  /** Id of another variant that is about to be replaced */
-  let replaces = '';
-  const calm = () => {
-    replaces = '';
-    submit.textContent = t('Save');
-  };
-  name.addEventListener('input', () => {
-    calm();
-    state('');
-  });
-  $('save').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const wanted = name.value.trim();
-    if (!wanted) return name.focus();
-    const is = (x: Variant) => x.name.toLowerCase() === wanted.toLowerCase();
-    // Two plans can have layouts with the same name
-    const same = savedAll().find((x) => is(x) && planOf(x).id === planOf(goes).id);
-    if (!same && built().some(is)) return state(t('“{0}” cannot be changed. Choose another name.', wanted));
-    if (same?.locked) return state(t('“{0}” is locked. Choose another name.', same.name));
-    if (same && same.id !== goes.id && replaces !== same.id) {
-      replaces = same.id;
-      submit.textContent = t('Replace');
-      return state(t('There is already a layout called “{0}”. If you go on, this one replaces it.', same.name));
+  /** Asks for a name. With layouts to bring, also which ones. */
+  function askName(title: string, first: string, { note = '', taken = [], bring = [] }: { note?: string; taken?: string[]; bring?: Variant[] } = {}): Promise<{ name: string; bring: string[] } | null> {
+    const d = $<HTMLDialogElement>('naming');
+    const its = $<HTMLInputElement>('naming-name');
+    $('naming-title').textContent = title;
+    $('naming-note').textContent = note;
+    $('naming-note').hidden = !note;
+    $('naming-bring').hidden = !bring.length;
+    const boxes = checks(bring);
+    $('naming-layouts').replaceChildren(...boxes.map((x) => x.l));
+    const used = new Set(taken.map((n) => n.toLowerCase()));
+    its.value = first;
+    for (let n = 2; used.has(its.value.toLowerCase()); n++) its.value = `${first.slice(0, 36)} ${n}`;
+    const check = () => its.setCustomValidity(!its.value.trim() ? t('Write a name') : used.has(its.value.trim().toLowerCase()) ? t('That name is already used') : '');
+    its.oninput = check;
+    check();
+    d.returnValue = '';
+    d.showModal();
+    its.select();
+    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes' ? { name: its.value.trim(), bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value) } : null), { once: true }));
+  }
+  /** Asks before what cannot be undone */
+  function askSure(title: string, what: string, yes: string): Promise<boolean> {
+    const d = $<HTMLDialogElement>('sure');
+    $('sure-title').textContent = title;
+    $('sure-what').textContent = what;
+    $('sure-yes').textContent = yes;
+    d.returnValue = '';
+    d.showModal();
+    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes'), { once: true }));
+  }
+  const namesIn = (p: KnownPlan) => layoutsIn(p).map((x) => x.name);
+  /** Saves what is on show as another layout of its plan */
+  async function saveAs() {
+    if (NO_SAVE || clashText()) return void saveNow();
+    const mine = savedAs();
+    const asked = await askName(t('New layout'), mine && (goes.id === NOW || !canKeep()) ? t('My design') : goes.name, { note: t('It starts as what you see now.'), taken: namesIn(planOf(goes)) });
+    if (asked) await keep(asked.name);
+  }
+  /** Another plan like the one on show, with the layout on show and those that are chosen */
+  async function newPlan() {
+    if (NO_SAVE || clashText()) return void saveNow();
+    const others = layoutsIn(planOf(goes)).filter((x) => x.id !== goes.id && !x.empty);
+    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: t('It starts as a copy of what you see now. The plan you had stays as it was.'), taken: plans.map((p) => p.name), bring: others });
+    if (asked) await keep(goes.id === NOW || goes.empty ? t('Layout {0}', 1) : goes.name, undefined, asked);
+  }
+  $('new-layout').addEventListener('click', () => void saveAs());
+  $('new-plan').addEventListener('click', () => void newPlan());
+  /** Writes files one after another. What went wrong, if anything did. */
+  async function writeAll(all: Saved[]): Promise<string> {
+    try {
+      for (const x of all) refile([], { ...x, ...(await store!.save(x, fileOf(x.id)?.version)) } as Filed);
+      return '';
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Locked) return t('It cannot be saved: someone has locked a layout of this plan.');
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
+      return err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.');
     }
-    calm();
-    name.blur();
-    void keep(wanted, same);
-  });
+  }
+  async function duplicateLayout(g: Variant) {
+    const asked = await askName(t('Duplicate “{0}”', g.name), g.name, { taken: namesIn(planOf(g)) });
+    if (!asked || !store || !vivid) return;
+    const p = planOf(g);
+    const copy = layoutFile(partsById(g.id), ALL, { id: newId(), name: asked.name, of: p.id, adjust: g.adjust });
+    const wrong = await writeAll([...unfiled(p), copy]);
+    if (wrong) return tell(wrong);
+    // It is opened, unless something would be left unsaved
+    const made = savedOnes.find((x) => x.id === copy.id);
+    if (made && !unsaved()) putVariant(made);
+    paint();
+    state(t('Saved: {0}', asked.name));
+  }
+  async function renameLayout(g: Variant) {
+    const asked = await askName(t('Change the name'), g.name, { taken: namesIn(planOf(g)).filter((n) => n !== g.name) });
+    if (!asked || asked.name === g.name || !store || !vivid) return;
+    await refresh(true).catch(console.error);
+    const now = savedOnes.find((x) => x.id === g.id);
+    if (!now) return tell(t('It could not be saved. Try again.'));
+    const p = planOf(now);
+    // What was being changed here goes on being of the file it was opened from
+    const same = goes.id === g.id && goes.base?.own === now.base?.own;
+    const wrong = await writeAll([...unfiled(p), layoutFile(partsById(g.id), ALL, { id: g.id, name: asked.name, of: p.id, adjust: now.adjust })]);
+    if (wrong) return tell(wrong);
+    if (same) for (const e of ALL) {
+      const saved = savedOn(e).find((x) => x.id === g.id);
+      if (saved) rename(isHere(e) ? { goes, past, future } : doingOn(e), saved);
+    }
+    paint();
+    state(t('Saved: {0}', asked.name));
+  }
   async function lock(v: Variant) {
     if (!store) return;
     const locked = !v.locked;
@@ -2145,18 +2222,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     state(locked ? t('“{0}” is locked: nobody can change or delete it.', v.name) : t('“{0}” can be changed again.', v.name));
     paint();
   }
-  /** Whether the plan of the layout on show has no other */
-  const lastOfPlan = () => planOf(goes).id !== NOW_PLAN && layoutsIn(planOf(goes)).length < 2;
-  $('erase').addEventListener('click', async () => {
-    const id = goes.id;
-    if (!id || !store) return;
-    const b = $('erase');
-    if (b.dataset.sure !== id) {
-      b.dataset.sure = id;
-      b.textContent = id === NOW ? t('Sure? Go back') : lastOfPlan() ? t('Sure? Its plan goes too') : t('Sure? Delete');
-      return;
-    }
-    const plan = planOf(goes);
+  /** Starts again from today's, with nothing to undo on any floor */
+  function startAgain() {
+    for (const e of otherFloors) pendingOnes.delete(e.id);
+    viewer.refreshFloors();
+    goes = structuredClone(start());
+    past = [];
+    future = [];
+    dressUp();
+  }
+  async function erase(g: Variant) {
+    const { id } = g;
+    if (!store) return;
+    const last = planOf(g).id !== NOW_PLAN && layoutsIn(planOf(g)).length < 2;
+    const sure = id === NOW ? await askSure(t('Back to the original'), t('“{0}” will be again as in the files of the home.', g.name), t('Go back'))
+      : await askSure(t('Delete “{0}”?', g.name), last ? t('It is the only layout of its plan, which is deleted too. This cannot be undone.') : t('This cannot be undone.'), t('Delete'));
+    if (!sure || !vivid) return;
+    const plan = planOf(g);
     const worked = !sameWorks(plan.works);
     const others = layoutsIn(plan).filter((x) => x.id !== id && fileOf(x.id));
     const gone = [id];
@@ -2164,7 +2246,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       // The other layouts made on what today's plan was keep it, as a plan of their own
       if (id === NOW && worked && others.length) {
         if (others.some((x) => x.locked)) return state(t('It cannot be changed because it has locked layouts: {0}.', new Intl.ListFormat(LANG).format(others.filter((x) => x.locked).map((x) => x.name))));
-        const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', planOf(goes).name).slice(0, 40) }, ALL);
+        const p = planFile({ ...plan, id: `plan-${newId()}`, name: t('{0}, with changes', plan.name).slice(0, 40) }, ALL);
         for (const x of [p, ...others.map((o) => layoutFile(partsById(o.id), ALL, { ...o, of: p.id }))]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
@@ -2172,12 +2254,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       // What was saved floor by floor stays, since others can go on it. That today's is as the files of the home say has to be written down.
       if (id === NOW && files.some((x) => ALL.some((e) => otherFloors.length && [currentId(e.id), nowPlan(e.id)].includes(x.id)))) {
         const blank = new Map(ALL.map((e) => [e.id, untouched(e)]));
-        for (const x of [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL), layoutFile(blank, ALL, { id, name: goes.name, of: NOW_PLAN })]) {
+        for (const x of [planFile({ id: NOW_PLAN, name: plan.name, works: {} }, ALL), layoutFile(blank, ALL, { id, name: g.name, of: NOW_PLAN })]) {
           refile([], { ...x, ...(await store.save(x, fileOf(x.id)?.version)) });
         }
         gone.pop();
       } else {
-        await store.erase(id, goes.base?.own);
+        await store.erase(id, g.base?.own);
         if (plan.filed && (id === NOW ? worked : !others.length && plan.id !== NOW_PLAN)) {
           gone.push(plan.id);
           await store.erase(plan.id, fileOf(plan.id)?.version).catch(console.error);
@@ -2193,38 +2275,50 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return state(err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
     }
     refile(gone);
-    // The other floors also start again, with nothing to undo
-    for (const e of otherFloors) pendingOnes.delete(e.id);
-    viewer.refreshFloors();
-    goes = structuredClone(start());
-    past = [];
-    future = [];
-    dressUp();
+    if (goes.id === id) startAgain();
+    else paint();
     state(id === NOW ? t('It is again as in the files of the home.') : t('Layout deleted.'));
-  });
-  function renamePlan(p: KnownPlan) {
-    const d = $<HTMLDialogElement>('rename');
-    const its = $<HTMLInputElement>('rename-name');
-    its.value = p.name;
-    d.returnValue = '';
-    d.showModal();
-    its.select();
-    d.addEventListener('close', async () => {
-      const name = its.value.trim();
-      if (d.returnValue !== 'yes' || !name || name === p.name || !store) return;
-      let x = { ...(fileOf(p.id) ?? planFile(p, ALL)), name } as Filed;
-      try {
-        x = { ...x, ...(await store.save(x, fileOf(p.id)?.version)) };
-      } catch (err) {
-        console.error(err);
-        if (err instanceof Overtaken) await refresh(true).catch(console.error);
-        return state(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
-      }
-      refile([], x);
-      paint();
-    }, { once: true });
   }
-  if (NO_SAVE) for (const id of ['save', 'panel-save', 'building-note']) $(id).hidden = true;
+  async function erasePlan(p: KnownPlan) {
+    const its = layoutsIn(p);
+    const list = new Intl.ListFormat(LANG);
+    const locked = its.filter((x) => x.locked);
+    if (locked.length) return state(t('It cannot be deleted because it has locked layouts: {0}.', list.format(locked.map((x) => x.name))));
+    if (!(await askSure(t('Delete “{0}”?', p.name), its.length ? t('Its layouts are deleted too: {0}. This cannot be undone.', list.format(its.map((x) => x.name))) : t('This cannot be undone.'), t('Delete'))) || !store || !vivid) return;
+    const here = planOf(goes).id === p.id;
+    try {
+      for (const x of its) {
+        await store.erase(x.id, x.base?.own);
+        refile([x.id]);
+      }
+      if (fileOf(p.id)) await store.erase(p.id, fileOf(p.id)!.version);
+      refile([p.id]);
+    } catch (err) {
+      console.error(err);
+      if (err instanceof Overtaken) await refresh(true).catch(console.error);
+      state(err instanceof Overtaken ? t('It has not been deleted: someone has just saved it. Look at it first.') : err instanceof Locked ? t('It cannot be saved: someone has locked a layout of this plan.') : err instanceof NotAllowed ? err.message : t('It could not be deleted. Try again.'));
+      if (here && !savedAs()) startAgain();
+      return paint();
+    }
+    if (here) startAgain();
+    else paint();
+    state(t('Plan deleted.'));
+  }
+  async function renamePlan(p: KnownPlan) {
+    const asked = await askName(t('Change the name of the plan'), p.name, { taken: plans.filter((x) => x.id !== p.id).map((x) => x.name) });
+    if (!asked || asked.name === p.name || !store || !vivid) return;
+    const wrong = await writeAll([{ ...(fileOf(p.id) ?? planFile(p, ALL)), name: asked.name } as Saved]);
+    if (wrong) state(wrong);
+    paint();
+  }
+  /** Opens a plan with the layout that was seen last on it */
+  const lastOn = new Map<string, string>();
+  const openPlan = (p: KnownPlan) => {
+    const its = layoutsIn(p);
+    const g = its.find((x) => x.id === lastOn.get(p.id)) ?? its.find((x) => !x.empty) ?? its[0];
+    if (g) putVariant(g);
+  };
+  if (NO_SAVE) for (const id of ['new-layout', 'new-plan', 'panel-save', 'building-note']) $(id).hidden = true;
   /** Someone had changed today's: it is shown if nothing has been touched yet; otherwise, what has been done is not saved over it */
   function arrive(before: Variant) {
     if (goes.id !== NOW || sameDesign(before, start())) return paint();
@@ -2458,70 +2552,97 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const mine = savedAs();
     /** What is done on it can only be saved with another name */
     const fixed = !!mine && !canKeep();
-    if (document.activeElement !== name) name.value = fixed ? '' : goes.name;
-    /** The layouts, each one under its plan */
-    const inPlans = (all: Variant[], make: (g: Variant) => HTMLElement) => (VIEW_ONLY ? all.map(make) : plans.flatMap((p) => {
-      const its = all.filter((v) => planOf(v).id === p.id);
-      if (!its.length) return [];
-      const h = document.createElement('li');
-      h.className = 'plan';
-      h.append(icon('plan'), text('strong', p.name));
-      if (store && p.id !== NOW_PLAN) {
-        const b = option(() => renamePlan(p), icon('pencil'));
-        b.className = 'ico';
-        b.title = t('Change the name of the plan');
-        b.setAttribute('aria-label', `${b.title}: ${p.name}`);
-        h.append(b);
-      }
-      return [h, ...its.map(make)];
-    }));
-    const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
-      const on = g.id === goes.id;
+    lastOn.set(planOf(goes).id, goes.id);
+    /** A design to open, and what can be done with it */
+    const card = (id: string, on: boolean, use: () => void, inside: (Node | string)[], signs: Node[], acts: [string, string, () => void, boolean?][]) => {
       const li = document.createElement('li');
-      const by = savedBy(fileOf(g.id));
-      const b = option(() => on && !pending ? undefined : putVariant(g), text('span', g.name), ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []), ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []), ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []));
+      li.classList.toggle('on', on);
+      const b = option(use, ...inside);
       b.className = 'choose';
       b.setAttribute('aria-pressed', String(on));
-      li.append(b);
-      if (otherFloors.length && !VIEW_ONLY && !building && !on && kind !== 'new' && planOf(g).id === planOf(goes).id) {
-        const only = option(() => bringFloor(g), icon('layers'));
-        only.className = 'ico';
-        only.title = t('Decorate only this floor like this one: {0}', space.name);
-        only.setAttribute('aria-label', `${only.title}. ${g.name}`);
-        li.append(only);
-      }
-      if (kind === 'saved' && mayLock) {
-        const l = option(() => void lock(g), icon(g.locked ? 'lock' : 'unlock'));
-        l.className = 'ico';
-        l.title = g.locked ? t('Unlock') : t('Lock, so that nobody changes it');
-        l.setAttribute('aria-label', `${l.title}: ${g.name}`);
-        l.setAttribute('aria-pressed', String(!!g.locked));
-        li.append(l);
-      } else if (kind === 'built' || g.locked) {
-        const l = Object.assign(document.createElement('span'), { className: 'ico', title: kind === 'built' ? t('It always stays as it is') : t('Locked') });
-        l.append(icon('lock'));
-        li.append(l);
+      li.append(b, ...signs);
+      if (!acts.length) return li;
+      const open = acting === id;
+      const more = option(() => {
+        acting = open ? '' : id;
+        paint();
+        $(building ? 'plans' : 'variants').querySelector<HTMLElement>(`[data-more="${CSS.escape(id)}"]`)?.focus();
+      }, icon('more'));
+      more.className = 'ico';
+      more.dataset.more = id;
+      more.title = t('What can be done with it');
+      more.setAttribute('aria-label', `${more.title}: ${b.querySelector('span')!.textContent}`);
+      more.setAttribute('aria-expanded', String(open));
+      li.append(more);
+      if (open) {
+        const box = document.createElement('div');
+        box.className = 'menu';
+        box.append(...acts.map(([sign, label, f, danger]) => {
+          const a = option(() => {
+            acting = '';
+            paint();
+            f();
+          }, icon(sign), text('span', label));
+          a.classList.toggle('danger', !!danger);
+          return a;
+        }));
+        li.append(box);
       }
       return li;
     };
+    const lockSign = (title: string) => {
+      const l = Object.assign(document.createElement('span'), { className: 'ico', title });
+      l.append(icon('lock'));
+      return l;
+    };
+    const row = (g: Variant, kind: 'built' | 'saved' | 'new') => {
+      const on = g.id === goes.id;
+      const by = savedBy(fileOf(g.id));
+      const may = !!store && !NO_SAVE && kind !== 'new';
+      const original = g.id === NOW && ALL.every((e) => sameDesign(firstOn(e), untouched(e)));
+      return card(g.id, on, () => (on && !pending ? undefined : putVariant(g)), [
+        text('span', g.name),
+        ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []),
+        ...(on && pending ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
+        ...(g.adjust ? [text('small', t('Needs adjusting: something collides'))] : []),
+      ], kind === 'built' ? [lockSign(t('It always stays as it is'))] : g.locked ? [lockSign(t('Locked'))] : [], [
+        ...(otherFloors.length && !VIEW_ONLY && !on && kind !== 'new' ? [['layers', t('Decorate only this floor like this one'), () => bringFloor(g)] as [string, string, () => void]] : []),
+        ...(may ? [['copy', t('Duplicate'), () => void duplicateLayout(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && g.id !== NOW && !g.locked ? [['pencil', t('Change the name'), () => void renameLayout(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock, so that nobody changes it'), () => void lock(g)] as [string, string, () => void]] : []),
+        ...(may && kind === 'saved' && !g.locked && !original ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
+      ]);
+    };
+    const here = planOf(goes);
     $('variants').replaceChildren(
-      ...inPlans([...built(), ...named()], (g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
+      ...[...built(), ...named()].filter((g) => VIEW_ONLY || planOf(g).id === here.id).map((g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
       // Opened from a file, still without a place of its own
       ...(!mine ? [row(goes, 'new')] : []),
     );
+    if (!VIEW_ONLY) $('plans').replaceChildren(...plans.map((p) => {
+      const on = p.id === here.id;
+      const n = layoutsIn(p).filter((x) => !x.empty).length;
+      const may = !!store && !NO_SAVE && p.id !== NOW_PLAN;
+      return card(p.id, on, () => (on ? undefined : openPlan(p)), [
+        text('span', p.name),
+        Object.assign(text('small', plural(n, t('One layout'), t('# layouts'))), { className: 'by' }),
+        ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
+      ], [], may ? [['pencil', t('Change the name'), () => void renamePlan(p)], ['bin', t('Delete'), () => void erasePlan(p), true]] : []);
+    }));
     document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
-    for (const id of ['draft-save', 'panel-save']) $(id).querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
+    $('draft-save').querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');
+    $('panel-save').querySelector('span')!.textContent = !mine || fixed ? t('Save as…') : building ? t('Save plan') : t('Save layout');
     $('draft-as').hidden = !mine || fixed;
     const collides = clashText();
     $<HTMLButtonElement>('panel-save').disabled = !pending || !!collides;
-    for (const id of ['draft-save', 'draft-as', 'variant-save']) $<HTMLButtonElement>(id).disabled = !!collides;
+    for (const id of ['draft-save', 'draft-as', 'new-layout', 'new-plan']) $<HTMLButtonElement>(id).disabled = !!collides;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clash]')) {
       b.hidden = !collides;
       b.disabled = !clash.size;
       b.querySelector('span')!.textContent = collides;
     }
-    $('variant-note').textContent = VIEW_ONLY ? t('Choose the design you want to see.') : DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : mine ? t('Changes are not saved on their own. With another name, a new layout is created.') : t('Changes are not saved on their own.');
+    $('variant-note').textContent = DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : t('Ways to decorate the plan “{0}”. Tap one to see it.', here.name);
     const c = $<HTMLButtonElement>('compare');
     c.disabled = !changed;
     c.setAttribute('aria-pressed', String(comparing));
@@ -2530,10 +2651,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $<HTMLButtonElement>('reset').disabled = !changed;
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
-    const b = $('erase');
-    b.hidden = !mine || fixed || NO_SAVE || (mine.id === NOW && ALL.every((e) => sameDesign(firstOn(e), untouched(e))));
-    b.textContent = goes.id === NOW ? t('Back to the original') : t('Delete');
-    delete b.dataset.sure;
   }
   // Direct link to a proposal, or to one of the styles in the files of the home: ?layout=one,another&style=…
   const q = new URLSearchParams(location.search);
@@ -2563,21 +2680,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     setBuilding,
     set onMode(f: () => void) {
       onMode = f;
-      f();
     },
     set onNames(f: (zones: Zone[]) => void) {
       onNames = f;
       f([...viewer.home.rooms, ...viewer.home.terraces]);
     },
-    /** Whether the home comes with proposals to choose from when decorating */
-    hasLayouts: ALL.some((e) => onlyOn(e).length > 0),
     saveNow,
-    /** Gets ready to write the name of a new one */
-    newName() {
-      name.value = '';
-      state('');
-      name.focus();
-    },
+    saveAs,
     /** Keeps the unfinished changes when moving to the other space */
     rememberPending() {
       pendingOnes.set(space.id, { goes, past, future, savedOnes, unsaved: toLose() });

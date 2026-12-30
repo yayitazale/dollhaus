@@ -78,7 +78,7 @@
     </nav>
     <div id="tools">
       <div class="tile group">
-        <button type="button" class="ico" data-opens="p-variants" title="Plans and layouts" aria-label="Plans and layouts"><i data-i="mark"></i></button>
+        <button type="button" class="ico" id="open-designs" data-opens="p-variants" title="Plans and layouts" aria-label="Plans and layouts"><i data-i="mark"></i></button>
         <button type="button" class="ico" data-opens="p-more" title="Menu" aria-label="Menu"><i data-i="more"></i></button>
       </div>
       <button type="button" class="primary" id="redesign" aria-expanded="false" aria-controls="panel"><i data-i="sofa"></i><span>Redesign</span></button>
@@ -111,6 +111,9 @@
     <button type="button" class="ico" id="recenter" title="Fit to screen" aria-label="Fit to screen"><i data-i="recenter"></i><span aria-hidden="true">Centre</span></button>
   </div>
 
+  <div id="plan-look" class="tile segments two" role="group" aria-label="How the plan is seen" hidden>
+    <button type="button" id="plan-drawn"><i data-i="plan"></i><span>With dimensions</span></button><button type="button" id="plan-seen"><i data-i="picture"></i><span>As it looks</span></button>
+  </div>
   <div id="foot">
     <p id="help" class="tile" role="status">Loading the model…</p>
     <button type="button" class="tile" id="open-help" data-opens="p-help" title="How it works" aria-label="How it works">?</button>
@@ -219,14 +222,8 @@
   </section>
   <section class="tile popover" id="p-variants" aria-label="Plans and layouts" hidden>
     <header><h2>Plans and layouts</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
-    <form id="save">
-      <input type="text" id="variant-name" maxlength="40" placeholder="Name of the layout" aria-label="Name of the layout" autocomplete="off">
-      <button type="submit" class="primary" id="variant-save">Save</button>
-    </form>
-    <p class="note" id="variant-note"></p>
-    <p class="note" id="variant-state" role="status"></p>
-    <ul id="variants"></ul>
-    <div class="buttons"><button type="button" class="danger" id="erase" hidden>Delete</button></div>
+    <p class="note">Choose the design you want to see.</p>
+    <div id="to-look"></div>
   </section>
   <section class="tile popover" id="p-more" aria-label="Menu" hidden>
     <header class="low"><h2>Menu</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
@@ -234,7 +231,7 @@
       <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
     </div>
     <div class="menu">
-      <button type="button" data-opens="p-variants"><i data-i="mark"></i><span>Plans and layouts</span></button>
+      <button type="button" id="menu-designs" data-opens="p-variants"><i data-i="mark"></i><span>Plans and layouts</span></button>
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
       <hr>
@@ -313,20 +310,21 @@
 
 <aside id="panel" aria-label="Redesign" hidden>
   <header>
-    <h2 class="hush">Redesign</h2>
-    <div class="segments two" id="mode" role="group" aria-label="What is changed">
-      <button type="button" id="mode-decorate" title="Furniture, colours and materials">Decorate</button><button type="button" id="mode-works" title="Where things are in the home, and what its rooms are called">Building work</button>
-    </div>
+    <h2>Redesign</h2>
     <button type="button" class="ico" id="undo" title="Undo" aria-label="Undo"><i data-i="undo"></i></button>
     <button type="button" class="ico" id="redo" title="Redo" aria-label="Redo"><i data-i="redo"></i></button>
     <button type="button" class="ico" id="panel-close" title="Close" aria-label="Close"><i data-i="close"></i></button>
+    <div class="segments two" id="mode" role="group" aria-label="What is changed">
+      <button type="button" id="mode-decorate" title="Furniture, colours and materials"><i data-i="sofa"></i><span>Decorate</span></button><button type="button" id="mode-works" title="Where things are in the home, and what its rooms are called"><i data-i="works"></i><span>Building work</span></button>
+    </div>
   </header>
   <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="t-plans" aria-controls="s-plans"><i data-i="plan"></i><span>Plans</span></button>
     <button type="button" role="tab" id="t-furniture" aria-controls="s-furniture"><i data-i="list"></i><span>Furniture</span></button>
     <button type="button" role="tab" id="t-works" aria-controls="s-works"><i data-i="door"></i><span>In the home</span></button>
     <button type="button" role="tab" id="t-add" aria-controls="s-add"><i data-i="plus"></i><span>Add</span></button>
     <button type="button" role="tab" id="t-materials" aria-controls="s-materials"><i data-i="layers"></i><span>Materials</span></button>
-    <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="plan"></i><span>Layout</span></button>
+    <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="sofa"></i><span>Layout</span></button>
     <button type="button" role="tab" id="t-rooms" aria-controls="s-rooms"><i data-i="pencil"></i><span>Rooms</span></button>
   </div>
   <div class="body">
@@ -341,6 +339,12 @@
         <p class="note">Here you change what they look like. Windows, doors, radiators and lights are moved in Building work.</p>
         <ul id="plan-list" class="pieces"></ul>
       </details>
+    </section>
+    <section role="tabpanel" id="s-plans" aria-labelledby="t-plans">
+      <p class="note">Each plan is a different building work, with its own layouts. Tap one to see it.</p>
+      <ul id="plans" class="designs"></ul>
+      <button type="button" class="link add" id="new-plan"><i data-i="plus"></i><span>New plan</span></button>
+      <p class="note" id="plan-state" role="status"></p>
     </section>
     <section role="tabpanel" id="s-works" aria-labelledby="t-works">
       <div id="works-designs"></div>
@@ -369,7 +373,17 @@
       <p class="note">Tap a piece to add it, or drag it to its place in the house.</p>
       <div class="catalog" id="catalog"></div>
     </section>
-    <section role="tabpanel" id="s-layout" aria-labelledby="t-layout"><p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p><div id="layouts"></div><p class="note">You can also tap an item and drag it.</p></section>
+    <section role="tabpanel" id="s-layout" aria-labelledby="t-layout">
+      <p class="note" id="variant-note"></p>
+      <ul id="variants" class="designs"></ul>
+      <button type="button" class="link add" id="new-layout"><i data-i="plus"></i><span>New layout</span></button>
+      <p class="note" id="variant-state" role="status"></p>
+      <details id="of-rooms" open>
+        <summary>Proposals by room</summary>
+        <p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p>
+        <div id="layouts"></div>
+      </details>
+    </section>
     <section role="tabpanel" id="s-materials" aria-labelledby="t-materials">
       <div id="old-look" hidden>
         <p class="note" id="old-look-note"></p>
@@ -444,12 +458,19 @@
     <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="theirs" id="taken-theirs" formnovalidate>See theirs</button><button value="here" id="taken-here" formnovalidate>Replace theirs</button></div>
   </form>
 </dialog>
-<dialog id="rename" class="small" aria-labelledby="rename-title">
-  <h2 id="rename-title">Name of the plan</h2>
+<dialog id="naming" class="small" aria-labelledby="naming-title">
+  <h2 id="naming-title"></h2>
   <form method="dialog">
-    <input type="text" id="rename-name" maxlength="40" aria-label="Name of the plan" autocomplete="off">
-    <div class="buttons"><button value="yes" class="primary">Save</button><button value="">Cancel</button></div>
+    <p class="note" id="naming-note"></p>
+    <input type="text" id="naming-name" maxlength="40" aria-label="Name" autocomplete="off">
+    <div id="naming-bring"><p class="label">Layouts that are copied to it too</p><div id="naming-layouts"></div></div>
+    <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="yes" class="primary">Save</button></div>
   </form>
+</dialog>
+<dialog id="sure" class="small" aria-labelledby="sure-title">
+  <h2 id="sure-title"></h2>
+  <p id="sure-what"></p>
+  <form method="dialog" class="buttons"><button value="">Cancel</button><button value="yes" class="danger" id="sure-yes"></button></form>
 </dialog>
 <dialog id="keep-piece" class="small" aria-labelledby="keep-piece-title">
   <h2 id="keep-piece-title">Save in the catalogue</h2>

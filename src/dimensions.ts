@@ -1,7 +1,7 @@
 import { sweepsOf } from './doors';
 import { LANG, t } from './i18n';
 import { arcCrossings, arcPoint, inWall, wallRects } from './curves';
-import { inside, axisOf, envelope } from './geometry';
+import { inside, axisOf, envelope, doOverlap } from './geometry';
 import { ceilingSpan } from './roofs';
 import type { Room, Opening, Wall, Point, Rect, Home, Zone } from './types';
 
@@ -368,4 +368,19 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     labels.push(e.r);
   }
   return { strokePaths, labels, box };
+}
+
+/** From what is said first to what is left out first when there is no room */
+const ORDER: Label['kind'][] = ['name', 'dimension', 'datum', 'detail'];
+/** The labels with none smaller than that, in the same order. Those that have grown and would cover another more important one are left out. */
+export function readable(labels: Label[], smallest: number): (Label | null)[] {
+  const placed: ReturnType<typeof boxOf>[] = [];
+  const all: (Label | null)[] = labels.map((l) => ({ ...l, dims: Math.max(l.dims, smallest) }));
+  const byWeight = labels.map((l, i) => ({ l, i })).sort((a, b) => ORDER.indexOf(a.l.kind) - ORDER.indexOf(b.l.kind) || b.l.text.length - a.l.text.length);
+  for (const { l, i } of byWeight) {
+    const box = boxOf(all[i]!);
+    if (l.dims < smallest && placed.some((q) => doOverlap(box, q))) all[i] = null;
+    else placed.push(box);
+  }
+  return all;
 }
