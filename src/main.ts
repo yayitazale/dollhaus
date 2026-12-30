@@ -1,7 +1,7 @@
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
 import { setUpAbout } from './about';
-import { designOf, setUpChanges, unsavedElsewhere } from './editor';
+import { designOf, namedZones, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
@@ -125,7 +125,8 @@ function setUpHouses() {
 function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, keys = new Set(), switches, left }: Entry = {}) {
   const space = SPACES[whichOne]!;
   const home = space.data;
-  const zones: Zone[] = [...home.rooms, ...home.terraces];
+  // Their names can be changed in building work
+  const zones: Zone[] = [...home.rooms, ...home.terraces].map((z) => ({ ...z }));
   const entrance = zones.find((z) => z.id === home.entrance)!;
   const end = new AbortController();
   const { signal } = end;
@@ -179,7 +180,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       b.append(z.name, Object.assign(document.createElement('small'), { textContent: m2(z.surface) }));
       b.addEventListener('click', () => enter(z));
       $('tags').append(b);
-      return { b, c: center(z) };
+      return { z, b, c: center(z) };
     });
     const plan = miniPlan(home, zones);
     $('mini-plan').append(plan.s);
@@ -234,8 +235,17 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       row.addEventListener('pointerenter', () => plan.point(z.id));
       row.addEventListener('pointerleave', () => plan.point(null));
       $('rooms').append(row);
-      return { z, b };
+      return { z, b, n, goTo };
     });
+    changes.onNames = (named) => {
+      for (const z of zones) z.name = named.find((q) => q.id === z.id)?.name ?? z.name;
+      for (const { z, b } of tags) b.firstChild!.textContent = z.name;
+      for (const { z, n, goTo } of list) {
+        n.textContent = z.name;
+        goTo.setAttribute('aria-label', t('Walk there: {0}', z.name));
+      }
+      if (viewer.viewMode === 'interior' && current) $('where-am-i').textContent = current.name;
+    };
 
     // The list is open from the start where there is room for it, and then as each person leaves it
     const roomy = matchMedia('(min-width: 1021px) and (min-height: 760px) and (pointer: fine)').matches;
@@ -279,17 +289,20 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     dragToClose($('card'), $('card').querySelector('header')!, () => viewer.choose(null));
 
     // --- Redesign panel ---
-    const TABS = ['furniture', 'add', 'materials', 'layout'].filter((p) => !$(`t-${p}`).hidden);
+    const ALL_TABS = ['furniture', 'works', 'add', 'rooms', 'materials', 'layout'];
+    /** Those of building work or those of decorating */
+    let TABS: string[] = [];
     function tab(whichOne: string) {
-      for (const p of TABS) {
+      for (const p of ALL_TABS) {
         $(`t-${p}`).setAttribute('aria-selected', String(p === whichOne));
         $(`t-${p}`).tabIndex = p === whichOne ? 0 : -1;
         $(`s-${p}`).hidden = p !== whichOne;
+        $(`t-${p}`).hidden = !TABS.includes(p);
       }
       document.querySelector('.body')!.scrollTop = 0;
       // The card of an item covers the tab, and goes back to it
       $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
-      $('row-where').hidden = whichOne === 'layout';
+      $('row-where').hidden = whichOne === 'layout' || whichOne === 'rooms';
       if (whichOne === 'add') changes.chooseRoom();
       // The wall being changed is framed only while its materials are on show
       changes.paint();
@@ -314,17 +327,27 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       margins();
       markAs();
     }
-    for (const [i, p] of TABS.entries()) {
+    for (const p of ALL_TABS) {
       $(`t-${p}`).addEventListener('click', () => tab(p));
       $(`t-${p}`).addEventListener('keydown', (e) => {
         const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (!d) return;
-        const q = TABS[(i + d + TABS.length) % TABS.length];
+        const q = TABS[(TABS.indexOf(p) + d + TABS.length) % TABS.length];
         tab(q);
         $(`t-${q}`).focus();
       });
     }
-    tab('furniture');
+    changes.onMode = () => {
+      const { building } = changes;
+      TABS = building ? ['works', 'add', 'rooms'] : ['furniture', 'add', 'materials', ...(changes.hasLayouts ? ['layout'] : [])];
+      $('mode-decorate').setAttribute('aria-pressed', String(!building));
+      $('mode-works').setAttribute('aria-pressed', String(building));
+      // With the panel closed, its button says so
+      $('redesign').replaceChildren(icon(building ? 'works' : 'sofa'), Object.assign(document.createElement('span'), { textContent: building ? t('Building work') : t('Redesign') }));
+      const now = ALL_TABS.find((p) => $(`t-${p}`).getAttribute('aria-selected') === 'true');
+      tab(now && TABS.includes(now) ? now : TABS[0]);
+    };
+    for (const [id, yes] of [['mode-decorate', false], ['mode-works', true]] as const) $(id).addEventListener('click', () => void changes.setBuilding(yes));
     for (const what of ['furniture', 'pictures'] as const) $(`more-${what}`).addEventListener('click', () => {
       changes.offer(what);
       tab('add');
@@ -370,7 +393,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       return e.length > 0 && active;
     }
     viewer.onBlindsMove = rule;
-    viewer.onZoneChange = (z) => {
+    viewer.onZoneChange = ({ id }) => {
+      const z = zones.find((q) => q.id === id) ?? null;
       if (current === z) return;
       current = z;
       markAs();
@@ -478,7 +502,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         s.dispatchEvent(new Event('change'));
       }
       $('preparing').hidden = true;
-      if (which) redesign(true, TABS.includes(which) ? which : 'furniture');
+      if (which) redesign(true, TABS.includes(which) ? which : TABS[0]);
       document.querySelector('.body')!.scrollTop = scroll;
       if (popover) open(popover);
       rooms(list);
@@ -663,7 +687,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (b && (await deliver(`${space.garage ? 'garage' : 'house'}-${viewer.viewMode === 'interior' ? current!.id : viewer.viewMode}.png`, b))) notify(t('Image saved.'));
     }
     const gallery = setUpGallery(viewer, home, zones, center, changes.current, changes.designs, level < 0 ? [] : FLOORS.map((e) => ({
-      id: e.id, name: e.name, home: e.data, zones: [...e.data.rooms, ...e.data.terraces],
+      id: e.id, name: e.name, home: e.data,
+      get zones() {
+        return e === space ? zones : namedZones(e);
+      },
       layout: () => (e === space ? changes.current() : designOf(e)).layout,
     })));
     menu('menu-gallery', gallery.openGallery);

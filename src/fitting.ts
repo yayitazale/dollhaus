@@ -58,6 +58,8 @@ const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboa
 export const isOutlet = (m: Pick<Furniture, 'type'>) => m.type === 'socket' || m.type === 'switch' || m.type === 'wall-strip';
 /** Lamps that come with the home, held in place until they are unlocked */
 export const isFixedLamp = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'linear-lamp';
+/** What needs a wire in the wall or in the ceiling: a socket, a switch or a light. Where it is belongs to the building work, and what it looks like does not. */
+export const isPoint = (m: Pick<Furniture, 'type'>) => isOutlet(m) || isFixedLamp(m) || m.type === 'ceiling-fitting' || m.type === 'pendant' || m.type === 'wall-light';
 /** Whether it is held where it is */
 export const isLocked = (m: Furniture) => m.locked ?? isFixedLamp(m);
 /** Reasons not to move what is locked and would go with something else */

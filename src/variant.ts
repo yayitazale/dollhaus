@@ -9,7 +9,7 @@ import { isFile } from './own-images';
 import { cleanLook } from './glow';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
-import { withLoad, driving, problems } from './fitting';
+import { withLoad, driving, isPoint, problems, underCeiling } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
 import { isBuiltIn } from './built-in';
@@ -17,7 +17,7 @@ import { isExtendable } from './extendable';
 import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
-import { cleanPlan } from './parts';
+import { cleanPlan, isSource, spotlightAt } from './parts';
 import { FRAME, isPicture, MOUNT } from './pictures';
 import { floorOf } from './materials';
 import { joineryOf, openingIds, SKIRTING_LIMITS, PAINTED, skirtingOf, suits, wallSides } from './surfaces';
@@ -62,13 +62,18 @@ export function carry(pieces: unknown) {
     PIECES.set(id, localized(p));
   }
 }
+/** The pieces of the catalogue that a design, or a plan, is made with */
+const sourcesOf = (d: Pick<Partial<Variant>, 'added' | 'fittings' | 'plan'> & Pick<PlanChanges, 'points'>): string[] => [
+  ...(d.added ?? []).map((n) => n.from), ...Object.values(d.fittings ?? {}),
+  ...[d.points, d.plan?.points].flatMap((all) => Object.values(all ?? {}).flatMap((p) => p.from ?? [])),
+];
 /**
  * A design with the pieces of packs it uses inside, so that it can be opened where they are not. Without `all`, only those that are not in
  * this catalogue either: otherwise they would be lost on saving it.
  */
 export function withPieces<T extends Variant | HouseVariant | Plan>(v: T, all = false): T {
   const designs = 'floors' in v ? Object.values((v as HouseVariant).floors) : [v as Variant];
-  const pieces = designs.flatMap((d) => d.added ?? []).flatMap(({ from }) => {
+  const pieces = [...designs, v as Partial<Variant>].flatMap(sourcesOf).flatMap((from) => {
     const p = all || !ORIGINALS.has(from) ? originalOf(from) : undefined;
     return p ? [[from, p] as const] : [];
   });
@@ -144,9 +149,11 @@ export interface Variant {
   /** By item: only the changed properties */
   furniture: Record<string, Partial<Furniture>>;
   added?: New[];
+  /** Which piece of the catalogue goes in a light point, a socket or a switch, by its id, if not the one that came with it. A spotlight of the home is `light#point`. */
+  fittings?: Record<string, string>;
   /** Added pieces that are not in the catalogue now: they are not drawn */
   lost?: Lost[];
-  /** Windows, doors, radiators, fixtures and light points that have been moved */
+  /** Windows, doors, radiators, fixtures, sockets and light points that have been moved, and names of rooms */
   plan?: PlanChanges;
   /** Colour and brightness of the lights, by id: a lamp or a fixed light of the home */
   lights?: Record<string, LightLook>;
@@ -258,9 +265,51 @@ const onlyColors = (m: Partial<Furniture>): Partial<Furniture> => ({ ...Object.f
 const PLAINS: Partial<Record<Surface, MaterialDef>> = { worktop: { type: 'plain', color: '#39332f', roughness: 0.35 }, fronts: { type: 'plain', color: '#f2f2ef', roughness: 0.25 } };
 /** Starting material of a surface, if the finishes of the house do not give it */
 export const defOf = (e: Style, id: string, s: Surface): MaterialDef => (s === 'floor' && e.rooms[id] ? floorOf(e, id) : e.materials[e.rooms[id]?.[s] ?? '']) ?? PLAINS[s] ?? { type: 'plain', color: '#e9e7e1' };
+/** A piece as the one that has been chosen to go in its place, if it is another one */
+function fitted(m: Furniture, fittings: Record<string, string> | undefined, v?: Home): Furniture {
+  const from = fittings?.[m.id];
+  if (!from || !PIECES.has(from)) return m;
+  const piece = mount({ id: m.id, from, room: m.room, center: m.center, turn: m.turn, ...(m.y !== undefined && { y: m.y }) });
+  return v ? underCeiling(piece, v) : piece;
+}
+/** The sockets, switches and lights where the plan says, and what goes in each one */
+function wired(d: Layout, { plan, fittings }: Variant, v?: Home): Layout {
+  const points = plan?.points;
+  if (!points && !fittings) return d;
+  const own = new Set(d.furniture.map((m) => m.id));
+  const furniture = [
+    ...d.furniture.filter((m) => !points?.[m.id]?.removed).map((m): Furniture => {
+      const { from: _, removed: _r, ...place } = points?.[m.id] ?? {};
+      return { ...m, ...place };
+    }),
+    ...Object.entries(points ?? {}).filter(([id, p]) => p.from && !p.removed && !own.has(id) && PIECES.has(p.from)).map(([id, p]) => mount({ id, ...p } as New)),
+  ].map((m) => fitted(m, fittings, v));
+  // A spotlight of the home leaves its place to the lamp that goes there
+  const lights = { ...d.fixtures?.lights };
+  for (const id of Object.keys(fittings ?? {})) {
+    const at = v && spotlightAt(v, id);
+    if (!at) continue;
+    const moved = lights[at.light]?.[at.key];
+    if (moved === null) continue;
+    const m = { id, type: '', name: '', room: at.room, center: moved ?? at.center, turn: 0, size: [0, 0, 0] } as Furniture;
+    const lamp = fitted(m, fittings, v);
+    if (lamp === m) continue;
+    lights[at.light] = { ...lights[at.light], [at.key]: null };
+    furniture.push(lamp);
+  }
+  return { ...d, furniture, ...(Object.keys(lights).length && { fixtures: { ...d.fixtures, lights } }) };
+}
+/** What a design changes on an item. Where a point is, its plan says, if it says anything. */
+function changesOf(goes: Variant, id: string): Partial<Furniture> | undefined {
+  const c = goes.furniture[id];
+  if (!c || !goes.plan?.points?.[id]) return c;
+  const { center: _c, turn: _t, room: _r, y: _y, size: _s, removed: _g, ...rest } = c;
+  return rest;
+}
+
 /** The layout a design starts from, today's with its proposals or nothing at all, and what it moves in the plan */
-export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[]): Layout =>
-  withPlan(goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id))), goes.plan);
+export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[], v?: Home): Layout =>
+  wired(withPlan(goes.empty ? { ...dist, furniture: [], fixtures: { none: true } } : unfold(dist, ...proposals.filter((x) => goes.proposals.includes(x.id))), goes.plan), goes, v);
 
 /** Back to today's layout: no proposals but the `designs` of its plan, no moved furniture and only the building work of its plan. What was added stays if it fits. */
 export function withoutProposals(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[], works?: PlanChanges, designs: string[] = []): Setting {
@@ -311,10 +360,10 @@ function withoutDiners(goes: Variant, d: Layout) {
   for (const n of leftOver) delete goes.furniture[n.id];
 }
 /** Furniture of a variant where it is, without styles */
-const placedOnes = (goes: Variant, d: Layout) => [...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...goes.furniture[m.id] })).filter((m) => !m.removed);
+const placedOnes = (goes: Variant, d: Layout) => [...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...changesOf(goes, m.id) })).filter((m) => !m.removed);
 /** What collides, by item */
 function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]) {
-  const d = layoutOf(dist, goes, proposals);
+  const d = layoutOf(dist, goes, proposals, v);
   const all = placedOnes(goes, d);
   const work = withFixed(v, d);
   return { all, problems: new Map(all.map((m) => [m.id, problems(m, all, work)])) };
@@ -357,7 +406,7 @@ function otherName(m: Furniture, c?: Partial<Furniture>): Partial<Furniture> {
   return piece ? { name: piece.name } : {};
 }
 
-export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: Variant, proposals: DerivedLayout[] = []): { style: Style; layout: Layout } {
+export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: Variant, proposals: DerivedLayout[] = [], v?: Home): { style: Style; layout: Layout } {
   base = startOf(base, goes);
   const style = structuredClone(base);
   /** Adds the material that comes out of what was chosen, over what there was, and gives its id. Nothing if it changes nothing. */
@@ -421,12 +470,13 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
     const key = make(p, style.materials[style.openings?.[id] ?? ''] ?? PAINTED, 'joinery');
     if (key) style.openings = { ...style.openings, [id]: key };
   }
-  dist = layoutOf(dist, goes, proposals);
+  dist = layoutOf(dist, goes, proposals, v);
   const furniture = [...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
-    const room = goes.furniture[m.id]?.room ?? m.room;
+    const own = changesOf(goes, m.id);
+    const room = own?.room ?? m.room;
     const from = styleOf(itsOwn(room) ?? goes.style);
     const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => (!k.startsWith('legs') || /^#/.test(String(m[k]))) && !(k === 'color' && finishOf(m) === 'item')).map(([k, i]) => [k, palette.colors[i]])) : {};
-    return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...goes.furniture[m.id], ...otherName(m, goes.furniture[m.id]) } as Furniture;
+    return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...own, ...otherName(m, own) } as Furniture;
   }).filter((m) => !m.removed);
   return { style, layout: { ...dist, furniture, ...(goes.lights && { glow: goes.lights }) } };
 }
@@ -498,12 +548,17 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const size = (q: unknown): q is Furniture['size'] => Array.isArray(q) && q.length === 3 && q.every((n) => numb(n) && n > 0 && n < 5);
   const pointAt = (q: unknown): q is Point => Array.isArray(q) && q.length === 2 && q.every(numb);
   const elevation = (n: unknown) => numb(n) && (n as number) >= 0 && (n as number) < v.clearHeight;
-  const listed = [o.added, o.lost].flatMap((l) => (Array.isArray(l) ? l.slice(0, 60) : []) as Lost[]).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && typeof n.from === 'string' && (PIECES.has(n.from) || /^[\w.-]{1,80}(\/[\w-]{1,40})?$/.test(n.from)) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
+  const listed = [o.added, o.lost].flatMap((l) => (Array.isArray(l) ? l.slice(0, 60) : []) as Lost[]).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && typeof n.from === 'string' && (PIECES.has(n.from) || isSource(n.from)) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
   const placed = listed.map((n) => ({
     id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
     ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(elevation(n.end) && { end: n.end }), ...(n.from === 'print' && { image: n.image }),
     ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
   }));
+  // What goes in the points there are. One that is not in the catalogue now is kept, and the one that came with the point is drawn.
+  const proposed = proposals.flatMap((p) => p.added ?? []);
+  const points = [...dist.furniture, ...proposed].filter(isPoint).map((m) => m.id);
+  const fittings = Object.entries(o.fittings ?? {}).filter(([id, from]) => (points.includes(id) || r.plan?.points?.[id]?.from || spotlightAt(v, id)) && isSource(from) && (!PIECES.has(from) || isPoint(PIECES.get(from)!)));
+  if (fittings.length) r.fittings = Object.fromEntries(fittings);
   const added = placed.filter((n) => PIECES.has(n.from));
   if (added.length) r.added = added;
   /** What was changed on an added piece, which goes with it while it is lost */
@@ -514,7 +569,8 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     return { ...n, ...(changes && typeof changes === 'object' && Object.keys(changes).length && JSON.stringify({ ...changes, image: '' }).length < 2000 && { changes }) };
   });
   if (lost.length) r.lost = lost;
-  for (const m of [...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []).map(mount)]) {
+  const wiredOnes = layoutOf({ ...dist, furniture: [] }, { ...r, proposals: [] }, [], v).furniture;
+  for (const m of [...[...dist.furniture, ...proposed].map((q) => fitted(q, r.fittings, v)), ...(r.added ?? []).map(mount), ...wiredOnes]) {
     const c = changesOn(m.id) as Partial<Furniture> | undefined;
     if (!c) continue;
     const q: Partial<Furniture> = {};
@@ -545,7 +601,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (c.removed === true) q.removed = true;
     r.furniture[m.id] = q;
   }
-  const withLight = new Set([...v.lights, ...dist.furniture, ...proposals.flatMap((p) => p.added ?? []), ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id));
+  const withLight = new Set([...[...v.lights, ...dist.furniture, ...proposed, ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id), ...Object.keys(r.fittings ?? {}), ...Object.keys(r.plan?.points ?? {})]);
   const lights = Object.entries(o.lights ?? {}).flatMap(([id, x]) => {
     const look = withLight.has(id) && cleanLook(x);
     return look ? [[id, look] as const] : [];

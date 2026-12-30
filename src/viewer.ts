@@ -9,7 +9,7 @@ import { onGlass } from './curtains';
 import { toGlb } from './model-export';
 import { VIEW_ONLY } from './data';
 import { prints } from './furniture';
-import { isPart, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
+import { isPart, isWork, openingAt, partsOf, sillMargin, tryPart, type Part } from './parts';
 import { hung as onItsNail, isPicture, leaned, leanOf, standing } from './pictures';
 import { attracted, sofaOf } from './modules';
 import { isEnclosure, seated } from './wet-room';
@@ -290,6 +290,8 @@ export class Viewer {
   /** Parts of the plan that can be moved, by id, and those that have been unlocked. The rest are locked. */
   private parts = new Map<string, Part>();
   readonly unlocked = new Set<string>();
+  /** Whether what belongs to the building work can be moved, instead of the units of kitchens and bathrooms */
+  building = false;
   /** An item was tapped, or nothing */
   onPick: (m: Furniture | null) => void = () => {};
   /** While redesigning, a wall or its skirting board was tapped */
@@ -347,7 +349,7 @@ export class Viewer {
   /** In the view of the whole house, a floor was tapped */
   onPickFloor: (id: string) => void = () => {};
 
-  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, private layout: Layout, private readonly floors: Floor[] = []) {
+  constructor(canvas: HTMLCanvasElement, private readonly original: Home, private style: Style, public layout: Layout, private readonly floors: Floor[] = []) {
     const { render, surroundings } = lend(canvas);
     this.render = render;
     canvas = this.canvas = render.domElement;
@@ -609,7 +611,7 @@ export class Viewer {
   /** A piece of furniture or a part of the plan */
   item = (id: string): Furniture | undefined => {
     const part = this.parts.get(id);
-    return this.own(id) ?? (part && { ...part, locked: !this.unlocked.has(id) });
+    return this.own(id) ?? (part && { ...part, locked: isWork(part) ? !this.building : this.building || !this.unlocked.has(id) });
   };
   /** What can be moved in the plan, in the order of the home */
   planParts = (): Part[] => [...this.parts.keys()].map((id) => this.item(id) as Part);

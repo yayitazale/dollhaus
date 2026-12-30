@@ -122,6 +122,7 @@
     <header><h2 id="card-name"></h2><button type="button" class="ico" id="card-lock"></button><button type="button" class="ico" id="card-close" aria-label="Close"><i data-i="close"></i></button></header>
     <p class="note" id="card-credit"></p>
     <p class="note" id="card-hint"></p>
+    <button type="button" id="card-mode"></button>
     <div id="card-gather" hidden>
       <p class="note" id="gather-note"></p>
       <div class="buttons"><button type="button" class="primary" id="gather-done">Group pieces</button><button type="button" id="gather-cancel">Cancel</button></div>
@@ -134,7 +135,7 @@
       <button type="button" id="card-with-mount">With a mount</button>
     </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
-    <label id="card-kind"><span>Type of light</span><select id="card-fitting"></select></label>
+    <label id="card-kind"><span id="card-kind-name">Type of light</span><select id="card-fitting"></select></label>
     <label id="card-door"><span>Type of door</span><select id="card-door-type"></select></label>
     <label id="card-door-look"><span>Leaf</span><select id="card-door-design"></select></label>
     <label id="card-radiator"><span>Type of radiator</span><select id="card-radiator-design"></select></label>
@@ -312,16 +313,21 @@
 
 <aside id="panel" aria-label="Redesign" hidden>
   <header>
-    <h2>Redesign</h2>
+    <h2 class="hush">Redesign</h2>
+    <div class="segments two" id="mode" role="group" aria-label="What is changed">
+      <button type="button" id="mode-decorate" title="Furniture, colours and materials">Decorate</button><button type="button" id="mode-works" title="Where things are in the home, and what its rooms are called">Building work</button>
+    </div>
     <button type="button" class="ico" id="undo" title="Undo" aria-label="Undo"><i data-i="undo"></i></button>
     <button type="button" class="ico" id="redo" title="Redo" aria-label="Redo"><i data-i="redo"></i></button>
     <button type="button" class="ico" id="panel-close" title="Close" aria-label="Close"><i data-i="close"></i></button>
   </header>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="t-furniture" aria-controls="s-furniture"><i data-i="list"></i><span>Furniture</span></button>
+    <button type="button" role="tab" id="t-works" aria-controls="s-works"><i data-i="door"></i><span>In the home</span></button>
     <button type="button" role="tab" id="t-add" aria-controls="s-add"><i data-i="plus"></i><span>Add</span></button>
     <button type="button" role="tab" id="t-materials" aria-controls="s-materials"><i data-i="layers"></i><span>Materials</span></button>
     <button type="button" role="tab" id="t-layout" aria-controls="s-layout"><i data-i="plan"></i><span>Layout</span></button>
+    <button type="button" role="tab" id="t-rooms" aria-controls="s-rooms"><i data-i="pencil"></i><span>Rooms</span></button>
   </div>
   <div class="body">
     <div class="row" id="row-where"><select id="where" aria-label="Room"></select><button type="button" class="ico edge" id="go-where" title="Go to this room" aria-label="Go to this room"><i data-i="recenter"></i></button></div>
@@ -332,9 +338,18 @@
       <div class="title-bar"><button type="button" class="link" id="remove-pictures">Remove the pictures</button><button type="button" class="link" id="clear">Empty the room</button></div>
       <details id="of-plan">
         <summary>Part of the house</summary>
-        <p class="note">Windows, doors, radiators and ceiling lights. They are locked, because moving them changes the plan.</p>
+        <p class="note">Here you change what they look like. Windows, doors, radiators and lights are moved in Building work.</p>
         <ul id="plan-list" class="pieces"></ul>
       </details>
+    </section>
+    <section role="tabpanel" id="s-works" aria-labelledby="t-works">
+      <div id="works-designs"></div>
+      <p class="note">Tap one, here or in the house, to move it or change its size.</p>
+      <ul id="works-list" class="pieces"></ul>
+    </section>
+    <section role="tabpanel" id="s-rooms" aria-labelledby="t-rooms">
+      <p class="note">What each room of this floor is called. Leave it empty to go back to its name.</p>
+      <ul id="rooms-list" class="pieces"></ul>
     </section>
     <section role="tabpanel" id="s-add" aria-labelledby="t-add">
       <input type="search" id="search" placeholder="Search the catalogue" aria-label="Search the catalogue" autocomplete="off" enterkeyhint="search">
@@ -350,6 +365,7 @@
         <p class="note">They are kept in the design and come back if their catalogue is added.</p>
         <div class="buttons"><button type="button" id="forget-lost">Remove them from the design</button></div>
       </div>
+      <p class="note" id="in-works" hidden>Ceiling and wall lights, sockets and switches are added in Building work. <button type="button" class="link" id="in-works-go">Go there</button></p>
       <p class="note">Tap a piece to add it, or drag it to its place in the house.</p>
       <div class="catalog" id="catalog"></div>
     </section>
@@ -395,13 +411,14 @@
     <button type="button" class="primary" id="panel-save"><i data-i="mark"></i><span>Save</span></button>
   </footer>
 </aside>
-<dialog id="unlock" class="small" aria-labelledby="unlock-title">
-  <h2 id="unlock-title">It is part of the plan</h2>
-  <p id="unlock-what"></p>
-  <p class="note" id="unlock-note">When you save, you are asked whether to change this plan or to create another one.</p>
+<dialog id="building" class="small" aria-labelledby="building-title">
+  <h2 id="building-title">Building work</h2>
+  <p>Here you move doors, windows, radiators, sockets and lights. In real life it means works at home, and perhaps a permit.</p>
+  <p>The web does not know which walls bear load: whatever changes a wall has to be supervised by an architect.</p>
+  <p class="note" id="building-note">When you save, you are asked whether to change this plan or to create another one.</p>
   <form method="dialog" class="buttons">
-    <button value="no" autofocus>Leave it locked</button>
-    <button value="yes" class="primary">Unlock</button>
+    <button value="no">Go on decorating</button>
+    <button value="yes" class="primary" autofocus>Understood</button>
   </form>
 </dialog>
 <dialog id="works" class="small" aria-labelledby="works-title">
