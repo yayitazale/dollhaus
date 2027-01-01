@@ -1,7 +1,8 @@
 // Builds the website with the documentation of the last releases, so that whoever stays on an older one can read theirs:
 //   site/                latest release (before the first one, what there is here)
 //   site/vX.Y.Z/         the previous ones, DOCS_KEEP in all (5)
-//   site/versions.json   the list the version selector reads
+//   site/versions.json   the list the version selector reads, and each server to know whether there is a newer one. `news` says
+//                        which ones have an entry in the news: they are all in the latest release, at its root
 // GitHub Pages replaces everything each time, so each version is built again from its tag: it needs the whole history.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,14 +18,17 @@ const output = join(repo, 'site');
 const run = (cwd, command, args, env = {}) =>
   execFileSync(command, args, { cwd, stdio: 'inherit', shell: process.platform === 'win32', env: { ...process.env, ...env } });
 
-const hasDocs = (tag) => {
+const hasFile = (tag, file) => {
   try {
-    execFileSync('git', ['cat-file', '-e', `${tag}:docs/package.json`], { stdio: 'ignore' });
+    execFileSync('git', ['cat-file', '-e', `${tag}:${file}`], { stdio: 'ignore' });
     return true;
   } catch {
     return false;
   }
 };
+
+/** Whether the release at the root of the website tells what is new in `version` */
+const isTold = (version, root) => hasFile(root, `docs/news/${version.slice(1).replaceAll('.', '-')}.md`);
 
 /** Installs what is missing and builds the documentation of the copy of the repository in `folder` */
 function build(folder, base, version, to) {
@@ -33,7 +37,7 @@ function build(folder, base, version, to) {
   run(join(folder, 'docs'), 'npm', ['run', 'build', '--', '--outDir', to], { DOCS_BASE: base, DOCS_VERSION: version, DOCS_ROOT: ROOT });
 }
 
-const tags = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && hasDocs(t)).slice(0, KEEP);
+const tags = git('tag', '--list', 'v*', '--sort=-v:refname').split('\n').filter((t) => /^v\d+\.\d+\.\d+$/.test(t) && hasFile(t, 'docs/package.json')).slice(0, KEEP);
 const versions = [];
 const copies = [];
 rmSync(output, { recursive: true, force: true });
@@ -49,7 +53,7 @@ try {
     const path = i ? `${ROOT}${tag}/` : ROOT;
     build(folder, path, tag, join(folder, 'site'));
     cpSync(join(folder, 'site'), i ? join(output, tag) : output, { recursive: true });
-    versions.push({ version: tag, path, latest: !i });
+    versions.push({ version: tag, path, latest: !i, ...(isTold(tag, tags[0]) && { news: true }) });
   }
   writeFileSync(join(output, 'versions.json'), JSON.stringify(versions, null, 2));
 } finally {

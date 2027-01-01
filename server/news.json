@@ -1,0 +1,10 @@
+{
+  "version": "2027.1.0",
+  "changes": [
+    "Redesign has two parts: “Decorate”, for furniture, colours and materials, and “Building work”, for where doors, windows, sockets and lights are.",
+    "Plans and layouts are of the whole house, with all its floors and garages.",
+    "Nobody saves over what someone else has saved, and each layout says who saved it last.",
+    "Your own images look sharper, and there can be light under the wall units and inside the wardrobes.",
+    "The “Styles” tab is gone, with its palettes. What was saved with them looks the same."
+  ]
+}

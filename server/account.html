@@ -370,6 +370,10 @@ dialog > div > header h2 { flex: 1; }
 dialog .body { overflow-y: auto; padding: 0 20px 20px; }
 dialog .eligible { padding: 0 12px 8px; }
 dialog .before { padding: 0 8px 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; display: grid; gap: 8px; }
+dialog .news ul { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
+dialog .news ::marker { color: var(--action); }
+dialog .news p { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 12px 0 0; }
+dialog .news a { min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 500; }
 dialog .prior { padding: 2px 8px 14px; }
 dialog footer { display: grid; gap: 12px; padding: 14px 20px 18px; border-top: var(--border); }
 .switch-row { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 0; text-align: start; }
@@ -941,6 +945,12 @@ function tellVersion() {
     b.classList.add('marked');
     b.setAttribute('aria-label', `${D.me.name} · ${text}`);
   }
+}
+/** The first time that someone comes in after an update, what is new. Closing it, in any way, is having seen it. */
+function tellNews({ version, changes, entry, before }) {
+  const d = openDialog(t("What's new"), el('div', { className: 'body news' }, el('ul', {}, ...changes.map((x) => el('li', { textContent: t(x) }))), el('p', {}, newTab(entry, {}, t('See it all')), newTab(before, {}, t('Earlier versions')))),
+    el('footer', {}, el('button', { className: 'button primary', autofocus: true, textContent: t('Understood'), onclick: () => d.close() })));
+  d.addEventListener('close', () => request('PUT', '/api/news', { version }).catch(() => {}));
 }
 /** What is of whoever has entered, and not of any house */
 function openMe() {
@@ -1735,6 +1745,7 @@ if (D.view === 'admin') {
 // Another link pasted in the same tab does not reload the page by itself
 if (D.view === 'link' || D.view === 'openLink') addEventListener('hashchange', () => location.reload());
 paint();
+if (D.news && !D.notice) tellNews(D.news);
 // Without a connection there is nothing to say
 if (D.about) request('GET', '/api/update').then(({ docs, update }) => {
   D.about.docs = docs;

@@ -13,12 +13,14 @@ let dir, data, server, url, notices;
 /** The published versions, and how many times they have been asked for */
 let published = [];
 let asked = 0;
+/** What the program says is new */
+let news = { version: '0.3.0', changes: ['Something told after the update'] };
 /** What there is on the internet, by its link */
 let link = {};
 const fetchLink = async (x) => link[x] ?? Promise.reject(new BadLink('There is nothing at that link, or it is private'));
 const launchServer = async () => {
   notices = [];
-  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, fetchLink, updates: { version: '0.3.0', ask: async () => (asked++, { list: published }) }, notify: (t) => notices.push(t) });
+  server = await createApp({ web: dir, data, houses: join(dir, 'houses'), library: LIBRARY, locales: LOCALES, code: CODE, fetchLink, updates: { version: '0.3.0', news, ask: async () => (asked++, { list: published }) }, notify: (t) => notices.push(t) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   url = `http://127.0.0.1:${server.address().port}`;
 };
@@ -1011,7 +1013,7 @@ describe('the version', () => {
     expect(await (await request(null, 'GET', '/')).text()).not.toContain('0.3.0');
     const ana = await setUp();
     expect((await dataOf(await request(ana, 'GET', '/account'))).about.version).toBe('0.3.0');
-    expect((await dataOf(await request(ana, 'GET', '/houses/one/'))).session.about.notes).toMatch(/releases\/tag\/v0\.3\.0$/);
+    expect((await dataOf(await request(ana, 'GET', '/houses/one/'))).session.about.notes).toMatch(/news\/0-3-0$/);
     expect(await state(null, 'GET', '/api/update')).toBe(401);
   });
 
@@ -1026,6 +1028,51 @@ describe('the version', () => {
     expect(leo.update).toBeUndefined();
     expect(leo.docs).toMatch(/\/v0\.3\.0\/$/);
     expect(asked).toBe(1);
+  });
+});
+
+describe('what is new', () => {
+  const told = async (who, path = '/account') => {
+    const d = await dataOf(await request(who, 'GET', path));
+    return (d.session ?? d).news?.version;
+  };
+  const again = async (version) => {
+    await stop();
+    news = { version, changes: ['Something told after the update'] };
+    await launchServer();
+  };
+  afterEach(() => { news = { version: '0.3.0', changes: ['Something told after the update'] }; });
+
+  it('is told once to each person after an update, and not to whoever has just arrived', async () => {
+    const ana = await setUp();
+    await signUp(ana, 'eva', { houses: { one: 'view' } });
+    const eva = await enter('eva');
+    expect([await told(ana), await told(eva)]).toEqual([undefined, undefined]);
+    await again('2027.1.0');
+    expect([await told(ana), await told(eva, '/houses/one/')]).toEqual(['2027.1.0', '2027.1.0']);
+    await signUp(ana, 'leo', { houses: { one: 'view' } });
+    expect(await told(await enter('leo'))).toBeUndefined();
+    // A page left open since before the update has not shown the last ones
+    expect(await state(eva, 'PUT', '/api/news', { version: '0.3.0' })).toBe(204);
+    expect(await told(eva)).toBe('2027.1.0');
+    expect(await state(eva, 'PUT', '/api/news', { version: '2027.1.0' })).toBe(204);
+    // On another device too, and the others have not seen them
+    expect([await told(eva), await told(await enter('eva')), await told(ana)]).toEqual([undefined, undefined, '2027.1.0']);
+    // Changing what they can do does not forget it, and nobody else is told
+    expect(await state(ana, 'PUT', '/api/admin/users/eva', { name: 'Eva', houses: { one: 'save' } })).toBe(200);
+    expect(await told(eva)).toBeUndefined();
+    expect((await dataOf(await request(ana, 'GET', '/admin'))).users.some((u) => 'news' in u)).toBe(false);
+  });
+
+  it('is told to whoever was here before there were news, and not without a user', async () => {
+    const ana = await setUp();
+    const file = join(data, 'access', 'users.json');
+    const all = JSON.parse(await readFile(file, 'utf8'));
+    delete all.users.ana.news;
+    await writeFile(file, JSON.stringify(all));
+    expect(await told(ana)).toBe('0.3.0');
+    expect(await (await request(null, 'GET', '/')).text()).not.toContain('Something told after the update');
+    expect(await state(null, 'PUT', '/api/news', { version: '0.3.0' })).toBe(401);
   });
 });
 
