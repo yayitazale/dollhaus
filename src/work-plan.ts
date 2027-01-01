@@ -3,7 +3,7 @@ import { isPoint } from './fitting';
 import { isPart, isWork } from './parts';
 import { planWithDimensions } from './plan';
 import { svg } from './drawings';
-import { metres, readable, type Label, type Measured } from './dimensions';
+import { metres, readable, type Detail, type Label, type Measured } from './dimensions';
 import type { Furniture, Home, Point, Zone } from './types';
 import type { Viewer } from './viewer';
 import { shapeOf } from './wall-tools';
@@ -40,14 +40,14 @@ function fitTexts(drawing: SVGElement, perMetre: number) {
 }
 
 /** The plan drawn with lines and dimensions, over the plan view and to its scale. Everything is still grabbed on the view that is under it. */
-export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) => Point) {
+export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) => Point, detail: () => Detail) {
   const drawing = svg('g', {});
   const marks = svg('g', { class: 'marks' });
   const paper = svg('g', {}, drawing, marks);
   const sheet = svg('svg', { id: 'sheet', 'aria-hidden': 'true' }, paper);
   document.querySelector('.handles')!.before(sheet);
   let scale = 0;
-  let of: { home: Home; layout: unknown; names: string } | null = null;
+  let of: { home: Home; layout: unknown; names: string; detail: Detail } | null = null;
 
   /** What is chosen where it is now, with how wide it is */
   function chosen(): Element[] {
@@ -79,10 +79,11 @@ export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) =
       document.body.classList.toggle('sketched', yes);
       if (!yes) return;
       const names = zones.map((z) => z.name).join('|');
-      if (of?.home !== viewer.home || of.layout !== viewer.layout || of.names !== names) {
-        of = { home: viewer.home, layout: viewer.layout, names };
+      const level = detail();
+      if (of?.home !== viewer.home || of.layout !== viewer.layout || of.names !== names || of.detail !== level) {
+        of = { home: viewer.home, layout: viewer.layout, names, detail: level };
         const all = [...viewer.planParts().filter((m) => isWork(m) && m.part === 'light'), ...viewer.layout.furniture.filter(isPoint)];
-        drawing.replaceChildren(planWithDimensions(viewer.home, viewer.layout, zones, center, true), ...all.map(symbolOf));
+        drawing.replaceChildren(planWithDimensions(viewer.home, viewer.layout, zones, center, true, level), ...all.map(symbolOf));
         scale = 0;
       }
       // The floor as it is seen on the screen, by where one metre each way falls

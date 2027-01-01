@@ -22,6 +22,7 @@ import type { Kept } from './storey';
 import { canOpen } from './windows';
 import { Viewer, type Mode, type Passage } from './viewer';
 import { setUpWorkPlan } from './work-plan';
+import type { Detail } from './dimensions';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
@@ -45,6 +46,8 @@ const remembered = (what: string) => {
 const remember = (what: string, value: string) => {
   try { localStorage.setItem(`dollhaus-${what}`, value); } catch { /* Without storage it is not remembered */ }
 };
+/** How much the plan with its dimensions measures, on the screen and in the one that is saved */
+let planDetail: Detail = remembered('plan-detail') === 'simple' ? 'simple' : 'detailed';
 /** The loading screen of index.html gives way to the home */
 function loaded() {
   const screen = document.getElementById('loading');
@@ -171,7 +174,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       changes.tools.remove();
       document.body.classList.remove('planning');
     });
-    const sheet = setUpWorkPlan(viewer, zones, center);
+    const sheet = setUpWorkPlan(viewer, zones, center, () => planDetail);
     viewer.onTapPlan = (x, y) => {
       if (changes.tools.tap(x, y)) return true;
       const at = changes.building && viewer.sketched && !viewer.isOnWall(x, y) ? sheet.measureAt(x, y) : null;
@@ -425,14 +428,22 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         if (back) fromAfar('plan');
       } else if (back && viewer.viewMode === 'plan') fromAfar('dollhouse');
     };
-    /** The plan of building work, as a drawing with its dimensions or as it is seen from above */
+    /** The plan of building work, as a drawing with more or fewer dimensions or as it is seen from above */
     const planLook = (drawing: boolean) => {
       viewer.drawing = drawing;
-      $('plan-drawn').setAttribute('aria-pressed', String(drawing));
+      $('plan-simple').setAttribute('aria-pressed', String(drawing && planDetail === 'simple'));
+      $('plan-drawn').setAttribute('aria-pressed', String(drawing && planDetail === 'detailed'));
       $('plan-seen').setAttribute('aria-pressed', String(!drawing));
     };
+    const measureSo = (detail: Detail) => {
+      planDetail = detail;
+      remember('plan-detail', detail);
+      planLook(viewer.drawing);
+      viewer.repaint();
+    };
     planLook(remembered('plan-look') === 'drawn');
-    for (const [id, drawing] of [['plan-drawn', true], ['plan-seen', false]] as const) $(id).addEventListener('click', () => {
+    for (const [id, drawing, detail] of [['plan-simple', true, 'simple'], ['plan-drawn', true, 'detailed'], ['plan-seen', false, null]] as const) $(id).addEventListener('click', () => {
+      if (detail) measureSo(detail);
       planLook(drawing);
       remember('plan-look', drawing ? 'drawn' : 'seen');
       fromAfar('plan');
@@ -794,7 +805,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         return e === space ? zones : namedZones(e);
       },
       layout: () => (e === space ? changes.current() : designOf(e)).layout,
-    })));
+    })), { get: () => planDetail, set: measureSo });
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
     menu('menu-list', setUpShoppingList(() => {

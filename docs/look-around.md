@@ -71,6 +71,6 @@ In **Menu → Image quality**, choose **Low**. In **Auto**, the image is simplif
 
 In the menu:
 
-- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together. With several floors, there is a plan of each one and two pictures of the whole house.
+- **Images and plan** makes a picture of each room and a plan with its dimensions, to save one by one or all together. Next to the plan you choose it **Simple**, with the size of the home and that of each room, or **Detailed**, also with walls, doors, windows and the distances between them. It is remembered, and is the same choice as that of [building work](redesign.md). With several floors, there is a plan of each one and two pictures of the whole house.
 - **Save an image** keeps what you are seeing.
 - **Download the 3D model** creates a `.glb` file, which programs such as Blender open.

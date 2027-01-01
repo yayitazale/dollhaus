@@ -1,6 +1,6 @@
 import { t } from './i18n';
 import { wallPath } from './curves';
-import { addDimensions } from './dimensions';
+import { addDimensions, type Detail } from './dimensions';
 import { stairDrawings, svg } from './drawings';
 import { isStairs } from './stairs';
 import { withFixed } from './fixture-changes';
@@ -21,8 +21,8 @@ const text = (t: string, x: number, y: number, attributeList: Record<string, str
   return e;
 };
 
-/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. `onScreen`: only the drawing, to change the plan on it, of a home that already has what the layout changes. */
-export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point, onScreen = false): SVGElement {
+/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. `onScreen`: only the drawing, to change the plan on it, of a home that already has what the layout changes. `detail`: how much it measures. */
+export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point, onScreen = false, detail: Detail = 'detailed'): SVGElement {
   const v = onScreen ? home : withFixed(home, d);
   // With other walls, a design has other rooms
   if (v.rooms !== home.rooms && v.rooms.some((z) => !zones.some((q) => q.id === z.id && q.polygon === z.polygon))) zones = [...v.rooms, ...v.terraces];
@@ -75,7 +75,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     })];
   }));
   const busy = [...furniture.map(({ c }) => envelope(c)), ...fixtures.map((e) => e.rect)];
-  const { strokePaths, labels, box } = addDimensions(v, zones, center, busy);
+  const { strokePaths, labels, box } = addDimensions(v, zones, center, busy, detail);
   const lines = strokePaths.map(({ a: [xa, za], b: [xb, zb], kind }) => svg('path', { d: `M${xa} ${za}L${xb} ${zb}`, stroke: kind === 'dimension' ? DIMENSIONS : '#c9b3a6', 'stroke-width': kind === 'dimension' ? 0.014 : 0.008, fill: 'none' }));
   // The mark at each end, diagonal
   const limits = new Set(strokePaths.flatMap((t) => (t.kind === 'dimension' ? [t.a, t.b] : [t.b])).map((p) => p.join(' ')));
@@ -117,7 +117,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   return svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
     svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
     ...plan,
-    note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
+    note(detail === 'simple' ? t('Dimensions in metres, wall face to wall face.') : t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
     note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
     ...(v.pitchedRoofs?.length ? [note(t('Grey: less than 1.5 m high, under the roof. Dashed: roof windows.'), footNote + 0.5)] : []),
     north, text('N', nx + Math.sin(toNorth) * 0.55, ny + 0.07 - Math.cos(toNorth) * 0.55, { 'font-weight': 600 }),
