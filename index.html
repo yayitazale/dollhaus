@@ -234,9 +234,7 @@
   </section>
   <section class="tile popover" id="p-more" aria-label="Menu" hidden>
     <header class="low"><h2>Menu</h2><button type="button" class="ico" data-shut title="Close" aria-label="Close"><i data-i="close"></i></button></header>
-    <div class="segments three" id="theme" role="group" aria-label="Appearance">
-      <button type="button" data-set-theme="light">Light</button><button type="button" data-set-theme="dark">Dark</button><button type="button" data-set-theme="auto">Automatic</button>
-    </div>
+    <div id="appearance"></div>
     <div class="menu">
       <button type="button" id="menu-two"><i data-i="two"></i><span>Compare two designs</span></button>
       <button type="button" id="menu-gallery"><i data-i="images"></i><span>Images and plan</span></button>
@@ -253,7 +251,7 @@
       <button type="button" id="menu-reset"><i data-i="back"></i><span>Back to the current house</span></button>
       <button type="button" data-opens="p-help"><i data-i="keyboard"></i><span>Controls</span></button>
     </div>
-    <label id="row-language"><span>Language</span><select id="language" class="muted"></select></label>
+    <div id="language"></div>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </section>
   <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
