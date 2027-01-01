@@ -948,7 +948,7 @@ function tellVersion() {
 }
 /** The first time that someone comes in after an update, what is new. Closing it, in any way, is having seen it. */
 function tellNews({ version, changes, entry, before }) {
-  const d = openDialog(t("What's new"), el('div', { className: 'body news' }, el('ul', {}, ...changes.map((x) => el('li', { textContent: t(x) }))), el('p', {}, newTab(entry, {}, t('See it all')), newTab(before, {}, t('Earlier versions')))),
+  const d = openDialog(t('What is new in version {0}', version), el('div', { className: 'body news' }, el('ul', {}, ...changes.map((x) => el('li', { textContent: t(x) }))), el('p', {}, newTab(entry, {}, t('See it all')), newTab(before, {}, t('Earlier versions')))),
     el('footer', {}, el('button', { className: 'button primary', autofocus: true, textContent: t('Understood'), onclick: () => d.close() })));
   d.addEventListener('close', () => request('PUT', '/api/news', { version }).catch(() => {}));
 }

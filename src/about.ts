@@ -48,6 +48,7 @@ export function tellNews() {
   if (!news || told) return;
   told = true;
   const d = document.getElementById('news') as HTMLDialogElement;
+  document.getElementById('news-title')!.textContent = t('What is new in version {0}', news.version);
   document.getElementById('news-what')!.replaceChildren(...news.changes.map((x) => Object.assign(document.createElement('li'), { textContent: t(x) })));
   document.getElementById('news-links')!.replaceChildren(link(news.entry, t('See it all')), link(news.before, t('Earlier versions')));
   d.addEventListener('close', () => void fetch('../../api/news', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: news.version }), keepalive: true }).catch(() => {}), { once: true });
