@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bringable, bringRooms } from '../src/bring-room';
+import { bringable, bringRooms, differingRooms } from '../src/bring-room';
 import { isPoint } from '../src/fitting';
 import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
@@ -90,5 +90,25 @@ describe('bring a room', () => {
     const goes = check(proposal('study-bedroom'), colored, rooms);
     expect(goes.furniture).toEqual(colored.furniture);
     expect(goes.proposals).toEqual([]);
+  });
+});
+
+describe('the rooms where two layouts differ', () => {
+  const ids = (a: Variant, b: Variant) => differingRooms(a, b, space).map((z) => z.id);
+
+  it('has none between a layout and itself under another name', () => {
+    expect(ids(current, design('copy'))).toEqual([]);
+  });
+
+  it('has only the room that a proposal for one room changes', () => {
+    expect(ids(current, proposal('study-bedroom'))).toEqual(['study']);
+  });
+
+  it('has the room whose finishes change', () => {
+    expect(ids(current, design('tiled', (g) => void (g.rooms.hall = { wall: { color: '#336699' } })))).toEqual(['hall']);
+  });
+
+  it('has more than one where more than one is not the same, as in the empty home', () => {
+    expect(ids(current, empty).length).toBeGreaterThan(1);
   });
 });

@@ -196,6 +196,8 @@ const FIGURES = {
     await redesign('#t-layout')(page);
     // The pictures of the cards are made one by one
     await page.waitForFunction(() => [...document.querySelectorAll('#variants .shot img')].every((x) => x.src && x.complete), null, { timeout: 120000 });
+    // So that the groups of two rooms are seen, with their closer pictures
+    await page.evaluate(() => document.querySelector('#variants section:nth-child(2)').scrollIntoView());
   }),
   compare: screen(720, 1.5, async (page) => {
     await page.click('[data-opens="p-more"]');

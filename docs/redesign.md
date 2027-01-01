@@ -152,6 +152,8 @@ Where there is a terrace or stairs, there is also **Railing**: bars, cables, gla
 
 **Layout** has the ways to decorate the plan you are in, each one as a card with its picture. Tap one to see it, and **New layout** to begin another: see [Save and compare](designs.md#plans-and-layouts).
 
+Those that are not like today’s in a single room are listed under the name of that room, and their picture is closer to it. The rest are in **General**. Tap a name to fold or open its group.
+
 The proposals that come with the home are in the same list, each with what is gained and what is lost. They stay as they are: give what you do on one a name to keep it.
 
 ![The layouts and proposals of the sample house, as cards](images/proposals.jpg)

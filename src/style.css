@@ -216,22 +216,42 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .chip.shared { background: var(--panel); border-color: var(--action); color: var(--action); }
 .chip.sketch { background: light-dark(#f1e2c6, #4d4029); border-color: light-dark(#f1e2c6, #4d4029); color: light-dark(#5c4312, #f3dcae); }
 .designs .ico { color: var(--muted); }
-.designs .menu { flex: 0 0 100%; margin: 0; padding: 4px 6px 6px; border-top: 1px solid var(--line); }
-.designs .menu .danger { color: var(--danger); }
+/* What can be done with a card */
+#card-menu { position: fixed; inset: auto; margin: 0; width: 250px; padding: 6px; color: inherit; }
+#card-menu .menu { margin: 0; }
+#card-menu .menu .danger { color: var(--danger); }
+#card-menu header { display: none; }
 .link.add { display: flex; align-items: center; gap: 6px; min-height: 40px; }
 .link.add .icon { width: 18px; height: 18px; }
-/* The layouts, as cards with their picture, two in each row */
-#variants { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-#variants li { position: relative; flex-direction: column; flex-wrap: nowrap; align-items: stretch; align-content: start; }
-#variants .choose { flex: 0 0 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; padding: 5px 5px 8px; }
-#variants .choose > :not(.shot) { padding-inline: 3px; }
-#variants .choose small.why { color: var(--muted); font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* The layouts, as cards with their picture, two in each row. The one on show is a block of colour. */
+#variants { margin-top: 10px; }
+#variants ul { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+#variants ul[hidden] { display: none; }
+#variants h3 { margin: 0; border-top: 1px solid var(--line); font-size: 15px; }
+#variants section:first-child h3 { border-top: 0; }
+#variants section > ul { padding-bottom: 12px; }
+#variants .fold { width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; text-align: start; font-weight: 600; }
+#variants .fold span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#variants .fold span::first-letter { text-transform: uppercase; }
+#variants .fold small { font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+#variants .fold .icon { width: 18px; height: 18px; }
+#variants .fold[aria-expanded='true'] .icon { rotate: 180deg; }
+#variants li { position: relative; flex-direction: column; flex-wrap: nowrap; align-items: stretch; overflow: hidden; border: var(--border); background: var(--panel); }
+#variants li.on { background: var(--action); color: var(--on-action); box-shadow: var(--shadow); }
+#variants li:hover { box-shadow: var(--shadow); }
+#variants .choose { flex: 1; display: flex; flex-direction: column; justify-content: flex-start; align-items: flex-start; gap: 3px; padding: 0 0 9px; border-radius: 0; }
+#variants .choose:focus-visible { outline-offset: -4px; }
+#variants .choose > * { margin-inline: 9px; max-width: calc(100% - 18px); }
+#variants .choose > .shot { align-self: stretch; margin: 0 0 5px; max-width: none; border-bottom: var(--border); }
+#variants .choose small.why { color: var(--muted); font-weight: 400; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#variants .on .choose small { color: inherit; }
 #variants .on .choose small.why { -webkit-line-clamp: none; }
-#variants li > .ico { position: absolute; top: 9px; width: 30px; height: 30px; min-width: 0; min-height: 0; display: grid; place-items: center; padding: 0; border-radius: 8px; background: color-mix(in srgb, var(--panel) 90%, transparent); }
-#variants li > button.ico { right: 9px; }
-#variants li > span.ico { left: 9px; }
-#variants .menu button { text-align: start; }
-.shot { display: block; aspect-ratio: 4 / 3; border-radius: 7px; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
+#variants li > .ico { position: absolute; top: 8px; width: 30px; height: 30px; min-width: 0; min-height: 0; display: grid; place-items: center; padding: 0; border-radius: 8px; background: var(--panel); color: var(--ink); }
+#variants li > .ico .icon { width: 18px; height: 18px; }
+#variants li > button.ico { right: 8px; border: var(--border); }
+#variants li > button.ico[aria-expanded='true'] { background: var(--tint); color: var(--action); }
+#variants li > span.ico { left: 8px; }
+.shot { display: block; aspect-ratio: 4 / 3; overflow: hidden; background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
 .shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .shot img:not([src]) { visibility: hidden; }
 #you-are { flex: 1 0 100%; margin: 8px 0 0 -4px; display: flex; gap: 6px; min-width: 0; font-size: 14px; white-space: nowrap; }
@@ -242,7 +262,7 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 #bringing { max-height: calc(100dvh - 32px); overflow-y: auto; }
 #bringing .field { display: block; }
 #bringing .field select { width: 100%; }
-#bring-shot .shot { width: min(260px, 100%); margin: 10px auto 0; }
+#bring-shot .shot { width: min(260px, 100%); margin: 10px auto 0; border: var(--border); border-radius: 8px; }
 #bring-rooms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; padding-inline-start: 24px; }
 .floor { margin: 14px 0 4px; font-weight: 600; }
 .floor small { display: inline; font-size: 13px; font-weight: 400; color: var(--muted); }
@@ -740,6 +760,12 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
   main > #card { padding-top: 0; }
   main > #card > header { padding-top: 20px; }
   :is(.popover, #panel, main > #card) > header::before, #map:has(#rooms:not([hidden])) #open-rooms::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 35%, transparent); }
+  #card-menu { inset: auto 0 0; width: 100%; max-width: none; max-height: 88dvh; padding: 0 16px max(16px, env(safe-area-inset-bottom)); border-width: 1.5px 0 0; border-radius: 18px 18px 0 0; box-shadow: none; overflow-y: auto; animation: rise 0.22s ease-out; }
+  #card-menu::backdrop { background: rgb(20 20 21 / 0.5); }
+  #card-menu header { position: relative; display: flex; align-items: center; margin: 0 -8px 6px 0; padding-top: 20px; touch-action: none; }
+  #card-menu header::before { content: ''; position: absolute; left: 50%; top: 8px; translate: -50% 0; width: 44px; height: 5px; border-radius: 3px; background: color-mix(in srgb, currentColor 35%, transparent); }
+  #card-menu header h2 { flex: 1; margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+  #card-menu header .ico { width: 44px; height: 44px; }
   #map:has(#rooms:not([hidden])) #open-rooms { min-height: 64px; padding: 20px 20px 0 16px; font-size: 20px; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-below { display: none; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }

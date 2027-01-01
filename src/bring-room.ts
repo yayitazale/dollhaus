@@ -7,8 +7,8 @@ import { withFixed } from './fixture-changes';
 import { isWork, partsOf, spotlightAt } from './parts';
 import { combinable, zonesOf } from './proposals';
 import type { Space } from './spaces';
-import type { Fixture, Furniture, Home, PlanChanges } from './types';
-import { apply, everyOne, layoutOf, PALETTES, painted, startOf, type RoomLook, type Variant } from './variant';
+import type { Fixture, Furniture, Home, PlanChanges, Point } from './types';
+import { apply, everyOne, inOrder, layoutOf, PALETTES, painted, startOf, type RoomLook, type Variant } from './variant';
 import { isWhole, wholeOnes } from './whole';
 import { split, together, withWorks } from './works';
 
@@ -34,6 +34,32 @@ const things = (v: Variant, e: Space): Furniture[] => {
 };
 const shown = (v: Variant, e: Space) => apply(e.style, e.derived, e.layout, v, e.proposals, e.data).layout;
 const built = (v: Variant, e: Space): Fixture[] => withFixed(e.data, shown(v, e)).fixtures;
+
+/** What is seen of an item: not its name, nor whether it is locked or grouped */
+const looks = ({ name: _, locked: _l, group: _g, cluster: _c, ...m }: Furniture & { cluster?: string }) => JSON.stringify(inOrder(m));
+
+/** The rooms and terraces of a floor that do not look the same in two layouts, each with its outline in the second */
+export function differingRooms(a: Variant, b: Variant, e: Space): { id: string; polygon: Point[] }[] {
+  const [x, y] = [a, b].map((v) => {
+    const { style, layout } = apply(e.style, e.derived, e.layout, v, e.proposals, e.data);
+    const home = withFixed(e.data, layout);
+    /** The finishes of a room, with what each material is rather than what it is called */
+    const finishes = (z: string) => JSON.stringify(inOrder(style.rooms[z] ?? {}), (_, q) => (typeof q === 'string' && style.materials[q]) || q);
+    const items = new Map<string, { rooms: string[]; is: string }>(layout.furniture.map((m) => [m.id, { rooms: [m.room], is: looks(m) }]));
+    for (const m of partsOf(home)) items.set(m.id, { rooms: m.rooms, is: looks(m) });
+    return { home, items, finishes, outside: JSON.stringify([style.joinery, style.facade]) };
+  });
+  const differ = new Set<string>();
+  for (const id of new Set([...x.items.keys(), ...y.items.keys()])) {
+    const [p, q] = [x.items.get(id), y.items.get(id)];
+    if (p?.is !== q?.is) for (const z of [...(p?.rooms ?? []), ...(q?.rooms ?? [])]) differ.add(z);
+  }
+  // Doors, windows and the front are seen from every room
+  const all = x.outside !== y.outside;
+  return [...y.home.rooms, ...y.home.terraces]
+    .filter((z) => !z.shared && (all || differ.has(z.id) || x.finishes(z.id) !== y.finishes(z.id)))
+    .map(({ id, polygon }) => ({ id, polygon }));
+}
 
 /** Puts in `to` what `from` says of some ids, and nothing of those ids that it does not say */
 function swap<T>(to: Record<string, T> | undefined, from: Record<string, T> | undefined, ids: Iterable<string>): Record<string, T> {

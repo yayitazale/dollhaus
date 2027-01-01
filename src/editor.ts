@@ -38,7 +38,8 @@ import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type 
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryMeasure, tryPart, tryType, tryWalls, wallParts, type Part, type WallTrial } from './parts';
 import { tryOut } from './move';
-import { bringable as bringableRooms, bringRooms } from './bring-room';
+import { bringable as bringableRooms, bringRooms, differingRooms } from './bring-room';
+import { dragToClose, LOW } from './sheets';
 import { preview } from './previews';
 import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
 import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
@@ -104,6 +105,8 @@ export const namedZones = (e: Space): Zone[] => {
 const pendingOnes = new Map<SpaceId, { goes: Variant; past: Variant[]; future: Variant[]; savedOnes: Variant[]; unsaved: boolean }>();
 /** Designs opened from a file, by id, with the part of each floor. They have no place of their own until they are saved. */
 const broughtOnes = new Map<string, Parts>();
+/** A room of a floor, and where it is */
+type Spot = { floor: SpaceId; id: string; polygon: Point[] };
 /** Whether something is left unsaved in another space */
 export const unsavedElsewhere = (here: SpaceId) => [...pendingOnes].some(([id, p]) => id !== here && p.unsaved);
 
@@ -125,11 +128,15 @@ const IDEAS = new Map(ALL.flatMap((e) => e.proposals.filter((p) => !p.house)).ma
 const isIdea = (id: string) => IDEAS.has(id);
 /** The last ones worked out for each floor, and what from */
 const ideasDone = new Map<SpaceId, { from: string; all: Variant[] }>();
+/** Today's design of a floor, as it is saved */
+const todayOn = (e: Space, original: Variant[], savedOnes: Variant[]): Variant => {
+  const built = builtOn(e, original, savedOnes);
+  return built.find((x) => x.id === NOW) ?? built[0];
+};
 /** The layouts of the proposals on a floor. A floor has those of all of them, so that the design is the same on all the floors. */
 function ideasOn(e: Space, original: Variant[], savedOnes: Variant[]): Variant[] {
   if (!original.length || !IDEAS.size) return [];
-  const built = builtOn(e, original, savedOnes);
-  const today = built.find((x) => x.id === NOW) ?? built[0];
+  const today = todayOn(e, original, savedOnes);
   const from = JSON.stringify(today);
   const done = ideasDone.get(e.id);
   if (done?.from === from) return done.all;
@@ -2774,14 +2781,17 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const [list, every] = [$<HTMLSelectElement>('bring-from'), $<HTMLInputElement>('bring-all')];
     list.replaceChildren(...all.map((x) => new Option(x.name, x.id)));
     if (all.some((x) => x.id === first)) list.value = first!;
-    const shoot = () => {
-      const from = all.find((x) => x.id === list.value);
-      $('bring-shot').replaceChildren(...(from ? [pictureOf(from.id, from.parts)] : []));
-    };
     const zones = zonesOn(space);
     const boxes = checks(bringableRooms(viewer.home).map((id) => ({ id, name: zones.get(id)! })));
     for (const { box } of boxes) box.checked = box.value === where.value;
     $('bring-rooms').replaceChildren(...boxes.map((x) => x.l));
+    // With a single room ticked, closer to it: it is what would be brought
+    const shoot = () => {
+      const from = all.find((x) => x.id === list.value);
+      const ticks = boxes.filter((x) => x.box.checked);
+      const one = ticks.length === 1 ? [...viewer.home.rooms, ...viewer.home.terraces].find((z) => z.id === ticks[0].box.value) : undefined;
+      $('bring-shot').replaceChildren(...(from ? [pictureOf('bringing', from.parts, one && { floor: space.id, id: one.id, polygon: one.polygon })] : []));
+    };
     const ticked = () => {
       const n = boxes.filter((x) => x.box.checked).length;
       every.checked = n === boxes.length;
@@ -2792,8 +2802,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     every.onchange = () => {
       for (const { box } of boxes) box.checked = every.checked;
       ticked();
+      shoot();
     };
-    $('bring-rooms').onchange = ticked;
+    $('bring-rooms').onchange = () => {
+      ticked();
+      shoot();
+    };
     ticked();
     d.returnValue = '';
     d.showModal();
@@ -3164,13 +3178,118 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
 
   const hasChanges = () => !sameDesign(goes, start()) || otherFloors.some((e) => pendingOnes.has(e.id) && !sameDesign(pendingOnes.get(e.id)!.goes, firstOn(e)));
-  /** The picture of a design, as it is on the floor on show */
-  function pictureOf(id: string, parts: Parts) {
-    const key = `${space.id}|${JSON.stringify(inOrder([...parts].map(([floor, { id: _, name: _n, locked: _l, base: _b, adjust: _a, ...v }]) => [floor, v])))}`;
-    return preview(`${space.id}|${id}`, key, () => viewer.portray('plan', 360, 270, (floor) => {
+  /** What a design looks like, without what only says which one it is */
+  const looksOf = (parts: Parts) => JSON.stringify(inOrder([...parts].map(([floor, { id: _, name: _n, locked: _l, base: _b, adjust: _a, ...v }]) => [floor, v])));
+  /** Those already compared with today's */
+  const compared = new Map<string, Spot[]>();
+  /** The rooms where a design is not like today's */
+  function affects(parts: Parts): Spot[] {
+    const today: Parts = new Map(ALL.map((e) => [e.id, todayOn(e, originalOn(e), savedOn(e))]));
+    const key = `${looksOf(today)}|${looksOf(parts)}`;
+    let spots = compared.get(key);
+    if (!spots) {
+      spots = ALL.flatMap((e) => differingRooms(today.get(e.id)!, parts.get(e.id)!, e).map((z) => ({ floor: e.id, ...z })));
+      if (compared.size > 200) compared.clear();
+      compared.set(key, spots);
+    }
+    return spots;
+  }
+  /** The picture of a design: of the floor on show or, if it is told, closer to one room */
+  function pictureOf(id: string, parts: Parts, spot?: Spot) {
+    // A garage that stands apart cannot be pictured from the house
+    const at = spot && (spot.floor === space.id || viewer.knows(spot.floor)) ? spot : undefined;
+    const key = `${space.id}|${at ? `${at.floor}/${at.id}|` : ''}${looksOf(parts)}`;
+    return preview(id, key, () => viewer.portray('plan', 360, 270, (floor) => {
       const e = SPACES[floor || space.id];
       return apply(e.style, e.derived, e.layout, parts.get(e.id)!, e.proposals, e.data);
-    }, undefined, true));
+    }, at?.floor, true, at?.polygon));
+  }
+  /** Which groups of layouts have been opened or folded by hand. The others are as `paint` says. */
+  const folds = new Map<string, boolean>();
+  /** The actions of each card, to be listed when its menu is open */
+  const menus = new Map<string, { name: string; acts: [string, string, () => void, boolean?][] }>();
+  const actionsMenu = $('card-menu');
+  /** Closes the menu of a card. What opened it says no more that it is open. */
+  const forgetMenu = () => {
+    acting = '';
+    for (const b of document.querySelectorAll('[data-more]')) b.setAttribute('aria-expanded', 'false');
+  };
+  const shutMenu = () => {
+    forgetMenu();
+    if (actionsMenu.matches(':popover-open')) actionsMenu.hidePopover();
+  };
+  actionsMenu.addEventListener('beforetoggle', (e) => {
+    if ((e as ToggleEvent).newState === 'closed') forgetMenu();
+  });
+  // Escape closes the menu, and nothing else
+  actionsMenu.addEventListener('keydown', (e) => e.key === 'Escape' && e.stopPropagation());
+  actionsMenu.querySelector('header button')!.addEventListener('click', shutMenu);
+  dragToClose(actionsMenu, actionsMenu.querySelector('header')!, shutMenu);
+  document.querySelector('#panel .body')!.addEventListener('scroll', () => acting && shutMenu(), { passive: true });
+  /** Puts the menu of the card that has it open next to its button. On a phone it comes up from the bottom. */
+  function showMenu() {
+    const of = menus.get(acting);
+    const button = $(building ? 'plans' : 'variants').querySelector<HTMLElement>(`[data-more="${CSS.escape(acting)}"]`);
+    if (!of || !button) return shutMenu();
+    const list = actionsMenu.querySelector<HTMLElement>('.menu')!;
+    const focused = [...list.children].indexOf(document.activeElement!);
+    actionsMenu.querySelector('h2')!.textContent = of.name;
+    list.replaceChildren(...of.acts.map(([sign, label, f, danger]) => {
+      const a = option(() => {
+        shutMenu();
+        f();
+      }, icon(sign), text('span', label));
+      a.classList.toggle('danger', !!danger);
+      return a;
+    }));
+    const was = actionsMenu.matches(':popover-open');
+    if (!was) actionsMenu.showPopover();
+    if (!was || focused >= 0) (list.children[Math.max(0, focused)] as HTMLElement).focus();
+    actionsMenu.style.top = actionsMenu.style.left = '';
+    if (LOW.matches) return;
+    const at = button.getBoundingClientRect();
+    const { offsetWidth: w, offsetHeight: h } = actionsMenu;
+    actionsMenu.style.left = `${Math.max(8, at.right - w)}px`;
+    actionsMenu.style.top = `${at.bottom + 4 + h > innerHeight - 8 ? at.top - h - 4 : at.bottom + 4}px`;
+  }
+
+  /** The layouts that change one room, under its name, and the rest together */
+  function listLayouts(all: { li: HTMLElement; spot?: Spot; on: boolean }[]) {
+    const grid = (cards: HTMLElement[]) => {
+      const ul = Object.assign(document.createElement('ul'), { className: 'designs' });
+      ul.append(...cards);
+      return ul;
+    };
+    const order = ALL.flatMap((e) => [...zonesOn(e)].map(([id, name]) => ({ key: `${e.id}/${id}`, name, floor: e.name })));
+    const rooms = order.flatMap((z) => {
+      const of = all.filter((x) => x.spot && `${x.spot.floor}/${x.spot.id}` === z.key);
+      // Two floors may have rooms of the same name
+      return of.length ? [{ key: z.key, name: order.some((q) => q.key !== z.key && q.name === z.name) ? `${z.name} · ${z.floor}` : z.name, of }] : [];
+    });
+    const general = all.filter((x) => !rooms.some((g) => g.of.includes(x)));
+    const box = $('variants');
+    // With nothing to tell apart, there are no groups
+    if (!rooms.length) return void box.replaceChildren(grid(general.map((x) => x.li)));
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.fold;
+    box.replaceChildren(...[{ key: '', name: t('General'), of: general }, ...rooms].filter((g) => g.of.length).map((g) => {
+      // With many, only what is general and where one is
+      const open = folds.get(g.key) ?? (all.length <= 12 || !g.key || g.of.some((x) => x.on));
+      const ul = grid(g.of.map((x) => x.li));
+      ul.hidden = !open;
+      const b = option(() => {
+        folds.set(g.key, !open);
+        paint();
+      }, text('span', g.name), text('small', String(g.of.length)), icon('below'));
+      b.className = 'fold';
+      b.dataset.fold = g.key;
+      b.setAttribute('aria-expanded', String(open));
+      const head = document.createElement('h3');
+      head.append(b);
+      const section = document.createElement('section');
+      section.append(head, ul);
+      return section;
+    }));
+    if (focused !== undefined) box.querySelector<HTMLElement>(`[data-fold="${CSS.escape(focused)}"]`)?.focus();
   }
 
   /** Updates the panels with what is on show */
@@ -3326,32 +3445,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       b.setAttribute('aria-pressed', String(on));
       li.append(b, ...signs);
       if (!acts.length) return li;
-      const open = acting === id;
+      const name = b.querySelector('span')!.textContent!;
+      menus.set(id, { name, acts });
+      // Whether the press began with the menu open: by the time it is a click, the menu has closed itself
+      let had = false;
       const more = option(() => {
-        acting = open ? '' : id;
+        acting = had ? '' : id;
+        had = false;
         paint();
-        $(building ? 'plans' : 'variants').querySelector<HTMLElement>(`[data-more="${CSS.escape(id)}"]`)?.focus();
+        if (!acting) $(building ? 'plans' : 'variants').querySelector<HTMLElement>(`[data-more="${CSS.escape(id)}"]`)?.focus();
       }, icon('more'));
+      more.addEventListener('pointerdown', () => (had = acting === id));
       more.className = 'ico';
       more.dataset.more = id;
       more.title = t('What can be done with it');
-      more.setAttribute('aria-label', `${more.title}: ${b.querySelector('span')!.textContent}`);
-      more.setAttribute('aria-expanded', String(open));
+      more.setAttribute('aria-label', `${more.title}: ${name}`);
+      more.setAttribute('aria-expanded', String(acting === id));
       li.append(more);
-      if (open) {
-        const box = document.createElement('div');
-        box.className = 'menu';
-        box.append(...acts.map(([sign, label, f, danger]) => {
-          const a = option(() => {
-            acting = '';
-            paint();
-            f();
-          }, icon(sign), text('span', label));
-          a.classList.toggle('danger', !!danger);
-          return a;
-        }));
-        li.append(box);
-      }
       return li;
     };
     const lockSign = (title: string) => {
@@ -3367,11 +3477,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const original = g.id === NOW && ALL.every((e) => sameDesign(firstOn(e), asInFiles(e)));
       // What is on show without a place of its own is pictured as it is
       const parts = kind === 'new' ? partsNow() : partsById(g.id);
-      return card(g.id, on, () => (on && !pending ? undefined : putVariant(g)), [
-        pictureOf(g.id, parts),
+      const spots = affects(parts);
+      // With a single room to show, closer to it. It is then listed under its name.
+      const spot = spots.length === 1 ? spots[0] : undefined;
+      const rooms = idea && !spot ? new Intl.ListFormat(LANG).format(zonesOf(idea, LAYOUT, home).map((z) => zonesOn(space).get(z)!.toLowerCase())) : '';
+      const li = card(g.id, on, () => (on && !pending ? undefined : putVariant(g)), [
+        pictureOf(g.id, parts, spot),
         text('span', g.name),
         ...(idea ? [
-          Object.assign(text('small', [t('Proposal'), new Intl.ListFormat(LANG).format(zonesOf(idea, LAYOUT, home).map((z) => zonesOn(space).get(z)!.toLowerCase()))].filter(Boolean).join(' · ')), { className: 'by' }),
+          Object.assign(text('b', t('Proposal')), { className: 'chip shared' }),
+          ...(rooms ? [Object.assign(text('small', rooms), { className: 'by' })] : []),
           Object.assign(text('small', idea.reason), { className: 'why', title: idea.reason }),
         ] : []),
         ...(by ? [Object.assign(text('small', `${by.by}, ${whenSaved(by.at)}`), { className: 'by', title: t('Who saved it last, and when') })] : []),
@@ -3384,15 +3499,17 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(may && kind === 'saved' && mayLock ? [[g.locked ? 'unlock' : 'lock', g.locked ? t('Unlock') : t('Lock it'), () => void lock(g)] as [string, string, () => void]] : []),
         ...(may && kind === 'saved' && !g.locked && !original && mayErase(g) ? [[g.id === NOW ? 'back' : 'bin', g.id === NOW ? t('Back to the original') : t('Delete'), () => void erase(g), true] as [string, string, () => void, boolean]] : []),
       ]);
+      return { li, spot, on };
     };
     const here = planOf(goes);
-    $('variants').replaceChildren(
+    menus.clear();
+    listLayouts([
       ...[...built(), ...named()].filter((g) => SHARED || planOf(g).id === here.id).map((g) => row(g, ORIGINAL.some((x) => x.id === g.id) && g.id !== NOW ? 'built' : 'saved')),
       // Those of the home are made on today's plan
       ...(VIEW_ONLY || here.id !== NOW_PLAN ? [] : ideas().filter((g) => PROPOSALS.some((p) => p.id === IDEAS.get(g.id)!.id)).map((g) => row(g, 'idea'))),
       // Opened from a file, still without a place of its own
       ...(!mine ? [row(goes, 'new')] : []),
-    );
+    ]);
     if (!SHARED && !DEMO) $('subtitle').textContent = $('subtitle').title = here.name;
     // Whoever has entered also finds there the way to their other homes
     $<HTMLButtonElement>('open-plans').disabled = !!SHARED || (!DATA.session?.me && plans.length < 2);
@@ -3437,6 +3554,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         ...(on && !sameWorks(p.works, worksNow()) ? [text('small', DEMO ? t('Changed') : t('Unsaved changes'))] : []),
       ], signsOf(p), acts);
     }));
+    if (acting) showMenu();
     document.body.classList.toggle('unsaved', pending && !NO_SAVE);
     for (const e of document.querySelectorAll('[data-draft]')) e.textContent = called(goes);
     $('draft-save').querySelector('span')!.textContent = mine && !fixed ? t('Save') : t('Save as…');

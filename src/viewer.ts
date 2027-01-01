@@ -2401,8 +2401,13 @@ export class Viewer {
 
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
+  /** Whether a floor can be pictured from the one on show */
+  knows(floor: string): boolean {
+    return this.floors.some((f) => f.space.id === floor);
+  }
+
   /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
-  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, atNoon = false): Promise<Blob | null> {
+  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, atNoon = false, around?: Point[]): Promise<Blob | null> {
     const index = this.floors.findIndex((f) => f.space.id === floor);
     const other = index >= 0 && index !== this.here;
     if (withX) {
@@ -2458,6 +2463,13 @@ export class Viewer {
     } else if (typeof view === 'string') {
       if (storey) this.guest = { storey, alone: true };
       this[view]();
+      // Closer to one room, with its walls, and without going so close to a very small one that it is not known
+      if (view === 'plan' && around) {
+        const [x0, z0, x1, z1] = envelope(around);
+        const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+        const [w, d] = [Math.max(x1 - x0 + 0.5, 2.5) / 2, Math.max(z1 - z0 + 0.5, 2.5) / 2];
+        this.frameView(new THREE.Vector3(0, 1, 0.0001), [x - w, x + w].flatMap((px) => [z - d, z + d].map((pz) => new THREE.Vector3(px, 0, pz))));
+      }
       this.adapt(1);
     } else if (storey) {
       this.guest = { storey, alone: false };

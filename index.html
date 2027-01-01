@@ -423,7 +423,7 @@
     </section>
     <section role="tabpanel" id="s-layout" aria-labelledby="t-layout">
       <p class="note" id="variant-note"></p>
-      <ul id="variants" class="designs"></ul>
+      <div id="variants"></div>
       <div class="title-bar"><button type="button" class="link add" id="new-layout"><i data-i="plus"></i><span>New layout</span></button><button type="button" class="link add" id="bring-room"><i data-i="layers"></i><span>Bring a room</span></button></div>
       <p class="note" id="variant-state" role="status"></p>
     </section>
@@ -467,6 +467,10 @@
     <button type="button" class="ico edge" id="compare" aria-pressed="false" title="Compare with the current house" aria-label="Compare with the current house"><i data-i="compare"></i></button>
     <button type="button" class="primary" id="panel-save"><i data-i="mark"></i><span>Save</span></button>
   </footer>
+  <div class="tile" id="card-menu" popover>
+    <header><h2></h2><button type="button" class="ico" title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+    <div class="menu"></div>
+  </div>
 </aside>
 <dialog id="news" class="small" aria-labelledby="news-title">
   <h2 id="news-title"></h2>
