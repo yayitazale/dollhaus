@@ -37,6 +37,8 @@ import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryMeasure, tryPart, tryType, tryWalls, wallParts, type Part, type WallTrial } from './parts';
+import { tryOut } from './move';
+import { bringBack, placeOf, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
 import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
 import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
 import { inside } from './geometry';
@@ -302,9 +304,130 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     lastOne = key;
     comparing = false;
     state('');
+    const before = building ? structuredClone(goes) : undefined;
     f(goes);
+    const note = [alsoSaid, before && makeRoom(before)].filter(Boolean).join(' ');
+    alsoSaid = '';
     dressUp();
+    if (note) say(note);
   }
+  /** What has to be said of a change together with what it leaves without a place */
+  let alsoSaid = '';
+  /** What has its pipes in the wall or in the floor */
+  const PIPED = /^(base-units|kitchen-base|toilet|bidet|bathtub|shower|shower-tray|shower-fitting|bath-filler|washbasin|wall-basin|wall-hung-basin|bathroom-cabinet|wall-bathroom-cabinet|washer|washing-machine|boiler)$/;
+  /** When walls, doors or windows change, what no longer fits waits for another place, and what fits again goes back to its own. What to say about it. */
+  function makeRoom(before: Variant): string {
+    const built = (v: Variant) => JSON.stringify([v.plan?.walls, v.plan?.limits, v.plan?.openings, v.proposals]);
+    if (built(before) === built(goes)) return '';
+    const known = [...builtIn(space), ...savedOnes.filter((x) => x.id === goes.id && !x.adjust), before];
+    const waited = new Set([...waitingFixtures(before, space), ...waitingFurniture(before, space)].map((m) => m.id));
+    bringBack(goes, known, space);
+    setAside(goes, known, space);
+    const now = [...waitingFixtures(goes, space), ...waitingFurniture(goes, space)];
+    const gone = now.filter((m) => !waited.has(m.id));
+    const back = [...waited].filter((id) => !now.some((m) => m.id === id)).length;
+    return [
+      gone.length > 1 ? t('{0} pieces no longer fit: they are in “To place”.', gone.length) : gone.length ? t('One piece no longer fits: it is in “To place”.') : '',
+      gone.some((m) => PIPED.test(m.type)) ? t('Moving a kitchen or a bathroom means moving its pipes too.') : '',
+      back > 1 ? t('{0} pieces are back in their place.', back) : back ? t('One piece is back in its place.') : '',
+    ].filter(Boolean).join(' ');
+  }
+
+  // --- What is waiting for another place ---
+  let waitingKey = '';
+  function listWaiting() {
+    const all = comparing || VIEW_ONLY ? [] : [...waitingFixtures(goes, space), ...waitingFurniture(goes, space)];
+    const stuck = comparing || VIEW_ONLY ? [] : [...clash.keys()].filter((id) => { const m = viewer.item(id); return m && !isPoint(m); });
+    $('to-place').hidden = !all.length && !stuck.length;
+    $('to-place').querySelector('summary')!.textContent = t('To place ({0})', all.length);
+    $('set-aside').hidden = !stuck.length;
+    // The same list stays as it is: one of its pieces may be being dragged
+    const key = JSON.stringify(all);
+    if (key === waitingKey) return;
+    waitingKey = key;
+    $('to-place-list').replaceChildren(...sets(all).map(({ m, others }) => {
+      const li = document.createElement('li');
+      const photo = isPart(m) ? icon(signOf(m)) : Object.assign(document.createElement('span'), { className: 'tone photo' });
+      if (!isPart(m)) (photo as HTMLElement).append(thumbnailOf(m));
+      const name = text('span', m.name);
+      if (others.length) name.append(text('small', others.length > 1 ? t('With {0} more things', others.length) : t('With one more thing')));
+      if (PIPED.test(m.type)) name.append(text('small', t('Its pipes have to be moved too')));
+      const b = option(() => putPlaced(m, others), photo, name);
+      b.className = 'choose';
+      li.append(b);
+      if (isPart(m)) return li;
+      bringable(b, viewer.isHere, () => (building ? null : bringWaiting(m, others)));
+      const x = option(() => change('', (v) => { for (const q of [m, ...others]) { wait(v, q.id, false); extract(v, q.id, true); } }), icon('bin'));
+      x.className = 'ico';
+      x.title = t('Remove');
+      x.setAttribute('aria-label', `${x.title}: ${m.name}`);
+      li.append(x);
+      return li;
+    }));
+  }
+  /** Puts in the design what was waiting. Where it was, what was on it goes back too. */
+  function unwait(moved: Furniture[], own = false) {
+    change('', (v) => {
+      for (const q of moved) if (isPart(q)) waitFixture(v, q.id, false);
+      put(v, moved);
+      for (const q of moved) if (!isPart(q)) wait(v, q.id, false);
+      if (own) bringBack(v, [...builtIn(space), structuredClone(v)], space);
+    });
+    if (!building) viewer.choose(moved[0].id);
+    say(t('Placed: {0}.', moved[0].name));
+  }
+  /** A piece in a place with what was with it. Null if something does not fit. */
+  function withOthers(m: Furniture, a: Furniture, others: Furniture[]): Furniture[] | null {
+    const free = (q: Furniture) => ({ ...q, locked: false, waiting: undefined });
+    const all = [...shown().layout.furniture, ...[m, ...others].map(free)];
+    const r = tryOut(free(m), free(a), all, viewer.home, viewer.name);
+    return r.problems.length || r.movedOnes.some((q) => wallMissing(q, viewer.home).length) ? null : [r.movedOnes.find((q) => q.id === m.id)!, ...r.movedOnes.filter((q) => q.id !== m.id)];
+  }
+  /** The nearest place in a room to a point where a whole set fits, such as a table with its chairs */
+  function spotForAll(m: Furniture, others: Furniture[], room: string, near: Point): Furniture[] | null {
+    const z = [...viewer.home.rooms, ...viewer.home.terraces].find((q) => q.id === room);
+    if (!z || driving({ ...m, locked: false }) !== 'floor') return null;
+    const [xs, zs] = [0, 1].map((i) => z.polygon.map((p) => p[i]));
+    const places: Point[] = [];
+    for (let x = Math.min(...xs) + 0.2; x < Math.max(...xs); x += 0.2) for (let y = Math.min(...zs) + 0.2; y < Math.max(...zs); y += 0.2) if (inside([x, y], z.polygon)) places.push([cm(x), cm(y)]);
+    const far = (p: Point) => Math.hypot(p[0] - near[0], p[1] - near[1]);
+    for (const center of places.sort((a, b) => far(a) - far(b))) for (const turn of [m.turn, (m.turn + 90) % 360]) {
+      const r = withOthers(m, { ...m, center, turn, room }, others);
+      if (r) return r;
+    }
+    return null;
+  }
+  function putPlaced(m: Furniture, others: Furniture[]) {
+    const own = roomFor(viewer.home, m.room, m.center);
+    const room = where.value && !$('row-where').hidden ? where.value : own;
+    if (isPart(m)) {
+      const a = placeOf(goes, m.id, space, room);
+      if (a) return unwait([a], a.center.every((n, i) => n === m.center[i]));
+    } else {
+      const back = room === own && (withOthers(m, { ...m, room }, others) ?? withOthers(m, { ...m, room }, []));
+      if (back) return unwait(back, true);
+      const spot = viewer.spotFor({ ...m, locked: false, waiting: undefined }, room);
+      const moved = spot && (withOthers(m, spot, others) ?? (others.length ? spotForAll(m, others, room, spot.center) : null) ?? withOthers(m, spot, []));
+      if (moved) return unwait(moved);
+    }
+    say(t('There is no room for “{0}” in: {1}. Remove something first, or choose another room.', m.name, (zonesOn(space).get(room) ?? '').toLowerCase()));
+  }
+  /** Drags what was waiting to a place of the house */
+  function bringWaiting(m: Furniture, others: Furniture[]): Bringing {
+    viewer.choose(null);
+    return {
+      over: (at) => void (at ? viewer.bring({ ...m, locked: false, waiting: undefined }, ...at) : viewer.leave()),
+      cancel: () => void viewer.leave(),
+      drop() {
+        const r = viewer.leave();
+        if (!r) return;
+        if (!r.stays) return say(reasonText(r.problems));
+        if (where.value) where.value = r.m.room;
+        unwait(withOthers(m, r.m, others) ?? [r.m]);
+      },
+    };
+  }
+  $('set-aside').addEventListener('click', () => change('', (v) => void setAside(v, [...builtIn(space), ...savedOnes.filter((x) => x.id === v.id && !x.adjust)], space)));
 
   // --- Room ---
   const where = $<HTMLSelectElement>('where');
@@ -762,6 +885,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const rows = [...placements.map((m) => row(m, false)), ...removedOnes.filter(here).map((m) => row(m, true))];
     $('furniture-list').replaceChildren(...rows);
     $('no-furniture').hidden = rows.length > 0;
+    listWaiting();
     listPlan();
     listWorks(all);
     $('clear').hidden = !where.value || !placements.length;
@@ -917,6 +1041,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     notify('');
     offerCatalog();
     onMode();
+    // In building work the tools come first
+    $<HTMLDetailsElement>('to-place').open = !yes;
     dressUp();
     return true;
   }
@@ -1037,7 +1163,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return false;
     };
     if (r.problems.length) return fail(reasonText(r.problems, how));
-    let { edit, movedOnes } = r;
+    let { edit, movedOnes, aside = [] } = r;
     if (edit.joined.length) {
       const [{ id, gone }] = edit.joined;
       const stays = await askWhich([viewer.home.rooms.find((z) => z.id === id)!, ...gone], !!instead);
@@ -1047,8 +1173,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         plan = { ...plan, limits: { ...plan?.limits, [newIn('limit', Object.keys(plan?.limits ?? {}))]: { line: instead! } } };
         r = tryThese(r.walls, undefined, plan);
         if (r.problems.length) return fail(reasonText(r.problems));
-        ({ edit, movedOnes } = r);
-      } else if (stays !== id) ({ edit, movedOnes } = tryThese(r.walls, stays, plan));
+        ({ edit, movedOnes, aside = [] } = r);
+      } else if (stays !== id) ({ edit, movedOnes, aside = [] } = tryThese(r.walls, stays, plan));
     }
     const rooms = { ...edit.plan.rooms };
     for (const id of edit.made) {
@@ -1079,10 +1205,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (near) along.push(near);
       else loose.push(m);
     }
-    if (loose.length) say(loose.length > 1 ? t('{0} sockets, switches or lights have gone with the wall. You can undo it.', loose.length) : t('A socket, switch or light has gone with the wall. You can undo it.'));
+    if (loose.length) alsoSaid = (loose.length > 1 ? t('{0} sockets, switches or lights have gone with the wall. You can undo it.', loose.length) : t('A socket, switch or light has gone with the wall. You can undo it.'));
     change(key, (v) => {
       put(v, [...movedOnes.filter((m) => ![...loose, ...along].some((q) => q.id === m.id)), ...along]);
       for (const m of loose) takePoint(v, m.id);
+      // What is built in and has a wall through it waits for another place, with what is on it
+      for (const id of aside) {
+        const m = viewer.planParts().find((q) => q.id === id);
+        for (const q of m ? withLoad(m, shown().layout.furniture) : []) if (q.id !== id && !isPoint(q)) wait(v, q.id, true);
+        waitFixture(v, id, true);
+      }
       const there = new Set(r.walls.map((m) => m.id));
       const openings = Object.fromEntries(Object.entries(plan?.openings ?? {}).filter(([, h]) => !h.wall || there.has(h.wall)));
       v.plan = { ...v.plan, walls: edit.plan.walls, limits: edit.plan.limits, rooms, openings };
@@ -2505,13 +2637,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     return true;
   };
   /** Asks for a name. With layouts to bring, also which ones. */
-  function askName(title: string, first: string, { note = '', taken = [], bring = [] }: { note?: string; taken?: string[]; bring?: Variant[] } = {}): Promise<{ name: string; bring: string[] } | null> {
+  function askName(title: string, first: string, { note = '', taken = [], bring = [], starts = false }: { note?: string; taken?: string[]; bring?: Variant[]; starts?: boolean } = {}): Promise<{ name: string; bring: string[]; empty: boolean } | null> {
     const d = $<HTMLDialogElement>('naming');
     const its = $<HTMLInputElement>('naming-name');
     $('naming-title').textContent = title;
     $('naming-note').textContent = note;
     $('naming-note').hidden = !note;
     $('naming-bring').hidden = !bring.length;
+    $('naming-start').hidden = !starts;
+    d.querySelector<HTMLInputElement>('[name=starts][value=mine]')!.checked = true;
     const boxes = checks(bring);
     $('naming-layouts').replaceChildren(...boxes.map((x) => x.l));
     const used = new Set(taken.map((n) => n.toLowerCase()));
@@ -2523,7 +2657,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     d.returnValue = '';
     d.showModal();
     its.select();
-    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes' ? { name: its.value.trim(), bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value) } : null), { once: true }));
+    return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes' ? { name: its.value.trim(), bring: boxes.filter((x) => x.box.checked).map((x) => x.box.value), empty: starts && !!d.querySelector<HTMLInputElement>('[name=starts][value=empty]')!.checked } : null), { once: true }));
   }
   /** Asks before what cannot be undone */
   function askSure(title: string, what: string, yes: string): Promise<boolean> {
@@ -2548,8 +2682,26 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   async function newPlan() {
     if (NO_SAVE || stopText()) return void saveNow();
     const others = layoutsIn(planOf(goes)).filter((x) => x.id !== goes.id && !x.empty);
-    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: [t('It starts as a copy of what you see now. The plan you had stays as it was.'), ...(DATA.session ? [DRAFT] : [])].join(' '), taken: plans.map((p) => p.name), bring: others });
-    if (asked) await keep(goes.id === NOW || goes.empty ? t('Layout {0}', 1) : goes.name, undefined, asked);
+    const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: [t('It starts with the walls you see now. The plan you had stays as it was.'), ...(DATA.session ? [DRAFT] : [])].join(' '), taken: plans.map((p) => p.name), bring: others, starts: true });
+    if (!asked) return;
+    const first = goes.id === NOW || goes.empty || asked.empty;
+    if (asked.empty) empty();
+    await keep(first ? t('Layout {0}', 1) : goes.name, undefined, asked);
+  }
+  /** Leaves every floor in cement and with nothing inside, with the building work there is. Undo brings back what there was. */
+  function empty() {
+    const works = worksNow();
+    const emptied = ({ of, base }: Variant, e: Space): Variant => ({ ...withWorks(builtIn(e).find((x) => x.id === 'empty')!, works, e), id: '', of, base: { works: base?.works } });
+    remember();
+    lastOne = '';
+    for (const e of otherFloors) {
+      const now = doingOn(e);
+      pendingOnes.set(e.id, { ...now, goes: emptied(now.goes, e), past: [...now.past, now.goes], future: [] });
+    }
+    goes = emptied(goes, space);
+    comparing = false;
+    viewer.refreshFloors();
+    dressUp();
   }
   $('new-layout').addEventListener('click', () => void saveAs());
   $('new-plan').addEventListener('click', () => void newPlan());

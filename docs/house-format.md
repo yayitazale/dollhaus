@@ -444,6 +444,8 @@ A proposal says only what changes:
 
 A plan saved in the web can also have `walls` in its building work, by `id`: `{ "rect": […] }` for one that is new or has moved, with its `arc` too if it is [curved](#curved-walls), and `{ "removed": true }` for one that has gone. `limits` are the boundaries between rooms that open onto each other, by `id`: a `line` along the plan, as a `rect` with no thickness, and `"removed": true` if it is one that the home has there and is no more. A new opening in `openings` has its `wall`, `type` and `name`, and one that has been closed up, `"removed": true`. In `rooms`, `at` is a point inside each room and `from` the room a new one comes from. Outer walls are not of a plan: what a file says about them is not read.
 
+In a layout, `"waiting": true` on a piece of `furniture`, or on one of the `fixtures` of its `plan`, means that it no longer fits where it was: it is not drawn, and the web lists it in **To place**.
+
 ### Designs of the whole house
 
 In a house with [several floors](#several-floors), a design can change several of them at once, such as other stairs, or the same ones in another place. It has `floors` instead of `base`, with what changes on each one written as in a proposal:

@@ -96,9 +96,11 @@ In building work, furniture stays where it is. Tap something that belongs to the
 
 **Write a measure**: on the plan with its dimensions, tap a number and write another one. Between two walls, the arrows say which one moves, or both. In a window or a door it changes its width.
 
-Rooms are worked out again, with their area. When a wall divides one, the web asks what the new room is called, and it starts with the same finishes. When two become one, it asks which one stays, or whether they go on being two with a boundary where the wall was. Sockets and switches that are left with no wall behind go with it. **Furniture does not get in the way**: what no longer fits is marked in red, and the plan can be saved as it is, to find it another place when decorating.
+Rooms are worked out again, with their area. When a wall divides one, the web asks what the new room is called, and it starts with the same finishes. When two become one, it asks which one stays, or whether they go on being two with a boundary where the wall was. Sockets and switches that are left with no wall behind go with it. **What is inside does not get in the way**: what no longer fits goes to **To place**, at the top of the panel, with its colours and with what was on it, and a table with its chairs. If the wall goes back, so does the furniture.
 
-**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. A wall cannot go through the kitchen, the bathroom or the stairs: the web says what is in the way. Curved walls cannot have doors or windows yet.
+**To place** is also there when decorating. Tap a piece to put it in the nearest free place of its room, or of the one chosen in the list, or drag it to its own. The kitchen and the bathroom go there too, and the web reminds you that their pipes have to be moved. When another layout of the plan has things that collide, **Set aside what collides** takes them there.
+
+**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. A wall cannot go through the stairs or a radiator: the web says what is in the way. Curved walls cannot have doors or windows yet.
 
 The web does not know which walls bear load: have an architect supervise any change to them.
 

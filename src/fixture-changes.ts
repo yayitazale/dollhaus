@@ -53,7 +53,7 @@ export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   v = withWalls(v, { walls, limits, openings, rooms });
   const { changes = {}, added = [], lights: moved, leds, railings, none } = d.fixtures;
   const before = [...(none ? v.fixtures.filter(isStairs) : v.fixtures), ...added];
-  const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed)
+  const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed && !q.waiting)
     .map((q) => (railings?.[q.id] && isStairs(q) ? { ...q, railing: { ...(q.railing as RailingLook), ...railings[q.id] } } : q));
   const dressed = leds ? fixtures.map((q) => (leds[q.id] === undefined ? q : { ...q, led: leds[q.id] })) : fixtures;
   const lights = v.lights.map((l) => {

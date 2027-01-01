@@ -159,8 +159,9 @@ describe('walls of a plan', () => {
     expect(s.movedOnes.some((m) => m.id === 's')).toBe(false);
     expect(problems(other, [other], s.edit.home).length).toBeGreaterThan(0);
   });
-  it('one does not go through a kitchen, and radiators go along', () => {
-    expect(push('kitchen-hall', -0.3, v, undefined, [], v).problems.join()).toMatch(/fridge/);
+  it('what it goes through in a kitchen needs another place, and radiators go along', () => {
+    const k = push('kitchen-hall', -0.3, v, undefined, [], v);
+    expect([k.problems, k.aside]).toEqual([[], ['fridge']]);
     const r = { id: 'r', type: 'radiator', room: 'study', rect: [6.1, 1, 6.2, 2], front: 'E' } as Home['fixtures'][number];
     const h = { ...bare, fixtures: [r] } as Home;
     const t = push('hall-study', 0.2, h, undefined, [], h);

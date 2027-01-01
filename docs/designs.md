@@ -14,7 +14,7 @@ A plan is like a version of the home. **The button at the top left**, with the n
 - **Decorate → Layout**, in the panel of **Redesign**, has the layouts of the plan you are in, and only those. The button with the bookmark, at the top right, takes you there.
 - **Building work → Plans** is where plans are created, renamed and deleted. **Manage the plans**, in the button at the top left, takes you there.
 
-Tap one to change to it. **New layout** and **New plan** begin as what you see now. The **⋯** of each one has the rest: **Duplicate**, **Change the name**, **Lock** and **Delete**. Whoever can only look has no panel: they change plan at the top left too, and the button with the bookmark lists its layouts. With a link, it lists the designs that were chosen for it.
+Tap one to change to it. **New layout** begins as what you see now. **New plan** has the walls you see now, and asks whether it starts with your furniture or empty, in cement. The **⋯** of each one has the rest: **Duplicate**, **Change the name**, **Lock** and **Delete**. Whoever can only look has no panel: they change plan at the top left too, and the button with the bookmark lists its layouts. With a link, it lists the designs that were chosen for it.
 
 Both are of **the whole house**: all its floors and its garages. Opening a layout opens it on every floor, saving saves them all, and it does not matter which one you are on.
 
