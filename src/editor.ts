@@ -1078,8 +1078,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
 
   // --- Sockets, switches and lights, which are in the plan ---
   const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' || m.part === 'fixture' || (m.part === 'wall' && !fixedWall(home, m.id)) || (building && m.part === 'opening' && !onlyWayIn(viewer.home, m.id)) : isPoint(m));
-  /** Whether it can be taken away in this mode. What is built in does not wait for its padlock, which is there so as not to move it by accident. */
-  const mayTake = (m: Furniture) => canTake(m) && isOfWorks(m) === building;
+  /** Whether it can be taken away in this mode. With its padlock closed, what is built in stays. */
+  const mayTake = (m: Furniture) => canTake(m) && isOfWorks(m) === building && !(isPart(m) && isLocked(m));
   /** Takes away a part of the plan, or a point. What was on a fixture waits for another place. */
   function take(m: Furniture) {
     if (isPart(m) && m.part === 'wall') return void takeWall(m.id);
@@ -3130,7 +3130,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-mode').hidden = DECORATES || (!building && !ofWorks) || (isPart(m) && m.part === 'wall');
       $('card-mode').replaceChildren(icon(building ? 'sofa' : 'works'), text('span', elsewhere ? t('Change it in Decorating') : building ? t('Change what it looks like') : t('Move it in Building work')));
       const wall = isPart(m) && m.part === 'wall';
-      $('card-hint').textContent = elsewhere ? t('It is not building work.') : wall && fixedWall(home, m.id) ? whyFixed(fixedWall(home, m.id)!) : m.curved ? t('Pull its middle to curve it more or less, or its ends.') : wall ? t('Drag it to one side or the other, or pull its ends. What is against it goes with it.') : locked ? (ofWorks ? (DECORATES ? t('It is fixed in place.') : t('Where it is belongs to the building work.')) : t('It is locked where it is. Open the padlock to move it.'))
+      $('card-hint').textContent = elsewhere ? t('It is not building work.') : wall && fixedWall(home, m.id) ? whyFixed(fixedWall(home, m.id)!) : m.curved ? t('Pull its middle to curve it more or less, or its ends.') : wall ? t('Drag it to one side or the other, or pull its ends. What is against it goes with it.') : locked ? (ofWorks ? (DECORATES ? t('It is fixed in place.') : t('Where it is belongs to the building work.')) : t('It is locked where it is. Open the padlock to move it or remove it.'))
         : !like ? t('It is fixed in place.')
           : m.leans ? (viewer.levelOnly ? t('Drag it along the wall. It stands on what is under it.') : t('Drag it along the wall. It stands on what is under it and, if you lift it, it hangs.'))
           : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))

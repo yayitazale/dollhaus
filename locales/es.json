@@ -711,7 +711,7 @@
     "Double switch": "Interruptor doble",
     "Drag it along the ceiling.": "Arrástralo por el techo.",
     "Drag it to hang it on another window.": "Arrastra para colgar de otra ventana.",
-    "It is locked where it is. Open the padlock to move it.": "Está fijado donde está. Abre el candado para moverlo.",
+    "It is locked where it is. Open the padlock to move it or remove it.": "Está fijado donde está. Abre el candado para moverlo o quitarlo.",
     "It would move something locked: {0}. Unlock it first.": "Movería algo fijado con el candado: {0}. Ábrelo primero.",
     "Lock": "Fijar con candado",
     "Lock it": "Bloquear",
