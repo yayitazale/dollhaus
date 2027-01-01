@@ -380,6 +380,11 @@ dialog .news ul { display: grid; gap: 10px; margin: 0; padding-left: 20px; }
 dialog .news ::marker { color: var(--action); }
 dialog .news p { display: flex; flex-wrap: wrap; gap: 0 18px; margin: 12px 0 0; }
 dialog .news a { min-height: 44px; display: inline-flex; align-items: center; color: inherit; font-weight: 500; }
+/* What takes something away from everybody */
+dialog.danger > div > header h2 { color: var(--warn); }
+dialog.danger .alarm { flex: none; align-self: start; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--danger); color: var(--on-danger); }
+dialog.danger .alarm .icon { width: 26px; height: 26px; }
+dialog.danger .button.remove { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
 dialog .row.deleted { flex-wrap: wrap; }
 dialog .row.deleted .text { flex: 1 0 200px; }
 dialog .prior { padding: 2px 8px 14px; }
@@ -1290,6 +1295,8 @@ async function deleteHouses(l) {
   const no = el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: () => d.close() });
   f.querySelector('.buttons').append(no);
   const d = openDialog(title, el('div', { className: 'body fields' }, f));
+  d.classList.add('danger');
+  d.querySelector('header').prepend(el('span', { className: 'alarm' }, icon('warning')));
   no.focus();
 }
 async function restoreHouses(keys) {
