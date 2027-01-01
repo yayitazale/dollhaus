@@ -1,10 +1,11 @@
 // Gives each person their houses and keeps the variants, one per file, so that everyone who enters a house sees the same ones.
 import { createServer } from 'node:http';
-import { lchown, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { access as canUse, constants, lchown, lstat, mkdir, readdir, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { doesWorks, openAccess, Failure, text, VARIANT_ID } from './access.mjs';
+import { openDeleted } from './deleted.mjs';
 import { NAME } from './i18n.mjs';
 import { BadPack, editPack, editPiece, exportPack, imageOf, listPacks, packsIn, removePack, turnOff, writePack } from './packs.mjs';
 import { BASE } from './pieces.mjs';
@@ -128,6 +129,7 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
  * `data`: folder where users (`access`) and the variants of each house (`variants/<house>`, with the images of their own in `pictures`) are kept. The `houses` of each
  * person go there too, each in its folder: as soon as there is one, the samples of the image are no longer shown. It can also
  * have `library` and `locales` files, which replace those of the image one by one. The packs of `library/packs` add to its catalogue.
+ * The homes deleted in the administration wait in `deleted`.
  * `updates`: what `openUpdates` takes, to say which version this is and whether there is a newer one.
  */
 export async function createApp({ web, data, houses, library, locales, fetchLink = download, updates: updateOptions, ...options }) {
@@ -145,7 +147,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
   const filesOfHouses = async () => {
     const own = await listHouses([join(data, 'houses')]);
-    return own.length ? own : listHouses([houses]);
+    return own.length ? own : (await listHouses([houses])).map((c) => ({ ...c, sample: true }));
   };
   /** The names and descriptions written in the administration, by id. They go apart from the files of each house, which may be prepared again. */
   const namesFile = join(data, 'homes.json');
@@ -179,6 +181,25 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     else delete names[id];
     await writeWhole(namesFile, `${JSON.stringify(names, null, 2)}\n`);
   });
+  /** What a deleted house was called here, taken away or given back */
+  const names = {
+    async take(id) {
+      const { [id]: its, ...others } = await readNames();
+      if (its) await writeWhole(namesFile, `${JSON.stringify(others, null, 2)}\n`);
+      return its;
+    },
+    async put(id, its) {
+      if (its) await writeWhole(namesFile, `${JSON.stringify({ ...(await readNames()), [id]: its }, null, 2)}\n`);
+    },
+  };
+  const deleted = openDeleted(data, { access, names });
+  /** What is given in a house that is no longer there would be for another one that came with the same id */
+  const mustBeThere = async (ids) => {
+    const known = (await all()).map((c) => c.id);
+    if (!ids.every((id) => known.includes(id))) throw new Failure(409, 'That home is no longer there. Reload the page.');
+  };
+  /** Whoever was inside when it was deleted does not make it again by saving */
+  const stillThere = (home) => stat(home).catch((err) => Promise.reject(err.code === 'ENOENT' ? new Failure(404, 'It does not exist') : err));
   const libraries = [join(data, 'library'), library];
   const openHouse = ({ folder }) => readData({ house: folder, libraries, leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
@@ -276,8 +297,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (v.id !== id) throw new Failure(400, 'The identifier does not match');
       const { shared } = v;
       if (isPlan(v)) for (const k of ['draft', 'main', 'shared']) delete v[k];
-      await mkdir(folder, { recursive: true });
       const stamp = await inTurn(async () => {
+        await stillThere(home);
+        await mkdir(folder, { recursive: true });
         if (await isHidden()) throw new Failure(409, 'The identifier is taken');
         await unlocked();
         const before = await saved(file);
@@ -362,7 +384,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     return res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(image);
   }
   /** The images of their own that people put in the pictures of a house. The designs only have their name. */
-  async function attendImages(req, res, house, name, me) {
+  async function attendImages(req, res, { id: house, folder: home }, name, me) {
     if (name && (req.method === 'GET' || req.method === 'HEAD')) {
       const folder = join(data, 'variants', house);
       if (!doesWorks(me.permission(house))) {
@@ -380,6 +402,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (image.length < 4 || image.readUIntBE(0, 3) !== 0xffd8ff) throw new Failure(400, 'It is not a JPEG image');
     const called = `${createHash('sha256').update(image).digest('hex')}.jpg`;
     await inTurn(async () => {
+      await stillThere(home);
       await mkdir(imagesOf(house), { recursive: true });
       await writeWhole(join(imagesOf(house), called), image);
     });
@@ -387,11 +410,22 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   }
   /** Once a day, and on starting */
   const sweep = () => inTurn(async () => {
+    await deleted.sweep();
     const folders = await readdir(join(data, 'variants')).catch(() => []);
     for (const c of folders) await sweepImages(join(data, 'variants', c)).catch((err) => console.error(`Cannot tidy the images of “${c}”:`, err.message));
   });
   await sweep();
   const daily = setInterval(sweep, DAY).unref();
+
+  /** What would go with a house if it were deleted, besides who enters it and its links */
+  async function insideOf(id) {
+    if (!(await all()).some((c) => c.id === id)) throw new Failure(404, 'It does not exist');
+    const files = await readVariants(join(data, 'variants', id));
+    const images = (await readdir(imagesOf(id)).catch(() => [])).filter((n) => IMAGE.test(n));
+    return { plans: files.filter(isPlan).length, designs: files.filter((v) => !isPlan(v)).length, images: images.length };
+  }
+  /** After one goes or comes back */
+  const housesNow = async (me) => ({ houses: await describe(await all(), me), deleted: await deleted.list(), catalogs: await catalogs() });
 
   /** The designs of a house that a link can show: those that are always there, and the saved ones */
   async function designsOf(id) {
@@ -483,10 +517,16 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
 
   /** What administrators of a house do in it. `scope` says which are theirs; whoever administers everything has none. */
   const HOUSE_ADMIN = {
-    'POST invitations': (_, x, me, scope) => access.invite(me.id, x, scope),
+    'POST invitations': async (_, x, me, scope) => {
+      if (!scope) await mustBeThere(Object.keys(x.houses ?? {}));
+      return access.invite(me.id, x, scope);
+    },
     'POST invitations :id': (id, _, __, scope) => access.renewInvitation(id, scope),
     'DELETE invitations :id': async (id, _, __, scope) => void (await access.removeInvitation(id, scope)),
-    'POST links': (_, x, me, scope) => access.createLink(me.id, x, scope),
+    'POST links': async (_, x, me, scope) => {
+      if (!scope) await mustBeThere([x.house]);
+      return access.createLink(me.id, x, scope);
+    },
     'POST links :id': (id, _, __, scope) => access.renewLink(id, scope),
     'DELETE links :id': async (id, _, __, scope) => void (await access.removeLink(id, scope)),
     'PUT houses :id': async (id, x, me, scope) => {
@@ -496,15 +536,36 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       // The catalogues say in which houses they are used
       return { houses: await describe(scope ? list.filter((c) => scope.includes(c.id)) : list, me), ...(me.admin && { catalogs: await catalogs() }) };
     },
-    'POST changes': async (_, x, me, scope) => void (await access.changeMany(x.changes, me.id, scope)),
+    'POST changes': async (_, x, me, scope) => {
+      if (!scope && Array.isArray(x.changes)) await mustBeThere(x.changes.filter((c) => c?.permission).map((c) => c.house));
+      await access.changeMany(x.changes, me.id, scope);
+    },
   };
   /** What only administrators do. What it returns goes to the web along with the updated list. */
   const ADMIN = {
-    'PUT users :id': async (id, x) => void (await access.saveUser(id, x)),
+    'PUT users :id': async (id, x) => void (await access.saveUser(id, x, (await all()).map((c) => c.id))),
     'DELETE users :id': async (id) => void (await access.removeUser(id)),
     'POST users :id link': (id) => access.passwordLink(id),
-    'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x)),
+    'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x, (await all()).map((c) => c.id))),
     'DELETE groups :id': async (id) => void (await access.removeGroup(id)),
+    // Deleting a house leaves it where it can be restored from for some days. `deleted` is what there is there.
+    'DELETE houses :id': async (id, _, me) => {
+      const key = await inTurn(async () => {
+        const c = (await all()).find((x) => x.id === id);
+        if (!c) throw new Failure(404, 'It does not exist');
+        if (c.sample) throw new Failure(409, 'The sample homes come with the program and cannot be deleted');
+        return deleted.remove(c, me.name);
+      });
+      return { key, ...(await housesNow(me)) };
+    },
+    'POST deleted :id': async (key, _, me) => {
+      await inTurn(() => deleted.restore(key));
+      return housesNow(me);
+    },
+    'DELETE deleted :id': async (key) => {
+      await inTurn(() => deleted.erase(key));
+      return { deleted: await deleted.list() };
+    },
     // The catalogues: importing is asking what a file or a link has, and then saying yes
     'POST catalogs': (_, x, me) => bring(me, x),
     'POST catalogs :id': (token, x, me) => accept(me, token, x),
@@ -629,6 +690,10 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (scope && !scope.includes(id)) throw new Failure(404, 'It does not exist');
       return json(res, 200, await designsOf(id));
     }
+    if (req.method === 'GET' && what === 'houses' && id && !more) {
+      if (!me.admin) throw new Failure(403, 'Only for administrators');
+      return json(res, 200, await insideOf(id));
+    }
     if (req.method === 'GET' && what === 'links' && !more) return json(res, 200, await access.secretOf(id, scope));
     if (req.method === 'GET' && what === 'catalogs' && more.endsWith('.jpg')) {
       if (!me.admin) throw new Failure(403, 'Only for administrators');
@@ -682,7 +747,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       const c = myHouses.find((x) => x.id === house);
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
-      if (isImage) return attendImages(req, res, house, image, me);
+      if (isImage) return attendImages(req, res, c, image, me);
       if (!isPage) return attendVariants(req, res, c, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
@@ -703,7 +768,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (path !== '/admin') return sendAccountPage(res, 200, await withAccount({ view: 'houses' }));
     const scope = await scopeOf(me);
     if (scope && !scope.length) return sendAccountPage(res, 403, await withAccount({ view: 'houses', notice: 'Only for administrators' }));
-    const { houses, ...x } = await withAccount({ view: 'admin', ...(await access.listAll(scope)), ...(me.admin && { catalogs: await catalogs() }) });
+    const { houses, ...x } = await withAccount({ view: 'admin', ...(await access.listAll(scope)), ...(me.admin && { catalogs: await catalogs(), deleted: await deleted.list() }) });
     return sendAccountPage(res, 200, { ...x, houses: scope ? houses.filter((c) => scope.includes(c.id)) : houses });
   }
 
@@ -721,6 +786,21 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
 }
 
 /**
+ * The folders of the homes that belong to root, which only root could delete. Those of anyone else stay theirs, and so do all the files:
+ * people change them by hand. If they are mounted to be only read there is nothing to do, and deleting one says so.
+ */
+async function foldersOfRoot(folder) {
+  try {
+    await canUse(folder, constants.W_OK);
+    const inside = (await readdir(folder, { recursive: true, withFileTypes: true })).filter((d) => d.isDirectory()).map((d) => join(d.parentPath, d.name));
+    const all = await Promise.all([folder, ...inside].map(async (path) => ({ path, uid: (await lstat(path)).uid })));
+    return all.filter((x) => x.uid === 0).map((x) => x.path);
+  } catch {
+    return [];
+  }
+}
+
+/**
  * The container starts as root so that Unraid can put Tailscale in it ("Use Tailscale") and so that the data folder
  * works whoever owns it. Here the folder is given to the `node` user, and it carries on as that user before serving anyone.
  */
@@ -730,8 +810,8 @@ async function dropRoot(data) {
   await mkdir(data, { recursive: true });
   // Only what is written here: the state of Tailscale, which is next to it, still belongs to root
   const inside = async (c) => (await readdir(join(data, c), { recursive: true }).catch(() => [])).map((n) => join(data, c, n));
-  const written = (await readdir(data)).filter((n) => /\.(json|tmp)$/.test(n) || ['access', 'variants', 'library'].includes(n)).map((n) => join(data, n));
-  written.push(...(await inside('access')), ...(await inside('variants')), ...(await inside('library')));
+  const written = (await readdir(data)).filter((n) => /\.(json|tmp)$/.test(n) || ['access', 'variants', 'library', 'deleted'].includes(n)).map((n) => join(data, n));
+  written.push(...(await inside('access')), ...(await inside('variants')), ...(await inside('library')), ...(await inside('deleted')), ...(await foldersOfRoot(join(data, 'houses'))));
   for (const r of [data, ...written]) await lchown(r, ID_NODE, ID_NODE);
   process.setgroups([ID_NODE]);
   process.setgid(ID_NODE);

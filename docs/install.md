@@ -29,6 +29,8 @@ rm -r data/houses/flat/sources      # the plans and photos are not needed there
 - Changes are seen when the page is reloaded; there is no need to restart.
 - As soon as there is one of yours, the sample house is no longer shown.
 - If a file is badly written, the web tells the administrator which one and why, and so do the logs. The other homes stay open.
+- To delete a home, do it [in the administration](users.md#delete-a-home) and not by hand: that way its designs, links and permissions go with it, and it can be restored for 30 days. It waits in `data/deleted`.
+- If it says that it cannot write in the folder, the folder is mounted as read-only or belongs to someone else. When it starts, the container takes the folders of the homes that belong to root: after copying one as root, restart it.
 - Do not change the `id` of furniture and rooms once there are saved designs: they use it.
 
 You can also replace what all homes share, file by file. What you put in the data folder is no longer updated with new versions; delete it to go back. The catalogue is different: your packs are added to it.

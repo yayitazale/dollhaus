@@ -4,7 +4,7 @@ import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
 import { searcher } from './search';
 import { finishOf } from './finish';
-import { openStore, type Filed, type Saved, type Stamp, type Store, Locked, NotAllowed, Overtaken, withLock } from './storage';
+import { openStore, type Filed, type Saved, type Stamp, type Store, Gone, Locked, NotAllowed, Overtaken, withLock } from './storage';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
@@ -2509,9 +2509,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   function keepUp() {
     const until = new AbortController();
     const { signal } = until;
+    /** That it has been deleted is said once */
+    let told = false;
     const look = () => {
       if (!vivid) return until.abort();
-      if (!document.hidden && !busy) void refresh().catch(console.warn);
+      if (!document.hidden && !busy) void refresh().then(() => (told = false), (err) => {
+        console.warn(err);
+        if (!(err instanceof Gone) || told) return;
+        told = true;
+        say(unsaved() ? err.message : t('This home has been deleted, or you can no longer enter it.'));
+      });
     };
     const clock = setInterval(look, EVERY);
     signal.addEventListener('abort', () => clearInterval(clock));

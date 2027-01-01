@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readCatalog } from '../server/packs.mjs';
 import { LIBRARY, LOCALES, folderOf } from '../scripts/folders.mjs';
+import { openDeleted } from '../server/deleted.mjs';
 import { BadLink } from '../server/remote.mjs';
 import { createApp } from '../server/server.mjs';
 import { unzip, zip } from '../server/zip.mjs';
@@ -763,6 +764,132 @@ describe('decorating, and plans that are drafts', () => {
     const all = await listAll(ana, 'one');
     expect(all.filter((x) => x.kind === 'plan' && !x.draft).map((x) => x.id)).toEqual(['plan-copy', 'plan-current-whole']);
     expect(all.some((x) => 'shared' in x)).toBe(false);
+  });
+});
+
+describe('deleting a house', () => {
+  let ana;
+  beforeEach(async () => {
+    ana = await setUp();
+    for (const house of ['mine', 'cabin']) await cp(folderOf('sample'), join(data, 'houses', house), { recursive: true });
+  });
+  const admin = async () => dataOf(await request(ana, 'GET', '/admin'));
+  const ids = async (who = ana) => (await dataOf(await request(who, 'GET', '/account'))).houses.map((c) => c.id).sort();
+  const remove = async (id, who = ana) => request(who, 'DELETE', `/api/admin/houses/${id}`);
+  const isThere = (...path) => stat(join(data, ...path)).then(() => true, () => false);
+  const image = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const sendImage = (who, house) => fetch(`${url}/houses/${house}/api/pictures`, { method: 'POST', headers: { cookie: who, 'content-type': 'image/jpeg' }, body: image });
+  const openLink = (token) => request(null, 'POST', '/view/open', { token });
+  /** With everything a house can have */
+  const fill = async () => {
+    await request(ana, 'PUT', '/api/admin/groups/family', { name: 'Family', houses: { mine: 'view', cabin: 'view' } });
+    await signUp(ana, 'eva', { houses: { mine: 'admin' } });
+    await signUp(ana, 'leo', { houses: {}, groups: ['family'] });
+    await invite(ana, { name: 'Zoe', houses: { mine: 'save' } });
+    const { version } = (await admin()).houses.find((c) => c.id === 'mine');
+    await request(ana, 'PUT', '/api/admin/houses/mine', { name: 'Beach house', version });
+    await save(ana, 'mine', 'a', { id: 'a', name: 'A' });
+    await sendImage(ana, 'mine');
+    return (await (await request(ana, 'POST', '/api/admin/links', { house: 'mine', name: 'Max', days: 30, designs: [{ space: 'whole', id: 'current' }] })).json()).token;
+  };
+
+  it('takes all it has with it, and restoring it leaves everything as it was', async () => {
+    const token = await fill();
+    expect(await (await request(ana, 'GET', '/api/admin/houses/mine')).json()).toEqual({ plans: 0, designs: 1, images: 1 });
+    const before = await admin();
+    const saved = await listAll(ana, 'mine');
+    expect((await openLink(token)).status).toBe(200);
+    const r = await remove('mine');
+    expect(r.status).toBe(200);
+    const d = await r.json();
+    expect(d.houses.map((c) => c.id)).toEqual(['cabin']);
+    expect(d.deleted).toMatchObject([{ id: d.key, house: 'mine', name: 'Beach house', by: 'Ana' }]);
+    expect(Math.round((d.deleted[0].end - Date.now()) / 86_400_000)).toBe(30);
+    expect([d.links, d.users.find((u) => u.id === 'eva').houses, d.groups[0].houses, d.invitations[0].houses]).toEqual([[], {}, { cabin: 'view' }, {}]);
+    expect(JSON.stringify(d)).not.toContain(token);
+
+    // For nobody, neither with a link
+    const [eva, leo] = [await enter('eva'), await enter('leo')];
+    expect([await ids(), await ids(eva), await ids(leo)]).toEqual([['cabin'], [], ['cabin']]);
+    expect([await state(ana, 'GET', '/houses/mine/'), (await openLink(token)).status]).toEqual([404, 410]);
+    for (const x of [['houses', 'mine'], ['variants', 'mine']]) expect(await isThere(...x)).toBe(false);
+    expect((await stat(join(data, 'deleted', d.key, 'home.json'))).mode & 0o777).toBe(0o600);
+
+    // Also after a restart
+    await stop();
+    await launchServer();
+    expect((await request(ana, 'POST', `/api/admin/deleted/${d.key}`, {})).status).toBe(200);
+    const { news: _, ...after } = await admin();
+    const { news: _n, ...was } = before;
+    expect(after).toEqual(was);
+    expect(await listAll(ana, 'mine')).toEqual(saved);
+    expect((await openLink(token)).status).toBe(200);
+    expect((await readdir(join(data, 'variants', 'mine', 'pictures'))).length).toBe(1);
+    expect(await readdir(join(data, 'deleted'))).toEqual([]);
+  });
+  it('whoever had it open does not make it again by saving', async () => {
+    await save(ana, 'mine', 'a');
+    // Some arrive while it is being deleted
+    await Promise.all([remove('mine'), ...['b', 'c'].map((id) => save(ana, 'mine', id)), sendImage(ana, 'mine')]);
+    expect([(await save(ana, 'mine', 'd')).status, (await sendImage(ana, 'mine')).status, await state(ana, 'GET', '/houses/mine/api/variants')]).toEqual([404, 404, 404]);
+    expect([await isThere('variants', 'mine'), await isThere('houses', 'mine')]).toEqual([false, false]);
+  });
+  it('a new one with the same address gets nothing of it, nor does a page from before give it', async () => {
+    const token = await fill();
+    const { key } = await (await remove('mine')).json();
+    const give = { type: 'users', id: 'leo', house: 'mine', permission: 'view' };
+    expect(await state(ana, 'POST', '/api/admin/changes', { changes: [give] })).toBe(409);
+    expect(await state(ana, 'POST', '/api/admin/links', { house: 'mine', name: 'x', days: 30, designs: [{ space: 'whole', id: 'current' }] })).toBe(409);
+    expect(await state(ana, 'POST', '/api/admin/invitations', { name: 'x', houses: { mine: 'view' } })).toBe(409);
+    await request(ana, 'PUT', '/api/admin/users/eva', { name: 'Eva', houses: { mine: 'admin' } });
+    await request(ana, 'PUT', '/api/admin/groups/family', { name: 'Family', houses: { mine: 'view', cabin: 'view' } });
+    await cp(folderOf('sample'), join(data, 'houses', 'mine'), { recursive: true });
+    expect([await ids(await enter('eva')), await ids(await enter('leo')), await listAll(ana, 'mine'), (await openLink(token)).status]).toEqual([[], ['cabin'], [], 410]);
+    expect((await admin()).houses.find((c) => c.id === 'mine').name).toBe('Sample house');
+    // And the one deleted does not replace it
+    expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(409);
+    expect((await admin()).deleted.length).toBe(1);
+  });
+  it('only administrators delete, see and restore, and the sample houses stay', async () => {
+    await fill();
+    const eva = await enter('eva');
+    expect([(await remove('mine', eva)).status, await state(eva, 'GET', '/api/admin/houses/mine'), (await remove('none')).status, (await remove('..%2Fcabin')).status]).toEqual([403, 403, 404, 404]);
+    const { key } = await (await remove('cabin')).json();
+    expect(await dataOf(await request(eva, 'GET', '/admin'))).not.toHaveProperty('deleted');
+    expect([await state(eva, 'POST', `/api/admin/deleted/${key}`, {}), await state(eva, 'DELETE', `/api/admin/deleted/${key}`), await state(ana, 'DELETE', '/api/admin/deleted/none')]).toEqual([403, 403, 404]);
+    await remove('mine');
+    expect((await admin()).houses.map((c) => [c.id, c.sample])).toEqual([['one', true], ['other', true]]);
+    expect((await remove('one')).status).toBe(409);
+  });
+  it('is deleted for good when asked, or after 30 days', async () => {
+    const [a, b] = [(await (await remove('mine')).json()).key, (await (await remove('cabin')).json()).key];
+    expect(await (await request(ana, 'DELETE', `/api/admin/deleted/${a}`)).json()).toMatchObject({ deleted: [{ id: b }] });
+    const card = join(data, 'deleted', b, 'home.json');
+    const at = async (days) => {
+      await writeFile(card, JSON.stringify({ ...JSON.parse(await readFile(card, 'utf8')), at: new Date(Date.now() - days * 86_400_000).toISOString() }));
+      await stop();
+      await launchServer();
+      return readdir(join(data, 'deleted'));
+    };
+    expect([await at(29), await at(31)]).toEqual([[b], []]);
+  });
+  it('if it cannot be taken away, nothing changes', async () => {
+    const token = await fill();
+    const before = await admin();
+    // A file where the folder of the deleted ones should go
+    await writeFile(join(data, 'deleted'), '');
+    expect((await remove('mine')).status).toBe(409);
+    await rm(join(data, 'deleted'));
+    expect(await admin()).toEqual(before);
+    expect([(await openLink(token)).status, (await list(ana, 'mine')).length]).toEqual([200, 1]);
+    // Nor if it fails at the very end
+    const given = { users: { eva: 'admin' } };
+    const back = [];
+    const broken = openDeleted(data, { access: { givenIn: async () => given, takeFrom: () => Promise.reject(Object.assign(new Error('full'), { code: 'ENOSPC' })), giveIn: async (...x) => back.push(x) }, names: { take: async () => 'name', put: async (...x) => back.push(x) } });
+    await expect(broken.remove({ id: 'mine', name: 'Beach house' }, 'Ana')).rejects.toMatchObject({ code: 409 });
+    expect(back).toEqual([['mine', given], ['mine', 'name']]);
+    expect(await admin()).toEqual(before);
+    expect([await list(ana, 'mine'), await readdir(join(data, 'deleted'))]).toEqual([[{ id: 'a', name: 'A' }], []]);
   });
 });
 
