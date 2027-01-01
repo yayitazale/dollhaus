@@ -120,7 +120,7 @@ When decorating, tap one, or find it in **Furniture → Part of the house**. It 
 
 Kitchen units, wardrobes and bathroom fixtures that come with the home are moved here too. They come locked: open the padlock of their card.
 
-**Remove**, on the card, in **Furniture → Part of the house** or with the `Del` key, takes them away, also with the padlock closed. What was on them goes to **To place**. They stay crossed out in the list, and **Put back** brings them back. Radiators are taken away in the same way in building work, under **Fittings**, and so are ducts, downpipes, stripes on the floor, light tubes, sensors and gate motors, which do not move.
+**Remove**, on the card, in **Furniture → Part of the house** or with the `Del` key, takes them away once the padlock is open. What was on them goes to **To place**. They stay crossed out in the list, and **Put back** brings them back. Radiators are taken away in the same way in building work, under **Fittings**, and so are ducts, downpipes, stripes on the floor, light tubes, sensors and gate motors, which do not move.
 
 ### Colour and brightness of a light
 
