@@ -150,17 +150,20 @@ export function lights(z: Zone): Light[] {
     const p = z.polygon;
     const cuts = unique(p.map((q) => q[o]));
     const all: Light[] = [];
+    /** Those that end at a curve, whose length changes all the time */
+    const passing = new Set<Light>();
     for (let i = 0; i < cuts.length - 1; i++) {
       const middle = (cuts[i] + cuts[i + 1]) / 2;
       const crossings = p.flatMap((q, j) => {
         const r = p[(j + 1) % p.length];
-        return q[o] > middle !== r[o] > middle ? [q[k] + ((r[k] - q[k]) * (middle - q[o])) / (r[o] - q[o])] : [];
-      }).sort((a, b) => a - b);
+        return q[o] > middle !== r[o] > middle ? [{ u: q[k] + ((r[k] - q[k]) * (middle - q[o])) / (r[o] - q[o]), slants: Math.abs(r[k] - q[k]) > 1e-6 }] : [];
+      }).sort((a, b) => a.u - b.u);
       for (let j = 0; j + 1 < crossings.length; j += 2) {
-        const [from, a] = [mm(crossings[j]), mm(crossings[j + 1])];
+        const [from, a] = [mm(crossings[j].u), mm(crossings[j + 1].u)];
         const continues = all.find((l) => l.from === from && l.a === a && Math.abs(l.strip[1] - cuts[i]) < EPS);
         if (continues) continues.strip[1] = cuts[i + 1];
         else all.push({ zone: z.id, axis: k === 0 ? 'x' : 'z', from, a, strip: [cuts[i], cuts[i + 1]] });
+        if (!continues && (crossings[j].slants || crossings[j + 1].slants)) passing.add(all[all.length - 1]);
       }
     }
     // Between two curves the width changes all the time: only the widest place counts, with what is around it
@@ -171,7 +174,7 @@ export function lights(z: Zone): Light[] {
       const [s0, s1] = [Math.min(...near.map((l) => l.strip[0])), Math.max(...near.map((l) => l.strip[1]))];
       const middle = (s0 + s1) / 2;
       widest.strip = [Math.min(s0, middle - 0.15), Math.max(s1, middle + 0.15)];
-      return [widest, ...all.filter((l) => l !== widest && !near.includes(l) && l.strip[1] - l.strip[0] >= STRIP - EPS)].filter((l, i, r) => r.findIndex((q) => q.from === l.from && q.a === l.a) === i);
+      return [widest, ...all.filter((l) => l !== widest && !near.includes(l) && !passing.has(l) && l.strip[1] - l.strip[0] >= STRIP - EPS)].filter((l, i, r) => r.findIndex((q) => q.from === l.from && q.a === l.a) === i);
     }
     const thickness = (l: Light) => l.strip[1] - l.strip[0];
     all.sort((a, b) => thickness(b) - thickness(a));

@@ -1,4 +1,4 @@
-import { inWall, wallRects } from './curves';
+import { chordOf, inWall, wallRects } from './curves';
 import { driving, fixtureName, hasBack, heights, heldOnes, problems, stepsOnLeaf, withLoad } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
@@ -93,14 +93,24 @@ function wallName(v: Home, m: Wall): string {
   const names = a.length ? a : b;
   return names.length ? t('Wall of {0}', new Intl.ListFormat(LANG).format(names)) : t('Wall');
 }
-/** The straight walls. `original` is the home as its files have it, which says which ones belong to the outside. */
-export const wallParts = (v: Home, original: Home): Part[] => v.walls.filter((m) => !m.arc && m.type !== 'pillar' && m.type !== 'shaft').map((m): Part => {
+/** The walls. Those that are curved are changed by their ends and their depth, and not by dragging them. `original` is the home as its files have it, which says which ones belong to the outside. */
+export const wallParts = (v: Home, original: Home): Part[] => v.walls.filter((m) => m.type !== 'pillar' && m.type !== 'shaft').map((m): Part => {
   const [x0, z0, x1, z1] = m.rect;
   const alongX = axisOf(m) === 'x';
   const rooms = [...new Set(besideWall(v, m).flat().map((z) => z.id))];
+  const room = rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0].id;
+  if (m.arc) {
+    // What it fits in, along the line between its ends
+    const { a, b, depth } = chordOf(m.arc);
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [dx, dz] = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    return {
+      id: m.id, name: wallName(v, m), type: 'inner-wall', part: 'wall', moves: 'still', curved: true, rooms, room,
+      center: [mm((a[0] + b[0]) / 2 + (dz * depth) / 2), mm((a[1] + b[1]) / 2 - (dx * depth) / 2)], size: [mm(long), mm(Math.abs(depth) + m.arc.outer - m.arc.inner), v.clearHeight], turn: mm((Math.atan2(-dz, dx) * 180) / Math.PI), y: 0,
+    };
+  }
   return {
-    id: m.id, name: wallName(v, m), type: 'inner-wall', part: 'wall', moves: fixedWall(original, m.id) ? 'still' : 'across', rooms,
-    room: rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0].id,
+    id: m.id, name: wallName(v, m), type: 'inner-wall', part: 'wall', moves: fixedWall(original, m.id) ? 'still' : 'across', rooms, room,
     center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)], size: [mm(alongX ? x1 - x0 : z1 - z0), mm(alongX ? z1 - z0 : x1 - x0), v.clearHeight], turn: alongX ? 0 : 90, y: 0,
   };
 });
@@ -348,7 +358,7 @@ export function tryWall(m: Part, a: Part, all: Furniture[], v: Home, original: H
   const o = 1 - k;
   const own = v.walls.find((q) => q.id === m.id)!;
   const [low, high] = [a.center[o] - a.size[1] / 2, a.center[o] + a.size[1] / 2];
-  const pushedOnes = pushed(v.walls, m.id, [mm(low - own.rect[o]), mm(high - own.rect[o + 2])], (q) => !fixedWall(original, q.id));
+  const pushedOnes = pushed(v.walls, m.id, [mm(low - own.rect[o]), mm(high - own.rect[o + 2])], (q) => !fixedWall(original, q.id), (q) => !original.walls.some((n) => n.id === q.id));
   const [from, to] = [mm(a.center[k] - a.size[0] / 2), mm(a.center[k] + a.size[0] / 2)];
   const longer = Math.abs(a.size[0] - m.size[0]) > 0.0005;
   const walls = longer ? pushedOnes.map((q) => (q.id === m.id ? { ...q, rect: (k === 0 ? [from, q.rect[1], to, q.rect[3]] : [q.rect[0], from, q.rect[2], to]) as Rect } : q)) : pushedOnes;
@@ -357,26 +367,31 @@ export function tryWall(m: Part, a: Part, all: Furniture[], v: Home, original: H
   const shown = { ...a, center: [mm((now[0] + now[2]) / 2), mm((now[1] + now[3]) / 2)] as Point };
   return { ...r, movedOnes: [shown, ...r.movedOnes] };
 }
-/** Tries a measure of the plan with another length, by moving one of the walls at its ends. Null if both of them belong to the outside. */
-export function tryMeasure(measure: Parameters<typeof behindMeasure>[2], length: number, all: Furniture[], v: Home, original: Home, plan?: WallWork, name?: (id: string) => string, chosen?: string): (WallTrial & { id: string }) | null {
-  const which = behindMeasure(original, v, measure, chosen);
-  if (!which) return null;
-  const m = wallParts(v, original).find((q) => q.id === which.id)!;
-  const center: Point = [...m.center];
-  center[m.turn ? 0 : 1] = mm(center[m.turn ? 0 : 1] + which.way * (length - (measure.a - measure.from)));
-  return { ...tryWall(m, { ...m, center }, all, v, original, plan, name), id: m.id };
+/** Tries a measure of the plan with another length, by moving the wall at one of its ends, or both. Null if that wall belongs to the outside. */
+export function tryMeasure(measure: Parameters<typeof behindMeasure>[2], length: number, moves: 'from' | 'to' | 'both', all: Furniture[], v: Home, original: Home, plan?: WallWork, name?: (id: string) => string): (WallTrial & { id: string }) | null {
+  const ends = behindMeasure(original, v, measure);
+  const which = moves === 'both' ? [ends.from, ends.to] : [ends[moves]];
+  if (which.includes(null)) return null;
+  const d = (length - (measure.a - measure.from)) / which.length;
+  const walls = which.reduce((r, id) => {
+    const by = mm(id === ends.to ? d : -d);
+    return pushed(r, id!, [by, by], (q) => !fixedWall(original, q.id), (q) => !original.walls.some((n) => n.id === q.id));
+  }, v.walls);
+  return { ...tryWalls(walls, all, v, original, plan, name), id: which[which.length - 1]! };
 }
 
 const DOOR = [0.8, 2.05] as const;
-/** A place in a wall for a new door, window or balcony door, the most central one first. Null if there is none. */
-export function newOpening(type: 'door' | 'window' | 'balcony-door', wall: Wall, id: string, all: Furniture[], v: Home): { openings: Record<string, OpeningPlace> } | null {
+/** A place in a wall for a new door, window or balcony door, the nearest one to a point, or to its middle, first. Null if there is none. */
+export function newOpening(type: 'door' | 'window' | 'balcony-door', wall: Wall, id: string, all: Furniture[], v: Home, near?: Point): { openings: Record<string, OpeningPlace> } | null {
   const [start, end] = ends(wall);
+  if (wall.arc) return null;
+  const middle = near ? near[axisOf(wall) === 'x' ? 0 : 1] : (start + end) / 2;
   const sill = type === 'window' ? 0.9 : 0;
   const lintel = mm(Math.min(type === 'door' ? DOOR[1] : 2.1, v.clearHeight - 0.05));
   const name = type === 'door' ? t('New door') : type === 'window' ? t('New window') : t('New balcony door');
   for (const width of type === 'door' ? [DOOR[0], 0.7] : type === 'window' ? [1.2, 0.9, 0.6] : [1.6, 1.2, 0.8]) {
     const spots: { from: number; far: number }[] = [];
-    for (let from = Math.ceil((start + 0.05) * 20) / 20; from + width <= end - 0.05 + 0.001; from = mm(from + 0.05)) spots.push({ from, far: Math.abs(from + width / 2 - (start + end) / 2) });
+    for (let from = Math.ceil((start + 0.05) * 20) / 20; from + width <= end - 0.05 + 0.001; from = mm(from + 0.05)) spots.push({ from, far: Math.abs(from + width / 2 - middle) });
     for (const { from } of spots.sort((a, b) => a.far - b.far)) {
       const openings: Record<string, OpeningPlace> = { [id]: { wall: wall.id, type, name, from, to: mm(from + width), sill, lintel } };
       const next = withWalls(v, { openings });
@@ -412,6 +427,7 @@ export function partLimits(m: Part, v: Home): [[number, number], [number, number
   }
   if (m.part === 'wall') {
     const wall = v.walls.find((q) => q.id === m.id)!;
+    if (wall.arc) return null;
     const [a, b] = reach(v, wall);
     return [[SHORTEST, mm(Math.min(b, 1000) - Math.max(a, -1000))], THICKNESS];
   }

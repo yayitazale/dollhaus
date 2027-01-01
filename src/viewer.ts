@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { farFrom } from './draw';
 import { Controls, type Handles } from './handles';
 import { buildHouse, outsideLevel, putFurniture, CEILING_GLOW, type House } from './house';
 import { withFixed } from './fixture-changes';
@@ -251,7 +252,7 @@ export class Viewer {
   private elevation = 90;
   /** Ambient light it tends to; when walking it gets there little by little */
   private ambience = { color: new THREE.Color('#ffffff'), hemisphere: 1.15, surroundings: 0.55 };
-  private canvas: HTMLCanvasElement;
+  canvas: HTMLCanvasElement;
   /** The canvas goes from one viewer to another: this removes this one's listeners */
   private last = new AbortController();
   private zone: Zone | null = null;
@@ -338,8 +339,10 @@ export class Viewer {
   onPick: (m: Furniture | null) => void = () => {};
   /** While redesigning, a wall or its skirting board was tapped */
   onTapWall: (wall: { room: string; key: string; skirting: boolean }) => void = () => {};
-  /** The drawing of the plan was tapped. True if that was for something written on it. */
-  onTapDrawing: (x: number, y: number) => boolean = () => false;
+  /** The plan was tapped. True if that was for something written on it, or to draw on it. */
+  onTapPlan: (x: number, y: number) => boolean = () => false;
+  /** In building work, a point of the floor of the plan was tapped, with nothing on it */
+  onTapFloor: (at: Point) => void = () => {};
   private markedWall: { room: string; key: string } | null = null;
   /** Puts the frame around a wall, if no item has it */
   markWall(wall: { room: string; key: string } | null) {
@@ -2162,14 +2165,18 @@ export class Viewer {
     return r;
   }
 
+  /** While rooms are being changed, on the plan only walls, doors and windows are chosen */
+  onlyWalls = false;
   /** What is nearest on the drawing to a point of the screen. What goes on a wall is so thin that it is enough to be near. */
   private drawnAt(x: number, y: number): string | null {
-    const { origin: p } = this.beam(x, y).ray;
-    const [o, metre] = [this.onGround([0, 0]), this.onGround([1, 0])];
+    const at = this.groundAt(x, y);
+    if (!at) return null;
+    const p = { x: at[0], z: at[1] };
+    const [o, metre] = [this.onPlan([0, 0]), this.onPlan([1, 0])];
     if (!o || !metre) return null;
     const reach = 14 / Math.hypot(metre[0] - o[0], metre[1] - o[1]);
     let best: { id: string; d: number } | null = null;
-    for (const m of [...this.planParts().filter(isWork), ...this.layout.furniture.filter(isPoint)]) {
+    for (const m of this.onlyWalls ? this.planParts().filter((q) => q.part === 'opening') : [...this.planParts().filter(isWork), ...this.layout.furniture.filter(isPoint)]) {
       const a = THREE.MathUtils.degToRad(m.turn);
       const [dx, dz] = [p.x - m.center[0], p.z - m.center[1]];
       const [u, v] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)];
@@ -2180,7 +2187,9 @@ export class Viewer {
       if (!best || d < best.d) best = { id: m.id, d };
     }
     if (best) return best.id;
-    const wall = this.walls().map((m) => {
+    const bent = this.home.walls.find((m) => m.arc && this.parts.has(m.id) && farFrom(m, [p.x, p.z]) < reach * 0.4);
+    if (bent) return bent.id;
+    const wall = this.walls().filter((m) => !this.home.walls.find((q) => q.id === m.id)?.arc).map((m) => {
       const [u, v] = m.turn ? [p.z - m.center[1], p.x - m.center[0]] : [p.x - m.center[0], p.z - m.center[1]];
       return { m, out: Math.hypot(Math.max(0, Math.abs(u) - m.size[0] / 2), Math.max(0, Math.abs(v) - m.size[1] / 2)) };
     }).filter((x) => x.out < reach * 0.6).sort((a, b) => a.out - b.out)[0];
@@ -2190,7 +2199,7 @@ export class Viewer {
   /** The wall at a point of the plan, to be changed in building work */
   private wallThrough([x, z]: Point): string | null {
     if (!this.building) return null;
-    return this.home.walls.find((m) => this.parts.has(m.id) && inRect([x, z], [m.rect[0] - 0.02, m.rect[1] - 0.02, m.rect[2] + 0.02, m.rect[3] + 0.02]))?.id ?? null;
+    return this.home.walls.find((m) => this.parts.has(m.id) && farFrom(m, [x, z]) < 0.02)?.id ?? null;
   }
 
   /** The first thing seen at a point of the screen */
@@ -2241,12 +2250,40 @@ export class Viewer {
     return this.viewMode === 'interior' && hit.point.y < 0.06 ? null : openingAt(this.home, [hit.point.x, hit.point.z]) ?? this.wallThrough([hit.point.x, hit.point.z]);
   }
 
+  /** Whether a point of the window is right on a wall of the plan, which goes before the number beside it */
+  isOnWall(x: number, y: number): boolean {
+    const p = this.groundAt(x, y);
+    return !!p && this.onlyWalls && this.home.walls.some((m) => farFrom(m, p) === 0);
+  }
+  private get wallsOnPlan() {
+    return this.onlyWalls && this.building && this.viewMode === 'plan';
+  }
+  private tapFloorPlan(x: number, y: number) {
+    const p = this.building && this.viewMode === 'plan' && this.groundAt(x, y);
+    if (p) this.onTapFloor(p);
+  }
+  /** The point of the plan that is at one of the window */
+  groundAt(x: number, y: number): Point | null {
+    const p = this.beam(x, y).ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.planLevel), new THREE.Vector3());
+    return p && [p.x, p.z];
+  }
+  /** How high the plan is drawn: on the top of the walls, as they are seen, or flat */
+  private get planLevel() {
+    return this.sketched ? 0 : Math.min(this.cut(), this.home.clearHeight);
+  }
+  /** Where a point of the plan is on the screen, by the same height as `groundAt` */
+  onPlan = ([x, z]: Point) => this.onScreen(new THREE.Vector3(x, this.planLevel, z));
+
+  /** The point of the floor where the plan was last tapped */
+  tappedAt: Point | null = null;
   private tap(x: number, y: number, more = false) {
+    this.tappedAt = this.viewMode === 'plan' ? this.groundAt(x, y) : null;
     if (this.viewMode === 'whole') return this.tapFloor(x, y);
     if (this.climb) return;
-    if (this.sketched) {
-      if (this.onTapDrawing(x, y)) return;
+    if (this.viewMode === 'plan' && this.onTapPlan(x, y)) return;
+    if (this.sketched || this.wallsOnPlan) {
       const id = this.drawnAt(x, y);
+      if (!id) this.tapFloorPlan(x, y);
       return this.pick(id === this.chosen ? null : id, more);
     }
     const hit = this.hit(x, y);
@@ -2297,7 +2334,10 @@ export class Viewer {
     // A bare piece of wall is chosen to change its material
     const wall = !o && hit && this.changing && !this.chosen && !this.gathering ? wallAt(this.home, hit.point.toArray(), this.style) : null;
     if (wall) return this.onTapWall(wall);
-    if (!o) return this.pick(null);
+    if (!o) {
+      this.tapFloorPlan(x, y);
+      return this.pick(null);
+    }
     // Blinds are tapped to move them, except while redesigning; the rest is chosen
     if (this.changing || !this.blinds.has(o.name)) return this.pick(o.name === this.chosen ? null : o.name, more);
     this.moveBlind(o.name);
@@ -2816,9 +2856,10 @@ export class Viewer {
       const m = this.chosen && this.item(this.chosen);
       const like = m && driving(m);
       if (!m || !like || a || !this.shows(m)) return false;
-      if (this.sketched && this.drawnAt(e.clientX, e.clientY) !== m.id) return false;
+      const drawn = this.sketched || this.wallsOnPlan;
+      if (drawn && this.drawnAt(e.clientX, e.clientY) !== m.id) return false;
       if (isPart(m) || like === 'ceiling') {
-        const near = this.sketched || (like === 'ceiling' && this.lightNear(e.clientX, e.clientY, m.id) === m.id);
+        const near = drawn || (like === 'ceiling' && this.lightNear(e.clientX, e.clientY, m.id) === m.id);
         const hit = this.hit(e.clientX, e.clientY);
         if (!near && (isPart(m) ? this.partAt(e.clientX, e.clientY, hit) : ownerPiece(hit?.object ?? null)) !== m.id) return false;
         const ray = beam(e);

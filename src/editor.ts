@@ -9,7 +9,7 @@ import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
 import { fromFile, keepImages, Unreadable, withImages } from './own-images';
-import { withLoad, driving, heldOnes, isLocked, isPoint, problems, setOf, underCeiling } from './fitting';
+import { withLoad, driving, heldOnes, isLocked, isPoint, problems, setOf, underCeiling, wallMissing } from './fitting';
 import { canSwap, swapped } from './sides';
 import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
@@ -23,7 +23,7 @@ import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
-import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, PointPlace, Wall, Zone } from './types';
+import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, Point, PointPlace, Wall, Zone } from './types';
 import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, toggleWhole, wholeOnes } from './whole';
 import { changesPlan, wholeFiles } from '../server/floors.mjs';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, worksOf } from './works';
@@ -37,7 +37,10 @@ import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryMeasure, tryPart, tryType, tryWalls, wallParts, type Part, type WallTrial } from './parts';
-import { acrossRoom, fixedWall, heldEnds, newIn, onlyWayIn, reach, whyFixed, withBack, without } from './walls';
+import { behindMeasure, besideWall, fixedWall, heldEnds, newIn, onlyWayIn, whyFixed, withBack, without } from './walls';
+import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
+import { inside } from './geometry';
+import { heartOfWall, setUpWallTools, type Tool } from './wall-tools';
 import type { Measured } from './dimensions';
 import { bordersOf, FRAME, isPicture, MOUNT, PICTURE_LIMITS } from './pictures';
 import { joineryDef, joineryOf, SKIRTING, SKIRTING_LIMITS, skirtingOf, suits, wallSides, type WallSide } from './surfaces';
@@ -271,6 +274,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     viewer.showClashes(comparing ? [] : [...clash.keys()]);
   }
   const clashText = () => (clash.size > 1 ? t('{0} things collide', clash.size) : clash.size ? t('One thing collides') : clashOn ? t('Something collides on another floor: {0}', clashOn.name) : '');
+  /** What keeps it from being saved. Furniture does not stop building work: it stays where it is, marked, until it has another place. */
+  const stopText = () => {
+    if (!building || DECORATES) return clashText();
+    const n = [...clash.keys()].filter((id) => { const m = viewer.item(id); return m && isOfWorks(m); }).length;
+    return n > 1 ? t('{0} things collide', n) : n ? t('One thing collides') : '';
+  };
   /** Goes to what collides, one after another */
   const showClash = () => {
     const ids = [...clash.keys()];
@@ -818,40 +827,84 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       ...[...parts.filter(isWork), ...all.filter(isPoint)].filter(here).map((m) => row(m, false)),
       ...(comparing ? [] : [...closedOnes, ...lightsGone, ...pointsGone]).filter(here).map((m) => row(m, true)),
     );
-    if (!$('rooms-list').contains(document.activeElement)) listRooms();
-    const free = viewer.home.rooms.filter((z) => !z.shared);
-    const { value } = wallRoom;
-    wallRoom.replaceChildren(...free.map((z) => new Option(z.name, z.id)));
-    wallRoom.value = free.some((z) => z.id === value) ? value : free[0]?.id ?? '';
+    paintRoom();
     $('walls-gone').replaceChildren(...(comparing ? [] : wallParts(home, home).filter((m) => goes.plan?.walls?.[m.id]?.removed)).map((m) => row(m, true)));
   }
-  /** What each room is called */
-  function listRooms() {
-    $('rooms-list').replaceChildren(...[...viewer.home.rooms, ...viewer.home.terraces].filter((z) => !z.shared).map((z) => {
-      /** What it is called if nothing is written */
-      const own = [...home.rooms, ...home.terraces].find((q) => q.id === z.id)?.name ?? z.name;
-      const i = Object.assign(document.createElement('input'), { type: 'text', maxLength: NAME, value: z.name, placeholder: own, autocomplete: 'off' });
-      i.setAttribute('aria-label', t('Name of the room: {0}', z.name));
-      i.addEventListener('keydown', (e) => e.key === 'Enter' && i.blur());
-      i.addEventListener('change', () => {
-        const name = i.value.trim();
-        i.value = name || own;
-        change('', (v) => {
-          const { [z.id]: { name: _ = '', ...place } = {}, ...rest } = v.plan?.rooms ?? {};
-          // Where it is stays written even without a name
-          const next = { ...((name && name !== own) || place.from ? { name: name || own } : {}), ...place };
-          v.plan = { ...v.plan, rooms: Object.keys(next).length ? { ...rest, [z.id]: next } : rest };
-        });
-      });
-      const li = document.createElement('li');
-      li.append(i, text('small', `${z.surface.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`));
-      return li;
-    }));
+  // --- The room that is being changed ---
+  let roomId = '';
+  const roomPick = $<HTMLSelectElement>('room-pick');
+  const roomName = $<HTMLInputElement>('room-name');
+  const roomJoin = $<HTMLSelectElement>('room-join');
+  const roomNow = () => [...viewer.home.rooms, ...viewer.home.terraces].find((z) => z.id === roomId && !z.shared);
+  /** The walls between two rooms that can be taken away and have no other room beside them, by the room at the other side */
+  function wallsTo(z: Zone): Map<string, string[]> {
+    const r = new Map<string, string[]>();
+    for (const m of viewer.home.walls) {
+      if (fixedWall(home, m.id)) continue;
+      const beside = [...new Set(besideWall(viewer.home, m).flat().map((q) => q.id))];
+      if (beside.length !== 2 || !beside.includes(z.id)) continue;
+      const other = beside.find((id) => id !== z.id)!;
+      if (viewer.home.rooms.some((q) => q.id === other && !q.shared)) r.set(other, [...(r.get(other) ?? []), m.id]);
+    }
+    return r;
   }
+  function paintRoom() {
+    const all = [...viewer.home.rooms, ...viewer.home.terraces].filter((z) => !z.shared);
+    roomPick.replaceChildren(new Option(t('Choose a room'), ''), ...all.map((z) => new Option(z.name, z.id)));
+    const z = roomNow();
+    roomPick.value = z?.id ?? '';
+    $('room-card').hidden = !z;
+    if (!z) return;
+    const own = [...home.rooms, ...home.terraces].find((q) => q.id === z.id)?.name ?? z.name;
+    if (document.activeElement !== roomName) roomName.value = z.name;
+    roomName.placeholder = own;
+    const inside = viewer.home.rooms.find((q) => q.id === z.id);
+    $('room-size').textContent = `${z.surface.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²${inside ? ` · ${t('Ceiling at {0} m', inside.ceiling.toLocaleString(LANG, { minimumFractionDigits: 2 }))}` : ''}`;
+    const others = inside ? [...wallsTo(z).keys()] : [];
+    $('room-divide').hidden = !inside;
+    roomJoin.hidden = !others.length;
+    roomJoin.replaceChildren(new Option(t('Join with…'), ''), ...others.map((id) => new Option(all.find((q) => q.id === id)!.name, id)));
+  }
+  function chooseZone(id: string) {
+    roomId = id;
+    paintRoom();
+    viewer.repaint();
+  }
+  roomPick.addEventListener('change', () => {
+    const { value } = roomPick;
+    viewer.choose(null);
+    chooseZone(value);
+  });
+  roomName.maxLength = NAME;
+  roomName.addEventListener('keydown', (e) => e.key === 'Enter' && roomName.blur());
+  roomName.addEventListener('change', () => {
+    const z = roomNow();
+    if (!z) return;
+    const own = roomName.placeholder;
+    const name = roomName.value.trim();
+    roomName.value = name || own;
+    change('', (v) => {
+      const { [z.id]: { name: _ = '', ...place } = {}, ...rest } = v.plan?.rooms ?? {};
+      // Where it is stays written even without a name
+      const next = { ...((name && name !== own) || place.from ? { name: name || own } : {}), ...place };
+      v.plan = { ...v.plan, rooms: Object.keys(next).length ? { ...rest, [z.id]: next } : rest };
+    });
+  });
+  $('room-divide').addEventListener('click', () => tools.pick('straight'));
+  roomJoin.addEventListener('change', () => {
+    const z = roomNow();
+    const ids = z && wallsTo(z).get(roomJoin.value);
+    roomJoin.value = '';
+    if (!ids) return;
+    const openings = viewer.home.walls.filter((m) => ids.includes(m.id)).flatMap((m) => m.openings ?? []);
+    void giveWalls(tryThese(ids.reduce((all, id) => without(all, id, (m) => !fixedWall(home, m.id)), viewer.home.walls)), '', blindsIn(openings.map((h) => h.id)));
+  });
 
   // --- Building work or decorating ---
   /** Called when changing from one to the other */
   let onMode: () => void = () => {};
+  /** Goes to see the plan from above */
+  let onPlan: () => void = () => {};
   const notice = $<HTMLDialogElement>('building');
   /** Goes to building work, saying what it means the first time, or back to decorating. False if it stays as it was. */
   async function setBuilding(yes: boolean): Promise<boolean> {
@@ -866,6 +919,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       told = true;
     }
     if (gathered) gatherNoMore();
+    tools.pick('pick');
     building = viewer.building = yes;
     acting = '';
     // Furniture is only to be seen through
@@ -884,7 +938,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   viewer.building = building;
 
   // --- Sockets, switches and lights, which are in the plan ---
-  const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' || (m.part === 'wall' && m.moves !== 'still') || (building && m.part === 'opening' && !onlyWayIn(viewer.home, m.id)) : isPoint(m));
+  const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' || (m.part === 'wall' && !fixedWall(home, m.id)) || (building && m.part === 'opening' && !onlyWayIn(viewer.home, m.id)) : isPoint(m));
   /** What a layout from before says of where a point is */
   const PLACE = ['center', 'turn', 'room', 'y', 'size', 'removed'];
   const withoutPlace = (v: Variant, id: string) => {
@@ -965,7 +1019,6 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
 
   // --- Walls ---
-  const wallRoom = $<HTMLSelectElement>('wall-room');
   const tryThese = (walls: Wall[], stays?: string) => tryWalls(walls, shown().layout.furniture, viewer.home, home, goes.plan, viewer.name, stays);
   /** Which of the rooms that join gives its name to the other. Null if they do not join after all. */
   function askWhich(rooms: Zone[]): Promise<string | null> {
@@ -1006,8 +1059,23 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       rooms[id] = { ...rooms[id], name: name.name };
     }
     notify('');
+    // Sockets and switches that are left with no wall behind are taken away with it
+    const loose: Furniture[] = [];
+    const along: Furniture[] = [];
+    const wrong = (m: Furniture, v: Home) => wallMissing(m, v).length + problems(m, [], v).length > 0;
+    for (const m of shown().layout.furniture.filter((q) => q.type === 'socket' || q.type === 'switch')) {
+      const now = movedOnes.find((q) => q.id === m.id) ?? m;
+      if (!wrong(now, edit.home) || wrong(m, viewer.home)) continue;
+      // First a little to one side, when it was left in a corner
+      const turn = (now.turn * Math.PI) / 180;
+      const near = [0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].map((d): Furniture => ({ ...now, center: [now.center[0] + d * Math.cos(turn), now.center[1] - d * Math.sin(turn)] })).find((q) => !wrong(q, edit.home));
+      if (near) along.push(near);
+      else loose.push(m);
+    }
+    if (loose.length) say(loose.length > 1 ? t('{0} sockets and switches have gone with the wall. You can undo it.', loose.length) : t('A socket or switch has gone with the wall. You can undo it.'));
     change(key, (v) => {
-      put(v, movedOnes);
+      put(v, [...movedOnes.filter((m) => ![...loose, ...along].some((q) => q.id === m.id)), ...along]);
+      for (const m of loose) takePoint(v, m.id);
       const there = new Set(r.walls.map((m) => m.id));
       const openings = Object.fromEntries(Object.entries(v.plan?.openings ?? {}).filter(([, h]) => !h.wall || there.has(h.wall)));
       v.plan = { ...v.plan, walls: edit.plan.walls, rooms, openings };
@@ -1035,51 +1103,87 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       for (const q of blinds) extract(v, q.id, true);
     });
   }
-  for (const b of document.querySelectorAll<HTMLElement>('[data-new-wall]')) b.addEventListener('click', async () => {
-    const z = viewer.home.rooms.find((q) => q.id === wallRoom.value);
-    if (!z) return;
-    const id = newIn('wall', [...home.walls, ...viewer.home.walls].map((m) => m.id));
-    let first: WallTrial | undefined;
-    for (const rect of acrossRoom(z, Number(b.dataset.newWall) as 0 | 1)) {
-      const r = tryThese([...viewer.home.walls, { id, type: 'partition', rect } as Wall]);
-      first ??= r;
-      if (r.problems.length) continue;
-      if (await giveWalls(r)) viewer.choose(id);
-      return;
-    }
-    say(first ? reasonText(first.problems) : t('There is no room for a wall there.'));
-  });
-  for (const b of document.querySelectorAll<HTMLElement>('[data-open]')) b.addEventListener('click', () => {
-    const type = b.dataset.open as 'door' | 'window' | 'balcony-door';
-    const wall = viewer.home.walls.find((q) => q.id === chosen!.id)!;
+  /** Opens a door or a window in a wall, as near as it can be to a point */
+  function openIn(type: 'door' | 'window' | 'balcony-door', wallId: string, near?: Point) {
+    const wall = wallOf(wallId);
+    if (wall.type === 'pillar' || wall.type === 'shaft') return say(whyFixed('building'));
+    if (wall.arc) return say(t('Curved walls cannot have doors or windows yet.'));
     const id = newIn(type, [...[...home.walls, ...viewer.home.walls].flatMap((m) => m.openings ?? []).map((h) => h.id), ...Object.keys(goes.plan?.openings ?? {})]);
-    const r = newOpening(type, wall, id, shown().layout.furniture, viewer.home);
-    if (!r) return notify(t('There is no free stretch for it in this wall.'));
+    const r = newOpening(type, wall, id, shown().layout.furniture.filter(isPoint), viewer.home, near);
+    if (!r) return say(t('There is no free stretch for it in this wall.'));
     notify('');
     change('', (v) => (v.plan = joinPlans(v.plan, r)));
     viewer.choose(id);
-  });
+  }
+  for (const b of document.querySelectorAll<HTMLElement>('[data-open]')) b.addEventListener('click', () => chosen && openIn(b.dataset.open as 'door', chosen.id));
   const wallEnd = $<HTMLSelectElement>('card-end');
   const wallOf = (id: string) => viewer.home.walls.find((q) => q.id === id)!;
-  $('card-reach').addEventListener('click', () => {
-    const wall = wallOf(chosen!.id);
-    const k = chosen!.turn ? 1 : 0;
-    const rect = [...wall.rect] as Wall['rect'];
-    const ends = reach(viewer.home, wall);
-    const i = Number(wallEnd.value) > 0 ? 1 : 0;
-    if (!Number.isFinite(ends[i])) return notify(t('There is no wall that way.'));
-    rect[i ? k + 2 : k] = ends[i];
-    void giveWalls(tryThese(viewer.home.walls.map((q) => (q === wall ? { ...q, rect } : q))));
+  const withWall = (m: Wall) => viewer.home.walls.map((q) => (q.id === m.id ? m : q));
+  /** Where the chosen wall was tapped, or its middle */
+  const tappedOn = (m: Wall): Point => (viewer.tappedAt && farFrom(m, viewer.tappedAt) < 0.1 ? viewer.tappedAt : heartOfWall(m));
+  const tools = setUpWallTools(viewer, {
+    original: home,
+    give: (walls) => giveWalls(tryThese(walls)),
+    faultsOf: (walls) => tryThese(walls).problems,
+    open: openIn,
+    room: () => (!$('s-rooms').hidden ? roomNow() : undefined),
+    onTool: (tool) => {
+      for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));
+      if (tool === 'pick') return;
+      if (chosen) viewer.choose(null);
+      if (viewer.viewMode !== 'plan') onPlan();
+    },
+  });
+  for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.addEventListener('click', () => tools.pick(b.dataset.tool as Tool));
+  viewer.onTapFloor = (p) => {
+    if (!$('s-rooms').hidden) chooseZone([...viewer.home.rooms, ...viewer.home.terraces].find((z) => !z.shared && inside(p, z.polygon))?.id ?? '');
+  };
+  /** Gives the chosen wall another depth */
+  function bendWall(depth: number) {
+    const m = wallOf(chosen!.id);
+    if (m.openings?.length) return notify(t('Curved walls cannot have doors or windows yet.'));
+    const bent = tools.bendTo(m, depth);
+    if (!bent) return notify(t('It cannot be curved like that.'));
+    void giveWalls(tryThese(withWall(bent)));
+  }
+  const onWall: Record<string, () => void> = {
+    split: () => {
+      const m = wallOf(chosen!.id);
+      const r = inTwo(viewer.home.walls, m.id, tappedOn(m), [...home.walls, ...viewer.home.walls].map((q) => q.id));
+      if (!r) return notify(t('It cannot be split there. Tap it where there is no door or window, away from its ends.'));
+      void giveWalls(tryThese(r.walls)).then((done) => done && say(t('Split in two. Each piece moves on its own.')));
+    },
+    branch: () => tools.from(tappedOn(wallOf(chosen!.id))),
+    bend: () => {
+      const { a, b } = drawnWith(viewer.home, wallOf(chosen!.id));
+      const d = firstDepth(a, b);
+      const fits = [d, -d, d / 2, -d / 2].find((n) => { const m = tools.bendTo(wallOf(chosen!.id), n); return m && !tryThese(withWall(m)).problems.length; });
+      bendWall(fits ?? d);
+    },
+    remove: () => void takeWall(chosen!.id),
+  };
+  for (const b of document.querySelectorAll<HTMLElement>('[data-wall]')) b.addEventListener('click', () => chosen && onWall[b.dataset.wall!]());
+  $('card-bow-cm').addEventListener('change', (e) => {
+    const { depth } = drawnWith(viewer.home, wallOf(chosen!.id));
+    bendWall(((e.target as HTMLInputElement).valueAsNumber / 100) * (depth < 0 ? -1 : 1));
   });
   /** What of the card is only of walls */
   let wallShown = '';
   function paintWall(m: Furniture) {
     const on = building && isPart(m) && m.part === 'wall';
-    $('card-wall').hidden = !on;
+    for (const id of ['card-wall', 'card-tools']) $(id).hidden = !on;
     if (!on) return;
-    const still = (m as Part).moves === 'still';
-    $('card-end-row').hidden = $('card-reach').hidden = still;
-    const ends = still ? [true, true] : heldEnds(viewer.home, wallOf(m.id));
+    const own = wallOf(m.id);
+    const fixed = !!fixedWall(home, m.id);
+    const still = fixed || !!own.arc;
+    $('card-end-row').hidden = still;
+    for (const [id, yes] of Object.entries({ split: !still, branch: true, bend: !still && !own.openings?.length, remove: !fixed })) document.querySelector<HTMLElement>(`[data-wall="${id}"]`)!.hidden = !yes;
+    for (const b of document.querySelectorAll<HTMLElement>('[data-open]')) b.hidden = !!own.arc || (b.dataset.open === 'balcony-door' && own.type !== 'facade');
+    $('card-bow').hidden = !own.arc || fixed;
+    if (own.arc) $<HTMLInputElement>('card-bow-cm').value = String(Math.round(Math.abs(drawnWith(viewer.home, own).depth) * 100));
+    const beside = roomBeside(viewer.home, own).map((x) => t('{0} cm', Math.round(x.length * 100)));
+    $('card-beside').textContent = beside.length ? `${t('Free at each side')}: ${beside.join(' · ')}` : '';
+    const ends = still ? [true, true] : heldEnds(viewer.home, own);
     const [before, after] = m.turn ? [t('The one at the top'), t('The one at the bottom')] : [t('The one on the left'), t('The one on the right')];
     const keep = wallShown === m.id ? wallEnd.value : '';
     wallShown = m.id;
@@ -1095,8 +1199,30 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const part = 'opening' in of ? viewer.planParts().find((q) => q.id === of.opening) : null;
     const now = 'opening' in of ? part?.size[0] : of.measure.a - of.measure.from;
     if (!now) return;
-    const tryIt = (n: number) => ('measure' in of ? tryMeasure(of.measure, n, all, viewer.home, home, goes.plan, viewer.name, chosen?.id) : null);
-    if ('measure' in of && !tryIt(now)) return say(outside);
+    const ends = 'measure' in of ? behindMeasure(home, viewer.home, of.measure) : null;
+    if (ends && !ends.from && !ends.to) return say(outside);
+    // The chosen wall moves, if it is one of them, or the one at the end of the measure
+    let moves = (ends && (ends.from === chosen?.id || !ends.to) ? 'from' : 'to') as 'from' | 'to' | 'both';
+    const arrows = [...document.querySelectorAll<HTMLButtonElement>('#measure-moves button')];
+    $('measure-moves').hidden = !ends;
+    if (ends && 'measure' in of) {
+      const upright = of.measure.axis === 'z';
+      const names = upright ? { from: t('The wall above moves'), both: t('Both move'), to: t('The wall below moves') } : { from: t('The wall on the left moves'), both: t('Both move'), to: t('The wall on the right moves') };
+      const signs = upright ? { from: 'to-top', both: 'both-down', to: 'to-bottom' } : { from: 'to-left', both: 'both', to: 'to-right' };
+      const mark = () => arrows.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moves === moves)));
+      for (const b of arrows) {
+        const k = b.dataset.moves as typeof moves;
+        b.disabled = k === 'both' ? !ends.from || !ends.to : !ends[k];
+        b.replaceChildren(icon(signs[k]));
+        b.title = b.disabled ? outside : names[k];
+        b.setAttribute('aria-label', names[k]);
+        b.onclick = () => {
+          moves = k;
+          mark();
+        };
+      }
+      mark();
+    }
     const d = $<HTMLDialogElement>('measure');
     const i = $<HTMLInputElement>('measure-cm');
     i.value = String(Math.round(now * 1000) / 10);
@@ -1117,11 +1243,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (r.problems.length) return say(reasonText(r.problems));
       return place(r.movedOnes);
     }
-    const r = tryIt(length)!;
+    if (!('measure' in of)) return;
+    const r = tryMeasure(of.measure, length, moves, all, viewer.home, home, goes.plan, viewer.name)!;
     if (r.problems.length) return say(reasonText(r.problems));
     // The one that has moved is left chosen, so that it is seen which one it was
     if ((await giveWalls(r)) && chosen?.id !== r.id && viewer.item(r.id)) viewer.choose(r.id);
   }
+  for (const b of document.querySelectorAll('#measure-moves button')) b.addEventListener('click', () => $<HTMLInputElement>('measure-cm').focus());
   $('measure').addEventListener('click', (e) => e.target === e.currentTarget && $<HTMLDialogElement>('measure').close(''));
 
   const removeAll = (whichOnes: (m: Furniture) => boolean) => change('', (v) => {
@@ -2174,7 +2302,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   async function filesFor(name: string, id: string, before?: Variant, apart: boolean | { name: string; bring: string[] } = false): Promise<Saved[] | null> {
     const plan = planOf(goes);
     const [mine, works] = [partsNow(), worksNow()];
-    const layout = (of: string, id: string, name: string, parts = mine, adjust?: true) => layoutFile(parts, ALL, { id, name, of, adjust });
+    const layout = (of: string, id: string, name: string, parts = mine, adjust: true | undefined = clash.size || clashOn ? true : undefined) => layoutFile(parts, ALL, { id, name, of, adjust });
     const others = layoutsIn(plan).filter((x) => x.id !== id);
     const asItWas = unfiled(plan);
     // Whoever only decorates leaves the plan as it is
@@ -2245,13 +2373,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const old = now.goes.id;
     const same = (list: Variant[]) => list.slice(list.findLastIndex((x) => x.id !== old) + 1);
     for (const v of [now.goes, ...same(now.past), ...same(now.future)]) {
-      if (!saved.adjust) delete v.adjust;
+      if (saved.adjust) v.adjust = true;
+      else delete v.adjust;
       Object.assign(v, { id: saved.id, name: saved.name, ...(saved.of && { of: saved.of }), base: saved.base });
     }
   };
   async function keep(name: string, before?: Variant, plan?: { name: string; bring: string[] }, again = false): Promise<void> {
     if (busy) return;
-    if (clashText()) return tell(t('{0}. Put it right to save.', clashText()));
+    if (stopText()) return tell(t('{0}. Put it right to save.', stopText()));
     if (!store) return tell(t('Saving is still getting ready. Try again in a few seconds.'));
     const from = goes.id;
     let id = before?.id ?? newId();
@@ -2281,7 +2410,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         goes = taking(goes, space);
         viewer.refreshFloors();
         dressUp();
-        if (clashText()) return tell(t('Someone has changed the plan and now something collides. Put it right to save.'));
+        if (stopText()) return tell(t('Someone has changed the plan and now something collides. Put it right to save.'));
       }
       if (taken || (works === 'ask' && !plan)) {
         const choice = await askTaken(name, id, taken ? file : fileOf(its.id), taken ? undefined : its);
@@ -2343,7 +2472,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return true;
     }
     // It is said here, before asking for a name
-    if (clashText()) {
+    if (stopText()) {
       void keep('');
       return true;
     }
@@ -2386,7 +2515,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const namesIn = (p: KnownPlan) => layoutsIn(p).map((x) => x.name);
   /** Saves what is on show as another layout of its plan */
   async function saveAs() {
-    if (NO_SAVE || clashText()) return void saveNow();
+    if (NO_SAVE || stopText()) return void saveNow();
     const mine = savedAs();
     const asked = await askName(t('New layout'), mine && (goes.id === NOW || !canKeep()) ? t('My design') : goes.name, { note: t('It starts as what you see now.'), taken: namesIn(planOf(goes)) });
     if (asked) await keep(asked.name);
@@ -2394,7 +2523,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const DRAFT = t('It starts as a draft: only those who do building work see it until it is shared.');
   /** Another plan like the one on show, with the layout on show and those that are chosen */
   async function newPlan() {
-    if (NO_SAVE || clashText()) return void saveNow();
+    if (NO_SAVE || stopText()) return void saveNow();
     const others = layoutsIn(planOf(goes)).filter((x) => x.id !== goes.id && !x.empty);
     const asked = await askName(t('New plan'), t('Plan {0}', plans.length + 1), { note: [t('It starts as a copy of what you see now. The plan you had stays as it was.'), ...(DATA.session ? [DRAFT] : [])].join(' '), taken: plans.map((p) => p.name), bring: others });
     if (asked) await keep(goes.id === NOW || goes.empty ? t('Layout {0}', 1) : goes.name, undefined, asked);
@@ -2775,7 +2904,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-mode').hidden = DECORATES || (!building && !ofWorks) || (isPart(m) && m.part === 'wall');
       $('card-mode').replaceChildren(icon(building ? 'sofa' : 'works'), text('span', elsewhere ? t('Change it in Decorating') : building ? t('Change what it looks like') : t('Move it in Building work')));
       const wall = isPart(m) && m.part === 'wall';
-      $('card-hint').textContent = elsewhere ? t('It is not building work.') : wall && (m as Part).moves === 'still' ? whyFixed(fixedWall(home, m.id)!) : wall ? t('Drag it to one side or the other. What is against it goes with it.') : locked ? (ofWorks ? (DECORATES ? t('It is fixed in place.') : t('Where it is belongs to the building work.')) : t('It is locked where it is. Open the padlock to move it.'))
+      $('card-hint').textContent = elsewhere ? t('It is not building work.') : wall && fixedWall(home, m.id) ? whyFixed(fixedWall(home, m.id)!) : m.curved ? t('Pull its middle to curve it more or less, or its ends.') : wall ? t('Drag it to one side or the other, or pull its ends. What is against it goes with it.') : locked ? (ofWorks ? (DECORATES ? t('It is fixed in place.') : t('Where it is belongs to the building work.')) : t('It is locked where it is. Open the padlock to move it.'))
         : !like ? t('It is fixed in place.')
           : m.leans ? (viewer.levelOnly ? t('Drag it along the wall. It stands on what is under it.') : t('Drag it along the wall. It stands on what is under it and, if you lift it, it hangs.'))
           : like === 'wall' ? (viewer.levelOnly ? t('Drag it along the wall. Its height is changed here, or from inside.') : t('Drag it along the wall, or up and down.'))
@@ -2796,7 +2925,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || like === 'across' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-save-piece').hidden = !MAY_KEEP || building || isPart(m);
-      $('card-remove').hidden = locked || (isPart(m) && !canTake(m));
+      $('card-remove').hidden = locked || (isPart(m) && (!canTake(m) || m.part === 'wall'));
       $('card-restore').hidden = locked || !(isPart(m) ? changedPart(m) : ofWorks && changedPoint(m));
       const ways = viewer.ways(m).map((q) => q.way);
       for (const b of document.querySelectorAll<HTMLElement>('#card-move [data-way]')) b.hidden = !ways.includes(b.dataset.way as Way);
@@ -2992,12 +3121,13 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('panel-save').querySelector('span')!.textContent = !mine || fixed || (building && here.locked && !sameWorks(here.works, worksNow())) ? t('Save as…') : building ? t('Save plan') : t('Save layout');
     $('draft-as').hidden = !mine || fixed;
     const collides = clashText();
-    $<HTMLButtonElement>('panel-save').disabled = !pending || !!collides;
-    for (const id of ['draft-save', 'draft-as', 'new-layout', 'new-plan']) $<HTMLButtonElement>(id).disabled = !!collides;
+    const stops = stopText();
+    $<HTMLButtonElement>('panel-save').disabled = !pending || !!stops;
+    for (const id of ['draft-save', 'draft-as', 'new-layout', 'new-plan']) $<HTMLButtonElement>(id).disabled = !!stops;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-clash]')) {
       b.hidden = !collides;
       b.disabled = !clash.size;
-      b.querySelector('span')!.textContent = collides;
+      b.querySelector('span')!.textContent = stops || !clash.size ? collides : clash.size > 1 ? t('{0} pieces need another place', clash.size) : t('One piece needs another place');
     }
     $('variant-note').textContent = DEMO ? t('This is a demo: change whatever you like, but nothing is saved.') : fixed ? t('“{0}” stays as it is. Give what you do a name to keep it.', goes.name) : t('Ways to decorate the plan “{0}”. Tap one to see it.', here.name);
     const c = $<HTMLButtonElement>('compare');
@@ -3037,6 +3167,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     },
     setBuilding,
     writeMeasure,
+    tools,
+    /** The tab on show is another one */
+    onTab: () => {
+      viewer.onlyWalls = !$('s-rooms').hidden;
+      if (!viewer.onlyWalls) tools.pick('pick');
+      viewer.repaint();
+    },
+    set onPlan(f: () => void) {
+      onPlan = f;
+    },
     set onMode(f: () => void) {
       onMode = f;
     },

@@ -15,7 +15,7 @@ const rad = (degrees) => (degrees * Math.PI) / 180;
 const at = ({ center: [x, z] }, r, degrees) => [round(x + r * Math.sin(rad(degrees))), round(z + r * Math.cos(rad(degrees)))];
 
 /** Rectangle a curved wall fits in */
-function envelope(a) {
+export function envelope(a) {
   const angles = [a.from, a.to];
   for (let g = Math.ceil(a.from / 90) * 90; g < a.to; g += 90) angles.push(g);
   const points = angles.flatMap((g) => [at(a, a.inner, g), at(a, a.outer, g)]);
@@ -68,6 +68,12 @@ function followed(polygon, curved, where) {
   });
 }
 
+/** An arc with how many straight pieces it is drawn with */
+export function stepped({ center, inner, outer, from, to }) {
+  const step = (2 * Math.acos(Math.max(0.9, 1 - SAG / outer)) * 180) / Math.PI;
+  return { center, inner, outer, from, to, steps: Math.max(2, Math.ceil((to - from) / step)) };
+}
+
 /** The plan with the rectangle of each curved wall, how many straight pieces it is drawn with, and its curves in the outlines of rooms and terraces */
 export function bend(home) {
   if (!Array.isArray(home.walls) || !home.walls.some((m) => m?.arc)) {
@@ -78,9 +84,7 @@ export function bend(home) {
     if (!m?.arc) return m;
     if (!isArc(m.arc)) throw new Error(`the wall “${m.id}”: “arc” has to be { "center": [x, z], "inner", "outer", "from", "to" }, with the distances from its centre to its two faces, in metres, and the angles where it starts and ends, in degrees, with “to” after “from” and no more than a whole circle`);
     if (m.openings?.length) throw new Error(`the wall “${m.id}” is curved, and curved walls cannot have “openings” yet. Put them in a straight stretch of wall, with a curve at each side`);
-    const a = m.arc;
-    const step = (2 * Math.acos(Math.max(0.9, 1 - SAG / a.outer)) * 180) / Math.PI;
-    const arc = { center: a.center, inner: a.inner, outer: a.outer, from: a.from, to: a.to, steps: Math.max(2, Math.ceil((a.to - a.from) / step)) };
+    const arc = stepped(m.arc);
     return { ...m, arc, rect: envelope(arc) };
   });
   const curved = new Map(walls.filter((m) => m.arc).map((m) => [m.id, m]));

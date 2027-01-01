@@ -1,6 +1,7 @@
 import { area, axisOf, doOverlap, inside } from './geometry';
-import { inWall } from './curves';
+import { arcBlocks, arcPoint, asCurved, bow, chordOf, endIn, endOfArc, inWall, middleOf, wallRects } from './curves';
 import { t } from './i18n';
+import { isArc } from '../server/curves.mjs';
 import { fixtureRects, isStairs } from './stairs';
 import type { Home, Opening, OpeningPlace, PlanChanges, Point, Rect, Room, RoomPlace, Wall, WallPlace, Zone } from './types';
 
@@ -16,8 +17,6 @@ export type WallWork = Pick<PlanChanges, 'walls' | 'openings' | 'rooms'>;
 /** Between which measurements a wall can be, in metres */
 export const THICKNESS: [number, number] = [0.05, 0.5];
 export const SHORTEST = 0.1;
-/** What a new wall is made with */
-const NEW_WALL = 0.1;
 /** Below this, in square metres, it is not a room but what is left between two walls */
 const SCRAP = 0.05;
 /** The smallest room that can be left, in square metres */
@@ -30,27 +29,37 @@ const sameRect = (a: Rect, b: Rect) => a.every((n, i) => near(n, b[i]));
 const along = (m: Wall): 0 | 1 => (axisOf(m) === 'x' ? 0 : 1);
 const isSlanted = (z: Zone) => z.polygon.some((p, i) => { const q = z.polygon[(i + 1) % z.polygon.length]; return !near(p[0], q[0]) && !near(p[1], q[1]); });
 
-/** Why a wall of the home stays where it is: it is part of the outside, a pillar or a shaft, or it is beside a curve. Nothing if it can be changed. */
-export type Fixed = 'outside' | 'building' | 'curved';
+/** Whether a wall is the same as another one, curved or not */
+const sameWall = (a: Wall, b: Wall) => sameRect(a.rect, b.rect) && !a.arc === !b.arc && (!a.arc || (['inner', 'outer', 'from', 'to'] as const).every((k) => near(a.arc![k], b.arc![k])) && a.arc.center.every((n, i) => near(n, b.arc!.center[i])));
+/** Points at each side of a wall, this far from its faces and evenly spread */
+function beside(m: Wall, off: number, every = 0.1): Point[][] {
+  if (m.arc) {
+    const { arc: a } = m;
+    const n = Math.max(3, Math.ceil(((a.to - a.from) * middleOf(a)) / 57.3 / every));
+    return [a.inner - off, a.outer + off].map((r) => Array.from({ length: n }, (_, i) => arcPoint(a, r, a.from + ((i + 0.5) * (a.to - a.from)) / n)));
+  }
+  const k = along(m);
+  const n = Math.max(2, Math.ceil((m.rect[k + 2] - m.rect[k]) / every));
+  return [m.rect[1 - k] - off, m.rect[3 - k] + off].map((o) => Array.from({ length: n }, (_, i): Point => {
+    const u = m.rect[k] + ((i + 0.5) * (m.rect[k + 2] - m.rect[k])) / n;
+    return k === 0 ? [u, o] : [o, u];
+  }));
+}
+
+/** Why a wall of the home stays where it is: it is part of the outside, or a pillar or a shaft. Nothing if it can be changed. */
+export type Fixed = 'outside' | 'building';
 const known = new WeakMap<Home, Map<string, Fixed | null>>();
 function fixedOnes(v: Home) {
   if (known.has(v)) return known.get(v)!;
   const why = (m: Wall): Fixed | null => {
     if (m.type === 'pillar' || m.type === 'shaft') return 'building';
     if (m.type !== 'partition') return 'outside';
-    if (m.arc) return 'curved';
-    const k = along(m);
-    const [from, to] = [m.rect[k], m.rect[k + 2]];
-    let r: Fixed | null = null;
-    for (let u = from + 0.02; u < to; u += Math.min(0.1, Math.max(0.02, to - from - 0.04)))
-      for (const o of [m.rect[1 - k] - 0.06, m.rect[3 - k] + 0.06]) {
-        const p: Point = k === 0 ? [u, o] : [o, u];
-        if (v.walls.some((q) => q !== m && inWall(p, q))) continue;
-        const zone = v.rooms.find((z) => inside(p, z.polygon));
-        if (!zone || zone.shared) return 'outside';
-        if (isSlanted(zone)) r = 'curved';
-      }
-    return r;
+    const out = beside(m, 0.06, 0.08).flat().some((p) => {
+      if (v.walls.some((q) => q !== m && inWall(p, q))) return false;
+      const zone = v.rooms.find((z) => inside(p, z.polygon));
+      return !zone || !!zone.shared;
+    });
+    return out ? 'outside' : null;
   };
   known.set(v, new Map(v.walls.map((m) => [m.id, why(m)])));
   return known.get(v)!;
@@ -58,9 +67,7 @@ function fixedOnes(v: Home) {
 /** Why a wall cannot be changed in a plan. `v` is the home as its files have it: the ones it does not have are new. */
 export const fixedWall = (v: Home, id: string): Fixed | null => fixedOnes(v).get(id) ?? null;
 export const whyFixed = (why: Fixed) =>
-  why === 'outside' ? t('It is part of the outside of the home, which is the same in all its plans.')
-    : why === 'building' ? t('Pillars and shafts belong to the building, and stay where they are.')
-      : t('It is beside a curved wall, and the web does not know yet how to work out that room again.');
+  why === 'outside' ? t('It is part of the outside of the home, which is the same in all its plans.') : t('Pillars and shafts belong to the building, and stay where they are.');
 
 // --- The rooms that come out ---
 
@@ -68,11 +75,11 @@ export const whyFixed = (why: Fixed) =>
 const cutsOf = (all: number[]) => [...all].sort((a, b) => a - b).filter((n, i, r) => i === 0 || n - r[i - 1] > EPS);
 
 interface Part {
-  /** Which cells it has */
-  cells: number[];
   polygon: Point[];
   /** Some wall is on its own in the middle */
   holed: boolean;
+  /** A point that is in it */
+  spot: Point;
   surface: number;
   /** How much it has of each room of the home, in square metres */
   has: Map<string, number>;
@@ -80,35 +87,143 @@ interface Part {
   whole?: string;
 }
 
-/** The free space of the home with other walls inside, in the parts the walls leave */
+const lately = new WeakMap<Home, Map<string, Part[]>>();
+/** The free space of the home with other walls inside, in the parts the walls leave. While a wall is dragged the same ones are asked for several times. */
 function partsOf(v: Home, walls: Wall[]): Part[] {
-  const rooms = v.rooms.filter((z) => !z.shared && !isSlanted(z));
+  const key = JSON.stringify(walls.map((m) => [m.id, m.rect, m.arc]));
+  if (!lately.has(v)) lately.set(v, new Map());
+  const made = lately.get(v)!;
+  if (!made.has(key)) {
+    if (made.size > 8) made.delete(made.keys().next().value!);
+    made.set(key, splitUp(v, walls));
+  }
+  return made.get(key)!;
+}
+
+/** Corner of a piece: its number, and where it is */
+type Corner = { n: number; p: Point };
+/** A convex piece on each side of a line, through corners that already have a number where there are */
+function cutBy(poly: Corner[], [a, b]: [Point, Point], cornerAt: (p: Point) => Corner): Corner[][] {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const off = poly.map(({ p }) => {
+    const d = ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l;
+    return Math.abs(d) < 1e-6 ? 0 : d;
+  });
+  if (!off.some((d) => d > 0) || !off.some((d) => d < 0)) return [poly];
+  const sides: [Corner[], Corner[]] = [[], []];
+  poly.forEach((c, i) => {
+    const j = (i + 1) % poly.length;
+    const [d, e] = [off[i], off[j]];
+    if (d >= 0) sides[0].push(c);
+    if (d <= 0) sides[1].push(c);
+    if (d * e >= 0) return;
+    const k = d / (d - e);
+    const q = poly[j].p;
+    const x = cornerAt([c.p[0] + (q[0] - c.p[0]) * k, c.p[1] + (q[1] - c.p[1]) * k]);
+    sides[0].push(x);
+    sides[1].push(x);
+  });
+  return sides;
+}
+
+/**
+ * The home is cut into cells by the lines of its walls and its rooms, and those that a curve goes through, into pieces. Each cell or piece is a number:
+ * first all the cells, row by row, and then the pieces. They join into parts through the sides they share.
+ */
+function splitUp(v: Home, walls: Wall[]): Part[] {
+  const rooms = v.rooms.filter((z) => !z.shared);
   const before = new Map(v.walls.map((m) => [m.id, m]));
   const after = new Map(walls.map((m) => [m.id, m]));
-  const fixed = v.walls.filter((m) => after.has(m.id) && sameRect(m.rect, after.get(m.id)!.rect));
+  const fixed = v.walls.filter((m) => after.has(m.id) && sameWall(m, after.get(m.id)!));
   const gone = v.walls.filter((m) => !fixed.includes(m));
   const come = walls.filter((m) => !fixed.some((q) => q.id === m.id));
   // The faces of a room can be a hair away from those of its walls
-  const freed = gone.map(({ rect: [a, b, c, d] }): Rect => [a - 0.02, b - 0.02, c + 0.02, d + 0.02]);
-  const [xs, zs] = [0, 1].map((k) => cutsOf([...[...v.walls, ...come].filter((m) => !m.arc).flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...freed.flatMap((r) => [r[k], r[k + 2]]), ...rooms.flatMap((z) => z.polygon.map((p) => p[k]))]));
+  const freed = gone.filter((m) => !m.arc).map(({ rect: [a, b, c, d] }): Rect => [a - 0.02, b - 0.02, c + 0.02, d + 0.02]);
+  // What is not along the plan: the sides of curves, and of the rooms beside them
+  const slanted: [Point, Point][] = [];
+  const sidesOf = (poly: Point[]) => poly.forEach((p, i) => slanted.push([p, poly[(i + 1) % poly.length]]));
+  for (const m of [...come, ...gone]) if (m.arc) arcBlocks(m.arc).forEach((b, i, all) => {
+    slanted.push([b[1], b[2]], [b[3], b[0]]);
+    if (!i) slanted.push([b[0], b[1]]);
+    if (i === all.length - 1) slanted.push([b[2], b[3]]);
+  });
+  for (const z of rooms) if (isSlanted(z)) sidesOf(z.polygon);
+  const [xs, zs] = [0, 1].map((k) => {
+    const cuts = cutsOf([...[...v.walls, ...come].filter((m) => !m.arc).flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...freed.flatMap((r) => [r[k], r[k + 2]]), ...rooms.filter((z) => !isSlanted(z)).flatMap((z) => z.polygon.map((p) => p[k]))]);
+    if (!slanted.length) return cuts;
+    const more = slanted.flatMap((s) => s.map((p) => p[k])).sort((a, b) => a - b).filter((n, i, all) => i === 0 || n - all[i - 1] > 1e-9);
+    const all = [...cuts];
+    for (const n of more) if (Math.abs(all[nearest(all, n)] - n) > 0.0005) all.splice(nearest(all, n) + Number(all[nearest(all, n)] < n), 0, n);
+    return all;
+  });
   const [W, H] = [xs.length - 1, zs.length - 1];
   const middle = (i: number): Point => [(xs[i % W] + xs[(i % W) + 1]) / 2, (zs[Math.floor(i / W)] + zs[Math.floor(i / W) + 1]) / 2];
-  const size = (i: number) => (xs[(i % W) + 1] - xs[i % W]) * (zs[Math.floor(i / W) + 1] - zs[Math.floor(i / W)]);
   const inR = ([x, z]: Point, r: Rect) => x > r[0] && x < r[2] && z > r[1] && z < r[3];
-  /** The room of the home each cell was in: its number, -1 if some wall that is no longer there took it, and -2 if it is not free */
-  const was = new Int16Array(W * H);
-  const free = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) {
-    const p = middle(i);
+
+  // --- The pieces of the cells that some slanted side goes through ---
+  const corner = (x: number, z: number): Corner => ({ n: z * (W + 1) + x, p: [xs[x], zs[z]] });
+  /** The corners of a cell, going round it */
+  const around = (i: number): Corner[] => {
+    const [x, z] = [i % W, Math.floor(i / W)];
+    return [corner(x, z), corner(x + 1, z), corner(x + 1, z + 1), corner(x, z + 1)];
+  };
+  const places = new Map<string, Corner>();
+  const grid = (W + 1) * (H + 1);
+  const where: Point[] = [];
+  const cornerAt = (p: Point): Corner => {
+    const [x, z] = p.map((n) => Math.round(n * 1e5));
+    for (const i of [0, -1, 1]) for (const j of [0, -1, 1]) {
+      const c = places.get(`${x + i},${z + j}`);
+      if (c) return c;
+    }
+    const c = { n: grid + where.length, p };
+    where.push(p);
+    places.set(`${x},${z}`, c);
+    return c;
+  };
+  const through = new Map<number, [Point, Point][]>();
+  const done = new Set<string>();
+  for (const s of slanted) {
+    const [[x0, z0], [x1, z1]] = s.map((p): [number, number] => [nearest(xs, p[0]), nearest(zs, p[1])]).sort((a, b) => a[0] - b[0]);
+    if (x0 === x1 || z0 === z1 || done.has([x0, z0, x1, z1].join())) continue;
+    done.add([x0, z0, x1, z1].join());
+    const line: [Point, Point] = [[xs[x0], zs[z0]], [xs[x1], zs[z1]]];
+    const at = (x: number) => line[0][1] + ((line[1][1] - line[0][1]) * (x - line[0][0])) / (line[1][0] - line[0][0]);
+    for (let x = x0; x < x1; x++) {
+      const [low, high] = [at(xs[x]), at(xs[x + 1])].sort((a, b) => a - b);
+      for (let z = Math.min(z0, z1); z < Math.max(z0, z1); z++) if (Math.min(high, zs[z + 1]) - Math.max(low, zs[z]) > 1e-9) through.set(z * W + x, [...(through.get(z * W + x) ?? []), line]);
+    }
+  }
+  const N = W * H;
+  const pieces: Corner[][] = [];
+  for (const [i, lines] of through) pieces.push(...lines.reduce((all, l) => all.flatMap((c) => cutBy(c, l, cornerAt)), [around(i)]));
+  /** Whose each side is, by the corners it goes from and to, where there are pieces */
+  const sideOf = new Map<number, number>();
+  const side = (a: number, b: number) => a * 2 ** 26 + b;
+  const cornersOf = (i: number) => (i < N ? around(i) : pieces[i - N]);
+  const sides = (i: number) => cornersOf(i).forEach((c, j, all) => sideOf.set(side(c.n, all[(j + 1) % all.length].n), i));
+  for (let i = 0; i < pieces.length; i++) sides(N + i);
+  for (const i of through.keys()) for (const [j, yes] of [[i - 1, i % W > 0], [i + 1, (i + 1) % W > 0], [i - W, i >= W], [i + W, i + W < N]] as const) if (yes && !through.has(j)) sides(j);
+  const centre = (i: number): Point => (i < N ? middle(i) : [0, 1].map((k) => pieces[i - N].reduce((n, c) => n + c.p[k], 0) / pieces[i - N].length) as Point);
+  const size = (i: number) => (i < N ? (xs[(i % W) + 1] - xs[i % W]) * (zs[Math.floor(i / W) + 1] - zs[Math.floor(i / W)]) : area(pieces[i - N].map((c) => c.p)));
+
+  // --- What each one is ---
+  const T = N + pieces.length;
+  /** The room of the home each one was in: its number, -1 if some wall that is no longer there took it, and -2 if it is not free */
+  const was = new Int16Array(T).fill(-2);
+  const free = new Uint8Array(T);
+  for (let i = 0; i < T; i++) {
+    if (through.has(i)) continue;
+    const p = centre(i);
     const room = rooms.findIndex((z) => inside(p, z.polygon));
-    was[i] = room >= 0 ? room : freed.some((r) => inR(p, r)) && !fixed.some((m) => inWall(p, m)) && ![...v.terraces, ...v.rooms].some((z) => inside(p, z.polygon)) && gone.some((m) => inWall(p, m, -0.021)) ? -1 : -2;
-    free[i] = Number(was[i] > -2 && !come.some((m) => inR(p, m.rect)));
+    was[i] = room >= 0 ? room : (freed.some((r) => inR(p, r)) || gone.some((m) => m.arc && inWall(p, m, -0.02))) && !fixed.some((m) => inWall(p, m)) && ![...v.terraces, ...v.rooms].some((z) => inside(p, z.polygon)) && gone.some((m) => inWall(p, m, -0.021)) ? -1 : -2;
+    free[i] = Number(was[i] > -2 && !come.some((m) => inR(p, m.rect) && (!m.arc || arcBlocks(m.arc).some((b) => inside(p, b)))));
   }
   // Where two rooms of the home open onto each other with no wall there is an edge that still divides them
   const edges = new Set<string>();
   /** The edge of a cell towards the next one, to the right or down */
-  const next = (i: number, k: 0 | 1) => (k === 0 ? ((i % W) + 1 < W ? i + 1 : -1) : i + W < W * H ? i + W : -1);
-  for (let i = 0; i < W * H; i++) for (const k of [0, 1] as const) {
+  const next = (i: number, k: 0 | 1) => (k === 0 ? ((i % W) + 1 < W ? i + 1 : -1) : i + W < N ? i + W : -1);
+  for (let i = 0; i < N; i++) for (const k of [0, 1] as const) {
     const j = next(i, k);
     if (j >= 0 && was[i] >= 0 && was[j] >= 0 && was[i] !== was[j]) edges.add(`${i}|${k}`);
   }
@@ -118,7 +233,7 @@ function partsOf(v: Home, walls: Wall[]): Part[] {
     const [i, k] = edge.split('|').map(Number) as [number, 0 | 1];
     const step = k === 0 ? W : 1;
     for (const s of [step, -step]) {
-      const inGrid = (n: number) => n >= 0 && n < W * H && (k === 0 || Math.floor(n / W) === Math.floor(i / W));
+      const inGrid = (n: number) => n >= 0 && n < N && (k === 0 || Math.floor(n / W) === Math.floor(i / W));
       const more: string[] = [];
       let n = i + s;
       if (edges.has(`${n}|${k}`) || !inGrid(n) || !gone.some((m) => inWall(middle(n), m) || inWall(middle(next(n, k)), m))) continue;
@@ -126,23 +241,31 @@ function partsOf(v: Home, walls: Wall[]): Part[] {
         more.push(`${n}|${k}`);
         n += s;
       }
-      if (more.length && inGrid(n) && moved.some((m) => inR(middle(n), m.rect) || inR(middle(next(n, k)), m.rect))) for (const e of more) edges.add(e);
+      if (more.length && inGrid(n) && moved.some((m) => inWall(middle(n), m) || inWall(middle(next(n, k)), m))) for (const e of more) edges.add(e);
     }
   }
-  const seen = new Uint8Array(W * H);
+  /** What is at the other side of each side of one, and whether something divides them */
+  const beyond = (i: number): { a: number; b: number; j: number; divided: boolean }[] => cornersOf(i).map((c, q, all) => {
+    const [a, b] = [c.n, all[(q + 1) % all.length].n];
+    let j = i < N ? [i - W, i % W === W - 1 ? -1 : i + 1, i + W < N ? i + W : -1, i % W ? i - 1 : -1][q] : -1;
+    if (i >= N || through.has(j)) j = sideOf.get(side(b, a)) ?? -1;
+    const edge = i < N && j < N ? [`${j}|1`, `${i}|0`, `${i}|1`, `${j}|0`][q] : '';
+    return { a, b, j, divided: edge ? edges.has(edge) : j >= 0 && was[i] >= 0 && was[j] >= 0 && was[i] !== was[j] };
+  });
+
+  // --- The parts ---
+  const point = (n: number): Point => (n < grid ? [xs[n % (W + 1)], zs[Math.floor(n / (W + 1))]] : where[n - grid]);
+  const seen = new Uint8Array(T);
   const parts: Part[] = [];
   const full = rooms.map((_, r) => was.reduce((n, q) => n + Number(q === r), 0));
-  for (let start = 0; start < W * H; start++) {
+  for (let start = 0; start < T; start++) {
     if (!free[start] || seen[start]) continue;
     const cells = [start];
     seen[start] = 1;
-    for (let q = 0; q < cells.length; q++) {
-      const i = cells[q];
-      for (const [j, e] of [[next(i, 0), `${i}|0`], [next(i, 1), `${i}|1`], [i % W ? i - 1 : -1, `${i - 1}|0`], [i - W, `${i - W}|1`]] as [number, string][]) {
-        if (j < 0 || !free[j] || seen[j] || edges.has(e)) continue;
-        seen[j] = 1;
-        cells.push(j);
-      }
+    for (let q = 0; q < cells.length; q++) for (const { j, divided } of beyond(cells[q])) {
+      if (j < 0 || !free[j] || seen[j] || divided) continue;
+      seen[j] = 1;
+      cells.push(j);
     }
     const has = new Map<string, number>();
     for (const i of cells) if (was[i] >= 0) has.set(rooms[was[i]].id, (has.get(rooms[was[i]].id) ?? 0) + size(i));
@@ -150,46 +273,55 @@ function partsOf(v: Home, walls: Wall[]): Part[] {
     if (surface < SCRAP) continue;
     const only = was[start];
     const whole = only >= 0 && cells.length === full[only] && cells.every((i) => was[i] === only) ? rooms[only].id : undefined;
-    const loops = whole ? [rooms[only].polygon] : outlineOf(cells, W, xs, zs);
-    parts.push({ cells, polygon: loops[0], holed: loops.length > 1, surface, has, whole });
+    const own = new Set(cells);
+    const loops = whole ? [rooms[only].polygon] : outlineOf(cells.flatMap((i) => beyond(i).filter(({ j }) => !own.has(j)).map(({ a, b }): [number, number] => [a, b])), point);
+    parts.push({ polygon: loops[0], holed: loops.length > 1, spot: centre(cells.reduce((a, b) => (size(b) > size(a) ? b : a))), surface, has, whole });
   }
   return parts;
 }
-
-/** The outline of some cells, the outer one first, without points in the middle of a side */
-function outlineOf(cells: number[], W: number, xs: number[], zs: number[]): Point[][] {
-  const own = new Set(cells);
-  const from = new Map<string, [number, number][]>();
-  const side = (a: [number, number], b: [number, number]) => from.set(a.join(), [...(from.get(a.join()) ?? []), b]);
-  for (const i of cells) {
-    const [x, z] = [i % W, Math.floor(i / W)];
-    if (!own.has(i - W)) side([x, z], [x + 1, z]);
-    if (x === W - 1 || !own.has(i + 1)) side([x + 1, z], [x + 1, z + 1]);
-    if (!own.has(i + W)) side([x + 1, z + 1], [x, z + 1]);
-    if (x === 0 || !own.has(i - 1)) side([x, z + 1], [x, z]);
+/** Which of some numbers in order is the nearest one */
+function nearest(all: number[], n: number): number {
+  let [a, b] = [0, all.length - 1];
+  while (b - a > 1) {
+    const m = (a + b) >> 1;
+    if (all[m] <= n) a = m;
+    else b = m;
   }
+  return b >= 0 && Math.abs(all[b] - n) < Math.abs(all[a] - n) ? b : a;
+}
+
+/** The outlines that some sides make, the outer one first, without points in the middle of a side */
+function outlineOf(sides: [number, number][], point: (n: number) => Point): Point[][] {
+  const from = new Map<number, number[]>();
+  for (const [a, b] of sides) from.set(a, [...(from.get(a) ?? []), b]);
   const loops: Point[][] = [];
   while (from.size) {
     const start = [...from.keys()][0];
-    const path: [number, number][] = [];
-    let at = start.split(',').map(Number) as [number, number];
-    let way: [number, number] = [0, 0];
+    const path: Point[] = [];
+    let at = start;
+    let way: Point = [0, 0];
     do {
-      const ways = from.get(at.join())!;
+      const ways = from.get(at)!;
+      const p = point(at);
+      const to = (n: number): Point => { const q = point(n); return [q[0] - p[0], q[1] - p[1]]; };
       // Where two corners touch, it turns to the right, so as to stay in the same part
-      const turn = (b: [number, number]) => way[0] * Math.sign(b[1] - at[1]) - way[1] * Math.sign(b[0] - at[0]);
-      const b = ways.length > 1 ? ways.reduce((p, q) => (turn(q) > turn(p) ? q : p)) : ways[0];
-      if (ways.length > 1) from.set(at.join(), ways.filter((q) => q !== b));
-      else from.delete(at.join());
-      way = [Math.sign(b[0] - at[0]), Math.sign(b[1] - at[1])];
-      path.push(at);
+      const turn = (n: number) => { const d = to(n); return Math.atan2(way[0] * d[1] - way[1] * d[0], way[0] * d[0] + way[1] * d[1]); };
+      const b = ways.length > 1 ? ways.reduce((u, w) => (turn(w) > turn(u) ? w : u)) : ways[0];
+      if (ways.length > 1) from.set(at, ways.filter((q) => q !== b));
+      else from.delete(at);
+      way = to(b);
+      path.push(p);
       at = b;
-    } while (at.join() !== start);
-    const corners = path.filter((p, i) => {
-      const [a, b] = [path[(i + path.length - 1) % path.length], path[(i + 1) % path.length]];
-      return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+    } while (at !== start);
+    // A point is in the middle of a side if it is on the line from the last corner to the next point
+    const corners: Point[] = [];
+    path.forEach((p, i) => {
+      const [a, b] = [corners[corners.length - 1] ?? path[path.length - 1], path[(i + 1) % path.length]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l > 1e-9 && Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l > 2e-5) corners.push(p);
     });
-    loops.push(corners.map(([x, z]): Point => [mm(xs[x]), mm(zs[z])]));
+    const straight = corners.every((p, i) => { const q = corners[(i + 1) % corners.length]; return p[0] === q[0] || p[1] === q[1]; });
+    loops.push(corners.map((p) => p.map((n) => (straight ? mm(n) : Math.round(n * 1e5) / 1e5)) as Point));
   }
   return loops.sort((a, b) => area(b) - area(a));
 }
@@ -307,7 +439,7 @@ function roomsOf(v: Home, walls: Wall[], places: Record<string, RoomPlace>): Roo
       view: stays ? view : viewOf(polygon), ...(at && { label: at }), ...(lightsWith && { lightsWith }),
     };
   });
-  const left = v.rooms.filter((z) => z.shared || isSlanted(z));
+  const left = v.rooms.filter((z) => z.shared);
   // In the order of the home, and each new one after the one it was part of
   const order = new Map(v.rooms.map((z, i) => [z.id, i]));
   const rooms = [...left, ...made].sort((a, b) => order.get(a.from ?? a.id)! - order.get(b.from ?? b.id)! || Number(!!a.from) - Number(!!b.from) || (a.id < b.id ? -1 : 1));
@@ -346,14 +478,24 @@ const addedOpenings = (plan: WallWork, wall: string): Opening[] => Object.entrie
 const touches = (plan?: WallWork) => Object.keys(plan?.walls ?? {}).length > 0;
 const opens = (plan?: WallWork) => Object.values(plan?.openings ?? {}).some((h) => h?.wall || h?.removed);
 
+/** A wall where a plan has it, straight or curved */
+function placedAt({ arc: _, ...m }: Wall, { rect, arc }: WallPlace): Wall {
+  return arc ? asCurved(m, arc) : { ...m, rect: rect! };
+}
+/** What a plan says of where a wall is */
+const placeOf = ({ rect, arc }: Wall): WallPlace => {
+  if (!arc) return { rect };
+  const { steps: _, ...rest } = arc;
+  return { arc: rest };
+};
 /** The walls of the home where a plan has them, each with its openings */
 function wallsOf(v: Home, plan: WallWork): Wall[] {
   const { walls = {}, openings = {} } = plan;
   const own = new Set(v.walls.map((m) => m.id));
   const at = (id: string) => (fixedWall(v, id) ? undefined : walls[id]);
   return [
-    ...v.walls.filter((m) => !at(m.id)?.removed).map((m): Wall => (at(m.id)?.rect ? { ...m, rect: at(m.id)!.rect! } : m)),
-    ...Object.entries(walls).filter(([id, w]) => !own.has(id) && w?.rect && !w.removed).map(([id, w]): Wall => ({ id, type: 'partition', rect: w.rect! })),
+    ...v.walls.filter((m) => !at(m.id)?.removed).map((m): Wall => (at(m.id) ? placedAt(m, at(m.id)!) : m)),
+    ...Object.entries(walls).filter(([id, w]) => !own.has(id) && (w?.rect || w?.arc) && !w.removed).map(([id, w]): Wall => placedAt({ id, type: 'partition', rect: [0, 0, 0, 0] }, w)),
   ].map((m) => {
     const more = addedOpenings(plan, m.id);
     if (!more.length && !m.openings?.some((h) => openings[h.id]?.removed)) return m;
@@ -392,7 +534,39 @@ export function withWalls(v: Home, plan?: WallWork): Home {
 // --- What cannot be ---
 
 /** What is open in a wall and would be left out of it */
-const cutOff = (m: Wall) => (m.openings ?? []).filter((h) => h.from < m.rect[along(m)] - EPS || h.to > m.rect[along(m) + 2] + EPS).map((h) => t('it bumps into: {0}', (h.name ?? h.id).toLowerCase()));
+const cutOff = (m: Wall) => (m.openings ?? []).filter((h) => m.arc || h.from < m.rect[along(m)] - EPS || h.to > m.rect[along(m) + 2] + EPS).map((h) => t('it bumps into: {0}', (h.name ?? h.id).toLowerCase()));
+
+/** How much of the end of a wall can be inside another one, in metres */
+const JOINT = 0.6;
+/** Whether a wall, along its length, is inside another one: not at all, only at its ends, or further */
+function into(m: Wall, q: Wall): 'no' | 'ends' | 'through' {
+  const a = m.arc;
+  const length = a ? ((a.to - a.from) * middleOf(a)) / 57.2958 : m.rect[along(m) + 2] - m.rect[along(m)];
+  const n = Math.max(4, Math.ceil(length / 0.02));
+  const half = a ? (a.outer - a.inner) / 2 : (m.rect[3 - along(m)] - m.rect[1 - along(m)]) / 2;
+  const lines = beside(m, -Math.min(0.006, half / 2), length / n);
+  const hits = lines[0].map((p, i) => [p, lines[1][i], [(p[0] + lines[1][i][0]) / 2, (p[1] + lines[1][i][1]) / 2] as Point].some((u) => inWall(u, q, 0.001)));
+  if (!hits.includes(true)) return 'no';
+  const most = JOINT / (length / hits.length);
+  const first = hits.indexOf(false);
+  const last = hits.lastIndexOf(false);
+  if (first < 0 || first > most || hits.length - 1 - last > most) return 'through';
+  return hits.slice(first, last + 1).includes(true) ? 'through' : 'ends';
+}
+/** Whether two walls are one on top of the other. A curve goes a little into those it ends at, and a straight one into the curve where it ends. */
+const clashes = (m: Wall, q: Wall) => {
+  if (!m.arc && !q.arc) return doOverlap(m.rect, q.rect);
+  if (!doOverlap(m.rect, q.rect)) return false;
+  const both = [into(m, q), into(q, m)];
+  return !both.includes('ends') && both.includes('through');
+};
+/** The edges at both ends of a wall */
+function endsOfWall(m: Wall): Point[][] {
+  if (m.arc) return [endOfArc(m.arc, m.arc.from), endOfArc(m.arc, m.arc.to)];
+  const k = along(m);
+  const [low, high] = [m.rect[1 - k], m.rect[3 - k]];
+  return [m.rect[k], m.rect[k + 2]].map((u) => [low + 0.002, (low + high) / 2, high - 0.002].map((o): Point => (k === 0 ? [u, o] : [o, u])));
+}
 
 /** Reasons why the walls of a home, changed from `v`, cannot be like that */
 function faults(v: Home, plan: WallWork): string[] {
@@ -400,28 +574,29 @@ function faults(v: Home, plan: WallWork): string[] {
   const before = new Map(v.walls.map((m) => [m.id, m]));
   /** The openings of the home, where the plan has them */
   const placed = (m: Wall): Wall => ({ ...m, openings: m.openings?.map((h) => { const { from = h.from, to = h.to } = plan.openings?.[h.id] ?? {}; return { ...h, from, to }; }) });
-  const changed = walls.filter((m) => !before.has(m.id) || !sameRect(before.get(m.id)!.rect, m.rect));
+  const changed = walls.filter((m) => !before.has(m.id) || !sameWall(before.get(m.id)!, m));
   const r: string[] = [];
-  const there = t('there is another wall there');
+  const isIn = (p: Point) => v.rooms.some((z) => !z.shared && inside(p, z.polygon)) || v.walls.some((q) => !fixedWall(v, q.id) && inWall(p, q, -0.021));
   for (const m of changed) {
-    const k = along(m);
-    const [a, b, c, d] = m.rect;
-    if (m.rect[k + 2] - m.rect[k] < SHORTEST - EPS) r.push(t('the wall would be too short'));
-    if (walls.some((q) => q !== m && (q.arc ? [[a, b], [c, b], [c, d], [a, d], [(a + c) / 2, (b + d) / 2]].some((p) => inWall(p as Point, q, 0.005)) : doOverlap(m.rect, q.rect)))) r.push(there);
+    const others = walls.filter((q) => q !== m);
+    if (!m.arc && m.rect[along(m) + 2] - m.rect[along(m)] < SHORTEST - EPS) r.push(t('the wall would be too short'));
+    if (others.some((q) => clashes(m, q))) r.push(t('there is another wall there'));
+    // Where a curve meets another wall, all of its end goes into it
+    for (const edge of endsOfWall(m)) {
+      const [some, all] = endIn(edge, m.arc ? others : others.filter((q) => q.arc));
+      if (some && !all && !endIn(edge, others, -EPS)[1]) r.push(t('it is too curved to meet the other wall'));
+    }
     // All of it inside the home, where there is a room or there was a wall that can be moved
-    const steps = (from: number, to: number) => {
-      const n = Math.max(2, Math.ceil((to - from) / 0.1));
-      return Array.from({ length: n }, (_, i) => from + ((i + 0.5) * (to - from)) / n);
-    };
-    const isIn = (p: Point) => v.rooms.some((z) => !z.shared && !isSlanted(z) && inside(p, z.polygon)) || v.walls.some((q) => !fixedWall(v, q.id) && inWall(p, q, -0.021));
-    if (steps(a, c).some((x) => steps(b, d).some((z) => !isIn([x, z])))) r.push(t('it has to stay inside the home'));
+    const wide = m.arc ? m.arc.outer - m.arc.inner : m.rect[3 - along(m)] - m.rect[1 - along(m)];
+    const n = Math.max(3, Math.ceil(wide / 0.1));
+    const lines = Array.from({ length: n }, (_, i) => beside(m, -((i + 0.5) * wide) / n)[0]);
+    if (lines.flat().some((p) => !isIn(p) && !(m.arc && others.some((q) => inWall(p, q))))) r.push(t('it has to stay inside the home'));
     r.push(...cutOff(placed(m)));
-    if (v.fixtures.filter(isStairs).some((q) => fixtureRects(q).some((s) => doOverlap(m.rect, s)))) r.push(t('it bumps into: {0}', t('stairs')));
+    if (v.fixtures.filter(isStairs).some((q) => fixtureRects(q).some((s) => wallRects(m).some((w) => doOverlap(w, s))))) r.push(t('it bumps into: {0}', t('stairs')));
   }
   if (r.length || !(changed.length || walls.length !== v.walls.length)) return [...new Set(r)];
   const parts = partsOf(v, walls);
-  const holed = (l: Part[]) => l.filter((p) => p.holed).length;
-  if (holed(parts) > holed(partsOf(v, v.walls))) r.push(t('a wall would be left on its own, without touching any other'));
+  if (parts.some((p) => p.holed && !p.whole && parts.some((q) => q !== p && inside(q.spot, p.polygon)))) r.push(t('a room would be left in the middle of another one'));
   if (parts.some((p) => !p.whole && p.surface < SMALLEST)) r.push(t('there would be a room that is too small'));
   return [...new Set(r)];
 }
@@ -438,12 +613,20 @@ export function cleanWalls(x: WallWork, v: Home, longest: number): WallWork {
       if (own.has(id)) walls[id] = { removed: true };
       continue;
     }
-    if (!Array.isArray(w.rect) || w.rect.length !== 4 || !w.rect.every(isNumber)) continue;
-    const rect = w.rect.map(mm) as Rect;
-    const sides = [rect[2] - rect[0], rect[3] - rect[1]];
     const m = own.get(id);
-    if (Math.min(...sides) < (m ? 0.02 : THICKNESS[0] - EPS) || Math.min(...sides) > THICKNESS[1] + 0.2 || (m && axisOf(m) !== axisOf({ ...m, rect }))) continue;
-    if (!m || !sameRect(m.rect, rect)) walls[id] = { rect };
+    let next: Wall;
+    if (w.arc) {
+      const { center, inner, outer, from, to } = w.arc;
+      if (!isArc(w.arc) || ![...center, inner, outer].every(isNumber) || outer - inner < THICKNESS[0] - EPS || outer - inner > THICKNESS[1] + 0.2) continue;
+      next = placedAt(m ?? { id, type: 'partition', rect: [0, 0, 0, 0] }, { arc: { center: [center[0], center[1]], inner, outer, from, to } });
+    } else {
+      if (!Array.isArray(w.rect) || w.rect.length !== 4 || !w.rect.every(isNumber)) continue;
+      const rect = w.rect.map(mm) as Rect;
+      const sides = [rect[2] - rect[0], rect[3] - rect[1]];
+      if (Math.min(...sides) < (m ? 0.02 : THICKNESS[0] - EPS) || Math.min(...sides) > THICKNESS[1] + 0.2 || (m?.openings?.length && axisOf(m) !== axisOf({ ...m, rect }))) continue;
+      next = placedAt(m ?? { id, type: 'partition', rect }, { rect });
+    }
+    if (!m || !sameWall(m, next)) walls[id] = placeOf(next);
   }
   if (Object.keys(walls).length && faults(v, { walls, openings: x.openings }).length) for (const id of Object.keys(walls)) delete walls[id];
   const rooms: Record<string, RoomPlace> = {};
@@ -470,20 +653,24 @@ export function cleanWalls(x: WallWork, v: Home, longest: number): WallWork {
 // --- Changing them ---
 
 /** Inner walls in line and one after another, as thick, which are the same wall in several pieces */
-function runOf(all: Wall[], m: Wall, free: (q: Wall) => boolean): Wall[] {
+function runOf(all: Wall[], m: Wall, free: (q: Wall) => boolean, apart: (q: Wall) => boolean): Wall[] {
   const k = along(m);
   const run = [m];
+  if (apart(m)) return run;
   for (let i = 0; i < run.length; i++) for (const q of all) {
-    if (run.includes(q) || !free(q) || along(q) !== k || !near(q.rect[1 - k], m.rect[1 - k]) || !near(q.rect[3 - k], m.rect[3 - k])) continue;
+    if (run.includes(q) || q.arc || !free(q) || apart(q) || along(q) !== k || !near(q.rect[1 - k], m.rect[1 - k]) || !near(q.rect[3 - k], m.rect[3 - k])) continue;
     if (near(q.rect[k], run[i].rect[k + 2]) || near(q.rect[k + 2], run[i].rect[k])) run.push(q);
   }
   return run;
 }
 
-/** The walls once one of them has each face some metres further. Those that end at it, and the corners it makes, go with it. */
-export function pushed(all: Wall[], id: string, [d0, d1]: [number, number], free: (m: Wall) => boolean): Wall[] {
+/**
+ * The walls once one of them has each face some metres further. Those that end at it, and the corners it makes, go with it. `apart`: the ones that go
+ * on their own though they are in line with others, like the pieces of a wall that has been split. Between those a piece of wall fills the gap.
+ */
+export function pushed(all: Wall[], id: string, [d0, d1]: [number, number], free: (m: Wall) => boolean, apart: (m: Wall) => boolean = () => false): Wall[] {
   const m = all.find((q) => q.id === id)!;
-  const run = runOf(all, m, free);
+  const run = runOf(all, m, free, apart);
   const k = along(m);
   const o = (1 - k) as 0 | 1;
   const [low, high] = [m.rect[o], m.rect[o + 2]];
@@ -494,7 +681,7 @@ export function pushed(all: Wall[], id: string, [d0, d1]: [number, number], free
   }
   const ends = [Math.min(...run.map((q) => q.rect[k])), Math.max(...run.map((q) => q.rect[k + 2]))];
   for (const u of all) {
-    if (run.includes(u) || !free(u)) continue;
+    if (run.includes(u) || u.arc || !free(u)) continue;
     const r = rects.get(u)!;
     const meets = u.rect[k] < ends[1] - EPS && u.rect[k + 2] > ends[0] + EPS;
     // It ends at one of its faces
@@ -502,7 +689,7 @@ export function pushed(all: Wall[], id: string, [d0, d1]: [number, number], free
     else if (meets && near(u.rect[o], high)) r[o] = mm(high + d1);
     // Or it is the wall that ends at this one
     else if (near(u.rect[k + 2], ends[0]) || near(u.rect[k], ends[1])) {
-      if (u.rect[o] > high - EPS || u.rect[o + 2] < low + EPS) continue;
+      if (along(u) === k || u.rect[o] > high - EPS || u.rect[o + 2] < low + EPS) continue;
       /** Whether another wall needs the stretch it would leave */
       const needed = (a: number, b: number) => all.some((q) => q !== u && !run.includes(q) && !q.arc && q.rect[o] < b - EPS && q.rect[o + 2] > a + EPS && q.rect[k] < u.rect[k + 2] + EPS && q.rect[k + 2] > u.rect[k] - EPS);
       if (near(u.rect[o + 2], high) && (d1 > 0 || !needed(high + d1, high + 0.01))) r[o + 2] = mm(high + d1);
@@ -511,7 +698,54 @@ export function pushed(all: Wall[], id: string, [d0, d1]: [number, number], free
       else if (low + d0 < u.rect[o]) r[o] = mm(low + d0);
     }
   }
-  return all.map((q) => (sameRect(q.rect, rects.get(q)!) ? q : { ...q, rect: rects.get(q)! }));
+  const next = all.map((q) => (q.arc || sameRect(q.rect, rects.get(q)!) ? q : { ...q, rect: rects.get(q)! }));
+  // Another one in line with it that stays where it was
+  for (const u of all) {
+    if (run.includes(u) || u.arc || along(u) !== k || u.rect[o + 2] < low + EPS || u.rect[o] > high - EPS) continue;
+    const i = near(u.rect[k], ends[1]) ? 0 : near(u.rect[k + 2], ends[0]) ? 1 : -1;
+    const now = next.find((q) => q.id === u.id)!.rect;
+    const [a, b] = [mm(low + d0), mm(high + d1)];
+    if (i < 0 || (now[o] < b + EPS && now[o + 2] > a - EPS)) continue;
+    const thick = now[o + 2] - now[o];
+    // In the stretch of the one that stays, flush with its far face
+    const [s, e] = i ? [now[k + 2] - thick, now[k + 2]] : [now[k], now[k] + thick];
+    const [f, g] = now[o] >= b ? [b, now[o]] : [now[o + 2], a];
+    if (i ? s < now[k] : e > now[k + 2]) continue;
+    const rect = (k === 0 ? [s, f, e, g] : [f, s, g, e]).map(mm) as Rect;
+    // The moved one goes on over the corner
+    const mine = next.find((q) => run.some((r) => r.id === q.id) && near(q.rect[i ? k : k + 2], ends[i ? 0 : 1]));
+    if (mine) {
+      const longer = [...mine.rect] as Rect;
+      longer[i ? k : k + 2] = mm(i ? s : e);
+      next[next.indexOf(mine)] = { ...mine, rect: longer };
+    }
+    next.push({ id: newIn('wall', [...next.map((q) => q.id), ...all.map((q) => q.id)]), type: 'partition', rect });
+  }
+  // And back in line, it ends where the other one starts
+  for (const own of run) {
+    const i = next.findIndex((q) => q.id === own.id);
+    const rect = [...next[i].rect] as Rect;
+    for (const u of next) {
+      if (u.id === own.id || u.arc || along(u) !== k || !doOverlap(rect, u.rect)) continue;
+      const most = u.rect[o + 2] - u.rect[o] + EPS;
+      if (rect[k + 2] - u.rect[k] <= most) rect[k + 2] = u.rect[k];
+      else if (u.rect[k + 2] - rect[k] <= most) rect[k] = u.rect[k + 2];
+    }
+    if (!sameRect(rect, next[i].rect)) next[i] = { ...next[i], rect };
+  }
+  return next.filter((q) => q.arc || (q.rect[2] - q.rect[0] > EPS && q.rect[3] - q.rect[1] > EPS)).map((q) => {
+    if (!q.arc || !free(q)) return q;
+    // A curve that ends at it is drawn again from where it is now
+    const { a, b, depth } = chordOf(q.arc, all.filter((u) => u !== q));
+    const ends = [a, b].map((p): Point => {
+      const on = run.find((u) => p[k] > u.rect[k] - EPS && p[k] < u.rect[k + 2] + EPS);
+      const d = !on ? 0 : Math.abs(p[o] - low) < 0.006 ? d0 : Math.abs(p[o] - high) < 0.006 ? d1 : 0;
+      return d ? (k === 0 ? [p[0], p[1] + d] : [p[0] + d, p[1]]) : p;
+    });
+    if (ends[0] === a && ends[1] === b) return q;
+    const arc = bow(ends[0], ends[1], depth, q.arc.outer - q.arc.inner, next.filter((u) => u.id !== q.id));
+    return arc ? asCurved(q, arc) : q;
+  });
 }
 
 /** The walls without one of them. Where others met at it, one of them goes on up to the next, so that no gap is left between them. */
@@ -562,17 +796,17 @@ export interface WallEdit {
 export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls: Wall[], stays?: string): WallEdit {
   const before = new Map(v.walls.map((m) => [m.id, m]));
   const places: Record<string, WallPlace> = {};
-  for (const m of walls) if (!before.has(m.id) || (!fixedWall(v, m.id) && !sameRect(before.get(m.id)!.rect, m.rect))) places[m.id] = { rect: m.rect };
+  for (const m of walls) if (!before.has(m.id) || (!fixedWall(v, m.id) && !sameWall(before.get(m.id)!, m))) places[m.id] = placeOf(m);
   for (const m of v.walls) if (!walls.some((q) => q.id === m.id)) places[m.id] = { removed: true };
   const openings = plan?.openings;
   const problems = [...new Set([
     // Where its openings are now, which may not be where the home has them
-    ...walls.filter((m) => !sameRect((now.walls.find((q) => q.id === m.id) ?? m).rect, m.rect)).flatMap(cutOff),
+    ...walls.filter((m) => !sameWall(now.walls.find((q) => q.id === m.id) ?? m, m)).flatMap(cutOff),
     ...faults(v, { walls: places, openings }),
   ])];
   if (problems.length) return { plan: { walls: plan?.walls, rooms: plan?.rooms }, problems, home: now, made: [], joined: [] };
   const parts = partsOf(v, wallsOf(v, { walls: places, openings }));
-  const old = now.rooms.filter((z) => !z.shared && !isSlanted(z));
+  const old = now.rooms.filter((z) => !z.shared);
   /** How much of each room there is now in each part, by points */
   const share = old.map((z) => {
     const all = pointsIn(z.polygon);
@@ -640,29 +874,6 @@ export const newIn = (kind: string, taken: Iterable<string>) => {
   while (all.has(`${kind}-${n}`)) n++;
   return `${kind}-${n}`;
 };
-const NOT_OF = (rect: Rect, k: 0 | 1, u: number): Rect => (k === 0 ? [u, rect[1], u + NEW_WALL, rect[3]] : [rect[0], u, rect[2], u + NEW_WALL]);
-/** Places for a new wall that goes across a room, from wall to wall, the most central ones first. `k`: 0 if it goes across the plan, from side to side, and 1 from top to bottom. */
-export function acrossRoom(z: Zone, k: 0 | 1): Rect[] {
-  const o = (1 - k) as 0 | 1;
-  const cuts = cutsOf(z.polygon.map((p) => p[o]));
-  const [start, end] = [cuts[0], cuts[cuts.length - 1]];
-  const all: { rect: Rect; far: number }[] = [];
-  for (let u = start + 0.4; u + NEW_WALL <= end - 0.4 + EPS; u += 0.05) {
-    // Where the room goes on, on that line
-    const lines = [u + 0.001, u + NEW_WALL - 0.001].map((q) => z.polygon.flatMap((p, i) => {
-      const n = z.polygon[(i + 1) % z.polygon.length];
-      return p[o] > q !== n[o] > q ? [p[k]] : [];
-    }).sort((a, b) => a - b));
-    for (let i = 0; i + 1 < lines[0].length; i += 2) {
-      const [a, b] = [lines[0][i], lines[0][i + 1]];
-      if (!lines[1].some((q, j) => j % 2 === 0 && near(q, a) && near(lines[1][j + 1], b))) continue;
-      const rect = NOT_OF(k === 0 ? [a, 0, b, 0] : [0, a, 0, b], o, mm(u)).map(mm) as Rect;
-      all.push({ rect, far: Math.abs(u + NEW_WALL / 2 - (start + end) / 2) - (b - a) * 0.2 });
-    }
-  }
-  return all.sort((a, b) => a.far - b.far).map((x) => x.rect);
-}
-
 /** How far each end of a wall can go until it meets another one */
 export function reach(v: Home, m: Wall): [number, number] {
   const k = along(m);
@@ -678,26 +889,20 @@ export const heldEnds = (v: Home, m: Wall): [boolean, boolean] => {
 
 /** The rooms at each side of a wall, the ones that take up most of it first */
 export function besideWall(v: Home, m: Wall): Zone[][] {
-  const k = along(m);
-  const r: Zone[][] = [];
-  for (const o of [m.rect[1 - k] - 0.06, m.rect[3 - k] + 0.06]) {
+  return beside(m, 0.06, 0.1).map((points) => {
     const found = new Map<Zone, number>();
-    for (let i = 0; i < 40; i++) {
-      const u = m.rect[k] + ((i + 0.5) * (m.rect[k + 2] - m.rect[k])) / 40;
-      const p: Point = k === 0 ? [u, o] : [o, u];
+    for (const p of points) {
       const z = [...v.rooms, ...v.terraces].find((q) => inside(p, q.polygon));
       if (z) found.set(z, (found.get(z) ?? 0) + 1);
     }
-    r.push([...found].sort((a, b) => b[1] - a[1]).map(([z]) => z));
-  }
-  return r;
+    return [...found].sort((a, b) => b[1] - a[1]).map(([z]) => z);
+  });
 }
-/** Which inner wall a measure can move, and which way: from one face to another, across `strip`. The one that is chosen goes first, and then the furthest one. */
-export function behindMeasure(v: Home, now: Home, { axis, from, a, strip }: { axis: 'x' | 'z'; from: number; a: number; strip: [number, number] }, chosen?: string): { id: string; way: 1 | -1 } | null {
+/** The inner wall at each end of a measure that goes from one face to another, across `strip`, if it can be moved */
+export function behindMeasure(v: Home, now: Home, { axis, from, a, strip }: { axis: 'x' | 'z'; from: number; a: number; strip: [number, number] }): { from: string | null; to: string | null } {
   const o = axis === 'x' ? 0 : 1;
-  const at = (u: number, face: 0 | 2) => now.walls.filter((m) => !m.arc && near(m.rect[o + face], u) && m.rect[1 - o] < strip[1] - EPS && m.rect[3 - o] > strip[0] + EPS && along(m) !== o);
-  const all = [...at(a, 0).map((m) => ({ id: m.id, way: 1 as const })), ...at(from, 2).map((m) => ({ id: m.id, way: -1 as const }))].filter((x) => !fixedWall(v, x.id));
-  return all.find((x) => x.id === chosen) ?? all[0] ?? null;
+  const at = (u: number, face: 0 | 2) => now.walls.find((m) => !m.arc && near(m.rect[o + face], u) && m.rect[1 - o] < strip[1] - EPS && m.rect[3 - o] > strip[0] + EPS && along(m) !== o && !fixedWall(v, m.id))?.id ?? null;
+  return { from: at(from, 2), to: at(a, 0) };
 }
 /** Whether an opening is the only way into the home on its floor */
 export const onlyWayIn = (v: Home, id: string) => {

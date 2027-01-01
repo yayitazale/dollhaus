@@ -84,16 +84,20 @@ In building work, furniture stays where it is. Tap something that belongs to the
 
 **Add** has sockets, switches and lights for the ceiling and the walls, also downlights and LED strips, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall. While you walk around, tapping a switch turns on the ceiling lights of its room.
 
-**Rooms** has the name of each one, to write another. Leave it empty to go back to the one it had. Walls are changed here too:
+**Rooms** is where the plan is drawn. Tap a room on the plan, or choose it in the list, to change its name, divide it or join it with the one beside it. Leave its name empty to go back to the one it had. Above it are the tools:
 
-- **Tap a wall** on the plan, or in any other view, and drag it to one side or the other. The walls that end at it get longer or shorter, and the furniture and radiators against it go with it. Its card changes its length and its thickness, takes it **up to the next wall** and removes it. What has been removed is at the end of the tab, to put it back.
-- **New wall** goes across the room you choose, from side to side or from top to bottom. Then drag it to its place.
-- **Open in this wall** puts a door, a window or a balcony door in it, also in those of the outside. **Remove**, on the card of a door or a window, closes it up. The only way into the home cannot be closed.
-- **Write a measure**: on the plan with its dimensions, tap a number and write another one. Between two walls, it moves the one that is chosen or, if neither is, the one at the end of the dimension. In a window or a door it changes its width.
+- **Straight wall**: click where it starts and where it ends. It holds on to other walls and lines up with them, with a dashed guide; hold `Shift` to let go. Write its length and press `Enter` to have it exact. The next one starts where the last one ended, until it gets to another wall or you press `Esc`. Straight walls go along the plan or across it.
+- **Curved wall**: click its two ends, and then pull its middle, or write how deep the curve is on its card.
+- **Door** and **Window**: click the wall where it goes, also in those of the outside. **Remove**, on the card of a door or a window, closes it up. The only way into the home cannot be closed.
+- On a touch screen, tap both ends or pull the wall with your finger. Two fingers zoom in.
 
-Rooms are worked out again, with their area. When a wall divides one, the web asks what the new room is called, and it starts with the same finishes. When two become one, it asks which one stays. What is left without a wall, or no longer fits, is marked in red, and the plan cannot be saved until it has been put right.
+**Tap a wall** to change it. Drag it to one side or the other, or pull its ends: the walls that end at it get longer or shorter, and the furniture, radiators and sockets against it go with it. The buttons beside it split it in two pieces that move on their own, start another wall from there, curve it, open a door or a window in it and remove it. Its card has its length, its thickness and what is free at each side. What has been removed is at the end of the tab, to put it back.
 
-**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. Walls beside a curved one do not move either, for now. A wall cannot go through the kitchen, the bathroom or the stairs: the web says what is in the way.
+**Write a measure**: on the plan with its dimensions, tap a number and write another one. Between two walls, the arrows say which one moves, or both. In a window or a door it changes its width.
+
+Rooms are worked out again, with their area. When a wall divides one, the web asks what the new room is called, and it starts with the same finishes. When two become one, it asks which one stays. Sockets and switches that are left with no wall behind go with it. **Furniture does not get in the way**: what no longer fits is marked in red, and the plan can be saved as it is, to find it another place when decorating.
+
+**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. A wall cannot go through the kitchen, the bathroom or the stairs: the web says what is in the way. Curved walls cannot have doors or windows yet.
 
 The web does not know which walls bear load: have an architect supervise any change to them.
 

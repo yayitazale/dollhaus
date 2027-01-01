@@ -162,11 +162,13 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       keptOnes.set(whichOne, viewer.keep());
       viewer.turnOff();
       sheet.remove();
+      changes.tools.remove();
       document.body.classList.remove('planning');
     });
     const sheet = setUpWorkPlan(viewer, zones, center);
-    viewer.onTapDrawing = (x, y) => {
-      const at = changes.building ? sheet.measureAt(x, y) : null;
+    viewer.onTapPlan = (x, y) => {
+      if (changes.tools.tap(x, y)) return true;
+      const at = changes.building && viewer.sketched && !viewer.isOnWall(x, y) ? sheet.measureAt(x, y) : null;
       if (at) changes.writeMeasure(at);
       return !!at;
     };
@@ -195,6 +197,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     };
     viewer.onPaint = () => {
       sheet.paint();
+      changes.tools.paint();
       plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = !viewer.sketched && viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
@@ -361,6 +364,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('card-back').querySelector('span')!.textContent = $(`t-${whichOne}`).textContent!.trim();
       $('row-where').hidden = ['layout', 'rooms', 'plans'].includes(whichOne);
       if (whichOne === 'add') changes.chooseRoom();
+      changes.onTab();
       // The wall being changed is framed only while its materials are on show
       changes.paint();
     }
@@ -405,6 +409,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       tab(now && TABS.includes(now) ? now : TABS[0]);
     };
     showMode();
+    changes.onPlan = () => fromAfar('plan');
     changes.onMode = () => {
       showMode();
       tab(TABS[0]);

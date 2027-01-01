@@ -6,7 +6,7 @@ import { cleanPlan, newOpening, partsOf, tryMeasure, tryWall, tryWalls, wallPart
 import { SPACES } from '../src/spaces';
 import type { Furniture, Home, PlanChanges, Point, Rect } from '../src/types';
 import { apply, inWhite, sanitize } from '../src/variant';
-import { acrossRoom, editWalls, fixedWall, newIn, withBack, withWalls, without as wallsWithout } from '../src/walls';
+import { editWalls, fixedWall, newIn, withBack, withWalls, without as wallsWithout } from '../src/walls';
 import { split } from '../src/works';
 
 const space = SPACES.home;
@@ -102,9 +102,6 @@ describe('walls of a plan', () => {
     expect(push('study-bathroom', 2.4).problems.length).toBeGreaterThan(0);
   });
   it('a new wall divides a room, which begins like the one it was part of', () => {
-    const rect = acrossRoom(room(v, 'bedroom'), 1)[0];
-    expect(rect[1]).toBe(5.4);
-    expect(rect[3]).toBe(8.5);
     const { problems: none, edit } = adding([9.6, 5.4, 9.7, 8.5]);
     expect(none).toEqual([]);
     expect(edit.made).toEqual(['bedroom-2']);
@@ -139,16 +136,19 @@ describe('walls of a plan', () => {
     const back = tryWalls(bare.walls, [], other.edit.home, bare, other.edit.plan);
     expect(back.edit.home.rooms.map((z) => z.id)).toEqual(v.rooms.map((z) => z.id));
   });
-  it('a wall is not left in the air', () => {
-    expect(adding([7, 6, 8, 6.1]).problems.join()).toMatch(/on its own/);
+  it('a wall can be on its own in a room, and not outside', () => {
+    const { problems: none, edit } = adding([7, 6, 8, 6.1]);
+    expect(none).toEqual([]);
+    expect(edit.made).toEqual([]);
+    expect(room(edit.home, 'bedroom').surface).toBeCloseTo(room(v, 'bedroom').surface - 0.1, 2);
     expect(adding([7, -1, 7.1, 2]).problems.length).toBeGreaterThan(0);
   });
   it('a measure of a room moves the inner wall at one of its ends', () => {
     const measure = { axis: 'x' as const, from: 6.1, a: 10.9, strip: [0.3, 2.6] as [number, number] };
-    const r = tryMeasure(measure, 4.6, [], bare, bare)!;
+    const r = tryMeasure(measure, 4.6, 'from', [], bare, bare)!;
     expect(r.id).toBe('hall-study');
     expect(wall(r.edit.home, 'hall-study').rect[2]).toBeCloseTo(6.3);
-    expect(tryMeasure({ axis: 'x', from: 0.3, a: 10.9, strip: [6, 7] }, 10, [], bare, bare)).toBeNull();
+    expect(tryMeasure({ axis: 'x', from: 0.3, a: 10.9, strip: [6, 7] }, 10, 'to', [], bare, bare)).toBeNull();
   });
   it('what has its back to a wall goes with it, and what is in the way stops being right', () => {
     const shelf = { id: 's', name: 'Shelf', type: 'bookcase', room: 'study', center: [6.25, 2], size: [1, 0.3, 2], turn: 90 } as unknown as Furniture;

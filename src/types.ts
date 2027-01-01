@@ -411,6 +411,8 @@ export interface OpeningPlace extends OpeningChange {
 /** An inner wall in another place, or taken away. One that the home does not have is new. */
 export interface WallPlace {
   rect?: Rect;
+  /** Instead of `rect`, if it is curved */
+  arc?: Omit<Arc, 'steps'>;
   removed?: true;
 }
 /** What a room is called and, once some wall is in another place, a point that tells which one it is. `from`: a new one, and the room of the home it was part of. */

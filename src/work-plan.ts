@@ -6,6 +6,7 @@ import { svg } from './drawings';
 import { metres, readable, type Label, type Measured } from './dimensions';
 import type { Furniture, Home, Point, Zone } from './types';
 import type { Viewer } from './viewer';
+import { shapeOf } from './wall-tools';
 
 const line = { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.025, 'stroke-linecap': 'round' };
 /** Sockets, switches and lights as an electrician draws them, with their back at the wall */
@@ -53,6 +54,8 @@ export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) =
     const m = viewer.shownNow(viewer.chosenId ?? '');
     if (!m) return [];
     const wrong = viewer.isWrong;
+    const bent = viewer.home.walls.find((q) => q.id === m.id && q.arc);
+    if (bent) return [svg('polygon', { points: shapeOf(bent).map((p) => p.join()).join(' '), class: 'mark' })];
     const all = outlines(m).map((c) => svg('polygon', { points: c.map((p) => p.join()).join(' '), class: wrong ? 'mark wrong' : 'mark' }));
     if (!isPart(m) || m.part !== 'opening') return all;
     // Out from the wall, so as not to cover the dimension it already has

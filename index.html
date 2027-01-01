@@ -59,6 +59,8 @@
 <main id="view">
   <canvas id="canvas" tabindex="0" aria-label="3D model of the home"></canvas>
   <div id="tags"></div>
+  <form id="draw-length" class="tile" hidden><input type="number" id="draw-cm" min="1" step="0.1" inputmode="decimal" enterkeyhint="done" aria-label="Length of the wall"><span>cm</span></form>
+  <p id="draw-hint" class="tile" role="status" hidden></p>
   <p id="preparing" role="status">Preparing the view…</p>
 
   <header id="above">
@@ -145,6 +147,17 @@
       <button type="button" id="card-with-mount">With a mount</button>
     </div>
     <label id="card-material"><span>Material</span><select id="card-finish"></select></label>
+    <div id="card-tools" hidden>
+      <div id="wall-bar" role="toolbar" aria-label="What to do with the wall">
+        <button type="button" data-wall="split"><i data-i="split"></i><span>Split</span></button>
+        <button type="button" data-wall="branch"><i data-i="branch"></i><span>Wall from here</span></button>
+        <button type="button" data-wall="bend"><i data-i="curve"></i><span>Curve it</span></button>
+        <button type="button" data-open="door"><i data-i="door"></i><span>Door</span></button>
+        <button type="button" data-open="window"><i data-i="window"></i><span>Window</span></button>
+        <button type="button" data-open="balcony-door"><i data-i="window"></i><span>Balcony door</span></button>
+        <button type="button" data-wall="remove"><i data-i="bin"></i><span>Remove</span></button>
+      </div>
+    </div>
     <label id="card-kind"><span id="card-kind-name">Type of light</span><select id="card-fitting"></select></label>
     <label id="card-door"><span>Type of door</span><select id="card-door-type"></select></label>
     <label id="card-door-look"><span>Leaf</span><select id="card-door-design"></select></label>
@@ -184,9 +197,10 @@
     </div>
     <div id="card-wall">
       <div class="little" id="card-end-row"><label for="card-end">End that moves</label><select id="card-end"></select></div>
-      <div class="buttons"><button type="button" id="card-reach">Up to the next wall</button></div>
-      <p class="label">Open in this wall</p>
-      <div class="buttons"><button type="button" data-open="door">Door</button><button type="button" data-open="window">Window</button><button type="button" data-open="balcony-door">Balcony door</button></div>
+      <div class="little" id="card-bow"><label for="card-bow-cm">Depth of the curve</label><div class="group edge stepper">
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-bow-cm" step="5" min="0" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+      </div></div>
+      <p class="note" id="card-beside"></p>
     </div>
     <div id="card-doors" class="little"><label for="card-doors-range">Doors</label><div class="group edge stepper">
         <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-doors-range" step="1" inputmode="numeric"><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
@@ -364,12 +378,20 @@
       <ul id="works-list" class="pieces"></ul>
     </section>
     <section role="tabpanel" id="s-rooms" aria-labelledby="t-rooms">
-      <p class="note">What each room of this floor is called. Leave it empty to go back to its name.</p>
-      <ul id="rooms-list" class="pieces"></ul>
-      <p class="label">Walls</p>
-      <p class="note">Tap a wall to move it, change it or open a door or a window in it. On the plan with its dimensions, tap a number to write another one.</p>
-      <div class="little"><label for="wall-room">New wall in</label><select id="wall-room"></select></div>
-      <div class="buttons two"><button type="button" data-new-wall="0"><i data-i="wall-across"></i>Side to side</button><button type="button" data-new-wall="1"><i data-i="wall-down"></i>Top to bottom</button></div>
+      <div id="wall-tools" role="group" aria-label="Tools of the plan">
+        <button type="button" data-tool="pick" aria-pressed="true"><i data-i="pointer"></i><span>Choose</span></button>
+        <button type="button" data-tool="straight" aria-pressed="false"><i data-i="straight"></i><span>Straight wall</span></button>
+        <button type="button" data-tool="curve" aria-pressed="false"><i data-i="curve"></i><span>Curved wall</span></button>
+        <button type="button" data-tool="door" aria-pressed="false"><i data-i="door"></i><span>Door</span></button>
+        <button type="button" data-tool="window" aria-pressed="false"><i data-i="window"></i><span>Window</span></button>
+      </div>
+      <label id="room-row"><span>Room</span><select id="room-pick"></select></label>
+      <div id="room-card" hidden>
+        <label><span>Name</span><input type="text" id="room-name" autocomplete="off"></label>
+        <p class="note" id="room-size"></p>
+        <div class="buttons"><button type="button" id="room-divide"><i data-i="straight"></i>Divide it</button><select id="room-join" aria-label="Join it with another room"></select></div>
+      </div>
+      <p class="note" id="wall-note">Tap a room or a wall on the plan to change it. On the plan with its dimensions, tap a number to write another one.</p>
       <ul id="walls-gone" class="pieces"></ul>
       <p class="note warn" id="architect">The web does not know which walls bear load. Any change to a wall has to be supervised by an architect.</p>
     </section>
@@ -497,6 +519,7 @@
 <dialog id="measure" aria-labelledby="measure-title">
   <form method="dialog">
     <label id="measure-title" for="measure-cm">New measure</label>
+    <div id="measure-moves" class="group edge" role="group" aria-label="Which wall moves"><button type="button" class="ico" data-moves="from"></button><button type="button" class="ico" data-moves="both"></button><button type="button" class="ico" data-moves="to"></button></div>
     <div class="row"><input type="number" id="measure-cm" min="1" step="0.1" required inputmode="decimal" enterkeyhint="done"><span>cm</span><button value="yes" class="primary">Change</button></div>
   </form>
 </dialog>

@@ -1,5 +1,5 @@
 import { basinsOf } from './basins';
-import { inWall } from './curves';
+import { arcPoint, arcSteps, inWall } from './curves';
 import { actionOf, slideOf, sweepsOf } from './doors';
 import { fixedHeights } from './fixture-heights';
 import { BAR_FEET } from './kitchen-bar';
@@ -11,7 +11,7 @@ import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
 import { hasSupport, hasWallBehind, isLeaning } from './pictures';
-import type { Layout, Fixture, Furniture, Point, Rect, Home } from './types';
+import type { Layout, Fixture, Furniture, Point, Rect, Home, Wall } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
 export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweeps: Rect }[] {
@@ -185,6 +185,14 @@ function onBasin(m: Furniture, unit: Furniture): boolean {
   return rects.length > 0 && matchAll(heights(m), [top - 0.005, top + tall]) && overlap(outlines(m), outlines({ ...unit, footprint: rects }));
 }
 
+/** What a wall takes up on the floor, in convex pieces */
+function bodyOf(w: Wall): Outline[] {
+  if (!w.arc) return [fromRect(w.rect)];
+  const { arc } = w;
+  const steps = arcSteps(arc);
+  return steps.slice(1).map((b, i) => [arcPoint(arc, arc.inner, steps[i]), arcPoint(arc, arc.outer, steps[i]), arcPoint(arc, arc.outer, b), arcPoint(arc, arc.inner, b)]);
+}
+
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
   const r: string[] = [];
@@ -193,6 +201,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   const whole = m.overhang ? outlines({ ...m, footprint: [[0, 0, m.size[0], m.size[1]]] }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
   if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
+  else if (v.walls.some((w) => w.type === 'partition' && bodyOf(w).some((q) => whole.some((c) => outlinesOverlap(c, q, 0.012))))) r.push(t('there is a wall there'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
   if (isLeaning(m)) {
