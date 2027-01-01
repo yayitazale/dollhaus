@@ -554,13 +554,12 @@
   <header><h2 id="gallery-title"></h2><select id="gallery-floor" aria-label="Which floor" hidden></select><button type="button" class="primary" id="gallery-all"><i data-i="low"></i><span>Save all</span></button><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
   <div id="gallery-photos"></div>
 </dialog>
-<dialog id="shopping" aria-labelledby="shopping-title">
-  <header><h2 id="shopping-title"></h2><button type="button" class="primary" id="shopping-save"><i data-i="low"></i><span>Download the list</span></button><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
+<dialog id="shopping" class="with-lists" aria-labelledby="shopping-title">
+  <header><h2 id="shopping-title"></h2><button type="button" class="primary" id="shopping-save"><i data-i="low"></i><span>Download in Excel</span></button><button type="button" class="ico" data-close aria-label="Close"><i data-i="close"></i></button></header>
   <label id="shopping-which"><input type="checkbox" id="shopping-new" autocomplete="off"><span>Only what is not in the home today</span></label>
-  <table><tbody id="shopping-items"></tbody></table>
-  <p class="note" id="shopping-empty">There is no furniture here.</p>
+  <div id="shopping-list"></div>
   <footer id="shopping-foot">
-    <p><span>Total</span><strong id="shopping-total"></strong></p>
+    <p><span id="shopping-what">Total</span><strong id="shopping-total"></strong></p>
     <p class="note" id="shopping-unpriced" role="status"></p>
     <p class="note" id="shopping-how">Prices are written in the card of each piece, in Administration → Catalogues.</p>
   </footer>

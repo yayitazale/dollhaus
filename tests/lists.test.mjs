@@ -165,6 +165,18 @@ describe('by groups', () => {
     expect($$('input[aria-label="Select plum"]').map((e) => e.checked)).toEqual([true, true]);
     expect($('.marks label').textContent).toBe('1 selected');
   });
+  it('in one way or another, with what each one adds up to', () => {
+    const looks = remembered('fruit', { order: 'name', by: 'colour' });
+    const found = vi.fn();
+    put({ looks, found, batch: undefined, card: undefined, kinds: { name: 'Group', by: [['colour', 'By colour'], ['size', 'By size']], of: (x) => String(x[looks.now.by]), total: (l) => ` = ${l.reduce((n, x) => n + x.size, 0)}` } });
+    expect(titles()).toEqual(['green (2) = 4', 'red (2) = 3']);
+    press('By size');
+    expect([titles(), kept().by]).toEqual([['1 (2) = 2', '2 (1) = 2', '3 (1) = 3'], 'size']);
+    write('red');
+    expect(found.mock.lastCall[0].map((x) => x.id)).toEqual(['apple', 'plum']);
+    // Without anything to do with those selected, nor a card, there is nothing to tick or to open
+    expect($$('.shelf .pieces input, .marks, .side, .see')).toEqual([]);
+  });
   describe('as accordions', () => {
     const folds = { kinds: { ...kinds, folds: (n) => n < 3 } };
     const open = () => $$('.fold[aria-expanded=true]').map((e) => e.textContent);

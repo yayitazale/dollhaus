@@ -133,7 +133,8 @@ const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), p
 export async function createApp({ web, data, houses, library, locales, fetchLink = download, updates: updateOptions, ...options }) {
   const withHead = (page) => page.replace(/<link rel="icon"[^>]*>\n?/, '').replace('</head>', `${HEAD}\n</head>`);
   const html = withHead(await readFile(join(web, 'index.html'), 'utf8'));
-  const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8'));
+  const lists = await readFile(new URL('lists.css', import.meta.url), 'utf8');
+  const account = withHead(await readFile(new URL('account.html', import.meta.url), 'utf8')).replace('/* server/lists.css */', () => lists);
   const [linkHtml, linkPage] = [html, account].map(forLinks);
   const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
   /** What the account page imports */

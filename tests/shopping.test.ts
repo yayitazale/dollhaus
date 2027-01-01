@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { asCsv, listOf, totalOf } from '../src/shopping';
+import { type By, listOf, sheetsOf, subtotal, totalOf } from '../src/shopping';
 import { asPiece } from '../src/packs';
 import { SPACES } from '../src/spaces';
 import type { CatalogPiece, Furniture, Point } from '../src/types';
 import { addToCatalog, apply, inWhite, type New, type Variant } from '../src/variant';
+import { type Cell, sheetNames, xlsx } from '../src/xlsx';
 
 const { home } = SPACES;
 const piece = (id: string, more: object) => ({ id: `shop/${id}`, name: id, category: 'Seating', type: 'pouf', size: [0.5, 0.5, 0.4], color: '#112233', ...more }) as CatalogPiece;
@@ -47,11 +48,37 @@ describe('what it costs', () => {
   it('adds up each currency, and counts what has no price', () =>
     expect(totalOf(lines)).toEqual({ sums: expect.arrayContaining([{ amount: 99.9, currency: 'EUR' }, { amount: 10, currency: 'USD' }]), unpriced: 1 }));
   it('a price of zero is a price', () => expect(totalOf([{ ...lines[0], count: 2, price: { amount: 0, currency: 'EUR' } }])).toEqual({ sums: [{ amount: 0, currency: 'EUR' }], unpriced: 0 }));
-  it('is downloaded as a spreadsheet reads it in each language, without formulas', () => {
-    const [en, es] = ['en', 'es'].map((l) => asCsv(lines, l));
-    expect(en).toContain('"2","49.95","99.9","EUR","Ada","https://example.com/pouf"');
-    expect(es).toContain('"2";"49,95";"99,9";"EUR"');
-    expect(en).toContain(`"'=free"`);
-    expect(en).toContain('One item has no price');
+  it('of a group, with what is left out', () => {
+    expect(subtotal(named(lines, 'pouf'))).toBe('€99.90');
+    expect(subtotal(named(lines, '=free'))).toBe('No price');
+    expect(subtotal(lines)).toMatch(/€99\.90.* · 1 without a price$/);
+  });
+});
+
+describe('the Excel file', () => {
+  addToCatalog([piece('bench', { maker: 'Zoe', color: '#010101', price: 20, currency: 'EUR' }), piece('chest', { maker: 'Ada', color: '#020202', category: 'A/B: storage', price: 5, currency: 'EUR' })]);
+  const lines = list({ added: added('pouf', 'pouf', 'stool', '=free', 'bench', 'chest') }, true);
+  const value = (c: Cell | undefined) => (c && typeof c === 'object' ? c.value : c);
+  const book = (by: By) => sheetsOf('Mine', lines, by);
+  it('has a summary, and a sheet for each kind or each supplier', () => {
+    expect(book('kind').map((s) => s.name)).toEqual(['Summary', 'A B storage', 'Seating']);
+    expect(book('supplier').map((s) => s.name)).toEqual(['Summary', 'Ada', 'Zoe', 'No supplier']);
+  });
+  it('the summary adds up the subtotals of its sheets', () => {
+    const [summary, ada] = book('supplier');
+    const ofAda = summary.rows.find((r) => r[0] === 'Ada')!;
+    const euros = summary.rows[3].findIndex((c) => String(value(c)).includes('EUR'));
+    const c = ofAda[euros] as Exclude<Cell, string | number | null>;
+    expect([value(ofAda[1]), c.value, c.formula]).toEqual([3, 104.9, `'Ada'!J${ada.rows.length}`]);
+    expect(value(ada.rows.at(-1)![9])).toBe(104.9);
+    const total = summary.rows.find((r) => value(r[0]) === 'Total')!;
+    expect([value(total[1]), value(total[2]), value(total[euros])]).toEqual([6, 1, 124.9]);
+  });
+  it('the names of its sheets are ones that Excel takes', () =>
+    expect(sheetNames(['a/b', 'A?B', 'History', "'x'", '', 'y'.repeat(40), 'y'.repeat(41)])).toEqual(['a b', 'A B 2', 'History 2', 'x', '-', 'y'.repeat(31), `${'y'.repeat(29)} 2`]));
+  it('keeps a name that begins like a formula as a text, and the links', async () => {
+    const file = new TextDecoder().decode(await (await xlsx(book('kind'))).arrayBuffer());
+    expect(file).toContain('<t xml:space="preserve">=free</t>');
+    expect(file).toContain('Target="https://example.com/pouf" TargetMode="External"');
   });
 });

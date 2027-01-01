@@ -101,6 +101,8 @@ The better of the two is highlighted. Which rooms and ways are measured is writt
 
 **Menu → List with prices** has all that is in the design you are seeing, on all its floors and in its garages: how many there are of each item, where they are, what each one costs and the total. Items that differ in size, colour or material go apart. Tick **Only what is not in the home today** to leave what you would have to buy.
 
+- **By kind** and **By supplier** put it in groups, each with its subtotal, which open and close. The supplier is that of the card of the piece; those without one go at the end.
+- It is searched, filtered by kind, supplier and price, and ordered as the lists of the administration. The total is then that of what is found.
 - The price is that of the card of the piece, which an administrator writes in [the catalogue](catalogue.md#manage-the-catalogues). The pieces that come with Dollhaus have none until someone writes it.
 - An item of the home that looks the same as a piece of the catalogue takes its price. For the others, use **Save in the catalogue**, on its card, and write the price in the new piece.
 - **No price** means it is not known: the item is in the list, but not in the total, and below the total it says how many there are. With several currencies, there is a total for each one.
@@ -108,7 +110,7 @@ The better of the two is highlighted. Which rooms and ways are measured is writt
 
 It has the furniture, pictures, lamps, sockets and switches. The kitchen, bathrooms, radiators, doors and windows that come in the files of the home, and the paint and materials, are not in it.
 
-**Download the list** saves it as a `.csv`, which Excel, LibreOffice and Google Sheets open. Whoever comes with a [view-only link](users.md#show-a-home-without-a-user) does not have this list in their menu.
+**Download in Excel** saves what is found as an `.xlsx`, which LibreOffice and Google Sheets also open: a first sheet with the summary, and one for each kind or each supplier, whichever way it is grouped. Its totals are formulas: if you change a price or a quantity there, they change too. Whoever comes with a [view-only link](users.md#show-a-home-without-a-user) does not have this list in their menu.
 
 ## Take a design elsewhere
 
