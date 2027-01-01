@@ -44,7 +44,7 @@ describe('appliances', () => {
       const q = findSpot(p, room.id, p.type === 'hob' ? oven.center : [3, 3], under, v)!;
       expect(q, p.id).toBeTruthy();
       expect(problems(q, [...under, q], v), p.id).toEqual([]);
-      expect(driving(q), p.id).toBe(p.type === 'hob' ? 'on' : p.type === 'wall-hood' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
+      expect(driving(q), p.id).toBe(p.type === 'hob' ? 'on' : p.type === 'wall-hood' || p.type === 'boiler' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
     }
   });
   it('a hood goes over a cooker, and the one for an island keeps its top on the ceiling', () => {

@@ -1,0 +1,9 @@
+{
+  "name": "Drop-leaf wall table",
+  "category": "Tables",
+  "type": "folding-table",
+  "size": [1, 0.55, 0.04],
+  "color": "#c9c3b8",
+  "y": 0.72,
+  "againstWall": true
+}

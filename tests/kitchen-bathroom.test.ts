@@ -32,8 +32,10 @@ const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout,
 const FRONTS: Record<string, number> = {
   'base-unit-doors': 2, 'base-unit-drawers': 3, 'sink-unit': 2, 'corner-unit': 2, 'blind-corner-unit': 1, 'open-base-unit': 0, 'bottle-rack-unit': 1,
   'wall-unit-doors': 2, 'wall-unit-glass': 2, 'wall-unit-lift': 1, 'open-wall-unit': 0, 'larder-unit': 2, 'pull-out-larder': 1, 'oven-column': 5, 'broom-cupboard': 1, 'kitchen-trolley': 1,
+  'base-unit-three-drawers': 3, 'base-unit-washing-machine': 1, 'base-unit-dishwasher': 1, 'base-unit-robot-vacuum': 1, 'inset-sink': 0, splashback: 0, 'larder-drawers': 8,
   'wall-vanity-drawers': 2, 'double-vanity': 4, 'small-vanity': 1, 'board-vanity': 0, 'vanity-doors': 2, 'open-vanity': 0, 'round-lit-mirror': 0, 'rectangular-lit-mirror': 0,
   'mirror-cabinet': 2, 'tall-bathroom-cabinet': 2, 'wall-bathroom-cabinet': 2, 'laundry-cabinet': 2, 'over-toilet-shelves': 0, 'towel-ladder': 0, 'laundry-basket': 0,
+  'wall-basin': 0, 'flat-basin-vanity': 2, 'wall-tap-vanity': 2, 'plain-mirror': 0, 'capsule-lit-mirror': 0,
 };
 
 describe('kitchen and bathroom furniture', () => {
@@ -51,7 +53,7 @@ describe('kitchen and bathroom furniture', () => {
         FURNITURE[p.type](q, m, h);
         const box = new THREE.Box3().setFromObject(q.g, true);
         // A tap, and a basin that stands on the top, are above it
-        const above = /vanity/.test(p.type) || p.design === 'sink' ? 0.4 : 0.02;
+        const above = /vanity|basin/.test(p.type) || p.design === 'sink' ? 0.4 : 0.02;
         const label = `${p.id} ${w} x ${d} x ${h}`;
         for (const [k, n] of [['x', w], ['z', d]] as const) {
           expect(box.min[k], label).toBeGreaterThan(-0.015);
@@ -85,7 +87,7 @@ describe('kitchen and bathroom furniture', () => {
       const q = placed(p.id);
       expect(q, p.id).toBeTruthy();
       expect(problems(q, [q], v), p.id).toEqual([]);
-      expect(driving(q), p.id).toBe(p.y ? 'wall' : 'floor');
+      expect(driving(q), p.id).toBe(p.type === 'inset-sink' ? 'on' : p.y ? 'wall' : 'floor');
     }
   });
   it('a corner unit goes into a corner, and leaves room in front of it', () => {
@@ -137,12 +139,12 @@ describe('kitchen and bathroom furniture', () => {
   });
   it('nothing is left on a basin or its tap, whichever way it faces', () => {
     const cup = (center: Point, y: number) => ({ id: 'cup', type: 'cup', room: room.id, center, turn: 0, size: [0.06, 0.06, 0.1], y }) as unknown as Furniture;
-    const withBasin = pieces.filter((p) => /vanity/.test(p.type) || p.design === 'sink');
+    const withBasin = pieces.filter((p) => /vanity|^inset-sink$|^wall-basin$/.test(p.type) || p.design === 'sink');
     expect(pieces.filter((p) => basinsOf(p).rects.length)).toEqual(withBasin);
     for (const p of withBasin) for (const turn of [0, 90, 180, 270]) for (const mirror of [false, true]) {
       const unit = { ...p, turn, mirror, center: placed(p.id).center };
       const top = (unit.y ?? 0) + unit.size[2];
-      const message = p.type === 'kitchen-base' ? 'it would be on top of the sink' : 'it would be on top of the washbasin';
+      const message = p.type === 'kitchen-base' || p.type === 'inset-sink' ? 'it would be on top of the sink' : 'it would be on top of the washbasin';
       // Without the walls: only what one does to the other
       const between = (q: Furniture, m: Furniture) => problems(q, [q, m], v).filter((x) => /on top of|bumps/.test(x));
       const { rects } = basinsOf(unit);
@@ -192,6 +194,6 @@ describe('kitchen and bathroom furniture', () => {
     for (const p of pieces) if (isSided(p)) expect(leavesIn(drawn(p)).some((o) => /left|right/.test(leafOf(o)!.move)), p.id).toBe(true);
   });
   it('a lit mirror is one more lamp', () => {
-    expect(pieces.filter(isLamp).map((p) => p.type)).toEqual(['bathroom-mirror', 'bathroom-mirror']);
+    expect(pieces.filter(isLamp).map((p) => p.type)).toEqual(['bathroom-mirror', 'bathroom-mirror', 'bathroom-mirror']);
   });
 });
