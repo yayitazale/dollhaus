@@ -49,8 +49,8 @@ function withNames(v: Home, names: NonNullable<PlanChanges['rooms']>): Home {
 /** The home with what a layout changes in it: kitchen, bathrooms and wardrobes, and the windows, doors and radiators that were moved */
 export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
   if (!d?.fixtures) return v;
-  const { walls, openings, rooms } = d.fixtures;
-  v = withWalls(v, { walls, openings, rooms });
+  const { walls, limits, openings, rooms } = d.fixtures;
+  v = withWalls(v, { walls, limits, openings, rooms });
   const { changes = {}, added = [], lights: moved, leds, railings, none } = d.fixtures;
   const before = [...(none ? v.fixtures.filter(isStairs) : v.fixtures), ...added];
   const fixtures = before.map((q) => (changes[q.id] ? ({ ...q, ...changes[q.id] } as Fixture) : q)).filter((q) => !q.removed)
@@ -68,13 +68,13 @@ export function withFixed(v: Home, d: Pick<Layout, 'fixtures'> | null): Home {
 
 const over = <T extends object>(a: Record<string, T> = {}, b: Record<string, T> = {}): Record<string, T> => ({ ...a, ...Object.fromEntries(Object.entries(b).map(([id, x]) => [id, { ...a[id], ...x }])) });
 /** What one change in the plan leaves on top of another */
-export const joinPlans = (a: PlanChanges = {}, b: PlanChanges = {}): PlanChanges => ({ walls: over(a.walls, b.walls), openings: over(a.openings, b.openings), fixtures: over(a.fixtures, b.fixtures), lights: over(a.lights, b.lights), leds: { ...a.leds, ...b.leds }, railings: over(a.railings, b.railings), points: over(a.points, b.points), rooms: over(a.rooms, b.rooms) });
+export const joinPlans = (a: PlanChanges = {}, b: PlanChanges = {}): PlanChanges => ({ walls: over(a.walls, b.walls), limits: over(a.limits, b.limits), openings: over(a.openings, b.openings), fixtures: over(a.fixtures, b.fixtures), lights: over(a.lights, b.lights), leds: { ...a.leds, ...b.leds }, railings: over(a.railings, b.railings), points: over(a.points, b.points), rooms: over(a.rooms, b.rooms) });
 /** The same, as a layout keeps it. The `points` are furniture: `layoutOf` puts them in their place. */
-export const asWork = ({ walls, openings, fixtures, lights, leds, railings, rooms }: PlanChanges): FixtureChanges => ({ walls, openings, changes: fixtures, lights, leds, railings, rooms });
+export const asWork = ({ walls, limits, openings, fixtures, lights, leds, railings, rooms }: PlanChanges): FixtureChanges => ({ walls, limits, openings, changes: fixtures, lights, leds, railings, rooms });
 
 /** A layout with the parts of the plan a design has moved, on top of what its proposals change */
 export function withPlan(d: Layout, plan?: PlanChanges): Layout {
   if (!plan) return d;
-  const { changes, walls, openings, lights, leds, railings, rooms, ...rest } = d.fixtures ?? {};
-  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], walls, openings, lights, leds, railings, rooms }, plan)) } };
+  const { changes, walls, limits, openings, lights, leds, railings, rooms, ...rest } = d.fixtures ?? {};
+  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], walls, limits, openings, lights, leds, railings, rooms }, plan)) } };
 }

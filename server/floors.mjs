@@ -43,7 +43,7 @@ export function isKnownWork(p, id, files, spaces) {
 /** Whether a design changes something of the plan of the home, be it building work or looks */
 export const changesPlan = (v) => [v, ...Object.values(isObject(v.floors) ? v.floors : {})].some((x) => Object.values(x?.plan ?? {}).some((y) => Object.keys(y ?? {}).length));
 /** Whether a layout brings building work that belongs to its plan */
-export const bringsWorks = (v) => [v, ...Object.values(isObject(v.floors) ? v.floors : {})].some((x) => ['points', 'rooms', 'lights', 'walls'].some((k) => Object.keys(x?.plan?.[k] ?? {}).length)
+export const bringsWorks = (v) => [v, ...Object.values(isObject(v.floors) ? v.floors : {})].some((x) => ['points', 'rooms', 'lights', 'walls', 'limits'].some((k) => Object.keys(x?.plan?.[k] ?? {}).length)
   // An opening that is new or has been closed up. Its look belongs to the layout.
   || Object.values(x?.plan?.openings ?? {}).some((h) => ['wall', 'type', 'name', 'removed'].some((k) => h?.[k] !== undefined)));
 

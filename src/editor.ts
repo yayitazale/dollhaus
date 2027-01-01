@@ -23,7 +23,7 @@ import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
-import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, Point, PointPlace, Wall, Zone } from './types';
+import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, PlanChanges, Rect, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, Point, PointPlace, Wall, Zone } from './types';
 import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, toggleWhole, wholeOnes } from './whole';
 import { changesPlan, wholeFiles } from '../server/floors.mjs';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, worksOf } from './works';
@@ -37,7 +37,7 @@ import { diagonal, screenSize } from './media';
 import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type RadiatorLook } from './radiators';
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryMeasure, tryPart, tryType, tryWalls, wallParts, type Part, type WallTrial } from './parts';
-import { behindMeasure, besideWall, fixedWall, heldEnds, newIn, onlyWayIn, whyFixed, withBack, without } from './walls';
+import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
 import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
 import { inside } from './geometry';
 import { heartOfWall, setUpWallTools, type Tool } from './wall-tools';
@@ -836,18 +836,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const roomName = $<HTMLInputElement>('room-name');
   const roomJoin = $<HTMLSelectElement>('room-join');
   const roomNow = () => [...viewer.home.rooms, ...viewer.home.terraces].find((z) => z.id === roomId && !z.shared);
-  /** The walls between two rooms that can be taken away and have no other room beside them, by the room at the other side */
-  function wallsTo(z: Zone): Map<string, string[]> {
-    const r = new Map<string, string[]>();
-    for (const m of viewer.home.walls) {
-      if (fixedWall(home, m.id)) continue;
-      const beside = [...new Set(besideWall(viewer.home, m).flat().map((q) => q.id))];
-      if (beside.length !== 2 || !beside.includes(z.id)) continue;
-      const other = beside.find((id) => id !== z.id)!;
-      if (viewer.home.rooms.some((q) => q.id === other && !q.shared)) r.set(other, [...(r.get(other) ?? []), m.id]);
-    }
-    return r;
-  }
+  const apartFrom = (z: Zone, q: Zone) => openedUp(home, viewer.home, goes.plan?.limits, z, q);
   function paintRoom() {
     const all = [...viewer.home.rooms, ...viewer.home.terraces].filter((z) => !z.shared);
     roomPick.replaceChildren(new Option(t('Choose a room'), ''), ...all.map((z) => new Option(z.name, z.id)));
@@ -860,10 +849,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     roomName.placeholder = own;
     const inside = viewer.home.rooms.find((q) => q.id === z.id);
     $('room-size').textContent = `${z.surface.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²${inside ? ` · ${t('Ceiling at {0} m', inside.ceiling.toLocaleString(LANG, { minimumFractionDigits: 2 }))}` : ''}`;
-    const others = inside ? [...wallsTo(z).keys()] : [];
+    const others = inside ? viewer.home.rooms.filter((q) => q !== inside && !q.shared && apartFrom(inside, q)) : [];
     $('room-divide').hidden = !inside;
     roomJoin.hidden = !others.length;
-    roomJoin.replaceChildren(new Option(t('Join with…'), ''), ...others.map((id) => new Option(all.find((q) => q.id === id)!.name, id)));
+    roomJoin.replaceChildren(new Option(t('Join with…'), ''), ...others.map((q) => new Option(q.name, q.id)));
   }
   function chooseZone(id: string) {
     roomId = id;
@@ -893,11 +882,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   $('room-divide').addEventListener('click', () => tools.pick('straight'));
   roomJoin.addEventListener('change', () => {
     const z = roomNow();
-    const ids = z && wallsTo(z).get(roomJoin.value);
+    const other = viewer.home.rooms.find((q) => q.id === roomJoin.value);
     roomJoin.value = '';
-    if (!ids) return;
-    const openings = viewer.home.walls.filter((m) => ids.includes(m.id)).flatMap((m) => m.openings ?? []);
-    void giveWalls(tryThese(ids.reduce((all, id) => without(all, id, (m) => !fixedWall(home, m.id)), viewer.home.walls)), '', blindsIn(openings.map((h) => h.id)));
+    const r = z && other && apartFrom(z, other);
+    if (!r) return;
+    const plan = { ...goes.plan, limits: r.limits, openings: { ...goes.plan?.openings, ...Object.fromEntries(r.closed.map((id) => [id, { removed: true as const }])) } };
+    void giveWalls(tryThese(r.walls, z.id, plan), '', blindsIn(r.closed), undefined, { plan }).then((done) => done && chooseZone(viewer.home.rooms.some((q) => q.id === z.id) ? z.id : other.id));
   });
 
   // --- Building work or decorating ---
@@ -1019,21 +1009,27 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
 
   // --- Walls ---
-  const tryThese = (walls: Wall[], stays?: string) => tryWalls(walls, shown().layout.furniture, viewer.home, home, goes.plan, viewer.name, stays);
+  const tryThese = (walls: Wall[], stays?: string, plan = goes.plan) => tryWalls(walls, shown().layout.furniture, viewer.home, home, plan, viewer.name, stays);
+  /** What is answered to leave two rooms as they are, with a limit where the wall was */
+  const OPEN = ' open';
   /** Which of the rooms that join gives its name to the other. Null if they do not join after all. */
-  function askWhich(rooms: Zone[]): Promise<string | null> {
+  function askWhich(rooms: Zone[], open = false): Promise<string | null> {
     const d = $<HTMLDialogElement>('joining');
-    $('joining-rooms').replaceChildren(...rooms.map((z, i) => {
+    const all = [...rooms, ...(open ? [{ id: OPEN, name: t('Neither: they stay as two, open onto each other') }] : [])];
+    $('joining-rooms').replaceChildren(...all.map((z, i) => {
       const l = Object.assign(document.createElement('label'), { className: 'check' });
       l.append(Object.assign(document.createElement('input'), { type: 'radio', name: 'joining', value: z.id, checked: !i }), text('span', z.name));
       return l;
     }));
+    const yes = d.querySelector('.primary')!;
+    $('joining-rooms').onchange = () => (yes.textContent = d.querySelector<HTMLInputElement>('input:checked')!.value === OPEN ? t('Leave it open') : t('Join them'));
+    yes.textContent = t('Join them');
     d.returnValue = '';
     d.showModal();
     return new Promise((done) => d.addEventListener('close', () => done(d.returnValue === 'yes' ? d.querySelector<HTMLInputElement>('input:checked')!.value : null), { once: true }));
   }
   /** Writes in the plan the walls that have been tried, once it is known what the rooms that come out are called. False if it stays as it was. */
-  async function giveWalls(r: WallTrial, key = '', dressing: Furniture[] = [], how?: 'further'): Promise<boolean> {
+  async function giveWalls(r: WallTrial, key = '', dressing: Furniture[] = [], how?: 'further', { plan = goes.plan, instead }: { plan?: PlanChanges; instead?: Rect } = {}): Promise<boolean> {
     const fail = (why: string) => {
       dressUp();
       if (chosen) notify(why);
@@ -1044,16 +1040,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     let { edit, movedOnes } = r;
     if (edit.joined.length) {
       const [{ id, gone }] = edit.joined;
-      const stays = await askWhich([viewer.home.rooms.find((z) => z.id === id)!, ...gone]);
+      const stays = await askWhich([viewer.home.rooms.find((z) => z.id === id)!, ...gone], !!instead);
       if (!vivid) return false;
       if (!stays) return dressUp(), false;
-      if (stays !== id) ({ edit, movedOnes } = tryThese(r.walls, stays));
+      if (stays === OPEN) {
+        plan = { ...plan, limits: { ...plan?.limits, [newIn('limit', Object.keys(plan?.limits ?? {}))]: { line: instead! } } };
+        r = tryThese(r.walls, undefined, plan);
+        if (r.problems.length) return fail(reasonText(r.problems));
+        ({ edit, movedOnes } = r);
+      } else if (stays !== id) ({ edit, movedOnes } = tryThese(r.walls, stays, plan));
     }
     const rooms = { ...edit.plan.rooms };
     for (const id of edit.made) {
       const z = edit.home.rooms.find((q) => q.id === id)!;
       if (!z.from) continue;
-      const name = await askName(t('A new room'), z.name, { note: t('The wall divides “{0}”. What is the other part called, the one of {1} m²?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, z.surface.toLocaleString(LANG)), taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
+      const name = await askName(t('A new room'), z.name, { note: t('“{0}” is divided in two. What is the other part called, the one of {1} m²?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, z.surface.toLocaleString(LANG)), taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
       if (!vivid) return false;
       if (!name) return dressUp(), false;
       rooms[id] = { ...rooms[id], name: name.name };
@@ -1064,7 +1065,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const along: Furniture[] = [];
     const wrong = (m: Furniture, v: Home) => wallMissing(m, v).length + problems(m, [], v).length > 0;
     for (const m of shown().layout.furniture.filter(isPoint)) {
-      const now = movedOnes.find((q) => q.id === m.id) ?? m;
+      // Its room may be another one now
+      const went = movedOnes.find((q) => q.id === m.id) ?? m;
+      const now = { ...went, room: roomFor(edit.home, went.room, went.center) };
       if (!wrong(now, edit.home) || wrong(m, viewer.home)) continue;
       // First a little to one side: along its wall when it was left in a corner, or away from the new one on the ceiling
       const above = driving(m) === 'ceiling';
@@ -1081,8 +1084,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       put(v, [...movedOnes.filter((m) => ![...loose, ...along].some((q) => q.id === m.id)), ...along]);
       for (const m of loose) takePoint(v, m.id);
       const there = new Set(r.walls.map((m) => m.id));
-      const openings = Object.fromEntries(Object.entries(v.plan?.openings ?? {}).filter(([, h]) => !h.wall || there.has(h.wall)));
-      v.plan = { ...v.plan, walls: edit.plan.walls, rooms, openings };
+      const openings = Object.fromEntries(Object.entries(plan?.openings ?? {}).filter(([, h]) => !h.wall || there.has(h.wall)));
+      v.plan = { ...v.plan, walls: edit.plan.walls, limits: edit.plan.limits, rooms, openings };
       // It starts with the finishes of the room it comes from
       for (const id of edit.made) {
         const look = v.rooms[edit.home.rooms.find((q) => q.id === id)!.from ?? ''];
@@ -1095,8 +1098,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const blindsIn = (ids: string[]) => ids.flatMap((id) => blindsOf(viewer.home, id, shown().layout.furniture));
   function takeWall(id: string) {
     const gone = viewer.home.walls.find((q) => q.id === id)!;
-    return giveWalls(tryThese(without(viewer.home.walls, id, (m) => !fixedWall(home, m.id))), '', blindsIn((gone.openings ?? []).map((h) => h.id)));
+    return giveWalls(tryThese(without(viewer.home.walls, id, (m) => !fixedWall(home, m.id))), '', blindsIn((gone.openings ?? []).map((h) => h.id)), undefined, gone.arc ? {} : { instead: middleLine(gone) });
   }
+  /** The line along the middle of a wall */
+  const middleLine = ({ rect: [a, b, c, d] }: Wall): Rect => (c - a >= d - b ? [a, cm((b + d) / 2), c, cm((b + d) / 2)] : [cm((a + c) / 2), b, cm((a + c) / 2), d]);
+  const cm = (n: number) => Math.round(n * 1000) / 1000;
   /** Closes up a door or a window. One of the home can be put back. */
   function closeUp(m: Furniture) {
     const blinds = blindsIn([m.id]);
@@ -1130,6 +1136,19 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     give: (walls) => giveWalls(tryThese(walls)),
     faultsOf: (walls) => tryThese(walls).problems,
     open: openIn,
+    ghost: (type, wallId, near) => {
+      const wall = wallOf(wallId);
+      if (wall.type === 'pillar' || wall.type === 'shaft') return null;
+      const r = newOpening(type, wall, 'ghost', shown().layout.furniture.filter(isPoint), viewer.home, near);
+      const h = r && withWalls(viewer.home, r).walls.find((m) => m.id === wallId)?.openings?.find((q) => q.id === 'ghost');
+      return h ? { wall, h } : null;
+    },
+    limits: () => (building && !comparing && !$('s-rooms').hidden ? limitsOf(viewer.home, goes.plan?.limits) : []),
+    giveLimits: (all) => {
+      const limits = all.reduce((r, { limit, line }) => (limit ? withLimit(r, limit, line) : { ...r, [newIn('limit', Object.keys(r ?? {}))]: { line: line! } }), goes.plan?.limits);
+      const plan = { ...goes.plan, limits };
+      return giveWalls(tryThese(viewer.home.walls, undefined, plan), '', [], undefined, { plan });
+    },
     room: () => (!$('s-rooms').hidden ? roomNow() : undefined),
     onTool: (tool) => {
       for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === tool));

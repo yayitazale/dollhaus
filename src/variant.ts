@@ -386,7 +386,7 @@ function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayo
 }
 /** What collides in a design and did not in any of these others, by item. What the files of the home already have, or what was saved before, is nobody's fault now. */
 export function clashes(goes: Variant, known: Variant[], v: Home, dist: Layout, proposals: DerivedLayout[]): Map<string, string[]> {
-  const otherWalls = Object.keys(goes.plan?.walls ?? {}).length > 0;
+  const otherWalls = Object.keys(goes.plan?.walls ?? {}).length + Object.keys(goes.plan?.limits ?? {}).length > 0;
   const wrong = [...collisions(goes, v, dist, proposals, otherWalls).problems].filter(([, p]) => p.length);
   if (!wrong.length) return new Map();
   const before = known.map((q) => collisions(q, v, dist, proposals, otherWalls).problems);

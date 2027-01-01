@@ -445,7 +445,7 @@ export const openingAt = (v: Home, [x, z]: Point, slack = 0.03): string | null =
 
 /** Drops from a saved design the parts that no longer exist or no longer fit in the plan */
 export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
-  const { walls: _w, openings, fixtures, lights, leds, railings, points, rooms: _r } = (x ?? {}) as PlanChanges;
+  const { walls: _w, limits: _l, openings, fixtures, lights, leds, railings, points, rooms: _r } = (x ?? {}) as PlanChanges;
   const isNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
   // Openings that the plan adds and closes up, and with them its walls and rooms. All the rest is looked at with those walls.
   const others: Record<string, OpeningPlace> = {};
@@ -459,12 +459,12 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
   }
   // Where the openings of the home are now counts too, for the walls that have been cut short
   const where = Object.fromEntries(Object.entries(openings ?? {}).filter(([id, c]) => own.has(id) && c && !c.removed && isNumber(c.from) && isNumber(c.to)));
-  const { walls = {}, rooms = {} } = cleanWalls({ ...(x ?? {}) as PlanChanges, openings: { ...where, ...others } }, v, NAME);
-  v = withWalls(v, { walls, rooms, openings: others });
-  const r: Required<PlanChanges> = { walls, openings: Object.fromEntries(Object.entries(others).filter(([, c]) => c.removed)), fixtures: {}, lights: {}, leds: {}, railings: {}, points: {}, rooms };
+  const { walls = {}, limits = {}, rooms = {} } = cleanWalls({ ...(x ?? {}) as PlanChanges, openings: { ...where, ...others } }, v, NAME);
+  v = withWalls(v, { walls, limits, rooms, openings: others });
+  const r: Required<PlanChanges> = { walls, limits, openings: Object.fromEntries(Object.entries(others).filter(([, c]) => c.removed)), fixtures: {}, lights: {}, leds: {}, railings: {}, points: {}, rooms };
   const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
   /** The room something says it is in. One that has gone with its walls is now part of another. */
-  const zoneOf = (id: string | undefined, p: Point) => zones.find((z) => z.id === id) ?? (id && Object.keys(walls).length ? zones.find((z) => z.id === roomFor(v, id, p)) : undefined);
+  const zoneOf = (id: string | undefined, p: Point) => zones.find((z) => z.id === id) ?? (id && Object.keys(walls).length + Object.keys(limits).length ? zones.find((z) => z.id === roomFor(v, id, p)) : undefined);
   for (const m of partsOf(v)) {
     if (m.part === 'opening') {
       const c = openings?.[m.id];

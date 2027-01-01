@@ -59,6 +59,7 @@
 <main id="view">
   <canvas id="canvas" tabindex="0" aria-label="3D model of the home"></canvas>
   <div id="tags"></div>
+  <div id="limit-bar" class="tile" role="toolbar" aria-label="What to do with the boundary" hidden><button type="button" data-limit="wall"><i data-i="straight"></i><span>Put a wall</span></button><button type="button" data-limit="remove"><i data-i="bin"></i><span>Remove</span></button></div>
   <form id="draw-length" class="tile" hidden><input type="number" id="draw-cm" min="1" step="0.1" inputmode="decimal" enterkeyhint="done" aria-label="Length of the wall"><span>cm</span></form>
   <p id="draw-hint" class="tile" role="status" hidden></p>
   <p id="preparing" role="status">Preparing the view…</p>
@@ -382,6 +383,7 @@
         <button type="button" data-tool="pick" aria-pressed="true"><i data-i="pointer"></i><span>Choose</span></button>
         <button type="button" data-tool="straight" aria-pressed="false"><i data-i="straight"></i><span>Straight wall</span></button>
         <button type="button" data-tool="curve" aria-pressed="false"><i data-i="curve"></i><span>Curved wall</span></button>
+        <button type="button" data-tool="limit" aria-pressed="false"><i data-i="limit"></i><span>Boundary without a wall</span></button>
         <button type="button" data-tool="door" aria-pressed="false"><i data-i="door"></i><span>Door</span></button>
         <button type="button" data-tool="window" aria-pressed="false"><i data-i="window"></i><span>Window</span></button>
       </div>

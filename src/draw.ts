@@ -1,6 +1,6 @@
 import { arcCrossings, arcPoint, asCurved, bow, chordOf, inWall, middleOf, SHALLOW } from './curves';
 import { axisOf } from './geometry';
-import { newIn } from './walls';
+import { newIn, type Limit } from './walls';
 import type { Home, Point, Rect, Wall } from './types';
 
 /**
@@ -162,6 +162,36 @@ export function lengthened(v: Home, m: Wall, end: 0 | 1, to: Point, hold: Hold):
   const rect = [...m.rect] as Rect;
   rect[end ? k + 2 : k] = r.u;
   return { rect, guides: r.guides };
+}
+
+// --- Limits with no wall ---
+
+/** The home with its limits as if they were walls with no thickness, which is what holds and stops another limit */
+export const withLines = (v: Home, limits: Limit[], but?: Limit): Home => ({ ...v, walls: [...v.walls, ...limits.filter((l) => l !== but).map((l, i): Wall => ({ id: `limit ${i}`, type: 'partition', rect: l.line }))] });
+/** A limit moved across, so that it is at `c`. Its ends go on up to what they were at, and the limits that ended at it go with it. Null where there is no room for it. */
+export function limitAt(v: Home, limits: Limit[], l: Limit, c: number): { limit: Limit; line: Rect }[] | null {
+  const k: Axis = l.line[2] > l.line[0] ? 0 : 1;
+  const o = (1 - k) as Axis;
+  const was = l.line[o];
+  const ends = (q: Limit) => q !== l && Math.abs(q.line[k] - q.line[k + 2]) < EPS && q.line[k] > l.line[k] - EPS && q.line[k] < l.line[k + 2] + EPS;
+  const carried = limits.filter((q) => ends(q) && (Math.abs(q.line[o] - was) < EPS || Math.abs(q.line[o + 2] - was) < EPS));
+  const around = { ...withLines(v, limits.filter((q) => q !== l && !carried.includes(q))) };
+  const middle = (l.line[k] + l.line[k + 2]) / 2;
+  if (v.walls.some((m) => farFrom(m, point(k, middle, c)) === 0)) return null;
+  const line = [...l.line] as Rect;
+  line[o] = line[o + 2] = mm(c);
+  for (const [i, way] of [[k, -1], [k + 2, 1]] as const) {
+    const held = withLines(v, limits, l).walls.some((m) => farFrom(m, point(k, l.line[i], was)) < 0.006) && !carried.some((q) => Math.abs(q.line[k] - l.line[i]) < EPS);
+    const most = until(around, k, middle, way, c, c);
+    if (held && Number.isFinite(most)) line[i] = mm(most);
+    else if ((line[i] - most) * way > 0) line[i] = mm(most);
+  }
+  const moved = carried.map((q) => {
+    const r = [...q.line] as Rect;
+    r[Math.abs(r[o] - was) < EPS ? o : o + 2] = mm(c);
+    return { limit: q, line: (r[o] > r[o + 2] ? [r[2], r[3], r[0], r[1]] : r) as Rect };
+  });
+  return line[k + 2] - line[k] < 0.1 || moved.some((q) => Math.abs(q.line[o + 2] - q.line[o]) < 0.1) ? null : [{ limit: l, line }, ...moved];
 }
 
 // --- Curves ---

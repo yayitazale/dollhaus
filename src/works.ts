@@ -71,8 +71,8 @@ const full = (p: PlanChanges): PlanChanges | undefined => {
 export function split(plan: PlanChanges | undefined, v: Home): { works?: PlanChanges; looks?: PlanChanges } {
   const names = new Map([...v.rooms, ...v.terraces].map((z) => [z.id, z.name]));
   const rooms = Object.fromEntries(Object.entries(plan?.rooms ?? {}).filter(([id, x]) => x.at || (x.name && x.name !== names.get(id))));
-  const works: Required<PlanChanges> = { walls: { ...plan?.walls }, openings: {}, fixtures: {}, lights: {}, leds: {}, railings: {}, points: { ...plan?.points }, rooms };
-  const looks: Required<PlanChanges> = { walls: {}, openings: {}, fixtures: {}, lights: {}, leds: { ...plan?.leds }, railings: { ...plan?.railings }, points: {}, rooms: {} };
+  const works: Required<PlanChanges> = { walls: { ...plan?.walls }, limits: { ...plan?.limits }, openings: {}, fixtures: {}, lights: {}, leds: {}, railings: {}, points: { ...plan?.points }, rooms };
+  const looks: Required<PlanChanges> = { walls: {}, limits: {}, openings: {}, fixtures: {}, lights: {}, leds: { ...plan?.leds }, railings: { ...plan?.railings }, points: {}, rooms: {} };
   v = withWalls(v, plan);
   const openings = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, h] as const)));
   for (const [id, c] of Object.entries(plan?.openings ?? {})) {

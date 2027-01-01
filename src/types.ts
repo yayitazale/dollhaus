@@ -415,6 +415,11 @@ export interface WallPlace {
   arc?: Omit<Arc, 'steps'>;
   removed?: true;
 }
+/** Where one room ends and another starts with no wall, along the plan. `removed`: one that the home has there and is no more. */
+export interface LimitPlace {
+  line: Rect;
+  removed?: true;
+}
 /** What a room is called and, once some wall is in another place, a point that tells which one it is. `from`: a new one, and the room of the home it was part of. */
 export interface RoomPlace {
   name?: string;
@@ -425,6 +430,8 @@ export interface RoomPlace {
 export interface PlanChanges {
   /** Only those inside: the outside is the same in all the plans of a home */
   walls?: Record<string, WallPlace>;
+  /** Where two rooms meet with no wall between them */
+  limits?: Record<string, LimitPlace>;
   openings?: Record<string, OpeningPlace>;
   fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
   lights?: Record<string, Record<string, Point | null>>;
@@ -458,6 +465,7 @@ export interface FixtureChanges {
   changes?: Record<string, Partial<Fixture>>;
   added?: Fixture[];
   walls?: PlanChanges['walls'];
+  limits?: PlanChanges['limits'];
   openings?: PlanChanges['openings'];
   lights?: PlanChanges['lights'];
   leds?: PlanChanges['leds'];

@@ -31,6 +31,7 @@ const T: Record<string, string> = {
   pointer: 'M6 4l12 8-5.5 1.2L9.5 19z',
   straight: 'M5 19 19 5M3 17l4 4M17 3l4 4',
   curve: 'M4 19C4 10 10 4 19 4M2 19h4M19 2v4',
+  limit: 'M4 20l2.5-2.5M9 15l2.5-2.5M14 10l2.5-2.5M19 5l1-1',
   split: 'M2.5 12H9M15 12h6.5M9 7v10M15 7v10',
   branch: 'M4 19h16M12 19V5M8.5 8.5 12 5l3.5 3.5',
   both: 'M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4',

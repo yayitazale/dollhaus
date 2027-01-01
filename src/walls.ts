@@ -3,7 +3,7 @@ import { arcBlocks, arcPoint, asCurved, bow, chordOf, endIn, endOfArc, inWall, m
 import { t } from './i18n';
 import { isArc } from '../server/curves.mjs';
 import { fixtureRects, isStairs } from './stairs';
-import type { Home, Opening, OpeningPlace, PlanChanges, Point, Rect, Room, RoomPlace, Wall, WallPlace, Zone } from './types';
+import type { Home, LimitPlace, Opening, OpeningPlace, PlanChanges, Point, Rect, Room, RoomPlace, Wall, WallPlace, Zone } from './types';
 
 /**
  * Walls that are moved, made longer, added and taken away in the building work, and the rooms that come out of it. The home as its files have it
@@ -12,7 +12,7 @@ import type { Home, Opening, OpeningPlace, PlanChanges, Point, Rect, Room, RoomP
 
 const EPS = 0.003;
 /** What a plan says of the walls, of what is open in them and of the rooms */
-export type WallWork = Pick<PlanChanges, 'walls' | 'openings' | 'rooms'>;
+export type WallWork = Pick<PlanChanges, 'walls' | 'limits' | 'openings' | 'rooms'>;
 
 /** Between which measurements a wall can be, in metres */
 export const THICKNESS: [number, number] = [0.05, 0.5];
@@ -87,15 +87,18 @@ interface Part {
   whole?: string;
 }
 
+type Limits = Record<string, LimitPlace> | 'none';
+/** Whether the line between two points is on another one */
+const isOn = ([x0, z0, x1, z1]: Rect, p: Point, q: Point) => [p, q].every(([x, z]) => x > x0 - 0.004 && x < x1 + 0.004 && z > z0 - 0.004 && z < z1 + 0.004);
 const lately = new WeakMap<Home, Map<string, Part[]>>();
 /** The free space of the home with other walls inside, in the parts the walls leave. While a wall is dragged the same ones are asked for several times. */
-function partsOf(v: Home, walls: Wall[]): Part[] {
-  const key = JSON.stringify(walls.map((m) => [m.id, m.rect, m.arc]));
+function partsOf(v: Home, walls: Wall[], limits: Limits = {}): Part[] {
+  const key = JSON.stringify([limits, walls.map((m) => [m.id, m.rect, m.arc])]);
   if (!lately.has(v)) lately.set(v, new Map());
   const made = lately.get(v)!;
   if (!made.has(key)) {
     if (made.size > 8) made.delete(made.keys().next().value!);
-    made.set(key, splitUp(v, walls));
+    made.set(key, splitUp(v, walls, limits));
   }
   return made.get(key)!;
 }
@@ -130,7 +133,8 @@ function cutBy(poly: Corner[], [a, b]: [Point, Point], cornerAt: (p: Point) => C
  * The home is cut into cells by the lines of its walls and its rooms, and those that a curve goes through, into pieces. Each cell or piece is a number:
  * first all the cells, row by row, and then the pieces. They join into parts through the sides they share.
  */
-function splitUp(v: Home, walls: Wall[]): Part[] {
+function splitUp(v: Home, walls: Wall[], limits: Limits): Part[] {
+  const [lines, noLines] = limits === 'none' ? [[], []] : [false, true].map((gone) => Object.values(limits).filter((l) => !!l.removed === gone).map((l) => l.line));
   const rooms = v.rooms.filter((z) => !z.shared);
   const before = new Map(v.walls.map((m) => [m.id, m]));
   const after = new Map(walls.map((m) => [m.id, m]));
@@ -149,7 +153,7 @@ function splitUp(v: Home, walls: Wall[]): Part[] {
   });
   for (const z of rooms) if (isSlanted(z)) sidesOf(z.polygon);
   const [xs, zs] = [0, 1].map((k) => {
-    const cuts = cutsOf([...[...v.walls, ...come].filter((m) => !m.arc).flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...freed.flatMap((r) => [r[k], r[k + 2]]), ...rooms.filter((z) => !isSlanted(z)).flatMap((z) => z.polygon.map((p) => p[k]))]);
+    const cuts = cutsOf([...[...v.walls, ...come].filter((m) => !m.arc).flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...[...freed, ...lines, ...noLines].flatMap((r) => [r[k], r[k + 2]]), ...rooms.filter((z) => !isSlanted(z)).flatMap((z) => z.polygon.map((p) => p[k]))]);
     if (!slanted.length) return cuts;
     const more = slanted.flatMap((s) => s.map((p) => p[k])).sort((a, b) => a - b).filter((n, i, all) => i === 0 || n - all[i - 1] > 1e-9);
     const all = [...cuts];
@@ -250,7 +254,10 @@ function splitUp(v: Home, walls: Wall[]): Part[] {
     let j = i < N ? [i - W, i % W === W - 1 ? -1 : i + 1, i + W < N ? i + W : -1, i % W ? i - 1 : -1][q] : -1;
     if (i >= N || through.has(j)) j = sideOf.get(side(b, a)) ?? -1;
     const edge = i < N && j < N ? [`${j}|1`, `${i}|0`, `${i}|1`, `${j}|0`][q] : '';
-    return { a, b, j, divided: edge ? edges.has(edge) : j >= 0 && was[i] >= 0 && was[j] >= 0 && was[i] !== was[j] };
+    let divided = edge ? edges.has(edge) : j >= 0 && was[i] >= 0 && was[j] >= 0 && was[i] !== was[j];
+    if (limits === 'none' || (divided && noLines.some((l) => isOn(l, c.p, all[(q + 1) % all.length].p)))) divided = false;
+    if (lines.some((l) => isOn(l, c.p, all[(q + 1) % all.length].p))) divided = true;
+    return { a, b, j, divided };
   });
 
   // --- The parts ---
@@ -418,8 +425,8 @@ function openOnto(a: Zone, b: Zone, walls: Wall[]) {
 }
 
 /** The rooms of the home with its walls in other places. Those where nothing changes are the same object. */
-function roomsOf(v: Home, walls: Wall[], places: Record<string, RoomPlace>): Room[] {
-  const parts = partsOf(v, walls);
+function roomsOf(v: Home, walls: Wall[], places: Record<string, RoomPlace>, limits?: WallWork['limits']): Room[] {
+  const parts = partsOf(v, walls, limits);
   const ids = namesFor(parts, v, places);
   const kept = new Map(v.rooms.map((z) => [z.id, z]));
   const made = parts.map(({ polygon, surface, whole }, i): Room => {
@@ -475,7 +482,7 @@ const addedOpenings = (plan: WallWork, wall: string): Opening[] => Object.entrie
   .map(([id, { type, name, from, to, sill, lintel }]) => ({ ...NEW[type!], id, type: type!, name: name ?? id, from: from!, to: to!, sill: sill!, lintel: lintel! }));
 
 /** Whether a plan changes something of the walls */
-const touches = (plan?: WallWork) => Object.keys(plan?.walls ?? {}).length > 0;
+const touches = (plan?: WallWork) => Object.keys(plan?.walls ?? {}).length + Object.keys(plan?.limits ?? {}).length > 0;
 const opens = (plan?: WallWork) => Object.values(plan?.openings ?? {}).some((h) => h?.wall || h?.removed);
 
 /** A wall where a plan has it, straight or curved */
@@ -507,14 +514,14 @@ const cache = new WeakMap<Home, Map<string, Home>>();
 /** The home with the walls, the rooms and the openings that a plan adds and takes away. Where the others are and what they are like goes apart, in `withFixed`. */
 export function withWalls(v: Home, plan?: WallWork): Home {
   if (!plan || !(touches(plan) || opens(plan))) return v;
-  const key = JSON.stringify([plan.walls, touches(plan) && plan.rooms, Object.entries(plan.openings ?? {}).filter(([, h]) => h?.wall || h?.removed)]);
+  const key = JSON.stringify([plan.walls, plan.limits, touches(plan) && plan.rooms, Object.entries(plan.openings ?? {}).filter(([, h]) => h?.wall || h?.removed)]);
   if (!cache.has(v)) cache.set(v, new Map());
   const made = cache.get(v)!;
   if (made.has(key)) return made.get(key)!;
   const walls = wallsOf(v, plan);
   const r: Home = { ...v, walls };
   if (touches(plan)) {
-    r.rooms = roomsOf(v, walls, plan.rooms ?? {});
+    r.rooms = roomsOf(v, walls, plan.rooms ?? {}, plan.limits);
     const middle = ([a, b, c, d]: Rect): Point => [(a + c) / 2, (b + d) / 2];
     r.fixtures = v.fixtures.map((q) => ({ q, room: roomFor(r, q.room, middle(q.rect)) })).map(({ q, room }) => (room === q.room ? q : { ...q, room }));
     r.bulkheads = v.bulkheads.map((b) => ({ ...b, room: roomFor(r, b.room, middle(b.rect)) }));
@@ -594,8 +601,8 @@ function faults(v: Home, plan: WallWork): string[] {
     r.push(...cutOff(placed(m)));
     if (v.fixtures.filter(isStairs).some((q) => fixtureRects(q).some((s) => wallRects(m).some((w) => doOverlap(w, s))))) r.push(t('it bumps into: {0}', t('stairs')));
   }
-  if (r.length || !(changed.length || walls.length !== v.walls.length)) return [...new Set(r)];
-  const parts = partsOf(v, walls);
+  if (r.length || !(changed.length || walls.length !== v.walls.length || Object.keys(plan.limits ?? {}).length)) return [...new Set(r)];
+  const parts = partsOf(v, walls, plan.limits);
   if (parts.some((p) => p.holed && !p.whole && parts.some((q) => q !== p && inside(q.spot, p.polygon)))) r.push(t('a room would be left in the middle of another one'));
   if (parts.some((p) => !p.whole && p.surface < SMALLEST)) r.push(t('there would be a room that is too small'));
   return [...new Set(r)];
@@ -628,9 +635,17 @@ export function cleanWalls(x: WallWork, v: Home, longest: number): WallWork {
     }
     if (!m || !sameWall(m, next)) walls[id] = placeOf(next);
   }
-  if (Object.keys(walls).length && faults(v, { walls, openings: x.openings }).length) for (const id of Object.keys(walls)) delete walls[id];
+  const limits: Record<string, LimitPlace> = {};
+  for (const [id, l] of Object.entries(x.limits ?? {}).slice(0, 200)) {
+    if (!l || !ID.test(id) || !Array.isArray(l.line) || l.line.length !== 4 || !l.line.every(isNumber)) continue;
+    const line = l.line.map(mm) as Rect;
+    const [w, h] = [line[2] - line[0], line[3] - line[1]];
+    if (Math.min(w, h) !== 0 || Math.max(w, h) < SHORTEST - EPS) continue;
+    limits[id] = { line, ...(l.removed === true && { removed: true }) };
+  }
+  if (Object.keys(walls).length + Object.keys(limits).length && faults(v, { walls, limits, openings: x.openings }).length) for (const all of [walls, limits]) for (const id of Object.keys(all)) delete all[id];
   const rooms: Record<string, RoomPlace> = {};
-  const some = Object.keys(walls).length > 0;
+  const some = Object.keys(walls).length + Object.keys(limits).length > 0;
   const zones = new Map([...v.rooms, ...v.terraces].filter((z) => !z.shared).map((z) => [z.id, z]));
   for (const [id, p] of Object.entries(x.rooms ?? {}).slice(0, 200)) {
     if (!p || !ID.test(id)) continue;
@@ -644,10 +659,10 @@ export function cleanWalls(x: WallWork, v: Home, longest: number): WallWork {
   }
   if (!some) return { rooms };
   // Every new room is written, and none that is not there
-  const now = withWalls(v, { walls, rooms }).rooms;
+  const now = withWalls(v, { walls, limits, rooms }).rooms;
   for (const [id, p] of Object.entries(rooms)) if (p.from && !now.some((z) => z.id === id)) delete rooms[id];
   for (const z of now) if (z.from && !rooms[z.id]) rooms[z.id] = { name: z.name, at: heartOf(z.polygon), from: z.from };
-  return { walls, rooms };
+  return { walls, limits, rooms };
 }
 
 // --- Changing them ---
@@ -779,7 +794,7 @@ export const withBack = (all: Wall[], own: Wall, original: Wall[]): Wall[] => [.
 
 export interface WallEdit {
   /** What the plan says now of its walls and rooms. The rest of it does not change. */
-  plan: Pick<PlanChanges, 'walls' | 'rooms'>;
+  plan: Pick<PlanChanges, 'walls' | 'limits' | 'rooms'>;
   /** Reasons why it cannot be */
   problems: string[];
   /** The home with them */
@@ -799,13 +814,14 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
   for (const m of walls) if (!before.has(m.id) || (!fixedWall(v, m.id) && !sameWall(before.get(m.id)!, m))) places[m.id] = placeOf(m);
   for (const m of v.walls) if (!walls.some((q) => q.id === m.id)) places[m.id] = { removed: true };
   const openings = plan?.openings;
+  const limits = followed(now.walls, walls, plan?.limits);
   const problems = [...new Set([
     // Where its openings are now, which may not be where the home has them
     ...walls.filter((m) => !sameWall(now.walls.find((q) => q.id === m.id) ?? m, m)).flatMap(cutOff),
-    ...faults(v, { walls: places, openings }),
+    ...faults(v, { walls: places, limits, openings }),
   ])];
-  if (problems.length) return { plan: { walls: plan?.walls, rooms: plan?.rooms }, problems, home: now, made: [], joined: [] };
-  const parts = partsOf(v, wallsOf(v, { walls: places, openings }));
+  if (problems.length) return { plan: { walls: plan?.walls, limits: plan?.limits, rooms: plan?.rooms }, problems, home: now, made: [], joined: [] };
+  const parts = partsOf(v, wallsOf(v, { walls: places, openings }), limits);
   const old = now.rooms.filter((z) => !z.shared);
   /** How much of each room there is now in each part, by points */
   const share = old.map((z) => {
@@ -854,7 +870,7 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
   });
   const rooms: Record<string, RoomPlace> = {};
   for (const [id, { name, from: f }] of Object.entries(plan?.rooms ?? {})) if (name && (!f || names.includes(id))) rooms[id] = { name };
-  const anchored = Object.keys(places).length > 0;
+  const anchored = Object.keys(places).length + Object.keys(limits ?? {}).length > 0;
   // Only if they would not be found on their own is it written where each one is
   const alone = namesFor(parts, v, {});
   const lost = parts.some((_, i) => alone[i].id !== names[i] || !!from.get(names[i]!));
@@ -863,8 +879,140 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
     const origin = from.get(id);
     rooms[id] = { ...(origin && { name: `${v.rooms.find((z) => z.id === origin)!.name} ${id.slice(origin.length + 1)}` }), ...rooms[id], at: heartOf(p.polygon), ...(origin && { from: origin }) };
   });
-  const next = { walls: places, rooms };
+  const next = { walls: places, ...(limits && { limits }), rooms };
   return { plan: next, problems: [], home: withWalls(v, { ...next, openings }), made, joined };
+}
+
+// --- Where rooms meet with no wall ---
+
+/** The limits that end at a wall that has moved, up to where it is now */
+function followed(before: Wall[], after: Wall[], limits: WallWork['limits']): WallWork['limits'] {
+  if (!limits) return limits;
+  const now = new Map(after.map((m) => [m.id, m]));
+  const gone = before.filter((m) => now.has(m.id) && !sameWall(m, now.get(m.id)!));
+  if (!gone.length) return limits;
+  return Object.fromEntries(Object.entries(limits).map(([id, l]) => {
+    if (l.removed) return [id, l];
+    const k = l.line[2] > l.line[0] ? 0 : 1;
+    const c = l.line[1 - k];
+    const at = (u: number): Point => (k === 0 ? [u, c] : [c, u]);
+    const middle = (l.line[k] + l.line[k + 2]) / 2;
+    const line = [...l.line] as Rect;
+    for (const way of [-1, 1]) {
+      const i = way < 0 ? k : k + 2;
+      if (!gone.some((m) => inWall(at(l.line[i] + way * 0.01), m))) continue;
+      for (let u = middle; Math.abs(u - middle) < 30; u += way * 0.005) {
+        const m = after.find((q) => inWall(at(u), q));
+        if (!m) continue;
+        line[i] = m.arc ? mm(u) : m.rect[way < 0 ? k + 2 : k];
+        break;
+      }
+    }
+    return [id, line[k + 2] - line[k] < SHORTEST ? l : { line }];
+  }));
+}
+
+export interface Limit {
+  /** Of the plan. Without it, it is of the home. */
+  id?: string;
+  line: Rect;
+  /** The rooms at its sides, if it divides any */
+  rooms: string[];
+}
+const stretches = (from: number, to: number, taken: [number, number][]): [number, number][] => taken.reduce((all, [a, b]) => all.flatMap(([c, d]): [number, number][] => [[c, Math.min(d, a)], [Math.max(c, b), d]]).filter(([c, d]) => d - c > 0.05), [[from, to]] as [number, number][]);
+/** The sides of a room along x (0) or z (1): where they are across, and from where to where they go */
+const sidesAlong = (z: Zone, k: 0 | 1) => z.polygon.map((p, i) => [p, z.polygon[(i + 1) % z.polygon.length]]).filter(([p, q]) => near(p[1 - k], q[1 - k]) && !near(p[k], q[k])).map(([p, q]) => ({ c: p[1 - k], a: Math.min(p[k], q[k]), b: Math.max(p[k], q[k]) }));
+/** Where the rooms of a home meet with no wall between them, and the limits of its plan that do not divide anything yet */
+export function limitsOf(now: Home, limits: WallWork['limits']): Limit[] {
+  const rooms = now.rooms.filter((z) => !z.shared);
+  const zoneAt = (p: Point) => rooms.find((z) => inside(p, z.polygon))?.id;
+  const own = Object.entries(limits ?? {}).filter(([, l]) => !l.removed).map(([id, { line }]): Limit => {
+    const k = line[2] > line[0] ? 0 : 1;
+    // The two rooms that are longest at its sides
+    const pairs = new Map<string, number>();
+    for (let u = line[k] + 0.05; u < line[k + 2]; u += 0.1) {
+      const [a, b] = [-0.03, 0.03].map((d) => zoneAt(k === 0 ? [u, line[1] + d] : [line[0] + d, u]));
+      if (a && b && a !== b) pairs.set(`${a} ${b}`, (pairs.get(`${a} ${b}`) ?? 0) + 1);
+    }
+    const [most] = [...pairs].sort((a, b) => b[1] - a[1]);
+    return { id, line, rooms: most ? most[0].split(' ') : [] };
+  });
+  const found: Limit[] = [];
+  rooms.forEach((z, i) => rooms.slice(i + 1).forEach((q) => {
+    for (const k of [0, 1] as const) for (const s of sidesAlong(z, k)) for (const r of sidesAlong(q, k)) {
+      const [a, b] = [Math.max(s.a, r.a), Math.min(s.b, r.b)];
+      if (!near(s.c, r.c) || b - a < 0.05) continue;
+      const rect = (c: number, from: number, to: number) => (k === 0 ? [from, c, to, c] : [c, from, c, to]) as Rect;
+      const taken = [...now.walls.filter((m) => !m.arc).map((m) => m.rect), ...own.map((l) => l.line)].filter((w) => w[1 - k] < s.c + EPS && w[3 - k] > s.c - EPS).map((w): [number, number] => [w[k], w[k + 2]]);
+      for (const [from, to] of stretches(a, b, taken)) found.push({ line: rect(s.c, from, to), rooms: [z.id, q.id] });
+    }
+  }));
+  return [...own, ...found];
+}
+/** The limits of a plan without one of them, or with it in another place */
+export function withLimit(limits: WallWork['limits'], l: Limit, line?: Rect): Record<string, LimitPlace> {
+  const r = { ...limits };
+  if (l.id) delete r[l.id];
+  else r[newIn('limit', Object.keys(r))] = { line: l.line, removed: true };
+  if (line) r[l.id ?? newIn('limit', Object.keys(r))] = { line };
+  return r;
+}
+/** The room with all those that open onto it, as if they were one */
+export const openPart = (v: Home, id: string): Point[] | undefined => partsOf(v, v.walls, 'none').find((p) => p.has.has(id))?.polygon;
+
+export interface Opened {
+  walls: Wall[];
+  limits?: WallWork['limits'];
+  /** Doors and windows that were in what has been taken away */
+  closed: string[];
+}
+/** What a plan has without what divides two rooms. Null if nothing that can be taken away does. `v`: the home as its files have it. */
+export function openedUp(v: Home, now: Home, limits: WallWork['limits'], a: Zone, b: Zone): Opened | null {
+  const free = (m: Wall) => !fixedWall(v, m.id);
+  let { walls } = now;
+  let some = false;
+  const closed: string[] = [];
+  for (const m of now.walls) {
+    if (!free(m)) continue;
+    const all = (m.openings ?? []).map((h) => h.id);
+    if (m.arc) {
+      const ids = new Set(besideWall(now, m).flat().map((z) => z.id));
+      if (ids.size !== 2 || !ids.has(a.id) || !ids.has(b.id)) continue;
+      some = true;
+      closed.push(...all);
+      walls = without(walls, m.id, free);
+      continue;
+    }
+    const k = along(m);
+    const faces = (z: Zone) => [m.rect[1 - k], m.rect[3 - k]].map((c) => sidesAlong(z, k).filter((s) => Math.abs(s.c - c) < 0.021));
+    const [x, y] = [faces(a), faces(b)];
+    const cuts = ([0, 1] as const).flatMap((i) => x[i].flatMap((s) => y[1 - i].map((r): [number, number] => [Math.max(s.a, r.a, m.rect[k]), Math.min(s.b, r.b, m.rect[k + 2])]))).filter(([c, d]) => d - c > 0.05).sort((c, d) => c[0] - d[0]);
+    if (!cuts.length) continue;
+    some = true;
+    // What is left at its ends is only worth keeping if it is the wall of something else
+    const others = [...now.rooms, ...now.terraces].filter((z) => z !== a && z !== b).flatMap((z) => faces(z).flat());
+    const used = (c: number, d: number) => [...others, ...x.flat(), ...y.flat()].some((s) => Math.min(s.b, d) - Math.max(s.a, c) > 0.05);
+    const kept = stretches(m.rect[k], m.rect[k + 2], cuts).filter(([c, d]) => used(c, d));
+    if (!kept.length) {
+      closed.push(...all);
+      walls = without(walls, m.id, free);
+      continue;
+    }
+    const within = ([c, d]: [number, number]) => (m.openings ?? []).filter((h) => h.from > c - EPS && h.to < d + EPS);
+    // Only the piece that goes on being this wall can keep what is open in it
+    const main = kept.reduce((c, d) => (within(d).length > within(c).length ? d : c));
+    const stay = within(main);
+    closed.push(...all.filter((id) => !stay.some((h) => h.id === id)));
+    const piece = ([c, d]: [number, number]) => (k === 0 ? [c, m.rect[1], d, m.rect[3]] : [m.rect[0], c, m.rect[2], d]) as Rect;
+    walls = walls.flatMap((q) => (q.id === m.id ? [{ ...q, rect: piece(main), ...(q.openings && { openings: stay }) }] : [q]));
+    for (const s of kept) if (s !== main) walls = [...walls, { id: newIn('wall', [...v.walls, ...walls].map((q) => q.id)), type: 'partition', rect: piece(s) }];
+  }
+  let rest = limits;
+  for (const l of limitsOf(now, limits)) if (l.rooms.includes(a.id) && l.rooms.includes(b.id)) {
+    some = true;
+    rest = withLimit(rest, l);
+  }
+  return some ? { walls, limits: rest, closed } : null;
 }
 
 /** A name for a new wall or opening */

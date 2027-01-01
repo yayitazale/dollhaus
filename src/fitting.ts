@@ -11,6 +11,7 @@ import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
 import { hasSupport, hasWallBehind, isLeaning } from './pictures';
+import { openPart } from './walls';
 import type { Layout, Fixture, Furniture, Point, Rect, Home, Wall } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
@@ -200,7 +201,9 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   // What reaches out in the air from a small base does not go through walls either
   const whole = m.overhang ? outlines({ ...m, footprint: [[0, 0, m.size[0], m.size[1]]] }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
-  if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
+  // Where two rooms meet with no wall, things can be in both
+  let openRoom: Point[] | undefined;
+  if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon) && !(openRoom ??= openPart(v, zone.id) ?? zone.polygon, fitsIn(c, openRoom)))) r.push(t('it sticks out of the room'));
   else if (v.walls.some((w) => w.type === 'partition' && bodyOf(w).some((q) => whole.some((c) => outlinesOverlap(c, q, 0.012))))) r.push(t('there is a wall there'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));

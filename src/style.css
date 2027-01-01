@@ -491,11 +491,31 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
 #wall-bar button { display: grid; justify-items: center; align-content: center; gap: 3px; flex: 1 0 74px; min-height: 52px; padding: 6px 4px; font-size: 12px; font-weight: 500; line-height: 1.15; }
 #wall-bar button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 #card-tools > #wall-bar button { border: 1px solid var(--line); }
+#limit-bar { position: absolute; z-index: 2; left: 0; top: 0; display: flex; padding: 3px; }
+#limit-bar[hidden] { display: none; }
+#limit-bar button { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 66px; min-height: 46px; padding: 4px 6px; font-size: 11.5px; font-weight: 500; }
+#limit-bar button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
 main > #wall-bar { position: absolute; z-index: 2; left: 0; top: 0; flex-wrap: nowrap; gap: 0; margin: 0; padding: 3px; }
 main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4px 2px; font-size: 11.5px; }
 /* A window can be made to reach the floor in its card */
 /* While something is drawn */
-.drafting canvas { cursor: crosshair; }
+.drafting .ghost { fill: rgb(214 240 242 / 0.9); stroke: #0b6e78; stroke-width: 2; pointer-events: none; }
+.drafting .ghost.leaf { fill: none; }
+.drafting .ghost.loose { opacity: 0.6; }
+.drafting .ghost.wrong { fill: rgb(226 64 43 / 0.4); stroke: #b3261e; }
+.drafting .line-to { fill: none; stroke: #0b6e78; stroke-width: 3; stroke-dasharray: 8 5; }
+.drafting .line-to.wrong { stroke: #b3261e; }
+.drafting .limit path { fill: none; }
+.drafting .limit .halo { stroke: rgb(255 255 255 / 0.85); stroke-width: 5; }
+.drafting .limit .dash { stroke: #0b6e78; stroke-width: 2; stroke-dasharray: 7 5; }
+.drafting .limit.on .dash { stroke-width: 4; }
+.drafting .limit .hit { stroke: transparent; stroke-width: 18; pointer-events: stroke; touch-action: none; cursor: ns-resize; }
+.drafting .limit .hit.across { cursor: ew-resize; }
+.drafting .limit .hit.off { pointer-events: none; }
+.drafting [data-away] { opacity: 0.25; }
+/* On the plan of the building work it is a crosshair: a technical one over the dimensions, and a friendlier one over the home as it looks */
+.on-plan :is(canvas, canvas:active) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='35' height='35' fill='none' stroke-linecap='round'%3E%3Cpath d='M17.5 4v9M17.5 22v9M4 17.5h9M22 17.5h9' stroke='%232a1a2e' stroke-width='6'/%3E%3Cpath d='M17.5 4v9M17.5 22v9M4 17.5h9M22 17.5h9' stroke='%23fff' stroke-width='3'/%3E%3Ccircle cx='17.5' cy='17.5' r='2.5' fill='%23f7a823' stroke='%232a1a2e'/%3E%3C/svg%3E") 17 17, crosshair; }
+.on-plan.sketched :is(canvas, canvas:active) { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='61' height='61' fill='none'%3E%3Cpath d='M30.5 0v26M30.5 35v26M0 30.5h26M35 30.5h26M26.5 26.5h8v8h-8z' stroke='%23fff' stroke-width='3'/%3E%3Cpath d='M30.5 0v26M30.5 35v26M0 30.5h26M35 30.5h26M26.5 26.5h8v8h-8z' stroke='%232a1a2e'/%3E%3C/svg%3E") 30 30, crosshair; }
 .drafting .drawn { fill: color-mix(in srgb, var(--pick) 70%, transparent); stroke: var(--on-pick); stroke-width: 1.5; }
 .drafting .drawn.wrong { fill: rgb(226 64 43 / 0.45); stroke: #b3261e; }
 .drafting .guide { fill: none; stroke: #0b6e78; stroke-width: 1.2; stroke-dasharray: 6 4; }
