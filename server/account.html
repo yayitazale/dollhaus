@@ -211,6 +211,13 @@ td .veneer { white-space: normal; }
 
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.5px; border: var(--border); border-radius: 8px; overflow: hidden; background: var(--edge); }
 .strip button { min-height: 38px; padding: 0 4px; font-size: 15px; white-space: nowrap; font-weight: 500; border-radius: 0; line-height: 1.1; background: var(--panel); }
+.appearance { flex: none; }
+.appearance button { width: 38px; min-height: 38px; padding: 0; display: grid; place-items: center; }
+.appearance button:hover:not([aria-pressed='true']) { background: var(--tint); }
+.appearance.appearance [aria-pressed='true'] { background: var(--ink); color: var(--panel); }
+.menu .appearance { margin: 0 0 8px; }
+.menu .appearance button { width: auto; min-height: 34px; border: 0; border-radius: 0; }
+.appearance.on-bar { display: none; }
 .strip button:focus-visible { outline-offset: -4px; }
 .strip [aria-pressed='true'], .strip [aria-selected='true'] { background: var(--ink); color: var(--panel); font-weight: 600; }
 .search { position: relative; display: block; }
@@ -456,7 +463,8 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
   .grid .item .see { padding: 0 8px; }
   .panel { grid-template-columns: minmax(0, 1fr); }
   .my-button { display: grid; margin-right: -4px; }
-  .breadcrumbs .my-button { margin-left: auto; }
+  .appearance.on-bar { display: grid; }
+  .breadcrumbs .on-bar { margin-left: auto; }
   .my-button .face { width: 34px; height: 34px; font-size: 14px; }
   #menu, .veil:has(+ #menu) { display: block; }
   /* The sections are always there, within reach of the thumb. What opens comes up over them. */
@@ -535,6 +543,14 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
   /* Below there are the buttons of what is open */
   #done { top: 6px; bottom: auto; }
 }
+/* There is no room for the words beside the appearance */
+@media (max-width: 480px) {
+  :is(.top, .title-bar) > .button { width: 44px; padding: 0; flex: none; }
+  :is(.top, .title-bar) > .button span { display: none; }
+  .title-bar { gap: 8px; }
+  .title-bar h1 { font-size: 22px; }
+  .title-bar .appearance button { width: 35px; }
+}
 @keyframes rise { from { translate: 0 100%; } }
 @keyframes veil { from { background: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -569,12 +585,16 @@ const root = document.documentElement;
 function showTheme(theme) {
   if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
   else delete root.dataset.theme;
-  for (const s of document.querySelectorAll('.appearance')) s.value = root.dataset.theme ?? 'auto';
+  for (const b of document.querySelectorAll('.appearance button')) b.setAttribute('aria-pressed', String(b.value === (root.dataset.theme ?? 'auto')));
 }
-const themeChoice = () => el('select', { className: 'appearance', onchange: (e) => {
-  showTheme(e.target.value);
-  try { localStorage.setItem(THEME, e.target.value); } catch { /* Without storage, it lasts as long as the page */ }
-} }, [['light', t('Light')], ['dark', t('Dark')], ['auto', t('Automatic')]].map(([value, textContent]) => el('option', { value, textContent, selected: value === (root.dataset.theme ?? 'auto') })));
+/** Always in sight, only with icons, in the bar of each page */
+function themeChoice(where = '') {
+  const now = root.dataset.theme ?? 'auto';
+  return el('div', { className: `strip appearance ${where}`, role: 'group', 'aria-label': t('Appearance') }, [['light', 'sun', t('Light')], ['dark', 'moon', t('Dark')], ['auto', 'contrast', t('Automatic')]].map(([id, stroke, name]) => el('button', { type: 'button', value: id, ...named(name), 'aria-pressed': String(id === now), onclick: () => {
+    showTheme(id);
+    try { localStorage.setItem(THEME, id); } catch { /* Without storage, it lasts as long as the page */ }
+  } }, icon(stroke))));
+}
 // Changed in another tab, or in a home before coming back to this page
 addEventListener('storage', (e) => { if (e.key === THEME || e.key === null) showTheme(e.newValue); });
 addEventListener('pageshow', (e) => { if (e.persisted) showTheme(saved(THEME)); });
@@ -937,7 +957,7 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, newVersion(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language, appearance and log out') }))), aboutLinks()));
+    el('div', { className: 'me' }, newVersion(), themeChoice(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
@@ -977,7 +997,6 @@ function openMe() {
     D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
     row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
     LANGUAGES.length > 1 && el('label', {}, icon('globe'), el('span', { textContent: t('Language') }), languageChoice()),
-    el('label', {}, icon('contrast'), el('span', { textContent: t('Appearance') }), themeChoice()),
     row('leave', t('Log out'), logOut),
     // On a phone there is no room for it beside the sections
     D.view === 'admin' && el('div', { className: 'only-mobile' }, newVersion(), aboutLinks())));
@@ -990,8 +1009,8 @@ function changePassword() {
     say(t('Password changed. You will have to log in again on your other devices.'));
   })));
 }
-/** In the administration, on a phone the sections are below, and who you are goes above */
-const meButton = () => el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me));
+/** In the administration, on a phone the sections are below, and the appearance and who you are go above */
+const onBar = () => [themeChoice('on-bar'), el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me))];
 
 /** What there is in a section */
 function listing() {
@@ -1009,7 +1028,7 @@ function listing() {
     all: s.list, id: keyOf, name: (x) => x.name, words: (x) => [x.name, x.id], none: t('There is nothing yet.'), search: t('Search in: {0}', s.name.toLowerCase()), state, looks: s.looks,
     title: s.one, badge: (x) => badge(typeAt(x), x), note: (x) => SUB[typeAt(x)](x), ...(s.tabs ? { open: (x) => navigate(type, keyOf(x)) } : { opened }), ...s.shows(),
   });
-  return [el('header', { className: 'title-bar' }, el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', onclick: s.action[1] }, icon('plus'), s.action[0]), meButton()), el('div', { className: 'card wide' }, shelf)];
+  return [el('header', { className: 'title-bar' }, el('h1', { textContent: s.name }), s.action && el('button', { className: 'button primary', 'aria-label': s.action[0], onclick: s.action[1] }, icon('plus'), el('span', { textContent: s.action[0] })), onBar()), el('div', { className: 'card wide' }, shelf)];
 }
 
 /** The page of a catalogue */
@@ -1017,7 +1036,7 @@ function page(p) {
   const s = section();
   const [, paints] = s.tabs[E.tab] ?? s.tabs[0];
   return el('div', { className: 'card wide' },
-    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), el('span', { textContent: p.name }), meButton()),
+    el('nav', { className: 'breadcrumbs', 'aria-label': t('Where you are') }, el('button', { textContent: s.name, onclick: () => navigate(E.type) }), icon('backward'), el('span', { textContent: p.name }), onBar()),
     el('header', { className: 'head' }, badge(E.type, p), el('div', { className: 'text' }, el('h1', { textContent: p.name }), el('p', { className: 'note', textContent: SUB.catalogs(p) })),
       el('span', { className: 'state' }, onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)), p.off ? t('Off') : t('On'))),
     el('div', { className: 'tabs', role: 'tablist' }, s.tabs.map(([name], i) => el('button', { role: 'tab', textContent: name, 'aria-selected': String(i === E.tab), onclick: () => navigate(E.type, p.id, i) }))),
@@ -1710,8 +1729,8 @@ const VIEWS = {
     draw();
     const some = D.houses.length > 0;
     return [
-      el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }),
-        (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', onclick: () => goTo('/admin') }, icon('keyIcon'), t('Administration')),
+      el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }), themeChoice(),
+        (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', 'aria-label': t('Administration'), onclick: () => goTo('/admin') }, icon('keyIcon'), el('span', { textContent: t('Administration') })),
         el('button', { className: 'round', 'aria-label': D.me.name, title: D.me.name, onclick: openMe }, face(D.me))),
       el('section', { className: 'hero' },
         el('div', { className: 'words' }, el('h1', {}, t('Hello, {0}', D.me.name).split(/(?<=,) /).map((textContent) => el('span', { textContent }))),
@@ -1744,8 +1763,8 @@ const languageChoice = () => el('select', { onchange: (e) => {
   try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
   location.reload();
 } }, LANGUAGES.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG })));
-/** Whoever has entered has the language and the appearance with what is theirs. Before that, they go at the bottom. */
-const choices = () => (D.me ? null : el('div', { className: 'choices' }, LANGUAGES.length > 1 && el('label', {}, t('Language'), languageChoice()), el('label', {}, t('Appearance'), themeChoice())));
+/** Whoever has entered has the language with what is theirs, and the appearance in the bar. Before that, they go at the bottom. */
+const choices = () => (D.me ? null : el('div', { className: 'choices' }, LANGUAGES.length > 1 && el('label', {}, t('Language'), languageChoice()), themeChoice()));
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = whereNow();
