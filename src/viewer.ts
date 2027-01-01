@@ -283,6 +283,8 @@ export class Viewer {
   /** If true, they all turn on at dusk and off at dawn */
   automatic = true;
   private atNight = false;
+  /** The day and the minute of it that are on show */
+  private hour!: [Day, number];
   onLightsChange: () => void = () => {};
   private map: ReturnType<typeof dayMap>;
   private day: Float32Array<ArrayBuffer>;
@@ -1758,6 +1760,7 @@ export class Viewer {
   }
 
   setHour(day: Day, min: number) {
+    this.hour = [day, min];
     const e = this.home.site;
     const date = moment(day, min);
     this.elevation = this.home.underground ? 40 : sunPosition(date, e.latitude, e.longitude).elevation;
@@ -2399,7 +2402,7 @@ export class Viewer {
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
   /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
-  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string): Promise<Blob | null> {
+  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, atNoon = false): Promise<Blob | null> {
     const index = this.floors.findIndex((f) => f.space.id === floor);
     const other = index >= 0 && index !== this.here;
     if (withX) {
@@ -2425,6 +2428,15 @@ export class Viewer {
     // Images are of the house: made with nobody inside
     this.query = this.separates = 0;
     this.choose(null);
+    // Those to be compared at a glance are all with the same light, by day, whatever the time is
+    const light = atNoon ? { hour: this.hour, automatic: this.automatic, night: this.atNight } : null;
+    const fronts = new Map([...this.openFronts].map(([k, p]) => [k, { ...p }]));
+    if (light) {
+      this.automatic = false;
+      this.setHour(seasonDay(this.home.site, 'spring'), 720);
+      if (!this.home.underground) this.litOnes = new Set();
+      this.atNight = false;
+    }
     if (withX) {
       const { style, layout } = withX(this.floors[this.here]?.space.id ?? '');
       this.dressUp(style, layout);
@@ -2484,10 +2496,20 @@ export class Viewer {
     this.cutaway = cutaway;
     Object.assign(this.apart, apart);
     this.litOnes = before.litOnes;
+    if (light) {
+      this.atNight = light.night;
+      this.setHour(...light.hour);
+      this.automatic = light.automatic;
+    }
     if (withX) {
       this.guise = null;
       this.leaveFloors();
       this.dressUp(before.style, before.layout);
+      // What the other design does not have, or does not let open, has been closed
+      if (fronts.size) {
+        for (const [k, p] of fronts) this.openFronts.set(k, p);
+        this.listFronts();
+      }
     }
     this.change(before.viewMode);
     this.roofed = roofed;
