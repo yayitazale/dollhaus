@@ -3,7 +3,7 @@ import { TAP, sinkHole } from './basins';
 import { bar } from './fitted-furniture';
 import { M, Piece } from './fixtures';
 import type { Constructor } from './furniture';
-import { crockery, doors, drawer, hollow, ovenCavity, shelved } from './inside';
+import { crockery, dishCavity, doors, drawer, drum, hollow, ovenCavity, shelved } from './inside';
 import { mat } from './paint';
 import { tube } from './shapes';
 import type { Furniture, Rect } from './types';
@@ -22,8 +22,9 @@ const WIRE = mat('#c4c8ca', 0.35, 0.6);
 const JARS = ['#c98f5a', '#8fa6a3', '#d9d2c3', '#a4553f', '#6f7f5a', '#e0b23c'].map((c) => mat(c, 0.5));
 const BOTTLES = ['#3f4a3a', '#5a2f2a', '#8a6b2e', '#2f4a5b'].map((c) => mat(c, 0.2));
 
-const bodyOf = (m: Furniture) => mat(m.color!, 0.3);
-const topOf = (m: Furniture) => mat((m.top as string | undefined) ?? '#39332f', 0.35);
+/** Without a colour of their own, fronts and worktop are those of their room, or else white and dark */
+const bodyOf = (p: Piece, m: Furniture) => (m.color ? mat(m.color, 0.3) : p.front(M.white));
+const topOf = (p: Piece, m: Furniture) => (m.top ? mat(m.top as string, 0.35) : p.worktop(mat('#39332f', 0.35)));
 
 /** Top from `y - thick` to `y` with a basin sunk in it: `hole` is what is open, in plan */
 export function sunk(p: Piece, top: THREE.Material, basin: THREE.Material, [x0, z0, x1, z1]: Rect, y: number, thick: number, hole: Rect, deep: number) {
@@ -56,7 +57,7 @@ export function tap(p: Piece, m: THREE.Material, x: number, y: number, z: number
 
 /** The body of a base unit, without its fronts. Returns between which heights and up to which depth they go. */
 function base(p: Piece, m: Furniture, h: number, sides: [number, number] = [0, p.w]) {
-  const c = bodyOf(m);
+  const c = bodyOf(p, m);
   p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.06);
   const high = h - TOP;
   const f1 = p.d - LIP;
@@ -65,7 +66,7 @@ function base(p: Piece, m: Furniture, h: number, sides: [number, number] = [0, p
   p.box(c, sides[0] + G, sides[1] - G, high - 0.035, high - G, f0 - G, f0);
   return { c, high, f0, f1, y1: high - GRIP };
 }
-const worktop = (p: Piece, m: Furniture, h: number) => p.box(topOf(m), 0, p.w, h - TOP, h, 0, p.d);
+const worktop = (p: Piece, m: Furniture, h: number) => p.box(topOf(p, m), 0, p.w, h - TOP, h, 0, p.d);
 
 /** Basket of wire from side to side, with what it keeps standing in it */
 function basket(p: Piece, x0: number, x1: number, y: number, z0: number, z1: number, tall: number, bottles: boolean) {
@@ -131,11 +132,65 @@ export const KITCHEN_BASES: Record<string, Constructor> = {
     for (const [a, b] of [[PLINTH, middle - 0.008], [middle, shallow - 0.008], [shallow, y1]]) drawer(p, c, x0, x1, a, b, f0, f1, () => p.box(c, x0, x1, a, b, f0, f1));
     worktop(p, m, h);
   },
+  /** Three drawers of about the same height */
+  three(p, m, h) {
+    const { c, high, f0, f1, y1 } = base(p, m, h);
+    hollow(p, c, 0, p.w, PLINTH, high, 0, f0);
+    const step = (y1 - PLINTH + 0.005) / 3;
+    for (let i = 0; i < 3; i++) {
+      const [a, b] = [PLINTH + i * step, i === 2 ? y1 : PLINTH + (i + 1) * step - 0.005];
+      drawer(p, c, 0.003, p.w - 0.003, a, b, f0, f1, () => p.box(c, 0.003, p.w - 0.003, a, b, f0, f1));
+    }
+    worktop(p, m, h);
+  },
+  /** A washing machine that shows its round door between the units */
+  washer(p, m, h) {
+    p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.06);
+    const c = bodyOf(p, m);
+    const [f0, f1, mid] = [p.d - LIP - T, p.d - LIP, p.w / 2];
+    hollow(p, c, 0, p.w, PLINTH, h - TOP, 0, f0);
+    drum(p, M.graphite, 0.003, p.w - 0.003, 0.02, h - TOP - 0.01, f0, f1, [mid, 0.43], p.w * 0.29);
+    const r = p.w * 0.36;
+    p.leaf('left', [mid - r, mid + r, 0.43 - r, 0.43 + r], f1 + 0.025, () => {
+      p.cyl(M.steel, r, 0.025, mid, 0.43, f1 + 0.0125, true);
+      p.cyl(M.black, p.w * 0.27, 0.029, mid, 0.43, f1 + 0.0145, true);
+    });
+    p.box(M.black, mid - 0.05, mid + 0.12, h - 0.13, h - 0.08, f1, f1 + 0.004);
+    worktop(p, m, h);
+  },
+  /** A dishwasher with its steel front between the units */
+  dishwasher(p, m, h) {
+    p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.06);
+    const [f0, f1, y1] = [p.d - LIP - T, p.d - LIP, h - TOP - GRIP];
+    const [x0, x1] = [0.003, p.w - 0.003];
+    dishCavity(p, bodyOf(p, m), 0, p.w, PLINTH, h - TOP, f0);
+    p.leaf('down', [x0, x1, PLINTH, y1], f1, () => {
+      p.box(M.steel, x0, x1, PLINTH, y1, f0, f1);
+      p.box(M.black, x0, x1, y1 - 0.06, y1, f1, f1 + 0.003);
+    });
+    worktop(p, m, h);
+  },
+  /** Without floor or plinth, for the dock of a robot vacuum: it comes and goes under the door */
+  robot(p, m, h) {
+    const c = bodyOf(p, m);
+    const STEP = 0.13;
+    for (const x of [0, p.w - G]) p.box(c, x, x + G, 0, h - TOP, 0, p.d - LIP - T);
+    p.box(c, G, p.w - G, h - TOP - 0.06, h - TOP, 0, p.d - LIP - T);
+    doors(p, c, 0.003, p.w - 0.003, STEP, h - TOP - GRIP, p.d - LIP - T, p.d - LIP);
+    p.box(M.plinthOf, G, p.w - G, 0, h - TOP - 0.06, 0, 0.01);
+    // The robot on its dock, which sticks out less if the unit is shallow
+    const [mid, z] = [p.w / 2, Math.min(0.36, p.d - 0.18)];
+    p.box(M.porcelain, mid - 0.17, mid + 0.17, 0.12, 0.5, 0.03, 0.25, 0.03);
+    p.box(M.porcelain, mid - 0.17, mid + 0.17, 0, 0.02, 0.03, z + 0.09);
+    p.cyl(M.porcelain, 0.17, 0.08, mid, 0.06, z);
+    p.cyl(M.graphite, 0.04, 0.02, mid, 0.11, z);
+    worktop(p, m, h);
+  },
   /** With its sink and its tap. Under it there is no shelf. */
   sink(p, m, h) {
     const { c, high, f0, f1, y1 } = base(p, m, h);
     openAbove(p, c, 0, p.w, PLINTH, high, f0);
-    sunk(p, topOf(m), M.steel, [0, 0, p.w, p.d], h, TOP, sinkHole(p.w, p.d), 0.19);
+    sunk(p, topOf(p, m), M.steel, [0, 0, p.w, p.d], h, TOP, sinkHole(p.w, p.d), 0.19);
     tap(p, M.steel, p.w / 2, h, TAP, 0.32, 0.19);
     crockery(p, 0.05, p.w - 0.05, PLINTH + G, 0.08, f0 - 0.05, 0.35, 3);
     doors(p, c, 0.003, p.w - 0.003, PLINTH, y1, f0, f1, 'left', 0.006);
@@ -153,14 +208,14 @@ export const KITCHEN_BASES: Record<string, Constructor> = {
   },
   /** In an L, with a carousel behind two doors that meet at the inner corner */
   corner(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     const [high, f1] = [h - TOP, ARM - LIP];
     const f0 = f1 - T;
     const y1 = high - GRIP;
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, ARM - 0.06);
     p.box(M.plinthOf, 0, ARM - 0.06, 0, PLINTH, ARM - 0.06, p.d);
-    p.box(topOf(m), 0, p.w, high, h, 0, ARM);
-    p.box(topOf(m), 0, ARM, high, h, ARM, p.d);
+    p.box(topOf(p, m), 0, p.w, high, h, 0, ARM);
+    p.box(topOf(p, m), 0, ARM, high, h, ARM, p.d);
     for (const y of [PLINTH, high - G]) {
       p.box(c, 0, p.w, y, y + G, 0, f0);
       p.box(c, 0, f0, y, y + G, f0, p.d);
@@ -195,7 +250,7 @@ export const KITCHEN_BASES: Record<string, Constructor> = {
   },
   /** Open shelves, for the end of a row */
   open(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.06);
     openShelves(p, c, PLINTH, h - TOP, p.d - LIP);
     worktop(p, m, h);
@@ -230,23 +285,36 @@ function glassDoor(p: Piece, c: THREE.Material, x0: number, x1: number, y0: numb
 /** Wall units by design */
 export const KITCHEN_WALLS: Record<string, Constructor> = {
   doors(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     shelved(p, c, 0, p.w, 0, h, p.d - T, 2);
     doors(p, c, 0.002, p.w - 0.002, 0, h, p.d - T, p.d, 'left', 0.004);
   },
   glass(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     shelved(onShow(p), c, 0, p.w, 0, h, p.d - T, 0);
     const x = p.w / 2;
     for (const [a, b, hinge] of p.w > 0.66 ? ([[0.002, x - 0.002, 'left'], [x + 0.002, p.w - 0.002, 'right']] as const) : ([[0.002, p.w - 0.002, 'left']] as const)) glassDoor(p, c, a, b, 0, h, p.d, hinge);
   },
   /** A single front that goes up */
   lift(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     shelved(p, c, 0, p.w, 0, h, p.d - T, 1);
     p.leaf('up', [0.002, p.w - 0.002, 0, h], p.d, () => p.box(c, 0.002, p.w - 0.002, 0, h, p.d - T, p.d));
   },
-  open: (p, m, h) => openShelves(p, bodyOf(m), 0, h, p.d),
+  open: (p, m, h) => openShelves(p, bodyOf(p, m), 0, h, p.d),
+  /** With a microwave set into its lower part, behind a black door that stands out a little */
+  microwave(p, m, h) {
+    const c = bodyOf(p, m);
+    const f = p.d - T;
+    const [niche, w] = [0.39, Math.min(0.6, p.w)];
+    shelved(p, c, 0, p.w, niche, h, f, 0);
+    doors(p, c, 0.002, p.w - 0.002, niche, h, f, p.d, 'left', 0.004);
+    ovenCavity(p, c, 0, w, 0, niche - 0.002, f);
+    if (p.w > w) p.box(c, w, p.w, 0, niche - 0.002, 0, p.d);
+    // The frame around its door is like the units
+    for (const [x0, x1, y0, y1] of [[0.002, 0.01, 0, niche - 0.002], [w - 0.01, w, 0, niche - 0.002], [0.01, w - 0.01, 0, 0.02], [0.01, w - 0.01, niche - 0.02, niche - 0.002]]) p.box(c, x0, x1, y0, y1, f, p.d);
+    p.leaf('left', [0.01, w - 0.01, 0.02, niche - 0.02], p.d + 0.015, () => p.box(M.black, 0.01, w - 0.01, 0.02, niche - 0.02, f + 0.002, p.d + 0.015));
+  },
 };
 
 /** Where a tall unit is divided, in line with the wall units when there is height enough */
@@ -254,7 +322,7 @@ const split = (h: number) => Math.min(1.45, PLINTH + (h - PLINTH) * 0.62);
 /** Tall units by design, from the floor up. They have no worktop. */
 export const KITCHEN_TALLS: Record<string, Constructor> = {
   larder(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     const [f0, y] = [p.d - T, split(h)];
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.05);
     for (const [i, [a, b]] of [[PLINTH, y], [y, h]].entries()) {
@@ -262,14 +330,40 @@ export const KITCHEN_TALLS: Record<string, Constructor> = {
       doors(p, c, 0.003, p.w - 0.003, a + (i ? 0.002 : 0), b - (i ? 0 : 0.002), f0, p.d, 'left', 0.004);
     }
   },
+  /** Two pairs of doors over four drawers, with black handles */
+  drawers(p, m, h) {
+    const c = m.color ? mat(m.color, 0.55) : p.front(M.lightOak);
+    const [f0, mid, k] = [p.d - T, p.w / 2, (h - 0.05) / 2.34];
+    const at = (y: number) => 0.05 + (y - 0.05) * k;
+    const pull = (x0: number, x1: number, y0: number, y1: number) => p.box(M.black, x0, x1, y0, y1, p.d, p.d + 0.02);
+    const [low, high] = [at(1.048), at(1.952)];
+    hollow(p, c, 0, p.w, 0.05, low, 0, f0);
+    shelved(p, c, 0, p.w, low, high, f0, 0);
+    shelved(p, c, 0, p.w, high, h, f0, 2);
+    p.box(M.plinthOf, 0, p.w, 0, 0.05, 0, f0 - 0.04);
+    for (const [x0, x1, hinge, knob] of [[0.002, mid - 0.0015, 'left', mid - 0.05], [mid + 0.0015, p.w - 0.002, 'right', mid + 0.035]] as const) {
+      p.leaf(hinge, [x0, x1, low, high], p.d, () => {
+        p.box(c, x0, x1, low, high, f0, p.d);
+        pull(knob, knob + 0.015, low + 0.05, low + 0.17);
+      });
+      p.leaf(hinge, [x0, x1, high + 0.003, h], p.d, () => p.box(c, x0, x1, high + 0.003, h, f0, p.d));
+    }
+    for (const [a, b] of [[0.05, 0.33], [0.333, 0.62], [0.623, 0.84], [0.843, 1.047]]) {
+      const [y0, y1] = [at(a), at(b)];
+      drawer(p, c, 0.002, p.w - 0.002, y0, y1, f0, p.d, () => {
+        p.box(c, 0.002, p.w - 0.002, y0, y1, f0, p.d);
+        pull(mid - 0.07, mid + 0.07, y1 - 0.06, y1 - 0.045);
+      });
+    }
+  },
   /** Narrow, with baskets that come out with its front */
   'pull-out'(p, m, h) {
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.05);
-    pullOut(p, bodyOf(m), PLINTH, h, h, p.d - T, p.d, 0.38);
+    pullOut(p, bodyOf(p, m), PLINTH, h, h, p.d - T, p.d, 0.38);
   },
   /** An oven and a microwave at eye level, between a drawer and a cupboard */
   ovens(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     const f0 = p.d - T;
     const [x0, x1] = [0.003, p.w - 0.003];
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.05);
@@ -299,7 +393,7 @@ export const KITCHEN_TALLS: Record<string, Constructor> = {
   },
   /** One tall door, with room for a broom and a bucket under a shelf */
   brooms(p, m, h) {
-    const c = bodyOf(m);
+    const c = bodyOf(p, m);
     const f0 = p.d - T;
     p.box(M.plinthOf, 0, p.w, 0, PLINTH, 0, p.d - 0.05);
     const y = Math.max(1.5, h - 0.4);
@@ -319,7 +413,7 @@ export const KITCHEN_TALLS: Record<string, Constructor> = {
 /** Trolley on wheels: a top to work on, a drawer and two shelves */
 export const kitchenTrolley: Constructor = (p, m, h) => {
   const c = mat(m.color!, 0.5);
-  const top = topOf(m);
+  const top = topOf(p, m);
   const [leg, wheel] = [0.035, 0.06];
   p.box(top, 0, p.w, h - 0.035, h, 0, p.d, 0.005);
   for (const x of [0.03, p.w - 0.03 - leg]) for (const z of [0.02, p.d - 0.03 - leg]) {
@@ -338,5 +432,41 @@ export const kitchenTrolley: Constructor = (p, m, h) => {
   for (const [i, y] of [low, (low + y0) / 2].entries()) {
     p.box(c, 0.03, p.w - 0.03, y, y + G, z0, z1);
     crockery(onShow(p), 0.08, p.w - 0.08, y + G, z0 + 0.02, z1 - 0.02, (y0 - low) / 2 - G, i * 2);
+  }
+};
+
+/** A sink let into a worktop wherever it goes, with its tap: for a run that has no unit of its own for it. Its size goes from the wall. */
+export const insetSink: Constructor = (p, _m, h) => {
+  const mid = p.w / 2;
+  p.box(M.steel, 0, p.w, -0.004, 0.003, p.d * 0.2, p.d);
+  // The basin is only its black mouth: what is under the worktop is not seen
+  p.box(M.black, 0.04, p.w - 0.04, -0.004, 0.0045, p.d * 0.28, p.d * 0.92);
+  p.cyl(M.steel, 0.022, 0.012, mid, 0.006, 0.06);
+  p.cyl(M.steel, 0.014, h - 0.004, mid, (h - 0.004) / 2, 0.06);
+  p.box(M.steel, mid - 0.012, mid + 0.012, h - 0.024, h, 0.06, p.d * 0.48);
+};
+
+/** Board on the wall between a worktop and the units over it */
+export const splashback: Constructor = (p, m, h) => p.box(m.color ? mat(m.color, 0.35) : M.plinthOf, 0, p.w, 0, h, 0, p.d);
+
+/** Gas boiler on the wall, with its flue and the pipes under it */
+export const boiler: Constructor = (p, _m, h) => {
+  const k = h / 1.425;
+  p.box(M.white, 0, p.w, 0.445 * k, 1.195 * k, 0.02, p.d, 0.015);
+  p.cyl(M.white, 0.05, 0.24 * k, p.w / 2, 1.305 * k, p.d / 2);
+  for (const x of [0.27, 0.45, 0.63]) p.cyl(M.steel, 0.009, 0.45 * k, p.w * x, 0.225 * k, 0.05);
+};
+/** Table that folds down from the wall */
+export const foldingTable: Constructor = (p, m, h) => p.box(m.color ? mat(m.color, 0.55) : M.lightWood, 0, p.w, h - 0.04, h, 0, p.d);
+/** Wood panel on the wall with a shelf over it. `panel`: how wide the panel is, if less than the shelf; `baskets` on it. */
+export const shelfPanel: Constructor = (p, m, h) => {
+  const wood = m.color ? mat(m.color, 0.55) : M.lightWood;
+  const [y, g] = [h - 0.15, 0.03];
+  p.box(wood, 0, Math.min(p.w, (m.panel as number | undefined) ?? p.w), 0, y, 0, 0.012);
+  p.box(wood, 0, p.w, y, y + g, 0, p.d);
+  for (let i = 0; i < ((m.baskets as number | undefined) ?? 0) && 0.32 * i + 0.32 <= p.w; i++) {
+    const x = 0.03 + i * 0.32;
+    p.box(M.wicker, x, x + 0.29, y + g, y + g + 0.09, 0.025, p.d - 0.015, 0.01);
+    p.box(M.fabric, x - 0.004, x + 0.294, y + g + 0.075, y + g + 0.12, 0.021, p.d - 0.011, 0.01);
   }
 };

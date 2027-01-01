@@ -1,0 +1,10 @@
+{
+  "name": "Shelf with a wall panel",
+  "category": "Storage",
+  "type": "shelf-panel",
+  "size": [1.5, 0.2, 0.71],
+  "color": "#c9c3b8",
+  "y": 0.7,
+  "baskets": 2,
+  "againstWall": true
+}

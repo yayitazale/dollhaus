@@ -29,10 +29,10 @@ import { gloss, cache, drawing, mat } from './paint';
 import { SOFAS, sofaModule } from './sofas';
 import { fittedWardrobe } from './fitted-wardrobes';
 import { drawInside, drawUnder, insideOf, ledFor } from './leds';
-import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley } from './kitchen-units';
+import { KITCHEN_BASES, KITCHEN_TALLS, KITCHEN_WALLS, kitchenTrolley, boiler, foldingTable, insetSink, shelfPanel, splashback } from './kitchen-units';
 import { BATHTUBS, BIDETS, TOILETS, canBeLikeWall, dressAsWall, type WallFinish } from './sanitary';
 import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS, bathFiller } from './showers';
-import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBathroomCabinet } from './bathroom';
+import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBasin, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
 import { shaped } from './shaped';
@@ -765,6 +765,12 @@ export const FURNITURE: Record<string, Constructor> = {
   'wall-coat-rack': COAT_RACKS.wall,
   /** Freestanding. `design`: its number of doors. */
   'fitted-wardrobe': fittedWardrobe,
+  'inset-sink': insetSink,
+  splashback,
+  boiler,
+  'folding-table': foldingTable,
+  'shelf-panel': shelfPanel,
+  'wall-basin': wallBasin,
   wardrobe: (p, m, h) => (WARDROBES[m.design as string] ?? WARDROBES.two)(p, m, h),
   /** Hangs from the ceiling and can be moved. `design`: which one it is. */
   ...ELECTRICS,

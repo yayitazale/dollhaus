@@ -1,0 +1,9 @@
+{
+  "name": "Capsule lit mirror",
+  "category": "Bathroom",
+  "type": "bathroom-mirror",
+  "design": "capsule",
+  "size": [0.54, 0.035, 1.04],
+  "y": 1.03,
+  "againstWall": true
+}

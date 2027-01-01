@@ -3,8 +3,8 @@ import type { Furniture } from './types';
 /** What a built-in wardrobe is made of: its doors, its frame and its bodies. Without Three.js nor other rules, so that any file can use it. */
 
 export const isBuiltIn = (m: Pick<Furniture, 'type' | 'shape'>) => m.type === 'fitted-wardrobe' && !m.shape;
-/** Whether its doors slide: any design but the hinged one */
-export const slides = (m: Furniture) => m.design !== 'hinged';
+/** Whether its doors slide: any design but the hinged ones */
+export const slides = (m: Furniture) => m.design !== 'hinged' && m.design !== 'panelled';
 /** Width of the frame that closes the gap with the walls and the ceiling */
 export const FRAME = 0.02;
 
@@ -45,10 +45,14 @@ export const DOOR_THICKNESS = 0.02;
 export const OVERLAP = 0.03;
 /** Depth of each of the two tracks of the sliding ones */
 export const TRACK = DOOR_THICKNESS + 0.006;
-/** Where the hinged doors below end, and whether there are others on top */
-export const cutOf = (h: number) => (h > TALL ? Math.min(LOW, h - FRAME - 0.36) : h - FRAME);
-/** Where the sliding ones end */
-export const slidingTop = (h: number) => Math.min(h - FRAME, SLIDING);
+/** Where the hinged doors below end, and whether there are others on top. `cut` of the piece says it, if it is its own. */
+export const cutOf = (h: number, m?: Furniture) => {
+  const own = m?.cut as number | undefined;
+  if (own !== undefined && own < h - FRAME - 0.2) return own;
+  return h > TALL ? Math.min(LOW, h - FRAME - 0.36) : h - FRAME;
+};
+/** Where the sliding ones end: with `panel`, lower, and a fixed panel closes the rest */
+export const slidingTop = (h: number, m?: Furniture) => Math.min(h - FRAME, SLIDING, (m?.panel as number | undefined) ?? Infinity);
 /** What each sliding door moves on to cover the next one */
 export const stepOf = (w: number, n: number) => (w - 2 * FRAME + (n - 1) * OVERLAP) / n - OVERLAP;
 /** Its bodies, apart from the cupboards on top: one for each pair of hinged doors, or behind each sliding one. `front`: where they end. */
@@ -57,9 +61,9 @@ export function bodiesOf(m: Furniture): { x0: number; x1: number; y0: number; y1
   const n = doorsOf(m);
   if (!slides(m)) {
     const a = (w - 2 * FRAME) / n;
-    return Array.from({ length: Math.ceil(n / 2) }, (_, k) => ({ x0: FRAME + 2 * k * a, x1: FRAME + Math.min(2 * k + 2, n) * a, y0: PLINTH, y1: cutOf(h), front: d - DOOR_THICKNESS - 0.002 }));
+    return Array.from({ length: Math.ceil(n / 2) }, (_, k) => ({ x0: FRAME + 2 * k * a, x1: FRAME + Math.min(2 * k + 2, n) * a, y0: PLINTH, y1: cutOf(h, m), front: d - DOOR_THICKNESS - 0.002 }));
   }
   // Divided where two doors meet
   const at = (i: number) => (i === 0 ? FRAME : i === n ? w - FRAME : FRAME + i * stepOf(w, n) + OVERLAP / 2);
-  return Array.from({ length: n }, (_, i) => ({ x0: at(i), x1: at(i + 1), y0: PLINTH, y1: slidingTop(h), front: d - 2 * TRACK - 0.004 }));
+  return Array.from({ length: n }, (_, i) => ({ x0: at(i), x1: at(i + 1), y0: PLINTH, y1: slidingTop(h, m), front: d - 2 * TRACK - 0.004 }));
 }

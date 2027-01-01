@@ -102,7 +102,8 @@ function stripLights(m: Furniture): Spotlight[] {
     return { at: put((k) => middle[k] + along[k] * s), half: put((k) => (along[k] * long) / n / 2), color: WARM, strength: (strength * long) / n, below, reach: 6 };
   });
 }
-const lampOf = (m: Furniture) => DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
+/** A mirror without a light of its own is no lamp */
+const lampOf = (m: Furniture) => m.type === 'bathroom-mirror' && m.design === 'plain' ? undefined : DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
 /** What light it has as an option, if it has it */
 const ledOf = (m: Furniture) => (m.led ? ledFor(m) : undefined);
 export const isLamp = (m: Furniture) => (m.shape ? shines(m.shape) : !!lampOf(m) || !!stripOf(m)) || !!ledOf(m);
@@ -206,7 +207,7 @@ export function lightsOf(v: Home, d: Layout): Light[] {
     if (led) return looking(m.id, t('Light of: {0}', m.name), m.room, m.glow, furnitureLed(m, led), led);
     if (m.shape) return looking(m.id, m.name, m.room, m.glow, shapeLights(m));
     if (stripOf(m)) return looking(m.id, m.name, m.room, m.glow, stripLights(m));
-    const lamp = lampOf(m);
+    const lamp = lampOf(m)!;
     const side = m.mirror ? -1 : 1;
     const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
     const spotlights = lamp.points.map(([across, h]) => [across * side, h]).map(([u, h]): Spotlight => ({

@@ -197,7 +197,7 @@ function robotWardrobe(p: Piece, x0: number, x1: number) {
 }
 
 /** Open section of a modular wardrobe: drawers below and, above, a rail with clothes or shelves with boxes and books */
-function openGap(p: Piece, mat: THREE.Material, x0: number, x1: number, y0: number, y1: number, bar: boolean) {
+export function openGap(p: Piece, mat: THREE.Material, x0: number, x1: number, y0: number, y1: number, bar: boolean) {
   const g = 0.018;
   const f0 = p.d - 0.03;
   const c = (x0 + x1) / 2;
@@ -229,6 +229,7 @@ function openGap(p: Piece, mat: THREE.Material, x0: number, x1: number, y0: numb
   p.cyl(M.black, 0.012, x1 - x0, c, b, p.d / 2).rotation.z = Math.PI / 2;
   ['#e9e6df', '#8f939b', '#45464d', '#b59a88', '#565b41', '#d8cfbe', '#2d4c6b'].forEach((t, k) => {
     const x = x0 + 0.1 + k * 0.075;
+    if (x + 0.04 > x1) return;
     p.box(std(t, 0.95), x, x + 0.03, b - 0.72 - (k % 3) * 0.06, b - 0.05, 0.09, p.d - 0.11, 0.012);
     p.box(M.black, x + 0.012, x + 0.018, b - 0.05, b + 0.012, p.d / 2 - 0.004, p.d / 2 + 0.004);
   });
