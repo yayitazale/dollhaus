@@ -671,6 +671,8 @@ describe('decorating, and plans that are drafts', () => {
     expect([await put(dora, plan('plan-x', { name: 'Other' })), await put(dora, plan('plan-new')), await put(dora, plan('plan-current')), await put(dora, { id: 'plan-x', name: 'No longer a plan', of: 'plan-current' })]).toEqual([403, 403, 403, 403]);
     // Nor with a layout that brings its own building work, or that does not say on which plan it goes
     expect([await put(dora, { id: 'q', name: 'Q', plan: window(1) }), await put(dora, { id: 'q', of: 'plan-x', plan: { points: { a: { removed: true } } } }), await put(dora, { id: 'q', of: 'plan-x', floors: { home: { plan: { rooms: { a: { name: 'B' } } } } } })]).toEqual([403, 403, 403]);
+    // Nor its walls, nor doors that are new or closed up
+    for (const works of [{ walls: { a: { removed: true } } }, { openings: { a: { removed: true } } }, { openings: { a: { wall: 'w', type: 'door', from: 1, to: 2 } } }]) expect(await put(dora, { id: 'q', of: 'plan-x', plan: works })).toBe(403);
     expect([await to(dora, 'plan-x', 'draft', { draft: true }), await to(dora, 'plan-x', 'main'), await to(olga, 'plan-x', 'main'), await to(olga, 'plan-x', 'draft', { draft: true }), await state(dora, 'GET', `${at('plan-x')}/links`)]).toEqual([403, 403, 403, 403, 403]);
     // The last layout of a plan takes the plan with it
     expect([await erase(dora, 'plan-x'), await erase(dora, 'y'), await erase(dora, 'x'), await erase(dora, 'today')]).toEqual([403, 204, 403, 204]);

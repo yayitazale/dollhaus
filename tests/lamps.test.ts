@@ -78,6 +78,7 @@ describe('desks and lamps', () => {
     const sofa = piece('nordic-sofa-2', [3.1, 2.5]);
     expect(isSided(lamp)).toBe(true);
     expect(problems(lamp, [lamp, sofa], v)).toEqual([]);
-    expect(problems({ ...lamp, center: [4.6, 2.5] }, [lamp], v)).not.toEqual([]);
+    const walled: Home = { ...v, walls: [{ id: 'between', type: 'partition', rect: [4.95, 0, 5.05, 5] }] };
+    expect(problems({ ...lamp, center: [4.6, 2.5] }, [lamp], walled)).not.toEqual([]);
   });
 });
