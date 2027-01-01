@@ -61,7 +61,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | `server.mjs` | Serves the web and each home to whoever may see it, and keeps their designs |
 | `access.mjs` | Users, groups, invitations, permissions, sessions and view-only links |
 | `account.html` | Log in, choose a home and administration |
-| `lists.mjs` | The list all the sections of the administration use: search box, filters, order, groups, selecting several and the card. `account.html` says what each one has of its own |
+| `lists.mjs`, `lists.css` | The list all the sections of the administration use, and that of what a design costs: search box, filters, order, groups, selecting several and the card. `account.html` says what each one has of its own |
 | `choices.mjs` | The appearance and the language: the same two controls in the homes and in `account.html` |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
 | `packs.mjs` | Reads and checks the packs of the catalogue, adds them up, and writes, imports and exports them |
@@ -86,7 +86,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `walls.ts` (the walls of a plan, and the rooms that come out of them), `draw.ts` (the walls that are drawn on the plan), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `wet-room.ts` and `wet-shapes.ts` (screens on their trays), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `works.ts` (plans, and what of a design is building work), `whole.ts` (a design with its part of each floor), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `surfaces.ts` (single walls, skirting boards, and what doors and windows are made of), `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts`, `packs.ts` (saving pieces in a pack), `own-images.ts` (the images people put in their pictures) |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
-| Screen | `start.ts` (what the page is for), `main.ts`, `studio.ts` (the pictures of the pieces, for the administration), `viewer.ts`, `editor.ts`, `handles.ts`, `wall-tools.ts` (drawing and changing walls), `gallery.ts`, `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `about.ts` (the version, at the foot of the menu of the houses, and what is new after an update), `icons.ts`, `notices.ts` |
+| Screen | `start.ts` (what the page is for), `main.ts`, `studio.ts` (the pictures of the pieces, for the administration), `viewer.ts`, `editor.ts`, `handles.ts`, `wall-tools.ts` (drawing and changing walls), `gallery.ts`, `shopping.ts` and `shopping-list.ts` (what is in a design and what it costs), `xlsx.ts` (its Excel file), `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `about.ts` (the version, at the foot of the menu of the houses, and what is new after an update), `icons.ts`, `notices.ts` |
 | Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |
 
 ## A new kind of furniture

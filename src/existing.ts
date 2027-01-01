@@ -46,7 +46,7 @@ function categoryOf(m: Furniture, space: Space) {
 }
 
 /** What tells one piece from another at a glance: neither its name nor its place */
-function look(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
+export function looksOf(p: Partial<Furniture> & { category?: string; againstWall?: boolean }) {
   const { id: _i, name: _n, room: _e, center: _c, turn: _g, y: _y, cluster: _j, like: _k, category: _t, againstWall: _p, description: _d, maker: _m, web: _w, price: _x, currency: _y2, ...rest } = p;
   // They are made to measure, so another size is not another piece
   if (onGlass(p as Furniture)) {
@@ -68,11 +68,11 @@ export function pieceOf(m: Furniture, e: Space): CatalogPiece {
  * built in or hangs from the ceiling, so an item changed there changes here. Repeats, or what `others` already draws, come up once.
  */
 export function existing(spaces: Spaces, otherOnes: CatalogPiece[]): CatalogPiece[] {
-  const views = new Set(otherOnes.map(look));
+  const views = new Set(otherOnes.map(looksOf));
   const r: { p: CatalogPiece; zone: string }[] = [];
   for (const e of Object.values(spaces) as Space[])
     for (const m of [...e.layout.furniture, ...(e.layout.retired ?? [])]) {
-      const key = look(m);
+      const key = looksOf(m);
       if ((PINNED.has(m.type) && !isEnclosure(m)) || views.has(key)) continue;
       views.add(key);
       r.push({
