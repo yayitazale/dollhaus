@@ -12,6 +12,7 @@ const THICKNESS = 0.5;
 const STRIP = 0.3;
 
 const mm = (n: number) => Math.round(n * 1000) / 1000;
+export const near = (a: number, b: number) => Math.abs(a - b) < EPS;
 const unique = (l: number[]) => [...new Set(l.map(mm))].sort((a, b) => a - b);
 export const metres = (n: number) => n.toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -199,7 +200,7 @@ export interface Label {
 /** A distance between two walls */
 export type Measure = Pick<Light, 'axis' | 'from' | 'a' | 'strip'>;
 /** What a dimension measures: from wall to wall, the width of an opening or the outside of the home */
-export type Measured = { measure: Measure } | { opening: string } | { outside: true };
+export type Measured = { measure: Measure } | { opening: string } | { outside: Measure };
 export interface Stroke {
   a: Point;
   b: Point;
@@ -328,7 +329,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
         const behind = n === chains.length - 2 && a - from >= STRIP ? lookTowards(v, side).find((q) => q.room && q.wall && q.from < (from + a) / 2 && q.a > (from + a) / 2) : undefined;
         // Just inside the outer wall
         const inner = behind && (s === 1 ? behind.wall!.rect[3 - k] : behind.wall!.rect[1 - k]);
-        const of: Measured | undefined = own ? { opening: own.id } : n === chains.length - 1 ? { outside: true } : inner !== undefined ? { measure: { axis: horizontal ? 'x' : 'z', from, a, strip: s === 1 ? [inner, inner + 0.2] : [inner - 0.2, inner] } } : undefined;
+        const of: Measured | undefined = own ? { opening: own.id } : n === chains.length - 1 ? { outside: { axis: horizontal ? 'x' : 'z', from, a, strip: [all[1 - k], all[3 - k]] } } : inner !== undefined ? { measure: { axis: horizontal ? 'x' : 'z', from, a, strip: s === 1 ? [inner, inner + 0.2] : [inner - 0.2, inner] } } : undefined;
         const set = (text: string, dims: number, kind: Label['kind'], deviation: number, slides = 0): Label => {
           const [x, y] = P((from + a) / 2 + slides, d + deviation);
           return { text, dims, kind, x, y, vertical: !horizontal, ...(of && kind === 'dimension' && { of }) };
