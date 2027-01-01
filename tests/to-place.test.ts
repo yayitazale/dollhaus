@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { hasBack, problems } from '../src/fitting';
 import { withFixed } from '../src/fixture-changes';
-import { changeOf, tryWalls } from '../src/parts';
+import { changeOf, cleanPlan, partsOf, tryWalls } from '../src/parts';
 import { SPACES } from '../src/spaces';
-import { bringBack, placeOf, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from '../src/to-place';
-import type { Rect } from '../src/types';
+import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from '../src/to-place';
+import type { Home, Rect } from '../src/types';
 import { apply, builtIn, inWhite, layoutOf, sanitize, type Variant } from '../src/variant';
 import { newIn } from '../src/walls';
 import { split } from '../src/works';
@@ -95,5 +95,43 @@ describe('what is built in', () => {
     expect(m.room).toBe('living-room');
     const home = withFixed(v, { fixtures: { changes: changeOf(m).fixtures } });
     expect(hasBack(home, m)).toBe(true);
+  });
+});
+
+describe('what is taken away', () => {
+  const saved = (goes: Variant) => sanitize(JSON.parse(JSON.stringify({ ...goes, id: 'x', name: 'x' })), v, space.layout, space.proposals)!;
+  const ids = (goes: Variant) => withFixed(v, shown(goes)).fixtures.map((q) => q.id);
+  it('can be anything that is built in, and is saved', () => {
+    for (const q of v.fixtures) {
+      const goes = inWhite();
+      removeFixture(goes, q.id);
+      const back = saved(goes);
+      expect(back.plan, q.id).toEqual({ fixtures: { [q.id]: { removed: true } } });
+      expect(ids(back), q.id).not.toContain(q.id);
+      expect(placeOf(back, q.id, space), q.id).not.toBeNull();
+      waitFixture(back, q.id, false);
+      expect(ids(back)).toContain(q.id);
+    }
+  });
+  it('goes with the layout, but for the radiators, which are building work', () => {
+    const goes = inWhite();
+    for (const id of ['toilet', 'radiator-study']) removeFixture(goes, id);
+    expect(split(goes.plan, v)).toEqual({ works: { fixtures: { 'radiator-study': { removed: true } } }, looks: { fixtures: { toilet: { removed: true } } } });
+  });
+  it('remembers where it had been moved to', () => {
+    const goes = inWhite();
+    const fridge = partsOf(v).find((m) => m.id === 'fridge')!;
+    const rect: Rect = [3.82, 0.5, 4.46, 1.12];
+    goes.plan = { fixtures: { fridge: { rect, front: 'S', room: 'kitchen' } } };
+    removeFixture(goes, fridge.id);
+    expect(saved(goes).plan?.fixtures?.fridge).toEqual({ rect, front: 'S', room: 'kitchen', removed: true });
+  });
+  it('a duct or a gate motor too, which do not move, and never the stairs', () => {
+    const at = (type: string, more = {}) => ({ id: type, type, room: 'hall', rect: [5, 1, 5.3, 1.3], front: 'S', ...more }) as Home['fixtures'][number];
+    const home: Home = { ...v, fixtures: [at('duct'), at('sensor', { onCeiling: true }), at('stairs', { rect: [4.6, 1, 5.5, 4] })] };
+    const parts = partsOf(home).filter((m) => m.part === 'fixture');
+    expect(parts.map((m) => [m.id, m.moves])).toEqual([['duct', 'still'], ['sensor', 'still']]);
+    const plan = { fixtures: { duct: { removed: true as const }, stairs: { removed: true as const } } };
+    expect(cleanPlan(plan, home)).toEqual({ fixtures: { duct: { removed: true } } });
   });
 });

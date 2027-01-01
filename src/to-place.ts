@@ -19,17 +19,23 @@ export function wait(goes: Variant, id: string, yes: boolean) {
   if (yes || Object.keys(rest).length) goes.furniture[id] = yes ? { ...rest, waiting: true } : rest;
   else delete goes.furniture[id];
 }
-/** The same with what is built in */
+/** The same with what is built in, which may also have been taken away */
 export function waitFixture(goes: Variant, id: string, yes: boolean) {
   const { [id]: own, ...others } = goes.plan?.fixtures ?? {};
-  const { waiting: _, ...rest } = own ?? {};
+  const { waiting: _, removed: _r, ...rest } = own ?? {};
   goes.plan = { ...goes.plan, fixtures: yes ? { ...others, [id]: { ...rest, waiting: true } } : Object.keys(rest).length ? { ...others, [id]: rest } : others };
+}
+
+/** Takes away something that is built in. It keeps where it was. */
+export function removeFixture(goes: Variant, id: string) {
+  waitFixture(goes, id, false);
+  goes.plan = { ...goes.plan, fixtures: { ...goes.plan?.fixtures, [id]: { ...goes.plan?.fixtures?.[id], removed: true } } };
 }
 
 /** The furniture that is waiting, where it was */
 export const waitingFurniture = (goes: Variant, { data, layout, proposals }: Floor): Furniture[] =>
   (Object.values(goes.furniture).some((c) => c.waiting) ? everyOne(goes, layoutOf(layout, goes, proposals, data), data).filter((m) => m.waiting && !isPoint(m)) : []);
-/** The home of a design with one of the fixtures that are waiting back in it */
+/** The home of a design with one of the fixtures that are waiting, or that were taken away, back in it */
 export function withWaiting(goes: Variant, id: string, { data, layout, proposals }: Floor): Home {
   const own = structuredClone(goes);
   waitFixture(own, id, false);
@@ -46,7 +52,7 @@ function known(id: string, goes: Variant, { data, layout, proposals }: Floor): s
   const m = partsOf(home).find((q) => q.id === id);
   return m ? fixtureFaults(m, own.furniture, home) : [];
 }
-/** A place for a fixture that is waiting: where it was, if it fits, or another one in `room`. Without a room, only where it was. */
+/** A place for a fixture that is waiting or was taken away: where it was, if it fits, or another one in `room`. Without a room, only where it was. */
 export function placeOf(goes: Variant, id: string, floor: Floor, room?: string): Part | null {
   const home = withWaiting(goes, id, floor);
   const m = partsOf(home).find((q) => q.id === id);
