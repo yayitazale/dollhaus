@@ -69,6 +69,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | `remote.mjs` | Downloads the packs of a link, only from public addresses |
 | `zip.mjs` | Reads and writes the `.zip` of a pack |
 | `pieces.mjs` | What a pack and its pieces have to be like, for the server and the web |
+| `shape.mjs` | The shape a piece describes by itself: what its parts can say and what is wrong in them |
 | `curves.mjs` | Works out the curved walls of a home, and the outlines that follow them, when its files are read |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
 | `updates.mjs` | Which version this is, where its documentation is, what is new in it and whether there is a newer one |
@@ -83,7 +84,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | | |
 |---|---|
 | The home in 3D | `house.ts` (walls, floors, ceilings), `storey.ts` (the other floors, seen from one), `windows.ts`, `window-types.ts` (those offered in the web), `doors.ts` (how each door opens and what it needs), `fixtures.ts`, `materials.ts`, `paint.ts`, `merge.ts` |
-| Furniture | `furniture.ts`, `fitted-furniture.ts`, `fitted-wardrobes.ts`, `kitchen-units.ts`, `bathroom.ts`, `sanitary.ts` (toilets, bidets and baths), `showers.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `inside.ts` (what is behind them) |
+| Furniture | `furniture.ts`, `fitted-furniture.ts`, `fitted-wardrobes.ts`, `kitchen-units.ts`, `bathroom.ts`, `sanitary.ts` (toilets, bidets and baths), `showers.ts`, `workshop.ts`, `vehicles.ts`, `microcars.ts`, `bodywork.ts`, `models.ts` (specific products), `leaves.ts` (fronts that open), `shaped.ts` (pieces that describe their own shape), `inside.ts` (what is behind them) |
 | Light | `sun.ts` (its real position), `lights.ts`, `shading.ts`, `realism.ts` |
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `walls.ts` (the walls of a plan, and the rooms that come out of them), `draw.ts` (the walls that are drawn on the plan), `to-place.ts` (what no longer fits after building work), `outside.ts` (putting right a measure of the outside), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `wet-room.ts` and `wet-shapes.ts` (screens on their trays), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `works.ts` (plans, and what of a design is building work), `whole.ts` (a design with its part of each floor), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `surfaces.ts` (single walls, skirting boards, and what doors and windows are made of), `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts`, `packs.ts` (saving pieces in a pack), `own-images.ts` (the images people put in their pictures) |
