@@ -1,7 +1,7 @@
 import { entryTo } from './going';
 import { LANG, LANGUAGES, setLanguage, t } from './i18n';
 import './style.css';
-import { setUpAbout } from './about';
+import { setUpAbout, tellNews } from './about';
 import { designOf, namedZones, setUpChanges, unsavedElsewhere } from './editor';
 import { DATA, DECORATES, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
@@ -50,7 +50,10 @@ function loaded() {
   if (!screen) return;
   delete document.documentElement.dataset.early;
   screen.classList.add('done');
-  setTimeout(() => screen.remove(), 400);
+  setTimeout(() => {
+    screen.remove();
+    tellNews();
+  }, 400);
 }
 /** Removes what is still listening outside those elements */
 let leave = () => {};

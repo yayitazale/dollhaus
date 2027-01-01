@@ -3,7 +3,7 @@
 The image is published only with a release. Merging a pull request into `main` publishes nothing.
 
 1. With the first `feat` or `fix` that reaches `main`, [release-please](https://github.com/googleapis/release-please) opens a pull request titled `chore(main): release 2027.1.0`, with [the version](#the-number-of-a-version) and the notes. It keeps it up to date with each change, and on the first of each month.
-2. Before merging it, [review the documentation](#before-each-release).
+2. Before merging it, [write what is new and review the documentation](#before-each-release).
 3. Merging it creates the tag, the release and then the image, as `2027.1.0` and `latest`. The image is tried before it is published: if something fails, `latest` stays on the previous one. Pull requests do not try it, so a change to the `Dockerfile`, the compose files or `server/` is worth trying with `docker compose up --build` before merging it.
 
 Do not change by hand the version in `package.json`, `CHANGELOG.md` or `.release-please-manifest.json`.
@@ -31,9 +31,20 @@ Always, before merging the pull request of the release:
    ```
 
    It needs Playwright, and ffmpeg for the animations. They are always of the example houses, never of a real home.
-3. Look at every new picture, and merge all this into `main` before the release. The website is published with what is in the release, so what comes later is not seen until the next one.
+3. [Write its news](#the-news).
+4. Look at every new picture, and merge all this into `main` before the release. The website is published with what is in the release, so what comes later is not seen until the next one.
 
 A new picture goes in `scripts/figures.mjs`, so that it can be taken again.
+
+## The news
+
+Each release with something to tell has an entry in [What's new](news/index.md), in plain words, for those who use the web and not only for those who install it. An AI can draft it from the notes in the pull request of the release.
+
+1. The entry is a file in `docs/news/` with the number of the version, such as `2027-1-0.md`, and at its top a title, the version, the date and one sentence. If updating asks for something to be done, say it first. Put the main changes, with pictures, and not every one: the link to the whole list is added by itself, as are the list of entries and the feed.
+2. `server/news.json` has what the web tells each person the first time they come in after the update: the version of the entry and up to five changes, one sentence each. It replaces that of the release before. Its texts go in every file of `locales/`, as any other, and those of the release before are taken out.
+3. Check the version and the date against those of the pull request of the release: the number changes with the month.
+
+If a release has nothing to tell, leave both as they are: nobody is told anything. Whoever skips several versions sees only the last news, with a link to those before.
 
 ## Titles of commits and pull requests
 

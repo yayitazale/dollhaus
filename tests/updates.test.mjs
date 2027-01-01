@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { isNewer, openUpdates, VERSION } from '../server/updates.mjs';
+import { isNewer, NEWS, openUpdates, VERSION } from '../server/updates.mjs';
 
 const HOUR = 3600_000;
 const list = (...versions) => versions.map((v, i) => ({ version: `v${v}`, path: '/', latest: !i }));
@@ -34,6 +34,12 @@ describe('looking for a newer version', () => {
     const { docs, update } = await u.check();
     expect(docs).toMatch(/github\.io\/dollhaus\/v2026\.12\.0\/$/);
     expect(update).toEqual({ version: '2027.1.0', notes: expect.stringMatching(/tag\/v2027\.1\.0$/), docs: expect.stringMatching(/github\.io\/dollhaus\/$/) });
+  });
+  it('sends to its entry in the website, if it has one', async () => {
+    const [last, ...rest] = list('2027.1.0', '2026.12.0');
+    expect((await launch({ list: [{ ...last, news: true }, ...rest] }).check()).update.notes).toMatch(/github\.io\/dollhaus\/news\/2027-1-0$/);
+    expect(launch({}, { news: { version: '2026.12.0', changes: [] } }).about().notes).toMatch(/news\/2026-12-0$/);
+    expect(launch({}, { news: { version: '0.3.0', changes: [] } }).about().notes).toMatch(/tag\/v2026\.12\.0$/);
   });
   it('says nothing with the last one, or with one that is not published yet', async () => {
     expect(await launch({ list: list('2026.12.0', '0.3.0') }).check()).toEqual({ docs: expect.stringMatching(/github\.io\/dollhaus\/$/) });
@@ -73,5 +79,27 @@ describe('looking for a newer version', () => {
   it('the number is that of package.json, which the image has to bring', () => {
     expect(VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')).toMatch(/^COPY LICENSE .*package\.json \.\/$/m);
+  });
+});
+
+describe('what is new', () => {
+  const news = { version: '2026.12.0', changes: ['One thing'] };
+  const folder = new URL('../docs/news/', import.meta.url);
+
+  it('is told to whoever was told of an earlier version, or of none, also when several have gone by', () => {
+    const { newsFor } = launch({}, { version: '2027.2.0', news });
+    for (const told of [undefined, '0.2.0', '2026.11.4']) expect(newsFor(told)).toEqual({ ...news, entry: expect.stringMatching(/news\/2026-12-0$/), before: expect.stringMatching(/news\/$/) });
+    for (const told of ['2026.12.0', '2027.1.0']) expect(newsFor(told)).toBeUndefined();
+  });
+  it('has its entry in the website, as every one has what the list shows', () => {
+    const entries = readdirSync(folder).filter((f) => f !== 'index.md');
+    expect(entries).toContain(`${NEWS.version.replaceAll('.', '-')}.md`);
+    for (const f of entries) {
+      const head = readFileSync(new URL(f, folder), 'utf8').split('---')[1];
+      expect(head, f).toMatch(/^title: .+$/m);
+      expect(head, f).toMatch(/^description: .+$/m);
+      expect(head, f).toMatch(/^date: \d{4}-\d\d-\d\d$/m);
+      expect(/^version: (.+)$/m.exec(head)?.[1].replaceAll('.', '-'), f).toBe(f.slice(0, -3));
+    }
   });
 });
