@@ -9,6 +9,7 @@ import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
 import { setUpGallery } from './gallery';
+import { setUpShoppingList } from './shopping-list';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
 import { notify } from './notices';
@@ -33,7 +34,7 @@ function center(z: Zone): [number, number] {
 }
 
 /** The page as just loaded: changing space goes back to it, and its listeners go with its elements */
-const PARTS = ['view', 'panel', 'gallery', 'comparison', 'keep-piece'];
+const PARTS = ['view', 'panel', 'gallery', 'comparison', 'shopping', 'keep-piece'];
 const clean = new Map(PARTS.map((id) => [id, $(id).outerHTML]));
 /** The graphics card notice is given once, not on every change of space */
 let warned = false;
@@ -113,6 +114,8 @@ function setUpPlace() {
   if (DECORATES) for (const id of ['mode', 'of-plan-note']) $(id).hidden = true;
   // Images and the plan can be saved; the design and the model are for whoever works on the home
   if (VIEW_ONLY) for (const id of ['redesign', 'lamps-note', 'model', 'export', 'open-design', 'menu-reset']) $(id).hidden = true;
+  // Whoever comes with a link sees the home, not what it costs
+  if (session?.shared) $('menu-list').hidden = true;
   if (!session?.me || !session.houses) return;
   $('to-homes').hidden = false;
   setUpAbout();
@@ -773,6 +776,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     })));
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
+    menu('menu-list', setUpShoppingList(() => {
+      const { name, layout } = changes.current();
+      return { name, floors: ALL.map((e) => ({ space: e, layout: e === space ? layout : designOf(e).layout, zones: e === space ? zones : namedZones(e) })) };
+    }));
     menu('model', async () => {
       notify(t('Preparing the model…'));
       // Lets the notice paint before getting to work

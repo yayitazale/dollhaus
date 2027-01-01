@@ -97,6 +97,19 @@ Below there is what each one is like to live in:
 
 The better of the two is highlighted. Which rooms and ways are measured is written in the [files of the home](house-format.md#measure).
 
+## What is in a design, and what it costs
+
+**Menu → List with prices** has all that is in the design you are seeing, on all its floors and in its garages: how many there are of each item, where they are, what each one costs and the total. Items that differ in size, colour or material go apart. Tick **Only what is not in the home today** to leave what you would have to buy.
+
+- The price is that of the card of the piece, which an administrator writes in [the catalogue](catalogue.md#manage-the-catalogues). The pieces that come with Dollhaus have none until someone writes it.
+- An item of the home that looks the same as a piece of the catalogue takes its price. For the others, use **Save in the catalogue**, on its card, and write the price in the new piece.
+- **No price** means it is not known: the item is in the list, but not in the total, and below the total it says how many there are. With several currencies, there is a total for each one.
+- If you have changed the size of an item, its price is still that of the one in the catalogue, and the list says so.
+
+It has the furniture, pictures, lamps, sockets and switches. The kitchen, bathrooms, radiators, doors and windows that come in the files of the home, and the paint and materials, are not in it.
+
+**Download the list** saves it as a `.csv`, which Excel, LibreOffice and Google Sheets open. Whoever comes with a [view-only link](users.md#show-a-home-without-a-user) does not have this list in their menu.
+
 ## Take a design elsewhere
 
 **Menu → Export the design** saves a small file, and **Open a design** reads it. Use it as a copy, to move a design from the demo to your server, or to ask your AI to turn it into the real layout. It only fits the home it was made for.

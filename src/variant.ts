@@ -44,6 +44,8 @@ const OFF = new Set(DATA.catalog.off);
 export const FURNITURE_CATALOG = TODO.filter((p) => p.type !== 'picture' && !OFF.has(p.id));
 export const PICTURE_CATALOG = TODO.filter((p) => p.type === 'picture' && !OFF.has(p.id));
 const PIECES = new Map([...TODO, SHEET].map((p) => [p.id, p]));
+export const pieceById = (id: string) => PIECES.get(id);
+export const allPieces = () => PIECES.values();
 /** Pieces that came inside a design from another server, as their files say. They are drawn, but they are not offered. */
 const CARRIED = new Map<string, CatalogPiece>();
 /** The original of a piece of a pack, to share it */

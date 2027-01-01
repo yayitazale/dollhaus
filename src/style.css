@@ -425,6 +425,24 @@ figcaption { display: flex; justify-content: space-between; align-items: center;
 dialog table { width: 100%; margin-top: 16px; border-collapse: collapse; font-size: 14.5px; }
 dialog td, dialog th { padding: 8px 4px; border-top: 1px solid var(--line); font-weight: 400; text-align: center; }
 dialog td { width: 26%; font-variant-numeric: tabular-nums; }
+#shopping table { margin-top: 4px; }
+#shopping :is(td, th) { width: auto; text-align: start; }
+#shopping th > * { display: block; }
+#shopping th :is(strong, a) { font-weight: 500; color: inherit; }
+#shopping th a { width: fit-content; }
+#shopping small { color: var(--muted); font-size: 13px; }
+#shopping small.warn { color: var(--ink); }
+#shopping .kind th { padding: 22px 4px 8px; border-top: 0; font-size: 18px; font-weight: 600; }
+#shopping .photo { width: 82px; }
+#shopping .photo img { display: block; width: 66px; height: 50px; border-radius: 10px; object-fit: cover; }
+#shopping .photo .lozenge { object-fit: contain; transform: rotate(-45deg) scale(0.66); }
+#shopping :is(.count, .each, .sum) { width: 1%; padding-left: 16px; text-align: end; white-space: nowrap; }
+#shopping .each { color: var(--muted); }
+#shopping .sum { font-weight: 600; }
+#shopping .none { color: var(--muted); font-weight: 400; }
+#shopping-foot { position: sticky; bottom: -20px; margin-top: 12px; padding: 12px 4px 20px; border-top: var(--border); background: var(--panel); }
+#shopping-foot p { margin: 0; }
+#shopping-foot p:first-child { display: flex; justify-content: space-between; gap: 16px; font-size: 20px; }
 .best { color: var(--action); font-weight: 600; }
 
 /* Fields */
@@ -595,6 +613,9 @@ input[type='color']::-webkit-color-swatch { border: 0; border-radius: inherit; }
   #tags button { font-size: 12px; padding: 3px 7px; }
   #tags small { display: none; }
   dialog { width: 100vw; height: 100dvh; border-radius: 0; padding: 0 12px 12px; }
+  #shopping h2 { font-size: 20px; }
+  #shopping .each { display: none; }
+  #shopping-foot { bottom: -12px; }
   .pair { gap: 8px; }
   #comparison > header { flex-wrap: wrap; }
   #comparison h2 { flex: 1 0 calc(100% - 50px); }
