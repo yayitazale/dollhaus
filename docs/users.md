@@ -38,13 +38,13 @@ In **Homes**, as in the catalogues, the homes are a list or a grid with their pl
 
 ### Delete a home
 
-Administrators can delete a home with **Delete**, in its card, or several at once after marking them. Before that, it says what has been saved in it and how many people can enter, and asks for its name. Whoever manages only that home cannot delete it.
+Administrators can delete a home with **Delete**, in its card, or several at once after marking them. Before that, it says what has been saved in it and how many people can enter, and asks to confirm. Whoever manages only that home cannot delete it.
 
 Nobody can enter it from then on, and its links stop working. Whoever has it open is told, and can still export their design. The people and the groups stay, even with no homes, and so do the catalogues.
 
 For 30 days it is in **Deleted houses**, a button above the list that is there only when there are some. **Restore** brings it back to the same address, with its name, its designs and images, its links and whoever could enter. **Delete for good** does not wait for the 30 days.
 
-The homes that come with the program cannot be deleted. They are shown again when the last home of yours is deleted.
+The homes that come with the program are deleted in the same way, and updates do not bring them back. Nor are the files of a home touched if its folder is a link to another place. To see again one of these after it has been deleted for good, take its name out of `hidden-homes.json`, in the data folder, and reload. Those that have not been deleted are shown when there is no home of yours.
 
 **People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. **Edit**, in the card, changes the name. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
 

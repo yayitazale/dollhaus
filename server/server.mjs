@@ -144,10 +144,38 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const updates = openUpdates(updateOptions);
   const access = await openAccess(data, { ...options, newest: updates.newest });
 
+  /** Changes to the variants go one after another: that way a lock is not lost under someone saving at the same time */
+  let turn = Promise.resolve();
+  const inTurn = (f) => (turn = turn.then(f, f));
+  /** Written separately and renamed: a power cut does not leave a file half done */
+  const writeWhole = async (file, content) => {
+    const temporary = `${file.replace(/\.\w+$/, '')}.${randomUUID()}.tmp`;
+    await writeFile(temporary, content);
+    await rename(temporary, file);
+  };
+  const save = async (file, v) => {
+    await writeWhole(file, JSON.stringify(v));
+  };
+  const saved = (file) => readFile(file, 'utf8').then(JSON.parse).catch((err) => (err.code === 'ENOENT' || err instanceof SyntaxError ? null : Promise.reject(err)));
+
   // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
+  /** The ids of the deleted houses whose files are not in the data folder: samples, which are in the image, and links */
+  const hiddenFile = join(data, 'hidden-homes.json');
+  const readHidden = async () => {
+    const x = await saved(hiddenFile);
+    return Array.isArray(x) ? x : [];
+  };
+  const hidden = {
+    add: async (id) => save(hiddenFile, [...new Set([...(await readHidden()), id])]),
+    remove: async (id) => save(hiddenFile, (await readHidden()).filter((x) => x !== id)),
+  };
   const filesOfHouses = async () => {
+    const ids = await readHidden();
     const own = await listHouses([join(data, 'houses')]);
-    return own.length ? own : (await listHouses([houses])).map((c) => ({ ...c, sample: true }));
+    // A folder put there afterwards with the name of a hidden one is another house
+    const isLink = await Promise.all(own.map(async (c) => ids.includes(c.id) && (await lstat(c.folder)).isSymbolicLink()));
+    const shown = own.filter((_, i) => !isLink[i]);
+    return shown.length ? shown : (await listHouses([houses])).filter((c) => !ids.includes(c.id)).map((c) => ({ ...c, sample: true }));
   };
   /** The names and descriptions written in the administration, by id. They go apart from the files of each house, which may be prepared again. */
   const namesFile = join(data, 'homes.json');
@@ -167,7 +195,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   /** Of what can be changed of a house: whoever saves says which one they were seeing */
   const versionOfHouse = ({ name, description }) => shortHash({ name, description });
   /** What the account page says of some houses */
-  const describe = (list, me) => Promise.all(list.map(async ({ folder, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder) })));
+  const describe = (list, me) => Promise.all(list.map(async ({ folder, sample: _, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder) })));
   /** Only what comes is changed. What is again as in its files stops being kept apart. */
   const nameHouse = (id, { name, description, version }) => inTurn(async () => {
     const now = (await all()).find((c) => c.id === id);
@@ -192,14 +220,16 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (its) await writeWhole(namesFile, `${JSON.stringify({ ...(await readNames()), [id]: its }, null, 2)}\n`);
     },
   };
-  const deleted = openDeleted(data, { access, names });
+  const deleted = openDeleted(data, { access, names, hidden });
   /** What is given in a house that is no longer there would be for another one that came with the same id */
   const mustBeThere = async (ids) => {
     const known = (await all()).map((c) => c.id);
     if (!ids.every((id) => known.includes(id))) throw new Failure(409, 'That home is no longer there. Reload the page.');
   };
   /** Whoever was inside when it was deleted does not make it again by saving */
-  const stillThere = (home) => stat(home).catch((err) => Promise.reject(err.code === 'ENOENT' ? new Failure(404, 'It does not exist') : err));
+  const stillThere = async (home) => {
+    if (!(await filesOfHouses()).some((c) => c.folder === home)) throw new Failure(404, 'It does not exist');
+  };
   const libraries = [join(data, 'library'), library];
   const openHouse = ({ folder }) => readData({ house: folder, libraries, leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
@@ -224,20 +254,6 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${token ? access.duration : 0}${secure}`);
     res.writeHead(204).end();
   };
-
-  /** Changes to the variants go one after another: that way a lock is not lost under someone saving at the same time */
-  let turn = Promise.resolve();
-  const inTurn = (f) => (turn = turn.then(f, f));
-  /** Written separately and renamed: a power cut does not leave a file half done */
-  const writeWhole = async (file, content) => {
-    const temporary = `${file.replace(/\.\w+$/, '')}.${randomUUID()}.tmp`;
-    await writeFile(temporary, content);
-    await rename(temporary, file);
-  };
-  const save = async (file, v) => {
-    await writeWhole(file, JSON.stringify(v));
-  };
-  const saved = (file) => readFile(file, 'utf8').then(JSON.parse).catch((err) => (err.code === 'ENOENT' || err instanceof SyntaxError ? null : Promise.reject(err)));
 
   async function attendVariants(req, res, { id: house, folder: home }, rest, me) {
     const permission = me.permission(house);
@@ -553,7 +569,6 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       const key = await inTurn(async () => {
         const c = (await all()).find((x) => x.id === id);
         if (!c) throw new Failure(404, 'It does not exist');
-        if (c.sample) throw new Failure(409, 'The sample homes come with the program and cannot be deleted');
         return deleted.remove(c, me.name);
       });
       return { key, ...(await housesNow(me)) };

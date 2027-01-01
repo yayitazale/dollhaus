@@ -1242,16 +1242,14 @@ const renaming = (type, x) => ({ write: () => [wholeRow(nameField(x.name))], sav
 const houseCard = (c, picture, close) => sideCard(c, close, {
   stand: picture,
   parts: [c.plan ? el('p', { className: 'note', textContent: `${sizeOf(c)} · ${t('{0} can enter', SUB.houses(c))}` }) : el('p', { className: 'veneer warn', textContent: t('With mistakes') }), c.description && el('p', { className: 'told', textContent: c.description }), ...accessOf(c)],
-  buttons: (edit) => [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open') }), edit, canDelete(c) && act(t('Delete'), () => deleteHouses([c]), 'remove')].filter(Boolean),
+  buttons: (edit) => [el('button', { className: 'button primary', onclick: () => giveAccess([c]) }, icon('plus'), t('Give access')), el('a', { className: 'button', href: `/houses/${c.id}/`, textContent: t('Open') }), edit, D.me.admin && act(t('Delete'), () => deleteHouses([c]), 'remove')].filter(Boolean),
   write: () => [wholeRow(nameField(c.name)), aboutField(c.description, 5)],
   save: (v) => {
     const changes = changesOf(v, c);
     return saveCard(changes, pathOf('houses', c.id), { ...changes, version: c.version });
   },
 });
-/** Those that come with the program stay */
-const canDelete = (c) => D.me.admin && !c.sample;
-/** Says what goes with some houses, and asks to write the name, or how many they are: it affects everybody who uses them */
+/** Says what goes with some houses before deleting them: it affects everybody who uses them */
 async function deleteHouses(l) {
   const inside = await Promise.all(l.map((c) => request('GET', pathOf('houses', c.id)))).catch((err) => say(err.message, null, true));
   if (!inside) return;
@@ -1262,15 +1260,12 @@ async function deleteHouses(l) {
   const one = l.length === 1;
   const word = one ? l[0].name : String(l.length);
   const title = one ? t('Delete “{0}”', word) : t('Delete houses: {0}', word);
-  const same = (x) => plainText(x).trim() === plainText(word).trim();
-  const asked = field(one ? t('To confirm, write its name: {0}', word) : t('To confirm, write how many they are: {0}', word), 'sure', { autocomplete: 'off', autocapitalize: 'none', spellcheck: false });
   const keys = [];
   const f = form([
     !one && el('p', { textContent: new Intl.ListFormat(LANG).format(l.map((c) => c.name)) }),
     el('p', { textContent: goes.length ? t('What has been saved goes too: {0}.', new Intl.ListFormat(LANG).format(goes)) : t('There is nothing saved.') }),
     el('p', { textContent: enter ? t('{0} will no longer be able to enter, besides the administrators.', countOf(enter, 'person', 'people')) : t('Only administrators can enter.') }),
     el('p', { className: 'note', textContent: t('It can be restored as it was for 30 days, from “Deleted houses”. After that it is deleted for good.') }),
-    asked,
   ].filter(Boolean), t('Delete'), async () => {
     try {
       // Trying again after one fails goes on with those that are left
@@ -1291,11 +1286,11 @@ async function deleteHouses(l) {
   });
   const yes = f.querySelector('button.primary');
   yes.className = 'button remove';
-  yes.disabled = true;
-  asked.querySelector('input').addEventListener('input', (e) => (yes.disabled = !same(e.target.value)));
-  f.querySelector('.buttons').append(el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: () => d.close() }));
+  // Where it starts, so that pressing Enter without reading deletes nothing
+  const no = el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: () => d.close() });
+  f.querySelector('.buttons').append(no);
   const d = openDialog(title, el('div', { className: 'body fields' }, f));
-  asked.querySelector('input').focus();
+  no.focus();
 }
 async function restoreHouses(keys) {
   for (const key of keys) if (!(await perform('POST', pathOf('deleted', key), {}, keys.length > 1 ? t('Houses restored: {0}', keys.length) : t('{0}: restored.', D.deleted.find((x) => x.id === key)?.name ?? '')))) return false;
@@ -1346,7 +1341,7 @@ function housesShow() {
       { id: 'state', name: t('Status'), options: [['', t('Every house')], ['nobody', t('Only administrators enter')], ['links', t('With view-only links')], ['wrong', t('With mistakes')]], passes: (c, x) => HOME_STATES[x](c) },
     ],
     orders: [['name', t('By name'), HOME_ORDERS.name], ['people', t('Most people first'), HOME_ORDERS.people], ['large', t('Largest first'), HOME_ORDERS.large], ['small', t('Smallest first'), HOME_ORDERS.small]],
-    batch: (l) => [act(t('Give access'), () => giveAccess(l)), l.every(canDelete) && act(t('Delete'), () => deleteHouses(l), 'remove')].filter(Boolean),
+    batch: (l) => [act(t('Give access'), () => giveAccess(l)), D.me.admin && act(t('Delete'), () => deleteHouses(l), 'remove')].filter(Boolean),
     card: (c, close) => houseCard(c, picture(c), close),
   };
 }

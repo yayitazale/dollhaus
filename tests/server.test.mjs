@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -852,16 +852,50 @@ describe('deleting a house', () => {
     expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(409);
     expect((await admin()).deleted.length).toBe(1);
   });
-  it('only administrators delete, see and restore, and the sample houses stay', async () => {
+  it('only administrators delete, see and restore', async () => {
     await fill();
     const eva = await enter('eva');
     expect([(await remove('mine', eva)).status, await state(eva, 'GET', '/api/admin/houses/mine'), (await remove('none')).status, (await remove('..%2Fcabin')).status]).toEqual([403, 403, 404, 404]);
     const { key } = await (await remove('cabin')).json();
     expect(await dataOf(await request(eva, 'GET', '/admin'))).not.toHaveProperty('deleted');
     expect([await state(eva, 'POST', `/api/admin/deleted/${key}`, {}), await state(eva, 'DELETE', `/api/admin/deleted/${key}`), await state(ana, 'DELETE', '/api/admin/deleted/none')]).toEqual([403, 403, 404]);
-    await remove('mine');
-    expect((await admin()).houses.map((c) => [c.id, c.sample])).toEqual([['one', true], ['other', true]]);
-    expect((await remove('one')).status).toBe(409);
+  });
+  it('the samples are deleted too, without touching the program, and are not shown again', async () => {
+    for (const id of ['mine', 'cabin']) await remove(id);
+    expect(await ids()).toEqual(['one', 'other']);
+    await save(ana, 'one', 'a', { id: 'a', name: 'A' });
+    const { key } = await (await remove('one')).json();
+    expect([await ids(), (await save(ana, 'one', 'b')).status, await isThere('variants', 'one')]).toEqual([['other'], 404, false]);
+    expect((await stat(join(dir, 'houses', 'one', 'house.json'))).isFile()).toBe(true);
+    expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(200);
+    expect([await ids(), await list(ana, 'one')]).toEqual([['one', 'other'], [{ id: 'a', name: 'A' }]]);
+    // For good, also after a restart, and with none left
+    const again = await (await remove('one')).json();
+    await request(ana, 'DELETE', `/api/admin/deleted/${again.key}`);
+    await remove('other');
+    await stop();
+    await launchServer();
+    expect([await ids(), await state(ana, 'GET', '/admin'), await state(ana, 'GET', '/')]).toEqual([[], 200, 200]);
+    // One's own are still shown, even with the same name
+    await cp(folderOf('sample'), join(data, 'houses', 'one'), { recursive: true });
+    expect(await ids()).toEqual(['one']);
+  });
+  it('one that is a link stays deleted even if the link is put again, and its files are not touched', async () => {
+    await symlink(join(dir, 'houses', 'one'), join(data, 'houses', 'linked'));
+    await save(ana, 'linked', 'a', { id: 'a', name: 'A' });
+    const { key } = await (await remove('linked')).json();
+    await rm(join(data, 'houses', 'linked'), { force: true });
+    await symlink(join(dir, 'houses', 'one'), join(data, 'houses', 'linked'));
+    expect([await ids(), await state(ana, 'GET', '/houses/linked/')]).toEqual([['cabin', 'mine'], 404]);
+    expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(200);
+    expect([await ids(), await list(ana, 'linked')]).toEqual([['cabin', 'linked', 'mine'], [{ id: 'a', name: 'A' }]]);
+    const again = await (await remove('linked')).json();
+    await request(ana, 'DELETE', `/api/admin/deleted/${again.key}`);
+    expect([await ids(), (await stat(join(dir, 'houses', 'one', 'house.json'))).isFile()]).toEqual([['cabin', 'mine'], true]);
+    // Another home with that name, in a folder of its own
+    await rm(join(data, 'houses', 'linked'));
+    await cp(folderOf('sample'), join(data, 'houses', 'linked'), { recursive: true });
+    expect(await ids()).toEqual(['cabin', 'linked', 'mine']);
   });
   it('is deleted for good when asked, or after 30 days', async () => {
     const [a, b] = [(await (await remove('mine')).json()).key, (await (await remove('cabin')).json()).key];

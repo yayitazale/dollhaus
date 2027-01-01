@@ -1,5 +1,5 @@
 // The homes deleted in the administration. Each one waits whole in a folder of its own, `deleted/<key>`, from where it can be restored, until its time is over.
-import { access as canUse, constants, cp, lstat, mkdir, readdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
+import { access as canUse, constants, cp, lstat, mkdir, readdir, readFile, readlink, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { Failure } from './access.mjs';
@@ -15,6 +15,13 @@ const NOT_WRITABLE = ['EACCES', 'EPERM', 'EROFS', 'EBUSY', 'EEXIST', 'ENOTDIR', 
 
 const isThere = (path) => lstat(path).catch((err) => (err.code === 'ENOENT' ? null : Promise.reject(err)));
 
+/** Whether a home can come back to where it was: there is nothing, or a link that was not taken, or the same one that was, put there again */
+async function isFree(at, taken) {
+  const now = await isThere(at);
+  if (!now) return true;
+  if (!now.isSymbolicLink()) return false;
+  return !taken || ((await lstat(taken)).isSymbolicLink() && (await readlink(at)) === (await readlink(taken)));
+}
 /** To another folder, even if it is on another disk. If it cannot be whole, it stays where it was. */
 async function move(from, to) {
   try {
@@ -38,10 +45,12 @@ async function checkWritable(folder) {
 }
 
 /**
+ * The files of those that come with the program, and of those that are a link, belong elsewhere and could come back on their own. They stay there,
+ * and `hidden`, { add(id), remove(id) }, says which are not shown.
  * `data`: the data folder. `access`: what `openAccess` gives. `names`: { take(id), put(id, x) }, what the administration calls each home.
  * Who calls these sees to it that nothing else is being saved in the meantime.
  */
-export function openDeleted(data, { access, names }) {
+export function openDeleted(data, { access, names, hidden }) {
   const root = join(data, 'deleted');
   const homeOf = (id) => join(data, 'houses', id);
   const variantsOf = (id) => join(data, 'variants', id);
@@ -70,7 +79,7 @@ export function openDeleted(data, { access, names }) {
     list: async () => (await all()).map(([key, x]) => ({ id: key, house: x.id, name: x.name, at: x.at, by: x.by, end: endOf(x) })).sort((a, b) => b.end - a.end),
 
     /** Takes a home away with all it has, or leaves everything as it was. Returns the key to restore it. */
-    async remove({ id, name }, by) {
+    async remove({ id, name, sample }, by) {
       const key = randomBytes(6).toString('hex');
       const folder = join(root, key);
       /** How to undo what has been done so far */
@@ -81,7 +90,9 @@ export function openDeleted(data, { access, names }) {
       };
       try {
         const hasDesigns = await isThere(variantsOf(id));
-        await checkWritable(homeOf(id));
+        /** Its files are not ours to take */
+        const elsewhere = sample || (await lstat(homeOf(id))).isSymbolicLink();
+        if (!elsewhere) await checkWritable(homeOf(id));
         if (hasDesigns) await checkWritable(variantsOf(id));
         // With the secret part of its links, as in `access`: only the server reads it
         await mkdir(root, { recursive: true, mode: 0o700 });
@@ -89,8 +100,11 @@ export function openDeleted(data, { access, names }) {
         undo.unshift(() => rm(folder, { recursive: true, force: true }));
         const [given, called] = [await access.givenIn(id), await names.take(id)];
         undo.unshift(() => names.put(id, called));
-        await writeFile(join(folder, CARD), `${JSON.stringify({ id, name, at: new Date().toISOString(), by, called, access: given }, null, 2)}\n`, { mode: 0o600 });
-        await take(homeOf(id), join(folder, FILES));
+        await writeFile(join(folder, CARD), `${JSON.stringify({ id, name, elsewhere, at: new Date().toISOString(), by, called, access: given }, null, 2)}\n`, { mode: 0o600 });
+        if (elsewhere) {
+          undo.unshift(() => hidden.remove(id));
+          await hidden.add(id);
+        } else await take(homeOf(id), join(folder, FILES));
         if (hasDesigns) await take(variantsOf(id), join(folder, VARIANTS));
         undo.unshift(() => access.giveIn(id, given));
         await access.takeFrom(id);
@@ -109,13 +123,14 @@ export function openDeleted(data, { access, names }) {
       const folder = join(root, key);
       // Left empty, it is nobody's
       await rmdir(variantsOf(x.id)).catch(() => {});
-      if ((await isThere(homeOf(x.id))) || (await isThere(variantsOf(x.id)))) throw new Failure(409, 'There is now another home with the same address. Change the name of its folder to restore this one.');
+      if (!(await isFree(homeOf(x.id), x.elsewhere ? null : join(folder, FILES))) || (await isThere(variantsOf(x.id)))) throw new Failure(409, 'There is now another home with the same address. Change the name of its folder to restore this one.');
       await mkdir(join(data, 'houses'), { recursive: true });
       await mkdir(join(data, 'variants'), { recursive: true });
       // The home goes last: until then nobody sees it half done, and it can be tried again
       if (await isThere(join(folder, VARIANTS))) await move(join(folder, VARIANTS), variantsOf(x.id));
       try {
-        await move(join(folder, FILES), homeOf(x.id));
+        if (x.elsewhere) await hidden.remove(x.id);
+        else if (!(await isThere(homeOf(x.id)))) await move(join(folder, FILES), homeOf(x.id));
       } catch (err) {
         if (await isThere(variantsOf(x.id))) await move(variantsOf(x.id), join(folder, VARIANTS));
         throw err;
@@ -125,6 +140,7 @@ export function openDeleted(data, { access, names }) {
       await erase(key);
     },
 
+    /** One whose files are elsewhere goes on without being shown */
     async erase(key) {
       await found(key);
       await erase(key);
