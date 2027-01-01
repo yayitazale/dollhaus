@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { SPACES } from '../src/spaces';
-import { addDimensions, boxOf, facadeDimensions, exterior, lights, metres, readable, wallSides, type Detail, type Label } from '../src/dimensions';
-import { outlines, envelope, doOverlap } from '../src/geometry';
+import { addDimensions, boxOf, facadeDimensions, exterior, lights, readable, wallSides, type Label } from '../src/dimensions';
+import { outlines, envelope, doOverlap, inside } from '../src/geometry';
+import { labelSpot, roomSize } from '../src/simple-plan';
 import type { Point, Zone } from '../src/types';
 
 const spaces = [['home', SPACES.home], ['garage', SPACES.garage!]] as const;
@@ -54,31 +55,34 @@ describe('labels on a small screen', () => {
   });
 });
 
-describe('how much the plan measures', () => {
+describe('the doors inside, in the plan that is saved', () => {
   const { data: v, layout: d } = SPACES.home;
   const zones = [...v.rooms, ...v.terraces];
-  const drawn = (detail: Detail) => addDimensions(v, zones, center, d.furniture.flatMap((m) => outlines(m).map(envelope)), detail);
-  const dimensions = (detail: Detail) => drawn(detail).labels.filter((r) => r.kind === 'dimension' || r.kind === 'detail').map((r) => r.text);
+  const drawn = (between: boolean) => addDimensions(v, zones, center, d.furniture.flatMap((m) => outlines(m).map(envelope)), between);
 
-  it('the simple one only has the size of the home and that of each room', () => {
-    const [x0, z0, x1, z1] = exterior(v);
-    const inner = zones.filter((z) => !z.shared).flatMap(lights).map((l) => metres(l.a - l.from));
-    expect(dimensions('simple').sort()).toEqual([...inner, metres(x1 - x0), metres(z1 - z0)].sort());
-    expect(drawn('simple').labels.some((r) => r.text.includes('ceiling'))).toBe(false);
-  });
-  it('the detailed one says how far each inner door is from the corners', () => {
-    // The door of the kitchen, on a side of 3.90 m
+  it('are measured from each side of their wall', () => {
     const m = v.walls.find((q) => q.openings?.some((h) => h.id === 'p-kitchen'))!;
     const h = m.openings!.find((x) => x.id === 'p-kitchen')!;
     const sides = wallSides(v, zones, m, h);
     expect(sides.length).toBe(2);
     for (const s of sides) expect(s.openings.filter(Boolean)).toContain(h);
     for (const s of sides) expect(s.points[s.points.length - 1] - s.points[0]).toBeGreaterThan(h.to - h.from);
-    const all = dimensions('detailed');
-    expect(all.length).toBeGreaterThan(dimensions('simple').length);
   });
-  it('no text covers another in the simple one', () => {
-    const { labels } = drawn('simple');
+  it('say how far they are from the corners, and no text covers another', () => {
+    const { labels } = drawn(true);
+    expect(labels.length).toBeGreaterThan(drawn(false).labels.length);
     labels.forEach((r, i) => labels.slice(i + 1).forEach((q) => expect(doOverlap(boxOf(r), boxOf(q), 0.015), `${r.text} and ${q.text}`).toBe(false)));
+  });
+});
+
+describe('the simple plan', () => {
+  it('says the width and length of the whole of each room, also if it is not a rectangle', () => {
+    const z = SPACES.home.data.rooms.find((q) => q.id === 'living-room')!;
+    expect(roomSize(z)).toMatchObject({ name: z.name, size: '5.80 × 4.30' });
+  });
+  it('a hall in an L only has its area, and its label stays inside it', () => {
+    const z = SPACES.home.data.rooms.find((q) => q.id === 'hall')!;
+    expect(roomSize(z)).toMatchObject({ size: null, area: '10.30 m²' });
+    expect(inside(labelSpot(z, center(z)), z.polygon)).toBe(true);
   });
 });

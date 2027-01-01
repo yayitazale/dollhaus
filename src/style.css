@@ -58,7 +58,7 @@ canvas:active { cursor: grabbing; }
 #sheet .mark { fill: rgb(11 110 120 / 0.18); stroke: #0b6e78; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
 #sheet .wrong { fill: rgb(226 64 43 / 0.25); stroke: #e2402b; }
 #sheet .size { fill: #0b6e78; stroke: #ffffff; stroke-width: 0.06; paint-order: stroke; font-weight: 700; }
-#plan-look { position: absolute; z-index: 2; left: 50%; bottom: 20px; translate: -50% 0; width: max-content; padding: 0; gap: 0; grid-template-columns: auto auto auto; }
+#plan-look { position: absolute; z-index: 2; left: 50%; bottom: 20px; translate: -50% 0; width: max-content; padding: 0; gap: 0; grid-template-columns: auto auto; }
 #plan-look button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; font-size: 15px; white-space: nowrap; }
 .planning #mini-plan { display: none; }
 #plan-look button + button { border-left: var(--border); }
@@ -400,6 +400,8 @@ figure { margin: 0; }
 figure.wide { grid-column: 1 / -1; }
 .wide .frame { aspect-ratio: auto; }
 .wide .frame > img { aspect-ratio: 2 / 1; }
+/* A plan is seen whole, whatever its shape, and all at once */
+.wide .frame > img.plan { aspect-ratio: auto; height: auto; max-height: calc(100dvh - 180px); object-fit: contain; background: #ffffff; }
 /* On small screens the plan scrolls, so that the dimensions can be read */
 .wide .frame:has(> svg) { overflow-x: auto; }
 .wide .frame > svg { height: auto; min-width: 1100px; }
@@ -667,11 +669,8 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
   #joystick { left: 14px; bottom: var(--row); }
   body:has(> #panel:not([hidden])) :is(canvas, #sheet) { --beside: 0px; --below: 20px; }
   #plan-look { left: auto; right: 10px; bottom: 10px; translate: none; }
-  #plan-look button { padding: 0 8px; font-size: 14px; }
+  #plan-look button { padding: 0 9px; font-size: 14px; }
   #plan-look .icon { display: none; }
-  /* Next to the buttons of the light and the doors there is room for two words and a picture */
-  #plan-seen .icon { display: block; }
-  #plan-seen span { display: none; }
   .planning #map { display: none; }
   /* As tall as what it has needs, so that the home has the rest. It does not move while the catalogue is searched. */
   #panel { grid-row: 2; max-height: 50dvh; margin: 0; }
@@ -761,7 +760,3 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
   .with-lists .options::backdrop { background: rgb(20 20 21 / 0.5); }
 }
 #sure-what { white-space: pre-line; }
-@media (max-width: 374px) {
-  #plan-look button .icon { display: block; }
-  #plan-look button span { display: none; }
-}

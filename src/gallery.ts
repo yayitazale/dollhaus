@@ -2,8 +2,8 @@ import { LANG, t } from './i18n';
 import { notify } from './notices';
 import { deliver, forFile } from './downloads';
 import { assess, type Report } from './evaluate';
-import { toPng, planWithDimensions } from './plan';
-import type { Detail } from './dimensions';
+import { toPng, planWithDimensions, asBuilt } from './plan';
+import { drawSizes, sizesOn, type Sizes } from './simple-plan';
 import type { Layout, Style, Point, Home, Zone } from './types';
 import type { View, Viewer } from './viewer';
 import { withFixed } from './fixture-changes';
@@ -59,7 +59,9 @@ function takes(zones: Zone[]) {
   return r;
 }
 
-/** How much the dimensioned plan measures, as the person last chose it */
+/** The plan with dimensions: the home from above with the size of each room, or drawn with lines and everything measured */
+export type Detail = 'simple' | 'detailed';
+/** Which one, as the person last chose it */
 export interface PlanDetail {
   get(): Detail;
   set(detail: Detail): void;
@@ -144,11 +146,24 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       const put = set(t('Dimensioned plan'), true, level);
       lattice.lastElementChild!.querySelector('figcaption button')!.before(choice());
       let latest = 0;
+      /** The home from above, as it looks, with its sizes over it */
+      const simple = async () => {
+        const built = asBuilt(v, layout, z);
+        let sizes: Sizes | null = null;
+        const shot = await viewer.portray('plan', 2400, 1800, undefined, level?.id, (at, top) => (sizes = sizesOn(at, top, built.home, built.zones, center)));
+        return shot && sizes ? drawSizes(shot, sizes) : null;
+      };
       const paint = async () => {
         const turn = ++latest;
-        const plan = planWithDimensions(v, layout, z, center, false, detail.get());
-        const b = await toPng(plan);
-        if (b && turn === latest && !over()) put(b, plan, 'png');
+        const late = () => turn !== latest || over();
+        if (detail.get() === 'simple') {
+          const b = await simple();
+          if (b && !late()) put(b, Object.assign(new Image(), { src: galleryUrl(b), alt: t('Dimensioned plan'), className: 'plan' }), 'jpg');
+        } else {
+          const plan = planWithDimensions(v, layout, z, center);
+          const b = await toPng(plan);
+          if (b && !late()) put(b, plan, 'png');
+        }
       };
       plans.push(paint);
       jobs.push(paint);

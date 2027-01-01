@@ -186,9 +186,6 @@ export function lights(z: Zone): Light[] {
 
 // --- Placement ---
 
-/** How much the plan measures: the size of the home and of each room, or also walls, doors, windows and what is between them */
-export type Detail = 'simple' | 'detailed';
-
 export interface Label {
   text: string;
   x: number;
@@ -273,15 +270,13 @@ export function wallSides(v: Home, zones: Zone[], m: Wall, h: Opening): WallSide
   });
 }
 
-/** Places every dimension and name so that they do not cover each other. `furniture`: what is drawn below, avoided when possible. */
-export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point, furniture: Rect[], detail: Detail = 'detailed'): Dimensioned {
-  const full = detail === 'detailed';
+/** Places every dimension and name so that they do not cover each other. `furniture`: what is drawn below, avoided when possible. `between`: also how far each inner opening is from the corners and from the next one. */
+export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point, furniture: Rect[], between = false): Dimensioned {
   const labels: Label[] = [];
   const strokePaths: Stroke[] = [];
   const sweepAreas: Rect[] = [];
   const walls = v.walls.flatMap(wallRects);
-  // The simple one only has the size of the home, once across and once along
-  const facades = facadeDimensions(v).map((f) => (full ? f : { ...f, chains: f.side === 'above' || f.side === 'left' ? f.chains.slice(-1) : [] }));
+  const facades = facadeDimensions(v);
   const onFacade = new Set(facades.flatMap((f) => f.chains.flatMap((c) => c.openings)));
   const plus = (l: Rect[], c: Rect) => l.reduce((t, r) => t + overlaps(r, c), 0);
   const lid = (c: Rect) => plus(labels.map(boxOf), c) * 1000 + plus(strokePaths.filter((t) => t.kind === 'dimension').map(rectOf), c) * 400 + plus(walls, c) * 300;
@@ -291,7 +286,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       sweepAreas.push(...sweepsOf(m, h).map((l) => l.sweeps));
     }
 
-  // Inner openings: width by height, and how far they are from the corners of the room and from each other
+  // Inner openings: width by height and, if asked, how far they are from the corners of the room and from each other
   /** Against one face of the wall or the other, wherever there is most room */
   const against = (m: Wall, h: Opening) => {
     const alongX = axisOf(m) === 'x';
@@ -331,24 +326,23 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     return { drawn, said, cost, openings };
   };
   const measured = new Set<Opening>();
-  if (full)
-    for (const m of v.walls)
-      for (const h of m.openings ?? []) {
-        if (onFacade.has(h) || measured.has(h)) continue;
-        const sides = m.arc ? [] : wallSides(v, zones, m, h).map(along);
-        if (!sides.length) {
-          against(m, h);
-          continue;
-        }
-        const side = best(sides, (q) => q.cost);
-        strokePaths.push(...side.drawn);
-        labels.push(...side.said);
-        for (const q of side.openings) if (q) measured.add(q);
+  for (const m of v.walls)
+    for (const h of m.openings ?? []) {
+      if (onFacade.has(h) || measured.has(h)) continue;
+      const sides = !between || m.arc ? [] : wallSides(v, zones, m, h).map(along);
+      if (!sides.length) {
+        against(m, h);
+        continue;
       }
+      const side = best(sides, (q) => q.cost);
+      strokePaths.push(...side.drawn);
+      labels.push(...side.said);
+      for (const q of side.openings) if (q) measured.add(q);
+    }
 
   // The radius of each curve, on the inside of it
   for (const { arc } of v.walls) {
-    if (!arc || !full) continue;
+    if (!arc) continue;
     const text = `R ${metres(arc.inner)}`;
     const l = Array.from({ length: 19 }, (_, i) => {
       const [x, y] = arcPoint(arc, Math.max(0, arc.inner - 0.32), arc.from + ((arc.to - arc.from) * (i + 1)) / 20);
@@ -362,7 +356,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     const [x0, y0, x1, y1] = envelope(z.polygon);
     const c = center(z);
     const i = z.name.indexOf(' ');
-    const ceiling = full && 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map(metres).join('–')) : null;
+    const ceiling = 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map(metres).join('–')) : null;
     const block = ([x, y]: Point, k: number, halves: boolean): Label[] => {
       const name = halves && i > 0 ? [z.name.slice(0, i), z.name.slice(i + 1)] : [z.name];
       const area = `${metres(z.surface)} m²`;

@@ -61,7 +61,7 @@ Building work opens in the plan view, with its rooms first. Its [plans](designs.
 
 At the bottom of the plan you choose how to see it, and it is remembered:
 
-- **Simple** and **Detailed**: drawn with lines and dimensions, with the sockets, switches and lights with their signs. What you choose is marked, and moves on the drawing. The simple one has the size of the home and that of each room. The detailed one adds the walls, doors and windows, how far they are from the corners and from each other, their heights and those of the ceilings.
+- **With dimensions**: drawn with lines, with the measures of the walls and rooms, the windows and doors with theirs, and the sockets, switches and lights with their signs. What you choose is marked, and moves on the drawing.
 - **As it looks**: the home from above, with its materials.
 
 The first time you go in, the web reminds you that in real life it means works at home, and that whatever changes a wall has to be supervised by an architect. It is not asked again until you open the page another time. The plan of the home does not change until you save, and then you choose between [changing it or creating another](designs.md#plans-and-layouts).
