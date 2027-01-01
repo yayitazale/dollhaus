@@ -1267,6 +1267,35 @@ describe('what is new', () => {
   });
 });
 
+describe('pictures of the layouts', () => {
+  const jpeg = (x) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(x)]);
+  const NAME = `${'a1'.repeat(13)}.jpg`;
+  const at = (name, house = 'one') => `/houses/${house}/api/previews/${name}`;
+  const send = (cookie, x, { name = NAME, type = 'image/jpeg' } = {}) => fetch(url + at(name), { method: 'PUT', headers: { cookie, 'content-type': type }, body: x });
+  const get = (cookie, path = at(NAME)) => fetch(url + path, { headers: { cookie } });
+
+  it('whoever can change designs leaves them, and whoever enters the house gets them', async () => {
+    const ana = await setUp();
+    await signUp(ana, 'eva', { houses: { one: 'view' } });
+    await signUp(ana, 'leo', { houses: { other: 'save' } });
+    const [eva, leo] = [await enter('eva'), await enter('leo')];
+    expect((await get(ana)).status).toBe(204);
+    expect((await send(eva, jpeg('no'))).status).toBe(403);
+    expect((await send(ana, jpeg('a'))).status).toBe(204);
+    const seen = await get(eva);
+    expect([seen.status, seen.headers.get('content-type'), Buffer.from(await seen.arrayBuffer())]).toEqual([200, 'image/jpeg', jpeg('a')]);
+    expect([(await get(leo)).status, (await send(leo, jpeg('b'))).status]).toEqual([404, 404]);
+  });
+
+  it('only takes small JPEG images with a name of their kind', async () => {
+    const ana = await setUp();
+    expect((await send(ana, Buffer.from('<svg/>'))).status).toBe(400);
+    expect((await send(ana, jpeg('a'), { type: 'text/html' })).status).toBe(415);
+    expect((await send(ana, jpeg('x'.repeat(300 * 1024)))).status).toBe(413);
+    expect((await send(ana, jpeg('a'), { name: '..%2Fusers.json' })).status).toBe(404);
+  });
+});
+
 describe('images of their own', () => {
   const jpeg = (x) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from(x)]);
   const send = (cookie, x, { house = 'one', type = 'image/jpeg' } = {}) => fetch(`${url}/houses/${house}/api/pictures`, { method: 'POST', headers: { cookie, 'content-type': type }, body: x });

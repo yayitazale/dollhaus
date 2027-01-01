@@ -2430,12 +2430,20 @@ export class Viewer {
     const covered = this.floors.length <= 1 && this.showsRoof() && this.viewMode === 'dollhouse';
     if (this.floors.length <= 1) this.roofed = false;
     if (covered) this.raise();
+    // Those kept for others show the home as it is, not as whoever makes them has left it
+    const left = atNoon ? { furniture: this.withFurniture, fixtures: this.withFixtures, blinds: this.blinds, known: this.knownBlinds } : null;
     // Images are of the house: made with nobody inside
     this.query = this.separates = 0;
     this.choose(null);
     // Those to be compared at a glance are all with the same light, by day, whatever the time is
     const light = atNoon ? { hour: this.hour, automatic: this.automatic, night: this.atNight } : null;
     const fronts = new Map([...this.openFronts].map(([k, p]) => [k, { ...p }]));
+    if (left) {
+      this.withFurniture = this.withFixtures = true;
+      this.blinds = new Map();
+      this.knownBlinds = new Map();
+      this.openFronts.clear();
+    }
     if (light) {
       this.automatic = false;
       this.setHour(seasonDay(this.home.site, 'spring'), 720);
@@ -2508,6 +2516,12 @@ export class Viewer {
     this.cutaway = cutaway;
     Object.assign(this.apart, apart);
     this.litOnes = before.litOnes;
+    if (left) {
+      this.withFurniture = left.furniture;
+      this.withFixtures = left.fixtures;
+      this.blinds = left.blinds;
+      this.knownBlinds = left.known;
+    }
     if (light) {
       this.atNight = light.night;
       this.setHour(...light.hour);

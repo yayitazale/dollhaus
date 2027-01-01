@@ -154,6 +154,8 @@ Where there is a terrace or stairs, there is also **Railing**: bars, cables, gla
 
 Those that are not like today’s in a single room are listed under the name of that room, and their picture is closer to it. The rest are in **General**. Tap a name to fold or open its group.
 
+The picture of each layout is drawn once, kept on the server and in your browser, and drawn again only when what it shows changes: the first time the list is opened it may take a few seconds.
+
 The proposals that come with the home are in the same list, each with what is gained and what is lost. They stay as they are: give what you do on one a name to keep it.
 
 ![The layouts and proposals of the sample house, as cards](images/proposals.jpg)

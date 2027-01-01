@@ -24,10 +24,16 @@ const MAX_IMAGE = 2 * 1024 * 1024;
 /** What it is called in the designs and in its folder: what it has inside, so that the same one is kept once */
 const IMAGE = /^[0-9a-f]{64}\.jpg$/;
 const IMAGES = 'pictures';
+/** The pictures of the layouts, which the web draws and leaves here so that nobody has to draw them again. Their name is worked out from all that they show. */
+const PREVIEW = /^[0-9a-f]{26}\.jpg$/;
+const PREVIEWS = 'previews';
+const MAX_PREVIEW = 200 * 1024;
 const DAY = 86_400_000;
 const MAX_DESCRIPTION = 600;
 /** How long an image stays after nothing uses it: someone may undo, or save a design they had open */
 const KEEP_IMAGE = 7 * DAY;
+/** How long the picture of a layout stays after nobody asks for it. It can always be drawn again. */
+const KEEP_PREVIEW = 30 * DAY;
 /** How long what was brought waits for whoever brought it to say yes */
 const WAIT = 15 * 60_000;
 /** The empty home, which is always the same and has no file: `builtIn` in `src/variant.ts` */
@@ -81,6 +87,14 @@ async function sweepImages(folder) {
     if (used.has(n)) {
       if (age > DAY) await utimes(file, now, now);
     } else if (age > KEEP_IMAGE) await rm(file, { force: true });
+  }
+}
+
+async function sweepPreviews(folder) {
+  const names = (await readdir(join(folder, PREVIEWS)).catch((err) => (err.code === 'ENOENT' ? [] : Promise.reject(err)))).filter((n) => PREVIEW.test(n));
+  for (const n of names) {
+    const file = join(folder, PREVIEWS, n);
+    if (new Date() - (await stat(file)).mtime > KEEP_PREVIEW) await rm(file, { force: true });
   }
 }
 
@@ -481,11 +495,39 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     });
     return json(res, 200, { image: called });
   }
+  /** The pictures of the layouts. Whoever asks for one has worked out its name from the design, so there is nothing here they could not see. */
+  async function attendPreviews(req, res, { id: house, folder: home }, name, me) {
+    if (!PREVIEW.test(name)) throw new Failure(404, 'It does not exist');
+    const folder = join(data, 'variants', house, PREVIEWS);
+    const file = join(folder, name);
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const image = await readFile(file).catch((err) => (err.code === 'ENOENT' ? null : Promise.reject(err)));
+      // Not having it is not an error: it is drawn and left here
+      if (!image) return res.writeHead(204, { 'cache-control': 'no-store' }).end();
+      const now = new Date();
+      await utimes(file, now, now).catch(() => {});
+      return res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' }).end(image);
+    }
+    if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
+    if (me.permission(house) === 'view') throw new Failure(403, 'In this house you can see the designs, but not change them');
+    if (!/^image\/jpeg\b/.test(req.headers['content-type'] ?? '')) throw new Failure(415, 'A JPEG image was expected');
+    const image = await bytes(req, MAX_PREVIEW, 'The image is too big');
+    if (image.length < 4 || image.readUIntBE(0, 3) !== 0xffd8ff) throw new Failure(400, 'It is not a JPEG image');
+    await inTurn(async () => {
+      await stillThere(home);
+      await mkdir(folder, { recursive: true });
+      await writeWhole(file, image);
+    });
+    return res.writeHead(204).end();
+  }
   /** Once a day, and on starting */
   const sweep = () => inTurn(async () => {
     await deleted.sweep();
     const folders = await readdir(join(data, 'variants')).catch(() => []);
-    for (const c of folders) await sweepImages(join(data, 'variants', c)).catch((err) => console.error(`Cannot tidy the images of “${c}”:`, err.message));
+    for (const c of folders) {
+      await sweepImages(join(data, 'variants', c)).catch((err) => console.error(`Cannot tidy the images of “${c}”:`, err.message));
+      await sweepPreviews(join(data, 'variants', c)).catch((err) => console.error(`Cannot tidy the pictures of the layouts of “${c}”:`, err.message));
+    }
   });
   await sweep();
   const daily = setInterval(sweep, DAY).unref();
@@ -806,7 +848,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
     const [isImage, image] = /^\/api\/pictures(?:\/([^/]+))?$/.exec(inside ?? '') ?? [];
     const isOutside = inside === '/api/outside';
-    if (!isPage && !isImage && !isOutside && rest === undefined) throw new Failure(404, 'It does not exist');
+    const [isPreview, preview] = /^\/api\/previews\/([^/]+)$/.exec(inside ?? '') ?? [];
+    if (!isPage && !isImage && !isPreview && !isOutside && rest === undefined) throw new Failure(404, 'It does not exist');
     if (isPage && !read) throw new Failure(405, 'Method not allowed');
 
     const me = await access.who(cardOf(req));
@@ -822,6 +865,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
       if (isImage) return attendImages(req, res, c, image, me);
+      if (isPreview) return attendPreviews(req, res, c, preview, me);
       if (isOutside) return attendOutside(req, res, c, me);
       if (!isPage) return attendVariants(req, res, c, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);

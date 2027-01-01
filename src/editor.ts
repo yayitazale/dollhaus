@@ -40,7 +40,7 @@ import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openi
 import { tryOut } from './move';
 import { bringable as bringableRooms, bringRooms, differingRooms } from './bring-room';
 import { dragToClose, LOW } from './sheets';
-import { preview } from './previews';
+import { fingerprint, keptOn, preview, RECIPE } from './previews';
 import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
 import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
 import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
@@ -3154,13 +3154,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     addEventListener('pointerdown', () => (pressed = true), { capture: true, signal });
     for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => (pressed = false), { capture: true, signal });
   }
-  if (!SHARED && !DEMO) openStore()
-    .then(async (a) => {
+  const opening = !SHARED && !DEMO ? openStore() : undefined;
+  keptOn(opening?.then((a) => a.previews));
+  opening
+    ?.then(async (a) => {
       const read = await a.read();
       const before = start();
       const beside = otherFloors.map(firstOn);
       // Pieces that came in a design and are not in the catalogue here are saved with it
-      store = { ...a, save: (v, known) => a.save(withPieces(v), known), lock: (v, locked) => a.lock(withPieces(v), locked) };
+      store = { ...a, save: (v, known) => (justSaved.add(v.id), a.save(withPieces(v), known)), lock: (v, locked) => a.lock(withPieces(v), locked) };
       keepUp();
       // Coming from another space, what was open here knows what it started from
       if (everRead) return takeIn(read, false);
@@ -3194,15 +3196,33 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     return spots;
   }
+  /** The name a picture is left under: worked out from all that it shows, so that it is drawn again only when that changes */
+  function nameOf(parts: Parts, floor: SpaceId, room?: string) {
+    const e = SPACES[floor]!;
+    const design = parts.get(floor)!;
+    const { style, layout } = apply(e.style, e.derived, e.layout, design, e.proposals, e.data);
+    const { pieces } = withPieces(design, true) as { pieces?: unknown };
+    // What is called or locked in a way does not show
+    const seen = JSON.stringify(inOrder([RECIPE, DATA.session?.about?.version, room, e.data, style, layout, pieces]), (k, v) => (k === 'name' || k === 'locked' || k === 'group' ? undefined : typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
+    return `${fingerprint(seen)}.jpg`;
+  }
+  /** Layouts saved since the page was opened: their pictures are drawn without waiting for the list to be looked at */
+  const justSaved = new Set<string>();
   /** The picture of a design: of the floor on show or, if it is told, closer to one room */
   function pictureOf(id: string, parts: Parts, spot?: Spot) {
     // A garage that stands apart cannot be pictured from the house
     const at = spot && (spot.floor === space.id || viewer.knows(spot.floor)) ? spot : undefined;
     const key = `${space.id}|${at ? `${at.floor}/${at.id}|` : ''}${looksOf(parts)}`;
-    return preview(id, key, () => viewer.portray('plan', 360, 270, (floor) => {
-      const e = SPACES[floor || space.id];
-      return apply(e.style, e.derived, e.layout, parts.get(e.id)!, e.proposals, e.data);
-    }, at?.floor, true, at?.polygon));
+    return preview({
+      card: id,
+      key,
+      anyway: justSaved.has(id),
+      name: () => nameOf(parts, at?.floor ?? space.id, at?.id),
+      shoot: () => viewer.portray('plan', 360, 270, (floor) => {
+        const e = SPACES[floor || space.id];
+        return apply(e.style, e.derived, e.layout, parts.get(e.id)!, e.proposals, e.data);
+      }, at?.floor, true, at?.polygon),
+    });
   }
   /** Which groups of layouts have been opened or folded by hand. The others are as `paint` says. */
   const folds = new Map<string, boolean>();
