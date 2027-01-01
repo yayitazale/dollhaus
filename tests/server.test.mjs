@@ -126,6 +126,13 @@ describe('sessions', () => {
   });
 });
 
+it('lets run every script of the account page, and no other', async () => {
+  const r = await request(null, 'GET', '/');
+  const [, nonce] = r.headers.get('content-security-policy').match(/script-src 'nonce-([^']+)'/);
+  const scripts = [...(await r.text()).matchAll(/<script([^>]*)>/g)].map(([, x]) => x).filter((x) => !x.includes('application/json'));
+  expect(scripts).toEqual([` nonce="${nonce}"`, ` nonce="${nonce}" type="module"`]);
+});
+
 describe('links', () => {
   const tally = async (ana) => (await dataOf(await request(ana, 'GET', '/admin'))).invitations.length;
   const view = (token) => state(null, 'POST', '/api/link', { token });
@@ -205,7 +212,7 @@ describe('permissions', () => {
     expect([r.status, r.headers.get('location')]).toEqual([302, '/houses/one/?style=dusk']);
     expect((await dataOf(await request(eva, 'GET', '/houses/one/'))).session).toEqual({ about: expect.objectContaining({ version: '0.3.0' }), house: 'Sample house', permission: 'save', id: 'one', me: { name: 'eva', admin: false }, houses: [{ id: 'one', name: 'Sample house', permission: 'save' }] });
     const [foreign, madeUp] = await Promise.all(['other', 'nothing'].map(async (c) => (await request(eva, 'GET', `/houses/${c}/`)).text()));
-    expect(foreign.replace(/nonce="[^"]+"/, '')).toBe(madeUp.replace(/nonce="[^"]+"/, ''));
+    expect(foreign.replace(/nonce="[^"]+"/g, '')).toBe(madeUp.replace(/nonce="[^"]+"/g, ''));
     expect(foreign).not.toContain('spaces');
     expect(foreign).not.toContain('"other"');
     // The small plan, only of theirs

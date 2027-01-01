@@ -192,7 +192,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const sendAccountPage = async (res, code, x, page = account) => {
     const nonce = randomBytes(16).toString('base64');
     res.writeHead(code, { ...PAGE, 'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'nonce-${nonce}'; connect-src 'self'; frame-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'` });
-    res.end(withData(page, { ...x, locales: await languages() }).replace('<script type="module">', `<script type="module" nonce="${nonce}">`));
+    // Its own scripts, before the data goes in: nothing that comes in the data can get the nonce
+    res.end(withData(page.replace(/<script(?=>| type="module">)/g, `<script nonce="${nonce}"`), { ...x, locales: await languages() }));
   };
   const goTo = (res, a) => res.writeHead(302, { location: a, 'cache-control': 'no-store' }).end();
   const json = (res, code, d) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(d));

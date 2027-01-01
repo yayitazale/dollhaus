@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <title>Dollhaus</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+  // The appearance chosen on this device, before anything is painted. It is the same one as in the homes: src/theme.ts
+  try {
+    const theme = localStorage.getItem('dollhaus:theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  } catch { /* Without storage, that of the device */ }
+</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <style>
 :root {
@@ -391,8 +398,9 @@ div.field strong { font-weight: 600; }
 .with-button [aria-pressed='true'] { color: var(--action); }
 label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
 
-label.language { display: flex; align-items: center; gap: 10px; margin-top: 28px; color: var(--muted); font-size: 14px; }
-label.language select { min-height: 38px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
+.choices { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 28px; }
+.choices label { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
+.choices select { min-height: 38px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
 
 #done { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50% 0; max-width: calc(100vw - 24px); width: max-content; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--ink); color: var(--panel); border-radius: 10px; min-height: 52px; }
 #done button { flex: none; min-height: 38px; padding: 0 14px; font-weight: 600; background: color-mix(in srgb, var(--panel) 18%, transparent); }
@@ -551,11 +559,21 @@ document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
 const goTo = (path) => location.assign(path);
-// The same appearance chosen in the house
-try {
-  const t = { light: 'light', dark: 'dark' }[localStorage.getItem('dollhaus:theme')];
-  if (t) document.documentElement.dataset.theme = t;
-} catch { /* Without storage, the one of the device */ }
+const THEME = 'dollhaus:theme';
+const root = document.documentElement;
+/** Light, dark or that of the device. The script of the head has already put the one that was saved. */
+function showTheme(theme) {
+  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
+  else delete root.dataset.theme;
+  for (const s of document.querySelectorAll('.appearance')) s.value = root.dataset.theme ?? 'auto';
+}
+const themeChoice = () => el('select', { className: 'appearance', onchange: (e) => {
+  showTheme(e.target.value);
+  try { localStorage.setItem(THEME, e.target.value); } catch { /* Without storage, it lasts as long as the page */ }
+} }, [['light', t('Light')], ['dark', t('Dark')], ['auto', t('Automatic')]].map(([value, textContent]) => el('option', { value, textContent, selected: value === (root.dataset.theme ?? 'auto') })));
+// Changed in another tab, or in a home before coming back to this page
+addEventListener('storage', (e) => { if (e.key === THEME || e.key === null) showTheme(e.newValue); });
+addEventListener('pageshow', (e) => { if (e.persisted) showTheme(saved(THEME)); });
 
 /** Plan of a house, with what the server sends: zones, terraces and walls */
 function plan(c) {
@@ -915,7 +933,7 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, newVersion(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
+    el('div', { className: 'me' }, newVersion(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language, appearance and log out') }))), aboutLinks()));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
@@ -949,6 +967,7 @@ function openMe() {
     D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
     row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
     LANGUAGES.length > 1 && el('label', {}, icon('globe'), el('span', { textContent: t('Language') }), languageChoice()),
+    el('label', {}, icon('contrast'), el('span', { textContent: t('Appearance') }), themeChoice()),
     row('leave', t('Log out'), logOut),
     // On a phone there is no room for it beside the sections
     D.view === 'admin' && el('div', { className: 'only-mobile' }, newVersion(), aboutLinks())));
@@ -1715,14 +1734,14 @@ const languageChoice = () => el('select', { onchange: (e) => {
   try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
   location.reload();
 } }, LANGUAGES.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG })));
-/** Whoever has entered has the language with what is theirs. Before that, it goes at the bottom. */
-const languagePicker = () => (D.me || LANGUAGES.length < 2 ? null : el('label', { className: 'language' }, t('Language'), languageChoice()));
+/** Whoever has entered has the language and the appearance with what is theirs. Before that, they go at the bottom. */
+const choices = () => (D.me ? null : el('div', { className: 'choices' }, LANGUAGES.length > 1 && el('label', {}, t('Language'), languageChoice()), el('label', {}, t('Appearance'), themeChoice())));
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = whereNow();
   const heights = body.dataset.where === where ? ['.leaf', '.pieces', '.with-parts .pane'].map((q) => [q, document.querySelector(q)?.scrollTop]) : [];
   const focused = document.activeElement?.id;
-  body.replaceChildren(...[...VIEWS[D.view](), languagePicker()].filter(Boolean));
+  body.replaceChildren(...[...VIEWS[D.view](), choices()].filter(Boolean));
   body.dataset.where = where;
   for (const [q, height] of heights) if (height && document.querySelector(q)) document.querySelector(q).scrollTop = height;
   if (focused) document.getElementById(focused)?.focus();
