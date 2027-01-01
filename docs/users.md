@@ -46,7 +46,7 @@ For 30 days it is in **Deleted houses**, a button above the list that is there o
 
 The homes that come with the program are deleted in the same way, and updates do not bring them back. Nor are the files of a home touched if its folder is a link to another place. To see again one of these after it has been deleted for good, take its name out of `hidden-homes.json`, in the data folder, and reload. Those that have not been deleted are shown when there is no home of yours.
 
-**People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. **Edit**, in the card, changes the name. Tick several to give them homes, or to add them to groups, at once. Each list is remembered on that device as you left it.
+**People** and **Groups** work in the same way. **See card** opens what someone can enter and their groups, or who is in a group. People can be seen by groups, which open and close with a click, and found by group, by home, or by whether they are invited, have no homes or are administrators. **Edit**, in the card, changes the name. Tick several to give them homes, or to add them to groups, at once. Administrators can also delete them with **Delete**, after confirming it: all of them are deleted or none, and it cannot be undone. Deleting a person leaves the designs they saved and the view-only links they created; deleting a group does not delete its people. Nobody can delete themselves. Each list is remembered on that device as you left it.
 
 ## Groups
 

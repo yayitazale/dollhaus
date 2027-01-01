@@ -754,7 +754,7 @@ const SECTIONS = {
       ],
       orders: [['name', t('By name'), byName], ['houses', t('Most houses first'), (a, b) => housesOf(typeOf(b), b).length - housesOf(typeOf(a), a).length || byName(a, b)]],
       kinds: D.groups.length > 0 && { name: t('By groups'), of: (u) => (groupsOf(u).length ? groupsOf(u).map((g) => g.name) : t('In no group')), last: t('In no group'), select: (g) => t('Select {0}', g), folds: (n) => n <= FEW },
-      batch: (l) => [act(t('Give houses'), () => giveHouses(l)), D.me.admin && act(t('Add to groups'), () => giveGroups(l))],
+      batch: (l) => [act(t('Give houses'), () => giveHouses(l)), D.me.admin && act(t('Add to groups'), () => giveGroups(l)), D.me.admin && act(t('Delete'), () => deleteSeveral(l), 'remove')].filter(Boolean),
       card: personCard, hint: t('Open the card of a person to see it here.'),
     }),
     action: [t('Invite'), () => invite()],
@@ -767,7 +767,7 @@ const SECTIONS = {
       orders: [['name', t('By name'), byName], ['people', t('Most people first'), (a, b) => members(b).length - members(a).length || byName(a, b)], ['houses', t('Most houses first'), (a, b) => housesOf('groups', b).length - housesOf('groups', a).length || byName(a, b)]],
       card: groupCard, hint: t('Open the card of a group to see it here.'),
       none: t('A group gives the same houses to several people at once.'),
-      batch: (l) => [act(t('Give houses'), () => giveHouses(l))],
+      batch: (l) => [act(t('Give houses'), () => giveHouses(l)), act(t('Delete'), () => deleteSeveral(l), 'remove')],
     }),
     action: [t('Add group'), () => newGroup()],
   },
@@ -1149,6 +1149,49 @@ const houseCard = (c, picture, close) => sideCard(c, close, {
     return saveCard(changes, pathOf('houses', c.id), { ...changes, version: c.version });
   },
 });
+const namesOf = (l) => el('p', { textContent: new Intl.ListFormat(LANG).format(l.map((x) => x.name)) });
+/** The window that warns in red before deleting. It closes when `f` ends well, and says what went wrong if it does not. */
+function confirmDeleting(title, parts, f) {
+  const asked = form(parts.filter(Boolean), t('Delete'), async () => {
+    await f();
+    d.close();
+  });
+  asked.querySelector('button.primary').className = 'button remove';
+  // Where it starts, so that pressing Enter without reading deletes nothing
+  const no = el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: () => d.close() });
+  asked.querySelector('.buttons').append(no);
+  const d = openDialog(title, el('div', { className: 'body fields' }, asked));
+  d.classList.add('danger');
+  d.querySelector('header').prepend(el('span', { className: 'alarm' }, icon('warning')));
+  no.focus();
+}
+/** Several people, with those invited, or several groups: all are deleted or none */
+function deleteSeveral(marked) {
+  const groups = typeAt(marked[0]) === 'groups';
+  // Nobody deletes themselves, here or in their card
+  const l = marked.filter((x) => groups || x.end || x.id !== D.me.id);
+  if (!l.length) return say(t('This is you: someone else has to delete you.'));
+  const one = l.length === 1;
+  const gone = new Set(l.map((x) => x.id));
+  const stays = (u, c) => Math.max(level(u.houses?.[c.id]), ...groupsOf(u).filter((g) => !gone.has(g.id)).map((g) => level(g.houses?.[c.id])));
+  const lose = groups ? all().filter((u) => !u.admin && D.houses.some((c) => level(effective(typeOf(u), u, c.id).permission) > stays(u, c))).length : 0;
+  confirmDeleting(one ? t('Delete “{0}”', l[0].name) : groups ? t('Delete groups: {0}', l.length) : t('Delete people: {0}', l.length), [
+    !one && namesOf(l),
+    ...(groups ? [
+      el('p', { textContent: lose ? t('They will no longer be able to enter some houses, or will be able to do less in them: {0}.', countOf(lose, 'person', 'people')) : t('Nobody loses any house.') }),
+      el('p', { textContent: t('The people in them are not deleted.') }),
+    ] : [
+      l.some((u) => !u.end) && el('p', { textContent: t('They will no longer be able to log in. The designs they have saved and the view-only links they have created stay.') }),
+      l.some((u) => u.end) && el('p', { textContent: t('The links of the invitations will stop working: {0}.', l.filter((u) => u.end).length) }),
+      l.length < marked.length && el('p', { textContent: t('You are not deleted: someone else has to do it.') }),
+    ]),
+    el('p', { className: 'note', textContent: t('This cannot be undone.') }),
+  ], async () => {
+    Object.assign(D, await request('POST', '/api/admin/remove', { list: l.map((x) => ({ type: typeAt(x), id: x.id })) }));
+    paint();
+    say(one ? t('{0}: deleted.', l[0].name) : groups ? t('Groups deleted: {0}', l.length) : t('People deleted: {0}', l.length));
+  });
+}
 /** Says what goes with some houses before deleting them: it affects everybody who uses them */
 async function deleteHouses(l) {
   const inside = await Promise.all(l.map((c) => request('GET', pathOf('houses', c.id)))).catch((err) => say(err.message, null, true));
@@ -1161,12 +1204,12 @@ async function deleteHouses(l) {
   const word = one ? l[0].name : String(l.length);
   const title = one ? t('Delete “{0}”', word) : t('Delete houses: {0}', word);
   const keys = [];
-  const f = form([
-    !one && el('p', { textContent: new Intl.ListFormat(LANG).format(l.map((c) => c.name)) }),
+  confirmDeleting(title, [
+    !one && namesOf(l),
     el('p', { textContent: goes.length ? t('What has been saved goes too: {0}.', new Intl.ListFormat(LANG).format(goes)) : t('There is nothing saved.') }),
     el('p', { textContent: enter ? t('{0} will no longer be able to enter, besides the administrators.', countOf(enter, 'person', 'people')) : t('Only administrators can enter.') }),
     el('p', { className: 'note', textContent: t('It can be restored as it was for 30 days, from “Deleted houses”. After that it is deleted for good.') }),
-  ].filter(Boolean), t('Delete'), async () => {
+  ], async () => {
     try {
       // Trying again after one fails goes on with those that are left
       for (const c of l.slice(keys.length)) {
@@ -1181,18 +1224,8 @@ async function deleteHouses(l) {
         paint();
       }
     }
-    d.close();
     say(one ? t('House deleted: {0}', word) : t('Houses deleted: {0}', word), () => restoreHouses(keys));
   });
-  const yes = f.querySelector('button.primary');
-  yes.className = 'button remove';
-  // Where it starts, so that pressing Enter without reading deletes nothing
-  const no = el('button', { type: 'button', className: 'button', textContent: t('Cancel'), onclick: () => d.close() });
-  f.querySelector('.buttons').append(no);
-  const d = openDialog(title, el('div', { className: 'body fields' }, f));
-  d.classList.add('danger');
-  d.querySelector('header').prepend(el('span', { className: 'alarm' }, icon('warning')));
-  no.focus();
 }
 async function restoreHouses(keys) {
   for (const key of keys) if (!(await perform('POST', pathOf('deleted', key), {}, keys.length > 1 ? t('Houses restored: {0}', keys.length) : t('{0}: restored.', D.deleted.find((x) => x.id === key)?.name ?? '')))) return false;

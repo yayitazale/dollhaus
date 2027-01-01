@@ -565,6 +565,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     'POST users :id link': (id) => access.passwordLink(id),
     'PUT groups :id': async (id, x) => void (await access.saveGroup(id, x, (await all()).map((c) => c.id))),
     'DELETE groups :id': async (id) => void (await access.removeGroup(id)),
+    'POST remove': async (_, x) => void (await access.removeMany(x.list)),
     // Deleting a house leaves it where it can be restored from for some days. `deleted` is what there is there.
     'DELETE houses :id': async (id, _, me) => {
       const key = await inTurn(async () => {

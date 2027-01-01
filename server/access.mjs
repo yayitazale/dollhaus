@@ -211,6 +211,20 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     return { users: theirs(a.users), groups, invitations: theirs(a.invitations) };
   }
   const byId = (a, id) => (Object.hasOwn(a.users, id) ? a.users[id] : null);
+  /** What goes with each thing that is deleted */
+  const REMOVE = {
+    users(a, id) {
+      if (byId(a, id)) delete a.users[id];
+      dropLinks(a, id);
+    },
+    invitations(a, id) {
+      if (Object.hasOwn(a.invitations, id)) delete a.invitations[id];
+    },
+    groups(a, id) {
+      if (Object.hasOwn(a.groups, id)) delete a.groups[id];
+      for (const u of [...Object.values(a.users), ...Object.values(a.invitations)]) u.groups = (u.groups ?? []).filter((g) => g !== id);
+    },
+  };
 
   const { users } = await read().catch(() => ({ users: { x: 1 } }));
   if (!Object.keys(users).length) notify(`There are no users yet. Open the web and create the first one with this code: ${code}`);
@@ -304,7 +318,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     },
     removeInvitation: (id, scope) => change((a) => {
       if (scope) invitationIn(a, id, scope);
-      if (Object.hasOwn(a.invitations, id)) delete a.invitations[id];
+      REMOVE.invitations(a, id);
     }),
     /** A link that shows some designs of a house to whoever has it, without a user. `days` until it expires; without them, it does not. */
     async createLink(from, x, scope) {
@@ -401,10 +415,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
         }
       });
     },
-    removeUser: (id) => change((a) => {
-      if (byId(a, id)) delete a.users[id];
-      dropLinks(a, id);
-    }),
+    removeUser: (id) => change((a) => REMOVE.users(a, id)),
     async saveGroup(id, x, known) {
       if (!ID.test(id)) throw new Failure(400, 'The group is not valid');
       await change((a) => {
@@ -412,9 +423,16 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
         a.groups[id] = { name: text(x.name, 'The name'), houses: permissions(x.houses, known && [...known, ...Object.keys((Object.hasOwn(a.groups, id) && a.groups[id].houses) || {})]) };
       });
     },
-    removeGroup: (id) => change((a) => {
-      if (Object.hasOwn(a.groups, id)) delete a.groups[id];
-      for (const u of [...Object.values(a.users), ...Object.values(a.invitations)]) u.groups = (u.groups ?? []).filter((g) => g !== id);
+    removeGroup: (id) => change((a) => REMOVE.groups(a, id)),
+    /** Several people, invitations and groups at once, as { type, id }: all are deleted or none */
+    removeMany: (list) => change((a) => {
+      if (!Array.isArray(list) || !list.length) throw new Failure(400, 'There is nothing to delete');
+      for (const x of list) {
+        const there = GIVEN.includes(x?.type) && typeof x.id === 'string' && Object.hasOwn(a[x.type], x.id) && a[x.type][x.id];
+        // An invitation that has just been used is now a person: whoever deletes has to know it
+        if (!there || there.username) throw new Failure(409, 'That person or group is no longer there. Reload the page.');
+        REMOVE[x.type](a, x.id);
+      }
     }),
     /** Who may enter a house, and its links with their secret part, to give it all back with `giveIn` */
     async givenIn(house) {
