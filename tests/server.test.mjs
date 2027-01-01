@@ -260,6 +260,27 @@ describe('permissions', () => {
     expect((await save(eva, 'one', 'a')).status).toBe(200);
     expect((await several(eva, [{ type: 'users', id: 'eva', house: 'other', permission: 'view' }])).status).toBe(403);
   });
+  it('several people, invitations and groups are deleted at once: all or none', async () => {
+    await request(ana, 'PUT', '/api/admin/groups/family', { name: 'Family', houses: { one: 'save' } });
+    await request(ana, 'PUT', '/api/admin/groups/friends', { name: 'Friends', houses: { other: 'view' } });
+    await signUp(ana, 'eva', { groups: ['family', 'friends'] });
+    await signUp(ana, 'leo', {});
+    const { id, token } = await invite(ana, { name: 'Zoe', groups: ['family'] });
+    const eva = await enter('eva');
+    const leo = await enter('leo');
+    const remove = (who, ...list) => request(who, 'POST', '/api/admin/remove', { list: list.map(([type, x]) => ({ type, id: x })) });
+    expect((await remove(eva, ['users', 'leo'])).status).toBe(403);
+    // With one that is not there, or without any administrator left, none is deleted
+    for (const bad of [['users', 'nobody'], ['groups', 'constructor'], ['links', 'x'], ['users', 'ana']]) expect((await remove(ana, ['users', 'leo'], bad)).status, bad.join()).toBe(409);
+    expect((await remove(ana)).status).toBe(400);
+    expect(await state(leo, 'GET', '/')).toBe(200);
+    const r = await (await remove(ana, ['groups', 'family'], ['groups', 'friends'])).json();
+    expect([r.groups, r.users.map((u) => u.groups), r.invitations.map((i) => i.groups)]).toEqual([[], [[], [], []], [[]]]);
+    expect(await state(eva, 'GET', '/houses/one/')).toBe(404);
+    const left = await (await remove(ana, ['users', 'eva'], ['users', 'leo'], ['invitations', id])).json();
+    expect([left.users.map((u) => u.id), left.invitations]).toEqual([['ana'], []]);
+    expect([await state(eva, 'GET', '/'), await state(leo, 'GET', '/'), await state(null, 'POST', '/api/link', { token })]).toEqual([401, 401, 410]);
+  });
   it('only administrators administer, and there is always one left', async () => {
     await signUp(ana, 'eva', { houses: { one: 'save' } });
     const eva = await enter('eva');
