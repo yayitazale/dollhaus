@@ -32,7 +32,7 @@ const drawn = (m: Furniture) => furnish({ furniture: [m] } as unknown as Layout,
 const FRONTS: Record<string, number> = {
   'base-unit-doors': 2, 'base-unit-drawers': 3, 'sink-unit': 2, 'corner-unit': 2, 'blind-corner-unit': 1, 'open-base-unit': 0, 'bottle-rack-unit': 1,
   'wall-unit-doors': 2, 'wall-unit-glass': 2, 'wall-unit-lift': 1, 'open-wall-unit': 0, 'larder-unit': 2, 'pull-out-larder': 1, 'oven-column': 5, 'broom-cupboard': 1, 'kitchen-trolley': 1,
-  'base-unit-three-drawers': 3, 'base-unit-washing-machine': 1, 'base-unit-dishwasher': 1, 'base-unit-robot-vacuum': 1, 'inset-sink': 0, splashback: 0, 'larder-drawers': 8,
+  'wall-unit-microwave': 2, 'base-unit-three-drawers': 3, 'base-unit-washing-machine': 1, 'base-unit-dishwasher': 1, 'base-unit-robot-vacuum': 1, 'inset-sink': 0, splashback: 0, 'larder-drawers': 8,
   'wall-vanity-drawers': 2, 'double-vanity': 4, 'small-vanity': 1, 'board-vanity': 0, 'vanity-doors': 2, 'open-vanity': 0, 'round-lit-mirror': 0, 'rectangular-lit-mirror': 0,
   'mirror-cabinet': 2, 'tall-bathroom-cabinet': 2, 'wall-bathroom-cabinet': 2, 'laundry-cabinet': 2, 'over-toilet-shelves': 0, 'towel-ladder': 0, 'laundry-basket': 0,
   'wall-basin': 0, 'flat-basin-vanity': 2, 'wall-tap-vanity': 2, 'plain-mirror': 0, 'capsule-lit-mirror': 0,

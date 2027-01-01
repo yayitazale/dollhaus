@@ -62,6 +62,7 @@ const STORAGE_LIMITS: Record<string, [Limits, Limits | null, Limits | null]> = {
   'kitchen-tall:larder': [[0.3, 1.2], [0.3, 0.7], [1.6, 2.7]], 'kitchen-tall:pull-out': [[0.2, 0.45], [0.5, 0.7], [1.6, 2.7]], 'kitchen-tall:ovens': [[0.56, 0.7], [0.55, 0.7], [1.95, 2.7]], 'kitchen-tall:brooms': [[0.35, 0.65], [0.35, 0.7], [1.8, 2.7]],
   'kitchen-trolley': [[0.6, 1.2], [0.4, 0.6], [0.8, 0.95]],
   'kitchen-base:three': [[0.3, 1.2], [0.4, 0.7], [0.8, 0.96]], 'kitchen-base:washer': [[0.55, 0.65], [0.5, 0.7], [0.8, 0.96]], 'kitchen-base:dishwasher': [[0.4, 0.65], [0.5, 0.7], [0.8, 0.96]], 'kitchen-base:robot': [[0.4, 0.65], [0.45, 0.7], [0.8, 0.96]],
+  'kitchen-wall:microwave': [[0.4, 1.2], [0.3, 0.45], [0.55, 1.2]],
   'kitchen-tall:drawers': [[0.4, 1.2], [0.3, 0.7], [1.6, 2.7]],
   'inset-sink': [[0.3, 0.8], [0.35, 0.6], null], splashback: [[0.2, 4.9], null, [0.1, 1]], 'wall-basin': [[0.35, 0.7], [0.25, 0.5], null],
   'folding-table': [[0.5, 1.4], [0.3, 0.8], null], 'shelf-panel': [[0.6, 2.4], [0.12, 0.35], null],
