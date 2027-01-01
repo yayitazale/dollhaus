@@ -23,6 +23,8 @@ export const doesWorks = (permission) => PERMISSIONS.indexOf(permission) >= PERM
 export const ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 export const VARIANT_ID = /^[A-Za-z0-9-]{1,64}$/;
 const ID_NODE = 1000;
+/** What can be given houses, in users.json */
+const GIVEN = ['users', 'groups', 'invitations'];
 const DAYS = 90;
 const INVITATION_DAYS = 7;
 const PASSWORD_DAYS = 1;
@@ -275,11 +277,12 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
       const links = Object.entries(await readLinks()).filter(([, l]) => !scope || scope.includes(l.house));
       return { users: Object.entries(a.users).map(([id, { password: _, news: _n, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
     },
-    async saveUser(id, x) {
+    /** `known` are the homes there are: a page from before one was deleted cannot give it again. Those they already had stay. */
+    async saveUser(id, x, known) {
       await change((a) => {
         const before = byId(a, id);
         if (!before) throw new Failure(404, 'That person is no longer there. Reload the page.');
-        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses), news: before.news };
+        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses, known && [...known, ...Object.keys(before.houses ?? {})]), news: before.news };
       });
     },
     /** Someone new, with the houses and groups they will have. Returns what goes in their link, which is not seen again. */
@@ -402,17 +405,33 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
       if (byId(a, id)) delete a.users[id];
       dropLinks(a, id);
     }),
-    async saveGroup(id, x) {
+    async saveGroup(id, x, known) {
       if (!ID.test(id)) throw new Failure(400, 'The group is not valid');
       await change((a) => {
         if (x.isNew && Object.hasOwn(a.groups, id)) throw new Failure(409, 'There is already a group with that name');
-        a.groups[id] = { name: text(x.name, 'The name'), houses: permissions(x.houses) };
+        a.groups[id] = { name: text(x.name, 'The name'), houses: permissions(x.houses, known && [...known, ...Object.keys((Object.hasOwn(a.groups, id) && a.groups[id].houses) || {})]) };
       });
     },
     removeGroup: (id) => change((a) => {
       if (Object.hasOwn(a.groups, id)) delete a.groups[id];
       for (const u of [...Object.values(a.users), ...Object.values(a.invitations)]) u.groups = (u.groups ?? []).filter((g) => g !== id);
     }),
+    /** Who may enter a house, and its links with their secret part, to give it all back with `giveIn` */
+    async givenIn(house) {
+      const a = await read();
+      const inIt = (list) => Object.fromEntries(Object.entries(list).filter(([, x]) => Object.hasOwn(x.houses ?? {}, house)).map(([id, x]) => [id, x.houses[house]]));
+      return { users: inIt(a.users), groups: inIt(a.groups), invitations: inIt(a.invitations), links: Object.fromEntries(Object.entries(await readLinks()).filter(([, l]) => l.house === house)) };
+    },
+    /** Nobody may enter that house any more, nor with a link */
+    async takeFrom(house) {
+      await changeLinks((links) => { for (const [id, l] of Object.entries(links)) if (l.house === house) delete links[id]; });
+      await change((a) => { for (const k of GIVEN) for (const x of Object.values(a[k])) if (x.houses) delete x.houses[house]; });
+    },
+    /** Only to whoever is still there, and without taking away what they have been given since */
+    async giveIn(house, given) {
+      await changeLinks((links) => { for (const [id, l] of Object.entries(given.links)) links[id] ??= l; });
+      await change((a) => { for (const k of GIVEN) for (const [id, permission] of Object.entries(given[k])) if (Object.hasOwn(a[k], id)) (a[k][id].houses ??= {})[house] ??= permission; });
+    },
     /** From outside the web, for those who forget theirs: server/password.mjs */
     async setPassword(id, password) {
       const hashed = await hashPassword(newPassword(password));

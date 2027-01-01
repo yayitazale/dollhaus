@@ -65,6 +65,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | `choices.mjs` | The appearance and the language: the same two controls in the homes and in `account.html` |
 | `house.mjs` | Reads and checks the files of a home and the library, and puts them in the page. The server, Vite and the tests use it |
 | `packs.mjs` | Reads and checks the packs of the catalogue, adds them up, and writes, imports and exports them |
+| `deleted.mjs` | The homes deleted in the administration, until they are restored or their time is over |
 | `remote.mjs` | Downloads the packs of a link, only from public addresses |
 | `zip.mjs` | Reads and writes the `.zip` of a pack |
 | `pieces.mjs` | What a pack and its pieces have to be like, for the server and the web |

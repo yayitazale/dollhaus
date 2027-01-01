@@ -80,6 +80,8 @@ export class NotAllowed extends Error {}
 export class Locked extends Error {}
 /** Someone has saved or deleted it, or what it goes with, in the meantime */
 export class Overtaken extends Error {}
+/** The home has been deleted, or whoever is in it may no longer enter */
+export class Gone extends NotAllowed {}
 const API = 'api/variants';
 /** For a file that should not be there yet */
 const NONE = 'none';
@@ -91,12 +93,14 @@ async function onServer(): Promise<Store | null> {
   if (r && r.status >= 500) throw new Error(t('The server answered {0}', r.status));
   if (!r?.ok || !r.headers.get('content-type')?.includes('application/json')) return null;
   const request = async (id: string, options: RequestInit, action = '') => {
-    return check(await fetch(`${API}/${encodeURIComponent(id)}${action}`, options));
+    return check(await fetch(`${API}/${encodeURIComponent(id)}${action}`, options), action);
   };
-  const check = (res: Response) => {
+  /** With an `action`, what is missing is the file */
+  const check = (res: Response, action = '') => {
     if (res.status === 423) throw new Locked();
     if (res.status === 412 || res.status === 409) throw new Overtaken();
     if (res.status === 401) throw new NotAllowed(t('Your session has ended. Export the design if you do not want to lose it, reload the page and log in again.'));
+    if (res.status === 404 && !action) throw new Gone(t('This home has been deleted, or you can no longer enter it. Export the design if you do not want to lose it.'));
     if (res.status === 403) throw new NotAllowed(t('You can no longer save changes in this house.'));
     if (!res.ok) throw new Error(t('The server answered {0}', res.status));
     return res;
@@ -113,6 +117,7 @@ async function onServer(): Promise<Store | null> {
     news: async (tag) => {
       const res = await fetch(API, { headers: { 'if-none-match': tag } });
       if (res.status === 304) return null;
+      if (res.status === 404) check(res);
       if (!res.ok) throw new Error(t('The server answered {0}', res.status));
       return { tag: res.headers.get('etag') ?? '', list: await res.json() };
     },
