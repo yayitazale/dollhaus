@@ -3,7 +3,10 @@ import { correctionOf, savedWith, spacesWith, wrongWith } from '../server/outsid
 import { readData } from '../server/house.mjs';
 import { LIBRARIES, folderOf } from '../scripts/folders.mjs';
 import { outerWalls, tryOutside } from '../src/outside';
+import { allAsPieces } from '../src/as-pieces';
+import catalog from './catalog';
 import { SPACES, type Space, type Spaces } from '../src/spaces';
+import { WRITTEN } from './written';
 import { clashes, inWhite, pieceById, sanitize } from '../src/variant';
 
 const all = Object.values(SPACES);
@@ -116,4 +119,15 @@ it('the walls at the ends of a measure are found from inside and from outside', 
   expect(outerWalls(all, 'home', home.data, inside, false)).toEqual({ from: 'facade-west', to: 'facade-east' });
   expect(outerWalls(all, 'home', home.data, { ...inside, from: 0, a: 11.2 }, true)).toEqual({ from: 'facade-west', to: 'facade-east' });
   expect(outerWalls(all, 'home', home.data, { ...inside, from: 4, a: 5 }, false)).toEqual({ from: null, to: null });
+});
+
+it('what was built in goes with the wall as it did, now that it is pieces', () => {
+  for (const wall of ['facade-north', 'facade-east', 'facade-south', 'facade-west']) for (const out of [0.1, -0.1]) {
+    // The server corrects the files of the home, and then the web makes the pieces
+    const after = allAsPieces(spacesWith(WRITTEN, correctionOf(WRITTEN, 'home', wall, out)!) as Spaces, catalog.furniture);
+    const { next } = right(wall, out);
+    const built = (e: Space) => e.layout.furniture.filter((m) => m.was).map((m) => [m.id, m.center]);
+    expect(built(next.home), `${wall} ${out}`).toEqual(built(after.home));
+    expect(next.home.data.converted?.map((q) => q.rect), `${wall} ${out}`).toEqual(after.home.data.converted?.map((q) => q.rect));
+  }
 });

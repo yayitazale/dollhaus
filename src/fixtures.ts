@@ -9,7 +9,7 @@ import { fixedHeights } from './fixture-heights';
 import { radiatorDesign } from './radiators';
 import { drawRailing, joined, railingColor, railingDesign, type Run } from './railings';
 import { FLIGHT, localStairs } from './stairs';
-import type { Fixture, Point, RailingLook, Side } from './types';
+import type { Fixture, Furniture, Point, RailingLook, Side } from './types';
 
 const std = (color: string, roughness = 0.5, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 export const M = {
@@ -47,6 +47,13 @@ export interface Dressed {
   worktop?: THREE.Material;
   fronts?: THREE.Material;
 }
+
+/** The colour of a piece of the catalogue or, without one, that of the fronts of its room and else its usual one */
+export const ownColor = (p: Piece, m: Furniture, roughness: number, always: THREE.Material = M.white) =>
+  m.color ? mat(m.color, roughness) : p.front(m.usual ? mat(m.usual, roughness) : always);
+/** The same with its worktop */
+export const ownTop = (p: Piece, m: Furniture, always: THREE.Material) =>
+  m.top ? mat(m.top as string, 0.35) : p.worktop(m.usualTop ? mat(m.usualTop, 0.35) : always);
 
 /** Piece in local coordinates: x from 0 to w (left to right seen from the front), z from 0 (wall) to d (front). */
 export class Piece {

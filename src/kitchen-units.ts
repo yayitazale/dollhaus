@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAP, sinkHole } from './basins';
 import { bar } from './fitted-furniture';
-import { M, Piece } from './fixtures';
+import { M, ownColor, ownTop, Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { crockery, dishCavity, doors, drawer, drum, hollow, ovenCavity, shelved } from './inside';
 import { mat } from './paint';
@@ -23,8 +23,8 @@ const JARS = ['#c98f5a', '#8fa6a3', '#d9d2c3', '#a4553f', '#6f7f5a', '#e0b23c'].
 const BOTTLES = ['#3f4a3a', '#5a2f2a', '#8a6b2e', '#2f4a5b'].map((c) => mat(c, 0.2));
 
 /** Without a colour of their own, fronts and worktop are those of their room, or else white and dark */
-const bodyOf = (p: Piece, m: Furniture) => (m.color ? mat(m.color, 0.3) : p.front(M.white));
-const topOf = (p: Piece, m: Furniture) => (m.top ? mat(m.top as string, 0.35) : p.worktop(mat('#39332f', 0.35)));
+const bodyOf = (p: Piece, m: Furniture) => ownColor(p, m, 0.3);
+const topOf = (p: Piece, m: Furniture) => ownTop(p, m, mat('#39332f', 0.35));
 
 /** Top from `y - thick` to `y` with a basin sunk in it: `hole` is what is open, in plan */
 export function sunk(p: Piece, top: THREE.Material, basin: THREE.Material, [x0, z0, x1, z1]: Rect, y: number, thick: number, hole: Rect, deep: number) {
@@ -332,7 +332,7 @@ export const KITCHEN_TALLS: Record<string, Constructor> = {
   },
   /** Two pairs of doors over four drawers, with black handles */
   drawers(p, m, h) {
-    const c = m.color ? mat(m.color, 0.55) : p.front(M.lightOak);
+    const c = ownColor(p, m, 0.55, M.lightOak);
     const [f0, mid, k] = [p.d - T, p.w / 2, (h - 0.05) / 2.34];
     const at = (y: number) => 0.05 + (y - 0.05) * k;
     const pull = (x0: number, x1: number, y0: number, y1: number) => p.box(M.black, x0, x1, y0, y1, p.d, p.d + 0.02);

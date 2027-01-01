@@ -1,3 +1,4 @@
+import { asMoved } from './as-pieces';
 import { isStairs } from './stairs';
 import { withWalls } from './walls';
 import type { Layout, Fixture, FixtureChanges, FixedLight, Home, Opening, OpeningPlace, PlanChanges, Point, RailingLook, Rect, Side, Zone } from './types';
@@ -76,5 +77,5 @@ export const asWork = ({ walls, limits, openings, fixtures, lights, leds, railin
 export function withPlan(d: Layout, plan?: PlanChanges): Layout {
   if (!plan) return d;
   const { changes, walls, limits, openings, lights, leds, railings, rooms, ...rest } = d.fixtures ?? {};
-  return { ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], walls, limits, openings, lights, leds, railings, rooms }, plan)) } };
+  return asMoved({ ...d, fixtures: { ...rest, ...asWork(joinPlans({ fixtures: changes as PlanChanges['fixtures'], walls, limits, openings, lights, leds, railings, rooms }, plan)) } });
 }

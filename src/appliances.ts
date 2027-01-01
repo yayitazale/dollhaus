@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bar } from './fitted-furniture';
 import { coldDoor, coldRoom, dishCavity, drawer, drum, hollow, ovenCavity, SOOT } from './inside';
-import { M, type Piece } from './fixtures';
+import { M, ownColor, ownTop, type Piece } from './fixtures';
 import { mat } from './paint';
 import type { Constructor } from './furniture';
 import type { Furniture } from './types';
@@ -264,9 +264,9 @@ export const canIntegrate = (m: Furniture) => INTEGRABLE.has(m.design ? `${m.typ
 /** Plinth and, if it has one, worktop of a kitchen unit of the same make as the fixed ones. Returns where its body and its fronts end. */
 function unit(p: Piece, m: Furniture, h: number, worktop: boolean) {
   p.box(M.plinthOf, 0, p.w, 0, 0.1, 0, p.d - 0.06);
-  if (worktop) p.box(mat((m.top as string | undefined) ?? '#39332f', 0.35), 0, p.w, h - 0.03, h, 0, p.d);
+  if (worktop) p.box(ownTop(p, m, mat('#39332f', 0.35)), 0, p.w, h - 0.03, h, 0, p.d);
   const body = worktop ? h - 0.03 : h;
-  return { c: mat(m.color!, 0.3), f0: p.d - 0.03, f1: p.d - 0.01, body, top: worktop ? body - 0.03 : h };
+  return { c: ownColor(p, m, 0.3), f0: p.d - 0.03, f1: p.d - 0.01, body, top: worktop ? body - 0.03 : h };
 }
 /** What is seen of an appliance behind the fronts of a kitchen */
 export const integrated: Constructor = (p, m, h) => {
