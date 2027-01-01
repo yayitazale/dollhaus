@@ -31,7 +31,7 @@ export interface Data {
    * Only when served by `server/server.mjs`: the name of the house and what the visitor may do in it. Whoever comes with a link has no
    * user: `shared` says which designs they see, the first one on opening it, and brings those that are saved.
    */
-  session?: { house: string; permission: Permission; id?: string; about?: { version: string; notes: string; docs: string; source: string }; me?: { name: string; admin: boolean }; houses?: { id: string; name: string; permission: Permission }[]; shared?: { space: SpaceId; id: string; variant?: unknown }[] };
+  session?: { house: string; permission: Permission; id?: string; about?: { version: string; notes: string; docs: string; source: string }; news?: { version: string; changes: string[]; entry: string; before: string }; me?: { name: string; admin: boolean }; houses?: { id: string; name: string; permission: Permission }[]; shared?: { space: SpaceId; id: string; variant?: unknown }[] };
 }
 
 export { DATA };

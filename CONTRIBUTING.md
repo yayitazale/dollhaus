@@ -69,7 +69,8 @@ The templates put the type and its label; the area is added by whoever looks aft
 | `pieces.mjs` | What a pack and its pieces have to be like, for the server and the web |
 | `curves.mjs` | Works out the curved walls of a home, and the outlines that follow them, when its files are read |
 | `i18n.mjs` | Languages, for the web and for `account.html`. The name of the program is here |
-| `updates.mjs` | Which version this is, where its documentation is and whether there is a newer one |
+| `updates.mjs` | Which version this is, where its documentation is, what is new in it and whether there is a newer one |
+| `news.json` | What each person is told after an update: see [The news](docs/releases.md#the-news) |
 | `floors.mjs` | What is saved, as designs and plans of the whole house, also what was saved floor by floor. The web uses it too |
 | `bare.mjs` | The finishes of an empty home, in the colour of cement |
 | `password.mjs` | A new password, from outside |
@@ -84,7 +85,7 @@ The templates put the type and its label; the area is added by whoever looks aft
 | Rules | `geometry.ts` (without Three.js), `curves.ts` (curved walls), `walls.ts` (the walls of a plan, and the rooms that come out of them), `draw.ts` (the walls that are drawn on the plan), `stairs.ts`, `fitting.ts` (what fits), `built-in.ts` (what is made to measure for a gap), `wet-room.ts` and `wet-shapes.ts` (screens on their trays), `room-to-open.ts` (how far a front opens), `move.ts`, `wall.ts`, `extendable.ts`, `walk.ts`, `route.ts`, `camera.ts` |
 | Designs | `variant.ts` (applies and cleans a design), `works.ts` (plans, and what of a design is building work), `whole.ts` (a design with its part of each floor), `proposals.ts`, `fixture-changes.ts`, `material-catalog.ts`, `surfaces.ts` (single walls, skirting boards, and what doors and windows are made of), `search.ts` (the search of the catalogue), `finish.ts`, `project-uv.ts`, `existing.ts`, `packs.ts` (saving pieces in a pack), `own-images.ts` (the images people put in their pictures) |
 | Checks | `check.ts` (`npm run check`), `evaluate.ts` (`npm run evaluate`) |
-| Screen | `start.ts` (what the page is for), `main.ts`, `studio.ts` (the pictures of the pieces, for the administration), `viewer.ts`, `editor.ts`, `handles.ts`, `wall-tools.ts` (drawing and changing walls), `gallery.ts`, `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `about.ts` (the version, at the foot of the menu of the houses), `icons.ts`, `theme.ts`, `notices.ts` |
+| Screen | `start.ts` (what the page is for), `main.ts`, `studio.ts` (the pictures of the pieces, for the administration), `viewer.ts`, `editor.ts`, `handles.ts`, `wall-tools.ts` (drawing and changing walls), `gallery.ts`, `library.ts` (the window to save a piece), `plan.ts`, `dimensions.ts`, `drawings.ts`, `thumbnails.ts`, `about.ts` (the version, at the foot of the menu of the houses, and what is new after an update), `icons.ts`, `theme.ts`, `notices.ts` |
 | Data and files | `data.ts`, `spaces.ts`, `types.ts`, `i18n.ts`, `storage.ts`, `downloads.ts`, `model-export.ts`, `zip.ts`, `person.ts` |
 
 ## A new kind of furniture

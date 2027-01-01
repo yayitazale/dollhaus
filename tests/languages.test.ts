@@ -14,6 +14,8 @@ function textsOfCode() {
     for (const [, , text] of file(f).matchAll(/\bt\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) r.add(text.replace(/\\(.)/g, '$1'));
   // The answers of the server, which the web translates when they arrive, and what is written in the HTML
   for (const f of ['access', 'server', 'remote', 'zip']) for (const [, text] of file(`server/${f}.mjs`).matchAll(/(?:new Failure\(\d+, |new Bad(?:Link|Zip)\(|notice: |refuse\(\d+, |text\(\w+(?:\.\w+)?, )'([^']+)'/g)) r.add(text);
+  // What is told after an update
+  for (const text of JSON.parse(file('server/news.json')).changes) r.add(text);
   const html = file('index.html').replace(/<(script|style)[\s\S]*?<\/\1>/g, '');
   for (const [, text] of html.matchAll(/>([^<>]*[a-z][^<>]*)</gi)) r.add(text.trim());
   for (const [, text] of html.matchAll(/ (?:title|aria-label|placeholder)="([^"]+)"/g)) r.add(text);

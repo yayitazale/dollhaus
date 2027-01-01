@@ -69,9 +69,13 @@ docker compose pull && docker compose up -d      # or, on Unraid, Force update
 
 Back up the data folder: it has everything. On Unraid it also has the identity of the machine in Tailscale.
 
+### What is new
+
+The first time each person comes in after an update, the web tells them the main changes, with a link to [What's new](news/index.md). It is shown once, whatever the device, until it is closed. Whoever creates their user afterwards, or comes with a view-only link, does not see it. What it says comes with the program, so it needs no connection.
+
 ### When there is a newer version
 
-The number of the version is at the foot of the home page, of the administration and of the menu that the name of a home opens, at the top left. It opens the notes of that version, and next to it are its documentation and the source code.
+The number of the version is at the foot of the home page, of the administration and of the menu that the name of a home opens, at the top left. It opens what is new in that version, and next to it are its documentation and the source code.
 
 When there is a newer one, administrators see it there, with what is new and its documentation. Nobody else is told, because they cannot update. It only tells: you update when you want to, as above.
 

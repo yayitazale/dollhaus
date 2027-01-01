@@ -78,7 +78,7 @@ const validDesigns = (x) => {
   return l;
 };
 
-export async function openAccess(data, { code = randomBytes(5).toString('hex'), notify = console.log } = {}) {
+export async function openAccess(data, { code = randomBytes(5).toString('hex'), notify = console.log, newest } = {}) {
   const folder = join(data, 'access');
   const file = join(folder, 'users.json');
   const sessionsFile = join(folder, 'sessions.json');
@@ -220,7 +220,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
     async setUp({ code: given, id, name, password }) {
       if (!(await tryOut('·setUp', () => sameOnes(String(given ?? '').trim(), code)))) throw new Failure(403, 'That is not the code shown in the container logs');
       validId(id);
-      const u = { name: text(name, 'The name'), password: await hashPassword(newPassword(password)), admin: true, groups: [], houses: {} };
+      const u = { name: text(name, 'The name'), password: await hashPassword(newPassword(password)), admin: true, groups: [], houses: {}, news: newest };
       await change((a) => {
         if (Object.keys(a.users).length) throw new Failure(409, 'There are already users');
         a.users[id] = u;
@@ -251,8 +251,12 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
         const itsOnes = [u, ...groups].map((x) => (Object.hasOwn(x.houses ?? {}, house) ? PERMISSIONS.indexOf(x.houses[house]) : -1));
         return PERMISSIONS[Math.max(...itsOnes)] ?? null;
       };
-      return { id: s.username, name: u.name, admin: u.admin === true, permission };
+      return { id: s.username, name: u.name, admin: u.admin === true, permission, news: u.news };
     },
+    /** They have seen the news of that version, so they are not shown again, on any device */
+    hasSeen: (id, version) => change((a) => {
+      if (byId(a, id)) a.users[id].news = version;
+    }),
     async changePassword(id, { current, fresh }) {
       newPassword(fresh);
       const u = byId(await read(), id);
@@ -269,13 +273,13 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
       const everything = await read();
       const a = scope ? within(everything, scope) : everything;
       const links = Object.entries(await readLinks()).filter(([, l]) => !scope || scope.includes(l.house));
-      return { users: Object.entries(a.users).map(([id, { password: _, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
+      return { users: Object.entries(a.users).map(([id, { password: _, news: _n, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
     },
     async saveUser(id, x) {
       await change((a) => {
         const before = byId(a, id);
         if (!before) throw new Failure(404, 'That person is no longer there. Reload the page.');
-        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses) };
+        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses), news: before.news };
       });
     },
     /** Someone new, with the houses and groups they will have. Returns what goes in their link, which is not seen again. */
@@ -359,7 +363,7 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
         if (i.username) a.users[i.username].password = hashed;
         else {
           if (Object.hasOwn(a.users, id)) throw new Failure(409, 'That username is already taken. Try another one.');
-          a.users[id] = { name: text(name, 'The name'), password: hashed, admin: false, groups: validGroups(a, i.groups), houses: permissions(i.houses) };
+          a.users[id] = { name: text(name, 'The name'), password: hashed, admin: false, groups: validGroups(a, i.groups), houses: permissions(i.houses), news: newest };
         }
         delete a.invitations[i.id];
       });

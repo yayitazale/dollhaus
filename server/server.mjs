@@ -139,8 +139,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   /** What the account page imports */
   const modules = new Map(await Promise.all(['/i18n.mjs', '/lists.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
   await mkdir(data, { recursive: true });
-  const access = await openAccess(data, options);
   const updates = openUpdates(updateOptions);
+  const access = await openAccess(data, { ...options, newest: updates.newest });
 
   // Houses and the library are read every time they are opened: to see a changed file, reloading is enough
   const filesOfHouses = async () => {
@@ -598,6 +598,13 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return withSession(req, res, '');
     }
     if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
+    if (path === '/api/news') {
+      if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
+      // The page may have been open since before an update: only what it showed has been seen
+      const { version } = (await body(req)) ?? {};
+      if (version === updates.newest) await access.hasSeen(me.id, version);
+      return res.writeHead(204).end();
+    }
     if (path === '/api/update') {
       if (req.method !== 'GET') throw new Failure(405, 'Method not allowed');
       const { docs, update } = await updates.check();
@@ -668,7 +675,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return (await access.notSetUp()) ? sendAccountPage(res, 200, { view: 'setUp' }) : sendAccountPage(res, 401, { view: 'enter' });
     }
     const myHouses = (await all()).filter((c) => me.permission(c.id));
-    const withAccount = async (x) => ({ ...x, about: updates.about(), me: { id: me.id, name: me.name, admin: me.admin }, houses: await describe(myHouses, me) });
+    const withAccount = async (x) => ({ ...x, about: updates.about(), news: updates.newsFor(me.news), me: { id: me.id, name: me.name, admin: me.admin }, houses: await describe(myHouses, me) });
     if (house) {
       // The same if it does not exist as if it is not theirs: that way nobody learns which houses there are
       const c = myHouses.find((x) => x.id === house);
@@ -679,7 +686,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         const houseData = await openHouse(c);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, about: updates.about(), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;
