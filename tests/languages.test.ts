@@ -10,7 +10,7 @@ const jsonIn = (folder: string) => readdirSync(folder, { recursive: true, encodi
 /** Every text the code asks for: t('…') */
 function textsOfCode() {
   const r = new Set<string>();
-  for (const f of [...readdirSync(new URL('src', root)).map((n) => `src/${n}`), 'server/account.html', 'server/lists.mjs'])
+  for (const f of [...readdirSync(new URL('src', root)).map((n) => `src/${n}`), 'server/account.html', 'server/choices.mjs', 'server/lists.mjs'])
     for (const [, , text] of file(f).matchAll(/\bt\(\s*(['"`])((?:\\.|(?!\1).)*)\1/g)) r.add(text.replace(/\\(.)/g, '$1'));
   // The answers of the server, which the web translates when they arrive, and what is written in the HTML
   for (const f of ['access', 'server', 'remote', 'zip']) for (const [, text] of file(`server/${f}.mjs`).matchAll(/(?:new Failure\(\d+, |new Bad(?:Link|Zip)\(|notice: |refuse\(\d+, |text\(\w+(?:\.\w+)?, )'([^']+)'/g)) r.add(text);

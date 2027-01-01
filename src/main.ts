@@ -1,5 +1,6 @@
 import { entryTo } from './going';
-import { LANG, LANGUAGES, setLanguage, t } from './i18n';
+import { languageChoice, setUpTheme, themeChoice } from '../server/choices.mjs';
+import { LANG, LOCALES, t } from './i18n';
 import './style.css';
 import { setUpAbout, tellNews } from './about';
 import { designOf, namedZones, roomsOf, setUpChanges, unsavedElsewhere } from './editor';
@@ -12,7 +13,6 @@ import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
-import { setUpTheme, type Theme } from './theme';
 import { usefulArea } from './roofs';
 import type { Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
@@ -748,13 +748,9 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     $('fronts-no').addEventListener('click', () => viewer.moveFronts(viewer.frontsIn(), false));
 
     // --- Menu ---
-    const language = $<HTMLSelectElement>('language');
-    language.append(...LANGUAGES.map(([id, name]) => new Option(name, id, false, id === LANG)));
-    language.addEventListener('change', () => setLanguage(language.value));
-    $('row-language').hidden = LANGUAGES.length < 2;
-    const themes = [...document.querySelectorAll<HTMLElement>('[data-set-theme]')];
-    const setTheme = setUpTheme((t) => themes.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setTheme === t))), signal);
-    for (const b of themes) b.addEventListener('click', () => setTheme(b.dataset.setTheme as Theme));
+    setUpTheme(signal);
+    $('appearance').replaceWith(themeChoice(t));
+    $('language').replaceWith(languageChoice(t, LOCALES, LANG) ?? '');
     const QUALITIES: Record<Quality, string> = {
       light: t('No contact shadows or reflections. The one that uses the least power.'),
       auto: t('When you stop, the image sharpens on its own. If the device struggles, it is simplified while moving.'),
