@@ -433,7 +433,8 @@ export interface PlanChanges {
   /** Where two rooms meet with no wall between them */
   limits?: Record<string, LimitPlace>;
   openings?: Record<string, OpeningPlace>;
-  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook>;
+  /** `waiting`: it does not fit where it was, and is not drawn until it has another place */
+  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook & { waiting?: true }>;
   lights?: Record<string, Record<string, Point | null>>;
   /** Whether each wall unit or wardrobe of the home has its light */
   leds?: Record<string, boolean>;

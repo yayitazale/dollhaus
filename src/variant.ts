@@ -376,7 +376,9 @@ function withoutDiners(goes: Variant, d: Layout) {
   for (const n of leftOver) delete goes.furniture[n.id];
 }
 /** Furniture of a variant where it is, without styles */
-const placedOnes = (goes: Variant, d: Layout, v: Home) => housed([...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...changesOf(goes, m.id) })).filter((m) => !m.removed), goes, v);
+export const placedOnes = (goes: Variant, d: Layout, v: Home) => everyOne(goes, d, v).filter((m) => !m.waiting);
+/** The same, with what is waiting for another place */
+export const everyOne = (goes: Variant, d: Layout, v: Home) => housed([...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...changesOf(goes, m.id) })).filter((m) => !m.removed), goes, v);
 /** What collides, by item */
 function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[], otherWalls = false) {
   const d = layoutOf(dist, goes, proposals, v);
@@ -494,7 +496,7 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
     const from = styleOf(itsOwn(room) ?? goes.style);
     const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => (!k.startsWith('legs') || /^#/.test(String(m[k]))) && !(k === 'color' && finishOf(m) === 'item')).map(([k, i]) => [k, palette.colors[i]])) : {};
     return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...own, ...otherName(m, own) } as Furniture;
-  }).filter((m) => !m.removed), goes, v);
+  }).filter((m) => !m.removed && !m.waiting), goes, v);
   return { style, layout: { ...dist, furniture, ...(goes.lights && { glow: goes.lights }) } };
 }
 
@@ -619,6 +621,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     if (typeof c.room === 'string' && zones.some((z) => z.id === c.room)) q.room = c.room;
     if (typeof c.mirror === 'boolean') q.mirror = c.mirror;
     if (c.removed === true) q.removed = true;
+    else if (c.waiting === true && !isPoint(m)) q.waiting = true;
     r.furniture[m.id] = q;
   }
   const withLight = new Set([...[...v.lights, ...v.fixtures.filter(ledForFixture), ...dist.furniture, ...proposed, ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id), ...Object.keys(r.fittings ?? {}), ...Object.keys(r.plan?.points ?? {})]);

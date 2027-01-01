@@ -353,6 +353,12 @@
     <button type="button" role="tab" id="t-plans" aria-controls="s-plans"><i data-i="plan"></i><span>Plans</span></button>
   </div>
   <div class="body">
+    <details id="to-place" hidden>
+      <summary></summary>
+      <p class="note">What no longer fits where it was. Tap a piece to put it in the nearest free place, or drag it to its own when decorating.</p>
+      <ul id="to-place-list" class="pieces"></ul>
+      <button type="button" class="link" id="set-aside">Set aside what collides</button>
+    </details>
     <div class="row" id="row-where"><select id="where" aria-label="Room"></select><button type="button" class="ico edge" id="go-where" title="Go to this room" aria-label="Go to this room"><i data-i="recenter"></i></button></div>
     <section role="tabpanel" id="s-furniture" aria-labelledby="t-furniture">
       <ul id="furniture-list" class="pieces"></ul>
@@ -510,6 +516,10 @@
   <form method="dialog">
     <p class="note" id="naming-note"></p>
     <input type="text" id="naming-name" maxlength="40" aria-label="Name" autocomplete="off">
+    <fieldset id="naming-start"><legend class="label">It starts</legend>
+      <label class="check"><input type="radio" name="starts" value="mine" checked><span>With my furniture</span></label>
+      <label class="check"><input type="radio" name="starts" value="empty"><span>Empty, in cement</span></label>
+    </fieldset>
     <div id="naming-bring"><p class="label">Layouts that are copied to it too</p><div id="naming-layouts"></div></div>
     <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="yes" class="primary">Save</button></div>
   </form>

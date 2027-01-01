@@ -321,6 +321,8 @@ export interface WallTrial extends Trial {
   edit: WallEdit;
   /** The walls as they would be */
   walls: Wall[];
+  /** Fixtures that no longer fit where they are, and need another place */
+  aside?: string[];
 }
 /** What a plan has once its walls are others: with what goes with them, and why it cannot be */
 export function tryWalls(walls: Wall[], all: Furniture[], v: Home, original: Home, plan?: WallWork, name: (id: string) => string = (id) => id, stays?: string): WallTrial {
@@ -330,17 +332,22 @@ export function tryWalls(walls: Wall[], all: Furniture[], v: Home, original: Hom
   const raw: Home = { ...edit.home, walls, fixtures: v.fixtures };
   const movedOnes = against(v, raw, all);
   const fixtures = Object.assign({}, ...movedOnes.filter(isPart).map((q) => changeOf(q).fixtures));
-  const next = withFixed(raw, { fixtures: { changes: fixtures } });
-  const problems = [...next.fixtures].filter((q) => !q.onCeiling && !OF_BUILDING.has(q.type)).flatMap((q) => {
+  let next = withFixed(raw, { fixtures: { changes: fixtures } });
+  const aside: string[] = [];
+  const problems: string[] = [];
+  /** Radiators are part of the building work and keep the wall from going there. The rest is given another place. */
+  const inTheWay = (q: Fixture, why: string) => void (isRadiator(q) ? problems.push(why) : aside.push(q.id));
+  for (const q of next.fixtures.filter((x) => !x.onCeiling && !OF_BUILDING.has(x.type))) {
     const into = (h: Home) => h.walls.some((m) => wallRects(m).some((r) => doOverlap(r, h.fixtures.find((x) => x.id === q.id)!.rect)));
-    return into(next) && !into(v) ? [t('it bumps into: {0}', name(q.id))] : [];
-  });
+    if (into(next) && !into(v)) inTheWay(q, t('it bumps into: {0}', name(q.id)));
+  }
   // A radiator or a wall unit cannot be left in the air
   const hung = (h: Home, id: string) => partsOf(h).find((q) => q.id === id && q.part === 'fixture' && q.moves === 'along');
-  for (const { id } of next.fixtures) {
-    const [was, now] = [hung(v, id), hung(next, id)];
-    if (was && now && hasBack(v, was) && !hasBack(next, now)) problems.push(t('it would be left without a wall: {0}', name(id)));
+  for (const q of next.fixtures) {
+    const [was, now] = [hung(v, q.id), hung(next, q.id)];
+    if (was && now && hasBack(v, was) && !hasBack(next, now)) inTheWay(q, t('it would be left without a wall: {0}', name(q.id)));
   }
+  if (aside.length) next = { ...next, fixtures: next.fixtures.filter((q) => !aside.includes(q.id)) };
   // Doors that no longer open, and windows with a wall in the middle
   for (const m of partsOf(next)) {
     if (m.part !== 'opening') continue;
@@ -348,7 +355,7 @@ export function tryWalls(walls: Wall[], all: Furniture[], v: Home, original: Hom
     const before = was ? reasons(v, was, [], name) : [];
     if (reasons(next, m, [], name).some((p) => !before.includes(p))) problems.push(t('it bumps into: {0}', name(m.id)));
   }
-  return { movedOnes, problems: [...new Set(problems)], edit, walls };
+  return { movedOnes: movedOnes.filter((m) => !aside.includes(m.id)), problems: [...new Set(problems)], edit, walls, ...(aside.length && { aside: [...new Set(aside)] }) };
 }
 /** Tries a wall with its middle, its length or its thickness changed */
 export function tryWall(m: Part, a: Part, all: Furniture[], v: Home, original: Home, plan?: WallWork, name?: (id: string) => string): WallTrial {
@@ -402,6 +409,35 @@ export function newOpening(type: 'door' | 'window' | 'balcony-door', wall: Wall,
   }
   return null;
 }
+
+/** A place for a fixture that `v` has: where it is, or the nearest one with its back against a wall of `room`. What it came with wrong in the home, `known`, is nobody's fault. */
+export function fixtureSpot(m: Part, all: Furniture[], v: Home, room = m.room, known: string[] = []): Part | null {
+  const fits = (a: Part) => {
+    const next = withFixed(v, { fixtures: asWork(changeOf(a)) });
+    return reasons(next, a, all, (id) => id).every((p) => known.includes(p));
+  };
+  if (m.room === room && (m.moves !== 'along' || hasBack(v, m)) && fits(m)) return m;
+  const zone = v.rooms.find((z) => z.id === room);
+  if (!zone) return null;
+  const [w, d] = m.size;
+  const places = zone.polygon.flatMap((p, i) => {
+    const q = zone.polygon[(i + 1) % zone.polygon.length];
+    const k = p[1] === q[1] ? 0 : p[0] === q[0] ? 1 : null;
+    if (k === null) return [];
+    const [from, to] = [Math.min(p[k], q[k]), Math.max(p[k], q[k])];
+    if (to - from < w - 0.001) return [];
+    const at = (u: number, off: number): Point => (k === 0 ? [u, p[1] + off] : [p[0] + off, u]);
+    const way = inside(at((from + to) / 2, 0.02), zone.polygon) ? 1 : -1;
+    const turn = k === 0 ? (way > 0 ? 0 : 180) : way > 0 ? 90 : 270;
+    const [a, b] = [from + w / 2, to - w / 2];
+    const own = Math.min(Math.max(m.center[k], a), b);
+    return [own, b, ...Array.from({ length: Math.floor((b - a) / 0.1) + 1 }, (_, n) => a + n * 0.1)].map((u): Part => ({ ...m, center: at(mm(u), mm((way * d) / 2)).map(mm) as Point, turn, room, rooms: [room] }));
+  });
+  const far = (a: Part) => Math.hypot(a.center[0] - m.center[0], a.center[1] - m.center[1]);
+  return places.sort((a, b) => far(a) - far(b)).find((a) => hasBack(v, a) && fits(a)) ?? null;
+}
+/** What keeps a fixture from being where the home has it, if anything does */
+export const fixtureFaults = (m: Part, all: Furniture[], v: Home) => reasons(v, m, all, (id) => id);
 
 /** The opening a part stands for, as it is now */
 export const openingOf = (v: Home, id: string): Opening => wallOf(v, id).h;
@@ -483,6 +519,8 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       r.lights[light] = { ...r.lights[light], [key]: center };
     } else {
       const c = fixtures?.[m.id];
+      const waiting = c?.waiting === true && !isWork(m);
+      if (waiting) r.fixtures[m.id] = { waiting: true };
       if (!c || !Array.isArray(c.rect) || c.rect.length !== 4 || !c.rect.every(isNumber) || !SIDES.includes(c.front!)) continue;
       const [x0, z0, x1, z1] = c.rect;
       const [w, d] = c.front === 'E' || c.front === 'W' ? [z1 - z0, x1 - x0] : [x1 - x0, z1 - z0];
@@ -495,7 +533,7 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
         if (w < Math.min(w0, now) - 0.001 || w > Math.max(w1, now) + 0.001 || tall < Math.min(h0, m.size[2]) - 0.001 || tall > Math.max(h1, m.size[2]) + 0.001) continue;
       }
       if (!zone || (look.height === undefined && Math.abs(w - m.size[0]) > 0.01) || Math.abs(d - m.size[1]) > 0.01 || !inside([(x0 + x1) / 2, (z0 + z1) / 2], zone.polygon)) continue;
-      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: zone.id, ...look };
+      r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: zone.id, ...look, ...(waiting && { waiting: true as const }) };
     }
   }
   for (const q of v.fixtures) if (ledForFixture(q)) {
