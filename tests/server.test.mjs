@@ -394,8 +394,8 @@ describe('links that show a house without a user', () => {
     // What it imports is within its path too, and is there without logging in
     const linkPage = await (await request(null, 'GET', '/view')).text();
     const imported = [...linkPage.matchAll(/^import .* from '([^']+)';$/gm)].map(([, path]) => path);
-    expect(imported).toEqual(['/view/i18n.mjs', '/view/lists.mjs']);
-    for (const path of [...imported, '/i18n.mjs', '/lists.mjs']) expect(await state(null, 'GET', path), path).toBe(200);
+    expect(imported).toEqual(['/view/choices.mjs', '/view/i18n.mjs', '/view/lists.mjs']);
+    for (const path of [...imported, '/choices.mjs', '/i18n.mjs', '/lists.mjs']) expect(await state(null, 'GET', path), path).toBe(200);
     const r = await open(token);
     const { path } = await r.json();
     expect(r.headers.get('set-cookie')).toContain(`Path=${path}; HttpOnly; SameSite=Lax`);

@@ -120,7 +120,7 @@ const LINK_COOKIE_DAYS = 90;
 const secretIn = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1];
 const cardOf = (req) => secretIn(req, COOKIE);
 /** What a page of a link needs is also under /view: that way it is enough to give access to that path */
-const FOR_LINKS = [["'/i18n.mjs'", "'/view/i18n.mjs'"], ["'/lists.mjs'", "'/view/lists.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
+const FOR_LINKS = [["'/choices.mjs'", "'/view/choices.mjs'"], ["'/i18n.mjs'", "'/view/i18n.mjs'"], ["'/lists.mjs'", "'/view/lists.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
 const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), page);
 
 /**
@@ -137,7 +137,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const [linkHtml, linkPage] = [html, account].map(forLinks);
   const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
   /** What the account page imports */
-  const modules = new Map(await Promise.all(['/i18n.mjs', '/lists.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
+  const modules = new Map(await Promise.all(['/choices.mjs', '/i18n.mjs', '/lists.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
   await mkdir(data, { recursive: true });
   const updates = openUpdates(updateOptions);
   const access = await openAccess(data, { ...options, newest: updates.newest });
@@ -654,7 +654,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     let { pathname: path, search } = new URL(req.url, 'http://localhost');
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (path === '/health') return res.writeHead(200).end('ok');
-    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/((i18n|lists)\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
+    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/((choices|i18n|lists)\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
     path = path.replace(/^\/view(?=\/)/, '');
     if (path.startsWith('/api/')) return attendApi(req, res, path);
 

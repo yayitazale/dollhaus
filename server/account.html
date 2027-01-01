@@ -5,10 +5,9 @@
 <title>Dollhaus</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script>
-  // The appearance chosen on this device, before anything is painted. It is the same one as in the homes: src/theme.ts
+  // The appearance chosen on this device, before anything is painted: choices.mjs applies it later
   try {
-    const theme = localStorage.getItem('dollhaus:theme');
-    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.early = localStorage.getItem('dollhaus:theme') ?? '';
   } catch { /* Without storage, that of the device */ }
 </script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
@@ -39,8 +38,8 @@
   --open-air: light-dark(#e1f0ef, #313133);
   --wall: light-dark(#4b4249, #b9b6b8);
 }
-:root[data-theme='light'] { color-scheme: light; }
-:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-early='light'], :root[data-theme='light'] { color-scheme: light; }
+:root[data-early='dark'], :root[data-theme='dark'] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 Jost, Futura, system-ui, sans-serif; overflow-x: clip; }
@@ -118,10 +117,8 @@ h1::first-letter, h2::first-letter { text-transform: uppercase; }
 /* The rows of a menu, as in the houses */
 .options-of { display: grid; }
 dialog .body.options-of { padding: 0 10px 16px; }
-.options-of > :is(button, label) { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 4px 10px; text-align: start; font-weight: 500; }
+.options-of > button { display: flex; align-items: center; gap: 13px; min-height: 48px; padding: 4px 10px; text-align: start; font-weight: 500; }
 .options-of > button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
-.options-of > label span { flex: 1; }
-.options-of select { min-height: 42px; padding: 0 10px; font-size: 16px; }
 
 /* The version, and whether there is a newer one. As in the houses: `src/style.css` */
 .new-version { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 8px 12px; font-size: 14px; background: var(--tint); border-radius: 8px; }
@@ -211,12 +208,7 @@ td .veneer { white-space: normal; }
 
 .strip { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.5px; border: var(--border); border-radius: 8px; overflow: hidden; background: var(--edge); }
 .strip button { min-height: 38px; padding: 0 4px; font-size: 15px; white-space: nowrap; font-weight: 500; border-radius: 0; line-height: 1.1; background: var(--panel); }
-.appearance { flex: none; }
-.appearance button { width: 38px; min-height: 38px; padding: 0; display: grid; place-items: center; }
-.appearance button:hover:not([aria-pressed='true']) { background: var(--tint); }
-.appearance.appearance [aria-pressed='true'] { background: var(--ink); color: var(--panel); }
 .menu .appearance { margin: 0 0 8px; }
-.menu .appearance button { width: auto; min-height: 34px; border: 0; border-radius: 0; }
 .appearance.on-bar { display: none; }
 .strip button:focus-visible { outline-offset: -4px; }
 .strip [aria-pressed='true'], .strip [aria-selected='true'] { background: var(--ink); color: var(--panel); font-weight: 600; }
@@ -409,9 +401,8 @@ div.field strong { font-weight: 600; }
 .with-button [aria-pressed='true'] { color: var(--action); }
 label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
 
-.choices { display: flex; flex-wrap: wrap; gap: 10px 22px; margin-top: 28px; }
-.choices label { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 14px; }
-.choices select { min-height: 38px; padding: 0 10px; font: inherit; color: var(--ink); background: var(--panel); border: var(--border); border-radius: 8px; }
+.choices { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 28px; }
+.choices .language { padding: 0; }
 
 #done { position: fixed; z-index: 40; left: 50%; bottom: 20px; translate: -50% 0; max-width: calc(100vw - 24px); width: max-content; display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 18px; background: var(--ink); color: var(--panel); border-radius: 10px; min-height: 52px; }
 #done button { flex: none; min-height: 38px; padding: 0 14px; font-weight: 600; background: color-mix(in srgb, var(--panel) 18%, transparent); }
@@ -549,7 +540,7 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
   :is(.top, .title-bar) > .button span { display: none; }
   .title-bar { gap: 8px; }
   .title-bar h1 { font-size: 22px; }
-  .title-bar .appearance button { width: 35px; }
+  .title-bar .appearance.on-bar button { min-width: 35px; }
 }
 @keyframes rise { from { translate: 0 100%; } }
 @keyframes veil { from { background: transparent; -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
@@ -560,12 +551,12 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
 <main id="body"></main>
 <script type="application/json" id="data"></script>
 <script type="module">
+import { languageChoice, savedLanguage, setUpTheme, themeChoice } from '/choices.mjs';
 import { LOGO, NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
 import { LOW, controls, dragToClose, el, icon, matchesQuery, plainText, remembered, svg } from '/lists.mjs';
 const D = JSON.parse(document.getElementById('data').textContent);
-const LANGUAGE = 'dollhaus:language';
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-const LANG = pickLanguage(D.locales, saved(LANGUAGE), navigator.languages);
+const LANG = pickLanguage(D.locales, savedLanguage(), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
 const { searchBox, selectOf, strip, sheetTop, listOf } = controls(t, LANG);
@@ -579,25 +570,7 @@ document.documentElement.lang = LANG;
 if (D.notice) D.notice = translateAnswer(t, TEXTS, D.notice);
 const body = document.getElementById('body');
 const goTo = (path) => location.assign(path);
-const THEME = 'dollhaus:theme';
-const root = document.documentElement;
-/** Light, dark or that of the device. The script of the head has already put the one that was saved. */
-function showTheme(theme) {
-  if (theme === 'light' || theme === 'dark') root.dataset.theme = theme;
-  else delete root.dataset.theme;
-  for (const b of document.querySelectorAll('.appearance button')) b.setAttribute('aria-pressed', String(b.value === (root.dataset.theme ?? 'auto')));
-}
-/** Always in sight, only with icons, in the bar of each page */
-function themeChoice(where = '') {
-  const now = root.dataset.theme ?? 'auto';
-  return el('div', { className: `strip appearance ${where}`, role: 'group', 'aria-label': t('Appearance') }, [['light', 'sun', t('Light')], ['dark', 'moon', t('Dark')], ['auto', 'contrast', t('Automatic')]].map(([id, stroke, name]) => el('button', { type: 'button', value: id, ...named(name), 'aria-pressed': String(id === now), onclick: () => {
-    showTheme(id);
-    try { localStorage.setItem(THEME, id); } catch { /* Without storage, it lasts as long as the page */ }
-  } }, icon(stroke))));
-}
-// Changed in another tab, or in a home before coming back to this page
-addEventListener('storage', (e) => { if (e.key === THEME || e.key === null) showTheme(e.newValue); });
-addEventListener('pageshow', (e) => { if (e.persisted) showTheme(saved(THEME)); });
+setUpTheme();
 
 /** Plan of a house, with what the server sends: zones, terraces and walls */
 function plan(c) {
@@ -957,7 +930,7 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, newVersion(), themeChoice(), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
+    el('div', { className: 'me' }, newVersion(), themeChoice(t), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
@@ -996,7 +969,7 @@ function openMe() {
   const d = openDialog(D.me.name, el('div', { className: 'body options-of' },
     D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
     row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
-    LANGUAGES.length > 1 && el('label', {}, icon('globe'), el('span', { textContent: t('Language') }), languageChoice()),
+    languageChoice(t, D.locales, LANG),
     row('leave', t('Log out'), logOut),
     // On a phone there is no room for it beside the sections
     D.view === 'admin' && el('div', { className: 'only-mobile' }, newVersion(), aboutLinks())));
@@ -1010,7 +983,7 @@ function changePassword() {
   })));
 }
 /** In the administration, on a phone the sections are below, and the appearance and who you are go above */
-const onBar = () => [themeChoice('on-bar'), el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me))];
+const onBar = () => [themeChoice(t, 'on-bar'), el('button', { className: 'round my-button', 'aria-label': D.me.name, onclick: openMe }, face(D.me))];
 
 /** What there is in a section */
 function listing() {
@@ -1729,7 +1702,7 @@ const VIEWS = {
     draw();
     const some = D.houses.length > 0;
     return [
-      el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }), themeChoice(),
+      el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }), themeChoice(t),
         (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', 'aria-label': t('Administration'), onclick: () => goTo('/admin') }, icon('keyIcon'), el('span', { textContent: t('Administration') })),
         el('button', { className: 'round', 'aria-label': D.me.name, title: D.me.name, onclick: openMe }, face(D.me))),
       el('section', { className: 'hero' },
@@ -1758,13 +1731,8 @@ const VIEWS = {
     return [menu(), el('div', { className: 'leaf' }, ...(x && section().tabs ? [page(x)] : listing()))];
   },
 };
-const LANGUAGES = [['en', 'English'], ...Object.entries(D.locales).map(([id, l]) => [id, l.name])];
-const languageChoice = () => el('select', { onchange: (e) => {
-  try { localStorage.setItem(LANGUAGE, e.target.value); } catch { /* Without storage, the one of the browser */ }
-  location.reload();
-} }, LANGUAGES.map(([value, textContent]) => el('option', { value, textContent, selected: value === LANG })));
 /** Whoever has entered has the language with what is theirs, and the appearance in the bar. Before that, they go at the bottom. */
-const choices = () => (D.me ? null : el('div', { className: 'choices' }, LANGUAGES.length > 1 && el('label', {}, t('Language'), languageChoice()), themeChoice()));
+const choices = () => (D.me ? null : el('div', { className: 'choices' }, languageChoice(t, D.locales, LANG), themeChoice(t)));
 /** Repaints without losing the place or what is being typed */
 function paint() {
   const where = whereNow();
