@@ -100,7 +100,11 @@ Rooms are worked out again, with their area. When a wall divides one, the web as
 
 **To place** is also there when decorating. Tap a piece to put it in the nearest free place of its room, or of the one chosen in the list, or drag it to its own. The kitchen and the bathroom go there too, and the web reminds you that their pipes have to be moved. When another layout of the plan has things that collide, **Set aside what collides** takes them there.
 
-**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why. A wall cannot go through the stairs or a radiator: the web says what is in the way. Curved walls cannot have doors or windows yet.
+**The outside is the same in all the plans of a home**: outer walls, pillars and shafts do not move, and their card says why.
+
+**If a measure of the outside was wrong**, whoever manages the home can put it right: tap its number on the plan with its dimensions, choose with the arrows which outer wall moves and write the right one. It changes at once in all the plans and layouts of the home, also in the locked ones, and on every floor that has that wall. What is against the wall goes with it, and so does a terrace. Before doing it, the web says how many it changes and where something no longer fits; those layouts are marked as needing adjusting. To go back, write the measure there was. Heights, the thickness of the walls and what is next to a curved wall are changed in the files of the home.
+
+A wall cannot go through the stairs or a radiator: the web says what is in the way. Curved walls cannot have doors or windows yet.
 
 The web does not know which walls bear load: have an architect supervise any change to them.
 

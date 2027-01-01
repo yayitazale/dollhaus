@@ -4,7 +4,7 @@ import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
 import { searcher } from './search';
 import { finishOf } from './finish';
-import { openStore, type Filed, type Saved, type Stamp, type Store, Gone, Locked, NotAllowed, Overtaken, withLock } from './storage';
+import { openStore, type Filed, type Saved, type Stamp, type Store, Gone, Locked, Moved, NotAllowed, Overtaken, withLock } from './storage';
 import { notify as say } from './notices';
 import { colorsOf, withHerringbone, withPiece, currentPiece, FROM_HOUSE, sizeLabel, turnList, MATERIAL, MATERIALS, materialsFor, COVERINGS, isJoinery, type Covering } from './material-catalog';
 import { deliver, forFile } from './downloads';
@@ -51,6 +51,7 @@ import { BARS, otherSide, typeOf, typesFor, WINDOW_TYPES } from './window-types'
 import { isGlazed } from './windows';
 import { actionOf, actionsFor, designOf as leafDesign, DOOR_DESIGNS } from './doors';
 import { builtInLimits, doorLimits, doorsOf, fillGap, isBuiltIn, toCeiling } from './built-in';
+import { caughtUp, CORRECTS, outerWalls, putRight, reasonOf, stamped, tryOutside } from './outside';
 import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
 import { canBeLikeWall, canWash } from './sanitary';
@@ -1398,25 +1399,28 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Writes another number in a dimension of the plan */
   async function writeMeasure({ of, box }: { of: Measured; box: DOMRect }) {
     const outside = whyFixed('outside');
-    if ('outside' in of) return say(outside);
+    const between = 'measure' in of ? of.measure : 'outside' in of ? of.outside : null;
+    const outer = between && CORRECTS ? outerWalls(ALL, space.id, home, between, 'outside' in of) : { from: null, to: null };
+    if ('outside' in of && !outer.from && !outer.to) return say(outside);
     const all = shown().layout.furniture;
     const part = 'opening' in of ? viewer.planParts().find((q) => q.id === of.opening) : null;
-    const now = 'opening' in of ? part?.size[0] : of.measure.a - of.measure.from;
+    const now = 'opening' in of ? part?.size[0] : between!.a - between!.from;
     if (!now) return;
     const ends = 'measure' in of ? behindMeasure(home, viewer.home, of.measure) : null;
-    if (ends && !ends.from && !ends.to) return say(outside);
+    const can = { from: ends?.from ?? outer.from, to: ends?.to ?? outer.to };
+    if (between && !can.from && !can.to) return say(outside);
     // The chosen wall moves, if it is one of them, or the one at the end of the measure
-    let moves = (ends && (ends.from === chosen?.id || !ends.to) ? 'from' : 'to') as 'from' | 'to' | 'both';
+    let moves = ((chosen && can.from === chosen.id) || (ends?.from && !ends.to) || !can.to ? 'from' : 'to') as 'from' | 'to' | 'both';
     const arrows = [...document.querySelectorAll<HTMLButtonElement>('#measure-moves button')];
-    $('measure-moves').hidden = !ends;
-    if (ends && 'measure' in of) {
-      const upright = of.measure.axis === 'z';
+    $('measure-moves').hidden = !between;
+    if (between) {
+      const upright = between.axis === 'z';
       const names = upright ? { from: t('The wall above moves'), both: t('Both move'), to: t('The wall below moves') } : { from: t('The wall on the left moves'), both: t('Both move'), to: t('The wall on the right moves') };
       const signs = upright ? { from: 'to-top', both: 'both-down', to: 'to-bottom' } : { from: 'to-left', both: 'both', to: 'to-right' };
       const mark = () => arrows.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.moves === moves)));
       for (const b of arrows) {
         const k = b.dataset.moves as typeof moves;
-        b.disabled = k === 'both' ? !ends.from || !ends.to : !ends[k];
+        b.disabled = k === 'both' ? !ends?.from || !ends.to : !can[k];
         b.replaceChildren(icon(signs[k]));
         b.title = b.disabled ? outside : names[k];
         b.setAttribute('aria-label', names[k]);
@@ -1447,11 +1451,39 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (r.problems.length) return say(reasonText(r.problems));
       return place(r.movedOnes);
     }
+    const fixed = moves !== 'both' && !ends?.[moves] && can[moves];
+    if (fixed) return void correct(fixed, length - now);
     if (!('measure' in of)) return;
     const r = tryMeasure(of.measure, length, moves, all, viewer.home, home, goes.plan, viewer.name)!;
     if (r.problems.length) return say(reasonText(r.problems));
     // The one that has moved is left chosen, so that it is seen which one it was
     if ((await giveWalls(r)) && chosen?.id !== r.id && viewer.item(r.id)) viewer.choose(r.id);
+  }
+  /** Puts right a measure of the outside that was wrong, in all the plans at once, saying so before */
+  async function correct(wall: string, out: number) {
+    if (unsaved()) return say(t('Save or undo your changes first: this changes the outside in all the plans.'));
+    if (!store || busy) return say(t('Saving is still getting ready. Try again in a few seconds.'));
+    try {
+      await refresh(true);
+      const r = tryOutside(ALL, files, space.id, wall, out);
+      if (!r) return say(t('A measure of the outside can be put right by up to one metre at a time.'));
+      if (r.wrong) return say(reasonOf(r.wrong));
+      if (r.broken.length) return say(t('The walls of this plan would no longer fit: {0}. Change them first.', r.broken.join(', ')));
+      const what = [
+        t('The outside is the same for the whole home, so it changes in all its plans ({0}) and layouts ({1}), also in the locked ones. What is against the wall goes with it.', r.plans, r.layouts),
+        r.names.length ? t('Something no longer fits in: {0}.', r.names.join(', ')) : t('Everything still fits.'),
+        t('It is for a measure that was wrong, not for building work. To go back, write the one there was.'),
+      ].join('\n\n');
+      if (!(await askSure(t('Put right a measure of the outside'), what, t('Change it in all')))) return;
+      if (unsaved()) return;
+      busy = true;
+      await putRight(space.id, wall, out, r.adjust);
+      location.reload();
+    } catch (err) {
+      busy = false;
+      console.error(err);
+      say(err instanceof Error && !(err instanceof TypeError) ? err.message : t('It could not be done. Try again.'));
+    }
   }
   for (const b of document.querySelectorAll('#measure-moves button')) b.addEventListener('click', () => $<HTMLInputElement>('measure-cm').focus());
   $('measure').addEventListener('click', (e) => e.target === e.currentTarget && $<HTMLDialogElement>('measure').close(''));
@@ -3051,8 +3083,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (!vivid) return until.abort();
       if (!document.hidden && !busy) void refresh().then(() => (told = false), (err) => {
         console.warn(err);
-        if (!(err instanceof Gone) || told) return;
+        if (!(err instanceof Gone || err instanceof Moved) || told) return;
         told = true;
+        if (err instanceof Moved) return say(unsaved() ? err.message : t('Someone has put right a measure of the outside of the home. Reload the page to see it.'));
         say(unsaved() ? err.message : t('This home has been deleted, or you can no longer enter it.'));
       });
     };
@@ -3450,7 +3483,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const layout = otherFloors.length ? joinVariant('', called, partsNow()) : { ...own, id: '', name: called, ...(space.id !== 'home' && { space: space.id }) };
       const design = await withImages(withPieces(layout, true)).catch(console.error);
       if (!design) return say(t('The images of the design could not be read. Try again.'));
-      const ok = await deliver(`house-${forFile(called)}.json`, new Blob([JSON.stringify(design, null, 2)], { type: 'application/json' }));
+      const ok = await deliver(`house-${forFile(called)}.json`, new Blob([JSON.stringify(stamped(design), null, 2)], { type: 'application/json' }));
       if (ok) say(t('Design exported.'));
     },
     async open(f: File) {
@@ -3465,7 +3498,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         return say(err instanceof NotAllowed ? err.message : t('The images of that design could not be saved. Try again.'));
       }
       // One of a single floor, from before, takes the others from today's. A plan of another house means nothing here.
-      const own = { ...x, id: `~${newId()}`, locked: false, of: undefined, adjust: undefined };
+      const own = { ...caughtUp(x, ALL), id: `~${newId()}`, locked: false, of: undefined, adjust: undefined };
       const file = (wholeFiles([own], ALL) as HouseVariant[]).find((y) => y.id === own.id);
       const today = everyOn(space).some((v) => v.id === NOW) ? partsById(NOW) : null;
       if (file?.floors && today) for (const [id, v] of today) file.floors[id] ??= { ...structuredClone(v), follows: true } as Partial<Variant>;

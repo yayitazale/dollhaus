@@ -1,4 +1,5 @@
 import { t } from './i18n';
+import { DATA } from './data';
 import { IMAGES } from './own-images';
 import type { HouseVariant, Variant } from './variant';
 import type { Plan } from './works';
@@ -80,9 +81,14 @@ export class NotAllowed extends Error {}
 export class Locked extends Error {}
 /** Someone has saved or deleted it, or what it goes with, in the meantime */
 export class Overtaken extends Error {}
+/** A measure of the outside has been put right since the page was opened */
+export class Moved extends NotAllowed {}
 /** The home has been deleted, or whoever is in it may no longer enter */
 export class Gone extends NotAllowed {}
 const API = 'api/variants';
+/** How many measures of the outside had been put right when the page was opened. What is drawn here is on those. */
+const OUTSIDE = String(DATA.session?.outside?.length ?? 0);
+const changedOutside = () => new NotAllowed(t('Someone has put right a measure of the outside of the home. Export the design if you do not want to lose it, and reload the page.'));
 /** For a file that should not be there yet */
 const NONE = 'none';
 
@@ -98,6 +104,7 @@ async function onServer(): Promise<Store | null> {
   /** With an `action`, what is missing is the file */
   const check = (res: Response, action = '') => {
     if (res.status === 423) throw new Locked();
+    if (res.status === 410) throw changedOutside();
     if (res.status === 412 || res.status === 409) throw new Overtaken();
     if (res.status === 401) throw new NotAllowed(t('Your session has ended. Export the design if you do not want to lose it, reload the page and log in again.'));
     if (res.status === 404 && !action) throw new Gone(t('This home has been deleted, or you can no longer enter it. Export the design if you do not want to lose it.'));
@@ -105,17 +112,23 @@ async function onServer(): Promise<Store | null> {
     if (!res.ok) throw new Error(t('The server answered {0}', res.status));
     return res;
   };
-  const from = (known = NONE) => ({ 'if-match': `"${known}"` });
+  const from = (known = NONE) => ({ 'if-match': `"${known}"`, 'x-outside': OUTSIDE });
   const put = (x: unknown, headers = {}): RequestInit => ({ method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(x) });
+  /** What is saved no longer fits this home if its outside is another one since */
+  const same = (res: Response) => {
+    if ((res.headers.get('x-outside') ?? OUTSIDE) !== OUTSIDE) throw new Moved(changedOutside().message);
+    return res;
+  };
   return {
     lasting: true,
     read: async () => {
-      const res = await fetch(API);
+      const res = same(await fetch(API));
       if (!res.ok) throw new Error(t('The server answered {0}', res.status));
       return res.json();
     },
     news: async (tag) => {
       const res = await fetch(API, { headers: { 'if-none-match': tag } });
+      same(res);
       if (res.status === 304) return null;
       if (res.status === 404) check(res);
       if (!res.ok) throw new Error(t('The server answered {0}', res.status));

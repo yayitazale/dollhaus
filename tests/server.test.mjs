@@ -1346,3 +1346,68 @@ describe('images of their own', () => {
     expect(await readdir(folder())).toContain(used);
   });
 });
+
+describe('a measure of the outside that was wrong', () => {
+  const right = (cookie, x, house = 'one') => request(cookie, 'POST', `/houses/${house}/api/outside`, { space: 'home', wall: 'facade-east', out: 0.1, known: 0, ...x });
+  const eastOf = async (cookie, house = 'one') => (await dataOf(await request(cookie, 'GET', `/houses/${house}/`))).spaces.home.data.walls.find((m) => m.id === 'facade-east').rect;
+  const plan = { kind: 'plan', id: 'plan-x', name: 'X', plan: { walls: { 'wall-1': { rect: [8, 6, 10.9, 6.1] } } } };
+  const mine = { id: 'mine', name: 'Mine', of: 'plan-x', style: 'current', proposals: [], rooms: {}, furniture: { desk: { center: [10.5, 1.5] } } };
+  const stored = async (id) => JSON.parse(await readFile(join(data, 'variants', 'one', `${id}.json`), 'utf8'));
+
+  it('is put right in the home and in all that is saved, without touching the files of the home', async () => {
+    const ana = await setUp();
+    for (const v of [plan, mine]) expect((await save(ana, 'one', v.id, v)).status).toBe(200);
+    expect(await state(ana, 'PUT', '/houses/one/api/variants/mine/lock', { locked: true })).toBe(204);
+    const before = await readFile(join(dir, 'houses', 'one', 'home.json'), 'utf8');
+    expect((await right(ana, { adjust: ['mine', 'plan-x', 'other'] })).status).toBe(204);
+    expect(await eastOf(ana)).toEqual([11, 0.3, 11.3, 8.5]);
+    expect(await eastOf(ana, 'other')).toEqual([10.9, 0.3, 11.2, 8.5]);
+    expect(await readFile(join(dir, 'houses', 'one', 'home.json'), 'utf8')).toBe(before);
+    expect(await stored('plan-x')).toMatchObject({ outside: 1, plan: { walls: { 'wall-1': { rect: [8, 6, 11, 6.1] } } } });
+    expect((await stored('plan-x')).adjust).toBeUndefined();
+    expect(await stored('mine')).toMatchObject({ outside: 1, adjust: true, locked: true, furniture: { desk: { center: [10.6, 1.5] } } });
+    // And again, on top of it
+    expect((await right(ana, { known: 1, out: -0.1 })).status).toBe(204);
+    expect(await eastOf(ana)).toEqual([10.9, 0.3, 11.2, 8.5]);
+    expect(await stored('mine')).toMatchObject({ outside: 2, furniture: { desk: { center: [10.5, 1.5] } } });
+  });
+  it('is not saved over by whoever had the page open from before', async () => {
+    const ana = await setUp();
+    await save(ana, 'one', plan.id, plan);
+    await right(ana);
+    expect((await save(ana, 'one', plan.id, plan)).status).toBe(410);
+    const r = await request(ana, 'GET', '/houses/one/api/variants');
+    expect(r.headers.get('x-outside')).toBe('1');
+    const put = await fetch(`${url}/houses/one/api/variants/new`, { method: 'PUT', headers: { cookie: ana, 'content-type': 'application/json', 'x-outside': '1' }, body: JSON.stringify({ id: 'new', name: 'New' }) });
+    expect(put.status).toBe(200);
+    expect((await stored('new')).outside).toBe(1);
+    expect((await right(ana, { known: 0 })).status).toBe(412);
+  });
+  it('is only for whoever manages the home', async () => {
+    const ana = await setUp();
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    await signUp(ana, 'leo', { houses: { one: 'admin' } });
+    expect((await right(await enter('eva'))).status).toBe(403);
+    expect((await right(null)).status).toBe(401);
+    expect((await right(ana, { wall: 'kitchen-hall' })).status).toBe(400);
+    expect((await right(ana, { out: 3 })).status).toBe(400);
+    expect((await right(await enter('leo'))).status).toBe(204);
+  });
+  it('is finished on starting if the server stopped halfway, and stays when the home is renamed, deleted and restored', async () => {
+    const ana = await setUp();
+    for (const v of [plan, mine]) await save(ana, 'one', v.id, v);
+    await right(ana);
+    // As it was before its turn came
+    await writeFile(join(data, 'variants', 'one', 'mine.json'), JSON.stringify(mine));
+    await stop();
+    await launchServer();
+    expect(await stored('mine')).toMatchObject({ outside: 1, furniture: { desk: { center: [10.6, 1.5] } } });
+    const { version, name } = (await dataOf(await request(ana, 'GET', '/admin'))).houses.find((c) => c.id === 'one');
+    expect(await state(ana, 'PUT', '/api/admin/houses/one', { name: `${name} 2`, version })).toBe(200);
+    expect(await eastOf(ana)).toEqual([11, 0.3, 11.3, 8.5]);
+    const { key } = await (await request(ana, 'DELETE', '/api/admin/houses/one')).json();
+    expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(200);
+    expect(await eastOf(ana)).toEqual([11, 0.3, 11.3, 8.5]);
+    expect(await stored('mine')).toMatchObject({ outside: 1, furniture: { desk: { center: [10.6, 1.5] } } });
+  });
+});

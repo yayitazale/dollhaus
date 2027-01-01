@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { bareStyle } from './bare.mjs';
 import { bend, outlineOf } from './curves.mjs';
 import { currentId, WHOLE } from './floors.mjs';
+import { homeAs, spacesWith } from './outside.mjs';
 import { readCatalog } from './packs.mjs';
 import { unitLights } from './strips.mjs';
 
@@ -113,13 +114,14 @@ async function readSpace(folder, card, derived, proposals, floors) {
 /**
  * Everything the web needs from a house.
  * `house`: folder with its `house.json`. `libraries`: folders with the shared files; for each one, the first found is used. Packs add up.
+ * `outside`: the measures of the outside that have been put right, in order.
  * `leaveOut` hears about each piece of the catalogue that is wrong and the house opens without it. If it is not given, the house does not open.
  */
-export async function readData({ house, libraries, leaveOut = ({ file, what }) => wrong(file, what) }) {
+export async function readData({ house, libraries, outside = [], leaveOut = ({ file, what }) => wrong(file, what) }) {
   const card = await readCard(house);
   const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
   const floors = card.spaces.map((e) => e.id);
-  const spaces = Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)])));
+  const spaces = outside.reduce(spacesWith, Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)]))));
   if (typeof card.current === 'string') spaces.home.houseNow = card.current;
 
   const library = await readLibrary(libraries);
@@ -183,10 +185,10 @@ export async function readLocales(folders) {
 }
 
 /** Just enough to draw the small plan of a house and say how big it is, garage apart, or null if it cannot be read */
-export async function planOf(folder) {
+export async function planOf(folder, outside = []) {
   try {
     const { spaces } = await readCard(folder);
-    const floors = await Promise.all(spaces.filter((e) => !isGarage(e)).map(async (e) => ({ id: e.id, data: await readJson(join(folder, e.data)) })));
+    const floors = await Promise.all(spaces.filter((e) => !isGarage(e)).map(async (e) => ({ id: e.id, data: homeAs(e.id, await readJson(join(folder, e.data)), outside) })));
     const rooms = floors.flatMap((e) => e.data.rooms);
     const v = bend(floors.find((e) => e.id === 'home').data);
     return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };

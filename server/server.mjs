@@ -13,6 +13,7 @@ import { archiveOf, BadLink, download } from './remote.mjs';
 import { openUpdates } from './updates.mjs';
 import { bringsWorks, changesPlan, currentId, floorOf, isDraft, isKnownWork, isNowPlan, isPlan, nowPlan, sharedOnly, spaceOf, wholeFiles, withPlan, WHOLE } from './floors.mjs';
 import { withData, BadData, designNames, spacesOf, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
+import { correctionOf, savedWith, spacesWith, wrongWith } from './outside.mjs';
 
 /** Of a layout, with all its floors */
 const MAX_BYTES = 1024 * 1024;
@@ -55,9 +56,9 @@ async function readVariants(data) {
 const shortHash = (x) => createHash('sha256').update(JSON.stringify(x)).digest('hex').slice(0, 20);
 /**
  * Tells what a variant says from what it said before, so that nobody saves over what they have not seen. It comes out of the file itself:
- * those saved before this have it too, and so do those changed by hand. Neither the lock, nor who saved it, nor whether a plan is a draft or the main one count.
+ * those saved before this have it too, and so do those changed by hand. Neither which measures of the outside it already has, nor the lock, nor who saved it, nor whether a plan is a draft or the main one count.
  */
-const versionOf = (v) => (v ? shortHash({ ...v, locked: undefined, saved: undefined, ...(isPlan(v) && stateOf({})) }) : 'none');
+const versionOf = (v) => (v ? shortHash({ ...v, outside: undefined, locked: undefined, saved: undefined, ...(isPlan(v) && stateOf({})) }) : 'none');
 /** What comes in `If-Match` and `If-None-Match`, without the quotes. A proxy that compresses adds the W/. */
 const tagIn = (header) => header?.replace(/^W\//, '').replaceAll('"', '');
 
@@ -196,7 +197,14 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   /** Of what can be changed of a house: whoever saves says which one they were seeing */
   const versionOfHouse = ({ name, description }) => shortHash({ name, description });
   /** What the account page says of some houses */
-  const describe = (list, me) => Promise.all(list.map(async ({ folder, sample: _, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder) })));
+  const describe = (list, me) => Promise.all(list.map(async ({ folder, sample: _, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder, await outsideOf(c.id).catch(() => [])) })));
+  /** The measures of the outside of a house that have been put right, in order. Badly written, the house does not open: what is saved on it would not fit. */
+  const outsideOf = async (id) => {
+    const names = await readNames();
+    const list = Object.hasOwn(names, id) ? names[id]?.outside ?? [] : [];
+    if (!Array.isArray(list) || !list.every((c) => c?.floors && Number.isFinite(c.by))) throw new BadData(`${namesFile}: “outside” of “${id}” is not valid`);
+    return list;
+  };
   /** Only what comes is changed. What is again as in its files stops being kept apart. */
   const nameHouse = (id, { name, description, version }) => inTurn(async () => {
     const now = (await all()).find((c) => c.id === id);
@@ -206,6 +214,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const file = (await filesOfHouses()).find((c) => c.id === id);
     const names = await readNames();
     const changed = Object.entries(x).filter(([k, v]) => v !== file[k]);
+    if (names[id]?.outside) changed.push(['outside', names[id].outside]);
     if (changed.length) names[id] = Object.fromEntries(changed);
     else delete names[id];
     await writeWhole(namesFile, `${JSON.stringify(names, null, 2)}\n`);
@@ -232,12 +241,54 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     if (!(await filesOfHouses()).some((c) => c.folder === home)) throw new Failure(404, 'It does not exist');
   };
   const libraries = [join(data, 'library'), library];
-  const openHouse = ({ folder }) => readData({ house: folder, libraries, leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
+  const openHouse = async ({ id, folder }, outside) => readData({ house: folder, libraries, outside: outside ?? (await outsideOf(id)), leaveOut: ({ file, what }) => console.error(`Wrong in the catalogue. ${file}: ${what}`) });
   /** A badly written language is said in the logs and leaves the web in English, without closing it to anyone */
   const languages = () => readLocales([join(data, 'locales'), locales]).catch((err) => {
     console.error(err.message);
     return {};
   });
+  /**
+   * Puts right what is saved of a house. Each file says how many measures it already has: if the server stops halfway, the rest is done on starting.
+   * `adjust`: the layouts where something no longer fits.
+   */
+  async function settle(c, adjust = []) {
+    const list = await outsideOf(c.id);
+    const folder = join(data, 'variants', c.id);
+    const late = list.length ? (await readVariants(folder)).filter((v) => VARIANT_ID.test(v?.id ?? '') && (v.outside ?? 0) < list.length) : [];
+    if (!late.length) return;
+    const { spaces, catalog } = await openHouse(c, []);
+    const sizes = new Map([...catalog.furniture, ...catalog.pictures].map((p) => [p.id, p.size]));
+    const stages = list.reduce((all, x) => [...all, spacesWith(all.at(-1), x)], [spaces]);
+    for (const v of late) {
+      const size = (id) => sizes.get(id) ?? v.pieces?.[id]?.size;
+      const next = list.slice(v.outside ?? 0).reduce((x, one, i) => savedWith(x, one, stages[(v.outside ?? 0) + i], size), v);
+      await save(join(folder, `${v.id}.json`), { ...next, outside: list.length, ...(adjust.includes(v.id) && !isPlan(v) && { adjust: true }) });
+    }
+  }
+  const WRONG = { openings: 'A door or a window would be left out of its wall', rooms: 'A room would be left with no space', walls: 'A wall would be on top of another one', curve: 'There is a curved wall there' };
+  /** Puts right a measure of the outside of a house: in the home and in all that is saved of it */
+  async function attendOutside(req, res, c, me) {
+    if (req.method !== 'POST') throw new Failure(405, 'Method not allowed');
+    if (me.permission(c.id) !== 'admin') throw new Failure(403, 'Only whoever manages the home can put right a measure of the outside');
+    const { space, wall, out, known, adjust } = (await body(req)) ?? {};
+    await inTurn(async () => {
+      await stillThere(c.folder);
+      const list = await outsideOf(c.id);
+      if (known !== list.length) throw new Failure(412, 'Someone has changed it in the meantime. Reload the page to see how it is now.');
+      await settle(c);
+      const { spaces } = await openHouse(c, list);
+      const x = correctionOf(spaces, space, wall, out);
+      if (!x) throw new Failure(400, 'It is not a measure of the outside that can be put right');
+      const wrong = wrongWith(spaces, x);
+      if (wrong) throw new Failure(409, WRONG[wrong.why]);
+      const names = await readNames();
+      names[c.id] = { ...names[c.id], outside: [...list, { ...x, at: new Date().toISOString(), who: me.name }] };
+      await writeWhole(namesFile, `${JSON.stringify(names, null, 2)}\n`);
+      await settle(c, Array.isArray(adjust) ? adjust : []);
+    });
+    return res.writeHead(204).end();
+  }
+  for (const c of await all()) await settle(c).catch((err) => console.error(`Cannot put right what is saved of “${c.id}”. ${err.message}`));
   // A badly written file shows in the logs at start-up, without waiting for someone to enter
   for (const c of await all()) await openHouse(c).catch((err) => console.error(`Cannot open “${c.id}”. ${err.message}`));
 
@@ -261,6 +312,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const folder = join(data, 'variants', house);
     if (rest === '') {
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Failure(405, 'Method not allowed');
+      // Not while a measure of the outside is being put right
+      await turn.catch(() => {});
+      res.setHeader('x-outside', String((await outsideOf(house)).length));
       // Whoever does not see the drafts is not told that there are any
       const all = (await filesFor(permission, folder)).map((v) => ({ ...v, version: versionOf(v) }));
       // The web asks again every few seconds, to show what others save
@@ -310,12 +364,14 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     /** Whoever only decorates cannot touch what they do not see, nor learn that it is there */
     const isHidden = async () => !works && !!(await saved(file)) && !(await filesFor(permission, folder)).some((x) => x.id === id);
     if (req.method === 'PUT') {
-      const { locked: _, saved: _s, version: _v, ...v } = (await body(req)) ?? {};
+      const { locked: _, saved: _s, version: _v, outside: _o, ...v } = (await body(req)) ?? {};
       if (v.id !== id) throw new Failure(400, 'The identifier does not match');
       const { shared } = v;
       if (isPlan(v)) for (const k of ['draft', 'main', 'shared']) delete v[k];
       const stamp = await inTurn(async () => {
         await stillThere(home);
+        const outside = (await outsideOf(house)).length;
+        if (Number(req.headers['x-outside'] ?? 0) !== outside) throw new Failure(410, 'A measure of the outside of the home has been put right in the meantime. Reload the page.');
         await mkdir(folder, { recursive: true });
         if (await isHidden()) throw new Failure(409, 'The identifier is taken');
         await unlocked();
@@ -336,7 +392,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
         // A new plan is a draft. One that takes over what others already see in today's is not.
         const state = !isPlan(v) ? {} : before ? stateOf(before) : stateOf({ draft: !isNowPlan(id) && !known && !(shared === true && (await isOfToday(v))) });
         const by = { by: me.name, at: new Date().toISOString() };
-        await save(file, { ...v, ...state, saved: by });
+        await save(file, { ...v, ...state, ...(outside && { outside }), saved: by });
         return { version: versionOf(v), saved: by, ...state };
       });
       return json(res, 200, stamp);
@@ -749,7 +805,8 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const isPage = ['/', '/account', '/admin', '/admin/studio'].includes(path) || (house && (!inside || inside === '/'));
     const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
     const [isImage, image] = /^\/api\/pictures(?:\/([^/]+))?$/.exec(inside ?? '') ?? [];
-    if (!isPage && !isImage && rest === undefined) throw new Failure(404, 'It does not exist');
+    const isOutside = inside === '/api/outside';
+    if (!isPage && !isImage && !isOutside && rest === undefined) throw new Failure(404, 'It does not exist');
     if (isPage && !read) throw new Failure(405, 'Method not allowed');
 
     const me = await access.who(cardOf(req));
@@ -765,11 +822,14 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (!c && !isPage) throw new Failure(404, 'It does not exist');
       if (!c) return sendAccountPage(res, 404, await withAccount({ view: 'houses', notice: 'That house does not exist or you do not have access to it.' }));
       if (isImage) return attendImages(req, res, c, image, me);
+      if (isOutside) return attendOutside(req, res, c, me);
       if (!isPage) return attendVariants(req, res, c, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
-        const houseData = await openHouse(c);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
+        await turn.catch(() => {});
+        const outside = await outsideOf(house);
+        const houseData = await openHouse(c, outside);
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, ...(outside.length && { outside }), about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;
