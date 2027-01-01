@@ -3,9 +3,10 @@ import { isPoint } from './fitting';
 import { isPart, isWork } from './parts';
 import { planWithDimensions } from './plan';
 import { svg } from './drawings';
-import { metres, readable, type Label } from './dimensions';
+import { metres, readable, type Label, type Measured } from './dimensions';
 import type { Furniture, Home, Point, Zone } from './types';
 import type { Viewer } from './viewer';
+import { shapeOf } from './wall-tools';
 
 const line = { fill: 'none', stroke: 'currentColor', 'stroke-width': 0.025, 'stroke-linecap': 'round' };
 /** Sockets, switches and lights as an electrician draws them, with their back at the wall */
@@ -53,6 +54,8 @@ export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) =
     const m = viewer.shownNow(viewer.chosenId ?? '');
     if (!m) return [];
     const wrong = viewer.isWrong;
+    const bent = viewer.home.walls.find((q) => q.id === m.id && q.arc);
+    if (bent) return [svg('polygon', { points: shapeOf(bent).map((p) => p.join()).join(' '), class: 'mark' })];
     const all = outlines(m).map((c) => svg('polygon', { points: c.map((p) => p.join()).join(' '), class: wrong ? 'mark wrong' : 'mark' }));
     if (!isPart(m) || m.part !== 'opening') return all;
     // Out from the wall, so as not to cover the dimension it already has
@@ -63,6 +66,14 @@ export function setUpWorkPlan(viewer: Viewer, zones: Zone[], center: (z: Zone) =
   }
 
   return {
+    /** The dimension written at a point of the screen, if it can be read, and where its text is */
+    measureAt(x: number, y: number): { of: Measured; box: DOMRect } | null {
+      const near = [...drawing.querySelectorAll<SVGTextElement>('text[data-of]')].filter((e) => e.getAttribute('visibility') !== 'hidden').map((e) => {
+        const box = e.getBoundingClientRect();
+        return { e, box, far: Math.hypot(Math.max(box.left - x, 0, x - box.right), Math.max(box.top - y, 0, y - box.bottom)) };
+      }).sort((a, b) => a.far - b.far)[0];
+      return near && near.far <= 5 ? { of: JSON.parse(near.e.dataset.of!), box: near.box } : null;
+    },
     paint() {
       const yes = viewer.sketched;
       document.body.classList.toggle('sketched', yes);

@@ -1,4 +1,5 @@
 import { basinsOf } from './basins';
+import { arcPoint, arcSteps, inWall } from './curves';
 import { actionOf, slideOf, sweepsOf } from './doors';
 import { fixedHeights } from './fixture-heights';
 import { BAR_FEET } from './kitchen-bar';
@@ -10,7 +11,8 @@ import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
 import { hasSupport, hasWallBehind, isLeaning } from './pictures';
-import type { Layout, Fixture, Furniture, Point, Rect, Home } from './types';
+import { openPart } from './walls';
+import type { Layout, Fixture, Furniture, Point, Rect, Home, Wall } from './types';
 
 /** Floor swept by each hinged leaf of a modular wardrobe when opening: hinge, radius and the square that contains it */
 export function wardrobeLeaves(q: Fixture): { axis: Point; radius: number; sweeps: Rect }[] {
@@ -79,11 +81,11 @@ export const heldOnes = (movedOnes: Furniture[], all: Furniture[], id: string, n
   }).map((q) => t('{0} is locked', name(q.id)));
 
 /** How an item moves: over the floor, from one surface to another, along the wall, under the ceiling, or not at all. A part of the plan says so itself: `along` is on a wall and always at the same height. */
-export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | null {
+export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceiling' | 'across' | null {
   if (isLocked(m)) return null;
   // On its tray or its bath, which may be high
   if (isEnclosure(m)) return 'floor';
-  if (m.moves) return m.moves as 'floor' | 'wall' | 'along' | 'ceiling';
+  if (m.moves) return m.moves === 'still' ? null : m.moves as 'floor' | 'wall' | 'along' | 'ceiling' | 'across';
   if (m.type === 'pendant' || m.type === 'ceiling-fitting' || m.type === 'island-hood' || m.type === 'ceiling-fan' || m.type === 'projection-screen' || ON_CEILING.has(m.type) || isFixedLamp(m)) return 'ceiling';
   if (isOutlet(m)) return 'wall';
   if (m.type === 'curtain' || m.type === 'blind') return 'along';
@@ -98,6 +100,14 @@ export function driving(m: Furniture): 'floor' | 'on' | 'wall' | 'along' | 'ceil
   if (m.type === 'floor-mirror') return 'floor';
   return m.y || TABLETOP.has(m.type) || (m.type === 'plant' && m.size[2] <= 0.6) ? 'on' : 'floor';
 }
+
+/** Whether there is a wall right behind something */
+export const hasBack = (v: Home, m: Furniture) => {
+  const [a, d] = [(m.turn * Math.PI) / 180, m.size[1] / 2 + 0.03];
+  return v.walls.some((q) => inWall([m.center[0] - Math.sin(a) * d, m.center[1] - Math.cos(a) * d], q));
+};
+/** Why what goes on a wall cannot be where it is, once a plan has other walls */
+export const wallMissing = (m: Furniture, v: Home): string[] => (driving({ ...m, locked: false }) !== 'wall' || hasBack(v, m) ? [] : [t('there is no wall behind it any more')]);
 
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
 export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 } : m);
@@ -176,6 +186,14 @@ function onBasin(m: Furniture, unit: Furniture): boolean {
   return rects.length > 0 && matchAll(heights(m), [top - 0.005, top + tall]) && overlap(outlines(m), outlines({ ...unit, footprint: rects }));
 }
 
+/** What a wall takes up on the floor, in convex pieces */
+function bodyOf(w: Wall): Outline[] {
+  if (!w.arc) return [fromRect(w.rect)];
+  const { arc } = w;
+  const steps = arcSteps(arc);
+  return steps.slice(1).map((b, i) => [arcPoint(arc, arc.inner, steps[i]), arcPoint(arc, arc.outer, steps[i]), arcPoint(arc, arc.outer, b), arcPoint(arc, arc.inner, b)]);
+}
+
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
   const r: string[] = [];
@@ -183,7 +201,10 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   // What reaches out in the air from a small base does not go through walls either
   const whole = m.overhang ? outlines({ ...m, footprint: [[0, 0, m.size[0], m.size[1]]] }) : mine;
   const zone = [...v.rooms, ...v.terraces].find((z) => z.id === m.room);
-  if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon))) r.push(t('it sticks out of the room'));
+  // Where two rooms meet with no wall, things can be in both
+  let openRoom: Point[] | undefined;
+  if (!zone || ('shared' in zone && zone.shared) || whole.some((c) => !fitsIn(c, zone.polygon) && !(openRoom ??= openPart(v, zone.id) ?? zone.polygon, fitsIn(c, openRoom)))) r.push(t('it sticks out of the room'));
+  else if (v.walls.some((w) => w.type === 'partition' && bodyOf(w).some((q) => whole.some((c) => outlinesOverlap(c, q, 0.012))))) r.push(t('there is a wall there'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
   if (isLeaning(m)) {

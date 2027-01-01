@@ -1,3 +1,4 @@
+import { envelope, stepped } from '../server/curves.mjs';
 import type { Arc, Outline, Point, Rect, Wall } from './types';
 
 /** Width of the strips a slanted outline is split into, for what only understands rectangles */
@@ -155,4 +156,66 @@ export function trimmed(r: Rect, walls: Wall[], indoors: (p: Point) => boolean):
     }
   }
   return all;
+}
+
+// --- Curves as they are drawn: between two points, and with some depth ---
+
+/** The least depth of a curve, in metres. With less, the wall is straight. */
+export const SHALLOW = 0.02;
+/** How far a curve can go into the walls it ends at */
+const INTO = 0.6;
+const fine = (n: number) => Math.round(n * 1e5) / 1e5;
+const size = (p: Point, q: Point) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+/** An arc as a wall has it */
+export const asCurved = (m: Wall, arc: Omit<Arc, 'steps'>): Wall => ({ ...m, arc: stepped(arc) as Arc, rect: envelope(arc) as Rect });
+export const middleOf = (a: Arc) => (a.inner + a.outer) / 2;
+/** Whether some of the edge of an end of a wall is inside others, and whether all of it is */
+export function endIn(edge: Point[], others: Wall[], inset = 0.0005): [boolean, boolean] {
+  const hit = edge.map((p) => others.some((q) => inWall(p, q, inset)));
+  return [hit.some(Boolean), hit.every(Boolean)];
+}
+export const endOfArc = (a: Arc, g: number): Point[] => [a.inner + 0.002, middleOf(a), a.outer - 0.002].map((r) => arcPoint(a, r, g));
+
+/**
+ * The curve from `a` to `b` whose middle is `depth` metres away from the straight line between them: to the left going from `a` to `b`, or to the right
+ * if it is negative. Where it ends at another wall it goes into it just enough to leave no gap. Null if it cannot be.
+ */
+export function bow(a: Point, b: Point, depth: number, thickness: number, others: Wall[] = []): Omit<Arc, 'steps'> | null {
+  const chord = size(a, b);
+  const h = Math.min(Math.abs(depth), chord / 2);
+  if (chord < 0.2 || h < SHALLOW - 1e-6) return null;
+  const s = Math.sign(depth);
+  const r = (chord * chord) / 8 / h + h / 2;
+  const n: Point = [(b[1] - a[1]) / chord, (a[0] - b[0]) / chord];
+  const center = [0, 1].map((k) => fine((a[k] + b[k]) / 2 + n[k] * s * (h - r))) as Point;
+  if (r - thickness / 2 < 0.06 || center.some((u) => Math.abs(u) >= 1000)) return null;
+  const angle = (p: Point) => (Math.atan2(p[0] - center[0], p[1] - center[1]) * 180) / Math.PI;
+  const [first, last] = s < 0 ? [a, b] : [b, a];
+  const from = angle(first);
+  let to = angle(last);
+  while (to <= from) to += 360;
+  const arc = { center, inner: fine(r - thickness / 2), outer: fine(r + thickness / 2), from: fine(from), to: fine(to), steps: 2 };
+  const step = (0.002 / r) * 57.2958;
+  for (const end of ['from', 'to'] as const) {
+    const way = end === 'from' ? -1 : 1;
+    if (!others.some((q) => inWall(arcPoint(arc, r, arc[end] + way * step * 3), q))) continue;
+    let g = arc[end];
+    for (let i = 0; i < INTO / 0.002 && !endIn(endOfArc(arc, g), others)[1]; i++) g += way * step;
+    if (endIn(endOfArc(arc, g), others)[1]) arc[end] = fine(g);
+  }
+  const { steps: _, ...rest } = arc;
+  return rest;
+}
+/** Where a curve starts and ends, without what goes into other walls, and its depth: what `bow` needs to draw it again */
+export function chordOf(arc: Arc, others: Wall[] = []): { a: Point; b: Point; depth: number } {
+  const r = middleOf(arc);
+  const step = (0.002 / r) * 57.2958;
+  const [from, to] = ([['from', 1], ['to', -1]] as const).map(([end, way]) => {
+    let g = arc[end];
+    const into = () => others.some((q) => inWall(arcPoint(arc, r, g), q));
+    if (into()) for (let i = 0; i < (INTO * 1.5) / 0.002 && into(); i++) g += way * step;
+    return g;
+  });
+  const half = ((to - from) * Math.PI) / 360;
+  return { a: arcPoint(arc, r, from), b: arcPoint(arc, r, to), depth: -fine(r * (1 - Math.cos(half))) };
 }

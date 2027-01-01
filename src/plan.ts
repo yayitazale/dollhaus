@@ -21,9 +21,11 @@ const text = (t: string, x: number, y: number, attributeList: Record<string, str
   return e;
 };
 
-/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. `onScreen`: only the drawing, to change the plan on it. */
+/** Dimensioned plan of the house with the furniture of a layout, in metres. Always light, for printing. `onScreen`: only the drawing, to change the plan on it, of a home that already has what the layout changes. */
 export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center: (z: Zone) => Point, onScreen = false): SVGElement {
-  const v = withFixed(home, d);
+  const v = onScreen ? home : withFixed(home, d);
+  // With other walls, a design has other rooms
+  if (v.rooms !== home.rooms && v.rooms.some((z) => !zones.some((q) => q.id === z.id && q.polygon === z.polygon))) zones = [...v.rooms, ...v.terraces];
   const points = (p: Point[]) => p.map((q) => q.join()).join(' ');
   // Furniture, faint: here the dimensions rule
   const furniture = d.furniture.filter((m) => !(onScreen && isPoint(m)) && m.type !== 'blind' && m.type !== 'curtain' && (m.y ?? 0) < 1).flatMap((m) =>
@@ -82,7 +84,7 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
     'font-size': r.dims, 'dominant-baseline': 'central', ...HALO,
     fill: r.kind === 'name' || r.kind === 'datum' ? '#2a1a2e' : DIMENSIONS,
     ...(r.kind === 'name' && { 'font-weight': 600 }),
-    ...(onScreen && { 'data-kind': r.kind }),
+    ...(onScreen && { 'data-kind': r.kind, ...(r.of && { 'data-of': JSON.stringify(r.of) }) }),
     ...(r.vertical && { transform: `rotate(-90 ${r.x} ${r.y})` }),
   }));
   // At the bottom, outside the drawing: the note, the north and the scale
