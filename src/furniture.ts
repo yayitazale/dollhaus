@@ -35,6 +35,7 @@ import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS, bathFil
 import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBasin, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
+import { shaped } from './shaped';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
 
@@ -1004,8 +1005,8 @@ export const FURNITURE: Record<string, Constructor> = {
   ...MICROCARS,
 };
 
-/** How an item is drawn: by its shop model, if known, or by its type */
-export const builderOf = (m: Furniture): Constructor | undefined => MODELS[m.model as string] ?? FURNITURE[m.type];
+/** How an item is drawn: by its own shape, if it has one, by its shop model, if known, or by its type */
+export const builderOf = (m: Furniture): Constructor | undefined => (m.shape ? shaped : MODELS[m.model as string] ?? FURNITURE[m.type]);
 
 /** Places each item by its centre and its turn in degrees (0 faces the south of the plan, 90 the east). */
 export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Furniture) => WallFinish | undefined): { furniture: THREE.Group; hanging: THREE.Group } {
@@ -1020,8 +1021,11 @@ export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Fu
     (m.integrated && canIntegrate(m) && m.type !== 'microwave' ? integrated : create)(p, m, h);
     reface(p.g, m);
     const led = m.led ? ledFor(m) : undefined;
-    if (led === 'under') drawUnder(p, 0);
-    else if (led) drawInside(p, insideOf(m));
+    // Those with their own shape draw it as one more of their parts
+    if (led && !m.shape) {
+      if (led === 'under') drawUnder(p, 0);
+      else drawInside(p, insideOf(m));
+    }
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;
     p.g.scale.x = side;

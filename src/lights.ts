@@ -1,3 +1,4 @@
+import { resolved, shines } from '../server/shape.mjs';
 import { arcBlocks, inWall } from './curves';
 import { letsLight } from './doors';
 import { cleanLook } from './glow';
@@ -105,7 +106,50 @@ function stripLights(m: Furniture): Spotlight[] {
 const lampOf = (m: Furniture) => m.type === 'bathroom-mirror' && m.design === 'plain' ? undefined : DESIGNS[`${m.type}:${m.design}`] ?? DESIGNS[m.type] ?? LAMPS[m.type];
 /** What light it has as an option, if it has it */
 const ledOf = (m: Furniture) => (m.led ? ledFor(m) : undefined);
-export const isLamp = (m: Furniture) => !!lampOf(m) || !!stripOf(m) || !!ledOf(m);
+export const isLamp = (m: Furniture) => (m.shape ? shines(m.shape) : !!lampOf(m) || !!stripOf(m)) || !!ledOf(m);
+
+/** What a lamp with its own shape gives: as much as one of its type, from each of the parts that give light */
+function shapeLights(m: Furniture): Spotlight[] {
+  const lamp = DESIGNS[m.type] ?? LAMPS[m.type];
+  const parts = resolved(m.shape, m.size).flatMap((q) => [q, ...(q.parts ?? [])]).filter((q) => q.light);
+  // Many small parts that glow are a few lights, not one each
+  const some = parts.filter((_, i) => i % Math.ceil(parts.length / 4) === 0);
+  const at = placeIn(m);
+  return some.map((q): Spotlight => {
+    const middle = [0, 1, 2].map((k) => (q.points ? q.points.reduce((t, v) => t + v[k], 0) / q.points.length : ([q.x, q.y, q.z][k]![0] + [q.x, q.y, q.z][k]![1]) / 2));
+    const [x, z] = at(middle[0], middle[2]);
+    return { at: [x, (m.y ?? 0) + middle[1], z], color: lamp?.color ?? WARM, strength: (lamp?.strength ?? 1) / some.length, below: q.down ? 1 : 0, ...(lamp?.reach && { reach: lamp.reach }) };
+  });
+}
+/** Puts in the home a point of a piece, from its left end and from the wall */
+function placeIn(m: Furniture) {
+  const [w, d] = m.size;
+  const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
+  return (x: number, z: number): Point => {
+    const [u, f] = [(x - w / 2) * (m.mirror ? -1 : 1), z - d / 2];
+    return [m.center[0] + u * cos + f * sine, m.center[1] - u * sine + f * cos];
+  };
+}
+/** The light a piece with its own shape has as an option: along each of the parts that are it */
+function shapeLed(m: Furniture, kind: Led): Spotlight[] {
+  const all = resolved(m.shape, m.size);
+  const doors = all.filter((q) => q.form === 'door');
+  const at = placeIn(m);
+  const turn = (m.turn * Math.PI) / 180;
+  return all.flatMap((q) => [q, ...(q.parts ?? [])]).filter((q) => q.led && q.x).slice(0, 8).map((q): Spotlight => {
+    const [[x0, x1], [y0, y1], [z0, z1]] = [q.x!, q.y!, q.z!];
+    const upright = y1 - y0 > x1 - x0;
+    const long = Math.max(x1 - x0, y1 - y0);
+    const [x, z] = at((x0 + x1) / 2, (z0 + z1) / 2);
+    // Inside, it only shines while the door in front of it is open
+    const door = kind === 'inside' ? doors.find((o) => o.x![0] <= (x0 + x1) / 2 && (x0 + x1) / 2 <= o.x![1]) : undefined;
+    return {
+      at: [x, (m.y ?? 0) + (upright ? (y0 + y1) / 2 : y0 - 0.005), z],
+      half: upright ? [0, long / 2, 0] : [(Math.cos(turn) * long) / 2, 0, (-Math.sin(turn) * long) / 2],
+      color: WARM, strength: (kind === 'under' ? UNDER : INSIDE) * long, below: kind === 'under' ? 1 : 0, reach: kind === 'under' ? 4 : 2, ...(door && { behind: door.x! }),
+    };
+  });
+}
 
 /** What a metre of the light of a piece gives */
 const UNDER = 0.45;
@@ -135,13 +179,9 @@ function fixtureLed(q: Fixture, kind: Led): Spotlight[] {
   return ledLights(kind, w, d, kind === 'under' ? UNDERSIDE : 0, () => insideFixture(q, w, d), TURNS[q.front], at);
 }
 function furnitureLed(m: Furniture, kind: Led): Spotlight[] {
+  if (m.shape) return shapeLed(m, kind);
   const [w, d] = m.size;
-  const [sine, cos] = [Math.sin((m.turn * Math.PI) / 180), Math.cos((m.turn * Math.PI) / 180)];
-  const at = (x: number, z: number): Point => {
-    const [u, f] = [(x - w / 2) * (m.mirror ? -1 : 1), z - d / 2];
-    return [m.center[0] + u * cos + f * sine, m.center[1] - u * sine + f * cos];
-  };
-  return ledLights(kind, w, d, m.y ?? 0, () => insideOf(m), m.turn, at);
+  return ledLights(kind, w, d, m.y ?? 0, () => insideOf(m), m.turn, placeIn(m));
 }
 
 /** All the lights: the fixed ones of the house and the lamps of a layout */
@@ -165,6 +205,7 @@ export function lightsOf(v: Home, d: Layout): Light[] {
   const furniture = d.furniture.filter(isLamp).map((m) => {
     const led = ledOf(m);
     if (led) return looking(m.id, t('Light of: {0}', m.name), m.room, m.glow, furnitureLed(m, led), led);
+    if (m.shape) return looking(m.id, m.name, m.room, m.glow, shapeLights(m));
     if (stripOf(m)) return looking(m.id, m.name, m.room, m.glow, stripLights(m));
     const lamp = lampOf(m)!;
     const side = m.mirror ? -1 : 1;

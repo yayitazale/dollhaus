@@ -101,6 +101,11 @@ export interface Measures {
 
 /** Between which measurements a piece can change, or null if it is made in only one size */
 export function measuresOf(m: Furniture): Measures | null {
+  // A piece with its own shape says between which measurements it can change
+  if (m.shape) {
+    const limits = (m.resize ?? [null, null, null]) as Measures['limits'];
+    return limits.some(Boolean) ? { limits, step: 0.01, extra: [0, 0], mattress: false, usual: [], round: false } : null;
+  }
   const bed = frameOf(m);
   if (bed) {
     const width = bed.width ?? [0.8, 2];

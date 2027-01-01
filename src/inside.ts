@@ -89,7 +89,7 @@ export function doors(p: Piece, m: THREE.Material, x0: number, x1: number, y0: n
 }
 
 /** Drawer behind a front: `draw` paints the front, and its box and what it keeps come out with it */
-export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05, what: 'crockery' | 'clothes' | 'bathroom' = 'crockery') {
+export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, draw: () => void, deep = z0 - 0.05, what: 'crockery' | 'clothes' | 'bathroom' | 'nothing' | 'boxes' = 'crockery') {
   p.leaf('out', [x0, x1, y0, y1], z1, () => {
     draw();
     const [a, b] = [x0 + 0.028, x1 - 0.028];
@@ -99,6 +99,7 @@ export function drawer(p: Piece, m: THREE.Material, x0: number, x1: number, y0: 
     p.box(m, a + 0.012, b - 0.012, low, low + 0.01, back, z0);
     p.box(m, a + 0.012, b - 0.012, low + 0.01, high, back, back + 0.012);
     const [y, room] = [low + 0.01, high - low - 0.01];
+    if (what === 'nothing') return;
     p.kept(() => {
       if (what === 'clothes') {
         const n = Math.max(1, Math.floor((b - a) / 0.27));

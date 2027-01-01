@@ -79,7 +79,7 @@ function slab(p: Piece, c: THREE.Material, r: Ring, y0: number, y1: number, shap
 /** Height of the seat and its lid, and of the seat that washes */
 const SEATS = { plain: 0.026, washes: 0.062 };
 /** Whether a toilet can have a Japanese seat, which washes, instead of a plain one */
-export const canWash = (m: Pick<Furniture, 'type'>) => m.type === 'toilet';
+export const canWash = (m: Pick<Furniture, 'type' | 'shape'>) => m.type === 'toilet' && !m.shape;
 
 /** Pan with a thin edge, on the outlines of its outside, the last one at its top. With its seat and its lid if it is a toilet. `behind`: what the cistern takes up on it. */
 function pan(p: Piece, m: Furniture, outside: Ring[], seat: boolean, behind = 0) {
@@ -183,7 +183,7 @@ export const TOILETS: Record<string, Constructor> = {
   },
 };
 /** Whether it has a part that can be finished like the wall behind it */
-export const canBeLikeWall = (m: Pick<Furniture, 'type'> & { design?: unknown }) => m.type === 'toilet' && m.design === 'panel';
+export const canBeLikeWall = (m: Pick<Furniture, 'type' | 'shape'> & { design?: unknown }) => m.type === 'toilet' && m.design === 'panel' && !m.shape;
 
 /** What a wall is finished with, and the skirting board of its room if it has one */
 export interface WallFinish {
