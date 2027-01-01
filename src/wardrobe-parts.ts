@@ -2,7 +2,7 @@ import type { Furniture } from './types';
 
 /** What a built-in wardrobe is made of: its doors, its frame and its bodies. Without Three.js nor other rules, so that any file can use it. */
 
-export const isBuiltIn = (m: Pick<Furniture, 'type'>) => m.type === 'fitted-wardrobe';
+export const isBuiltIn = (m: Pick<Furniture, 'type' | 'shape'>) => m.type === 'fitted-wardrobe' && !m.shape;
 /** Whether its doors slide: any design but the hinged one */
 export const slides = (m: Furniture) => m.design !== 'hinged';
 /** Width of the frame that closes the gap with the walls and the ceiling */

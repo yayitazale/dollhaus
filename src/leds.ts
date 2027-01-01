@@ -1,3 +1,4 @@
+import { shapeLed } from '../server/shape.mjs';
 import { bodiesOf, isBuiltIn } from './wardrobe-parts';
 import type { Piece } from './fixtures';
 import { gloss } from './paint';
@@ -7,8 +8,9 @@ import type { Fixture, Furniture } from './types';
 export type Led = 'under' | 'inside';
 
 /** What light an item of furniture can have */
-export const ledFor = (m: Pick<Furniture, 'type'> & { integrated?: unknown }): Led | undefined =>
-  m.type === 'kitchen-wall' || (m.type === 'microwave' && m.integrated) ? 'under' : isBuiltIn(m) ? 'inside' : undefined;
+export const ledFor = (m: Pick<Furniture, 'type' | 'shape'> & { integrated?: unknown }): Led | undefined =>
+  // A piece with its own shape says where its light goes
+  m.shape ? shapeLed(m.shape) : m.type === 'kitchen-wall' || (m.type === 'microwave' && m.integrated) ? 'under' : isBuiltIn(m) ? 'inside' : undefined;
 const WARDROBES = new Set(['wardrobe', 'modular-wardrobe', 'door-wardrobe']);
 /** And what is built in. A wardrobe with columns that have no door has nothing to turn it on. */
 export const ledForFixture = (q: Fixture): Led | undefined =>
@@ -59,19 +61,19 @@ export function insideFixture(q: Fixture, w: number, d: number): Body[] {
 
 /** Name of what glows, which is left apart: tapping it turns it on, and tapping the rest opens the doors */
 export const LED = 'led';
-const GLOW = () => gloss('#f6f1e6', 1.6);
+export const LED_GLOW = () => gloss('#f6f1e6', 1.6);
 
 /** Strip under a wall unit whose lower side is at `y`, all along it */
 export function drawUnder(p: Piece, y: number) {
   const z = p.d * LED_DEPTH;
-  const m = p.box(GLOW(), LED_END, p.w - LED_END, y - 0.006, y, z - 0.008, z + 0.008);
+  const m = p.box(LED_GLOW(), LED_END, p.w - LED_END, y - 0.006, y, z - 0.008, z + 0.008);
   m.name = LED;
   m.castShadow = false;
 }
 /** Upright strips on both sides of each space, just behind its doors */
 export function drawInside(p: Piece, bodies: Body[]) {
   for (const { x0, x1, y0, y1, front } of bodies) for (const x of [x0, x1 - 0.012]) {
-    const m = p.box(GLOW(), x, x + 0.012, y0 + 0.02, y1 - 0.02, front - 0.0095, front - 0.001);
+    const m = p.box(LED_GLOW(), x, x + 0.012, y0 + 0.02, y1 - 0.02, front - 0.0095, front - 0.001);
     m.name = LED;
     m.castShadow = false;
   }

@@ -20,7 +20,9 @@ export const UPHOLSTERED = new Set(['sofa', 'sofa-module', 'modular-sofa', 'stra
 const WOODEN_CHAIRS = new Set(['cafe', 'slatted', 'ladder', 'windsor', 'folding']);
 
 /** Which materials of the catalogue an item can take. Null if none: metal, or a shell of plastic. */
-export function finishOf(m: Pick<Furniture, 'type'> & { design?: unknown; integrated?: unknown; shell?: unknown; model?: unknown }): 'item' | 'upholstery' | null {
+export function finishOf(m: Pick<Furniture, 'type' | 'shape'> & { design?: unknown; integrated?: unknown; shell?: unknown; model?: unknown; takes?: unknown }): 'item' | 'upholstery' | null {
+  // A piece with its own shape may say it; if not, it is what its type takes
+  if (m.shape && m.takes) return m.takes === 'item' || m.takes === 'upholstery' ? m.takes : null;
   // Behind the fronts of a kitchen, it takes the same materials as them
   if (m.integrated) return 'item';
   if (m.type === 'bed' && m.design === 'upholstered') return 'upholstery';
