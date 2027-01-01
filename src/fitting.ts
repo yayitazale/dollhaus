@@ -50,9 +50,9 @@ export const ON_CEILING = new Set(['ceiling-antenna', 'ceiling-camera']);
 /** What is built in or hangs from the ceiling, and is not moved from the web */
 export const PINNED = new Set(['pergola', 'booth', 'shower-curtain', 'ceiling-light', 'spotlights', 'linear-lamp']);
 /** What is fixed to the wall: it slides along it and goes up and down */
-const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet', 'wall-speaker', 'shower-fitting']);
+const WALL_TYPES = new Set(['picture', 'television', 'wall-shelving', 'tall-cabinet', 'pegboard', 'tool-panel', 'workshop-shelf', 'workshop-shelves', 'cover', 'router', 'wall-light', 'wall-shelves', 'wall-nightstand', 'wall-glass-cabinet', 'wall-tv-unit', 'wall-coat-rack', 'wall-hood', 'wall-antenna', 'network-rack', 'wall-camera', 'split', 'kitchen-wall', 'wall-vanity', 'bathroom-mirror', 'mirror-cabinet', 'wall-bathroom-cabinet', 'wall-speaker', 'shower-fitting', 'splashback', 'boiler', 'folding-table', 'shelf-panel', 'wall-basin']);
 /** Small enough to go on a table, even if it is on the floor now */
-const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera', 'turntable', 'projector', 'console']);
+const TABLETOP = new Set(['table-lamp', 'ellipse-lamp', 'leaning-frame', 'toaster', 'coffee-maker', 'cardboard-box', 'top-case', 'bag', '3d-printer', 'welder', 'soundbar', 'hob', 'microwave', 'mini-oven', 'air-fryer', 'portable-hob', 'espresso-machine', 'filter-coffee', 'kettle', 'blender', 'stand-mixer', 'juicer', 'table-fan', 'computer', 'monitor', 'keyboard', 'printer', 'wifi-router', 'table-antenna', 'nas', 'table-camera', 'turntable', 'projector', 'console', 'inset-sink']);
 /** Furniture and fixtures with a flat top, on which something can be left */
 const WITH_LID = /(^|-)table$|^drawer-unit$|desk$|nightstand$|^dresser$|^sideboard$|bookcase$|^panelled-unit$|tv-unit$|cabinet$|wardrobe$|-shelving$|^(refrigerator|dishwasher|oven|washing-machine|dryer|workbench|base-units|bar|kitchen-base|kitchen-trolley|(wall-)?vanity)$/;
 
@@ -65,7 +65,7 @@ export const isPoint = (m: Pick<Furniture, 'type'>) => isOutlet(m) || isFixedLam
 /** What is fixed flat to the ceiling: from outside it is hidden with it */
 export const isFlush = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type);
 /** Kitchen, bathroom, their appliances, built-in wardrobes and radiators, for what they are: those of the home are fixtures, and these come from the catalogue */
-const FIXED = /^(kitchen-(base|wall|tall)|toilet|bidet|shower-.+|bathtub|bath-filler|(wall-)?vanity|(wall-)?bathroom-cabinet|mirror-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|refrigerator|dishwasher|cooker|oven|hob|(island|wall)-hood|washing-machine|dryer|laundry-tower|top-loader|microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer|fitted-wardrobe|electric-radiator)$/;
+const FIXED = /^(kitchen-(base|wall|tall)|toilet|bidet|shower-.+|bathtub|bath-filler|(wall-)?vanity|(wall-)?bathroom-cabinet|mirror-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|refrigerator|dishwasher|cooker|oven|hob|(island|wall)-hood|washing-machine|dryer|laundry-tower|top-loader|microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer|fitted-wardrobe|electric-radiator|inset-sink|splashback|boiler|wall-basin|folding-table|shelf-panel)$/;
 export const isFixedElement = (m: Pick<Furniture, 'type'>) => FIXED.test(m.type);
 /** Whether it is seen with the furniture or the fixed elements hidden. Sockets, switches and the lights of ceilings and walls always are, as doors and windows. */
 export const isShown = (m: Pick<Furniture, 'type'>, furniture: boolean, fixed: boolean) => isPoint(m) || (isFixedElement(m) ? fixed : furniture);
@@ -220,7 +220,7 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
     if ((m.type === 'curtain' && q.type === 'blind') || (m.type === 'blind' && q.type === 'curtain')) continue;
     if (q.id === m.id || flatShape(q) || q.type === 'pergola' || (m.cluster && m.cluster === q.cluster) || sharePlace(m, q)) continue;
     if (matchAll(heights(m), heights(q)) && planOverlap(m, q)) r.push(t('it bumps into: {0}', name(q.id)));
-    else if (onBasin(m, q) || onBasin(q, m)) r.push([m, q].some((u) => u.type === 'kitchen-base' && u.design === 'sink') ? t('it would be on top of the sink') : t('it would be on top of the washbasin'));
+    else if (onBasin(m, q) || onBasin(q, m)) r.push([m, q].some((u) => u.type === 'inset-sink' || (u.type === 'kitchen-base' && u.design === 'sink')) ? t('it would be on top of the sink') : t('it would be on top of the washbasin'));
   }
   if (outlet) {
     // In the wall, there is only something in the way if the wall is missing

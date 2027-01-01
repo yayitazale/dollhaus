@@ -1,0 +1,9 @@
+{
+  "name": "Larder with drawers",
+  "category": "Kitchen units",
+  "type": "kitchen-tall",
+  "design": "drawers",
+  "size": [0.8, 0.4, 2.39],
+  "color": "#d3c2a6",
+  "againstWall": true
+}

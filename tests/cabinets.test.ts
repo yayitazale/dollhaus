@@ -22,7 +22,7 @@ const pieces = catalog.furniture.filter((p) => NEW.includes(p.type) && (p.design
 
 describe('storage', () => {
   it('every design is in the catalogue, and takes wood and lacquer', () => {
-    expect(pieces).toHaveLength(21);
+    expect(pieces).toHaveLength(24);
     for (const [type, all] of [['dresser', DRESSERS], ['sideboard', SIDEBOARDS], ['bookcase', BOOKCASES], ['wardrobe', WARDROBES]] as const)
       expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
     for (const [type, all] of [['glass-cabinet', GLASS_CABINETS], ['tv-unit', TV_UNITS]] as const)
@@ -53,7 +53,7 @@ describe('storage', () => {
     }
   });
   it('those that are not symmetrical can be chosen for the other side', () => {
-    expect(pieces.filter(isSided).map((p) => p.id).sort()).toEqual(['legged-tv-unit', 'one-door-wardrobe', 'sliding-sideboard', 'three-door-wardrobe']);
+    expect(pieces.filter(isSided).map((p) => p.id).sort()).toEqual(['legged-tv-unit', 'one-door-wardrobe', 'sliding-sideboard', 'three-door-wardrobe', 'wardrobe-column-door']);
     const q = findSpot(piece('one-door-wardrobe'), room.id, [3, 3], [], v)!;
     const { movedOnes, problems: wrong } = swapped(q, [q], v);
     expect(wrong).toEqual([]);

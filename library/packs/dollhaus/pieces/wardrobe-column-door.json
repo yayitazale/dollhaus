@@ -1,0 +1,9 @@
+{
+  "name": "Wardrobe column with a door",
+  "category": "Storage",
+  "type": "wardrobe",
+  "design": "column",
+  "size": [0.56, 0.6, 2.38],
+  "color": "#d3c8b5",
+  "againstWall": true
+}

@@ -36,7 +36,7 @@ describe('searching the catalogue', () => {
   });
   it('in English too', () => {
     expect(ids(inEnglish('couch'))[0]).toBe('two-seat-sofa');
-    expect(ids(inEnglish('dishwaser'))).toEqual(['dishwasher']);
+    expect(ids(inEnglish('dishwaser'))).toEqual(['dishwasher', 'base-unit-dishwasher']);
     expect(ids(inEnglish('airfryer'))).toEqual(['air-fryer']);
     expect(ids(inEnglish('tv stand')).sort()).toEqual(['legged-tv-unit', 'shelf-tv-unit', 'wall-tv-unit']);
   });

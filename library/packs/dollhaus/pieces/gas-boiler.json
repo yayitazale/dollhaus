@@ -1,0 +1,9 @@
+{
+  "name": "Gas boiler",
+  "category": "Appliances",
+  "type": "boiler",
+  "size": [0.44, 0.35, 1.425],
+  "color": "#f2f2ef",
+  "y": 0.905,
+  "againstWall": true
+}

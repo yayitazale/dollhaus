@@ -1,0 +1,9 @@
+{
+  "name": "Inset sink",
+  "category": "Kitchen units",
+  "type": "inset-sink",
+  "size": [0.5, 0.5, 0.28],
+  "color": "#a8aaab",
+  "y": 0.89,
+  "againstWall": true
+}

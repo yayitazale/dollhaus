@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bar } from './fitted-furniture';
-import { M, type Piece } from './fixtures';
+import { M, openGap, type Piece } from './fixtures';
 import { crockery as tableware, drawer, hollow, shelved, wardrobeInside } from './inside';
 import { fronts } from './office';
 import { mat } from './paint';
@@ -372,7 +372,31 @@ export const WARDROBES: Record<string, Constructor> = {
   },
   /** A pair and one on its own */
   three: (p, m, h) => wardrobe(p, m, h, [1, -1, -1]),
+  /** One column of a wardrobe made of them, with its door. Several side by side make the wardrobe. */
+  column: (p, m, h) => column(p, m, h, 'door'),
+  /** The same without a door, with a rail for the clothes over two drawers */
+  rail: (p, m, h) => column(p, m, h, 'rail'),
+  /** And with shelves over them */
+  shelves: (p, m, h) => column(p, m, h, 'shelves'),
 };
+function column(p: Piece, m: Furniture, h: number, what: 'door' | 'rail' | 'shelves') {
+  const c = m.color ? mat(m.color, 0.55) : p.front(M.white);
+  const g = 0.018;
+  const [y0, y1, f0] = [0.06, h - g, p.d - 0.03];
+  p.box(M.plinthOf, 0, p.w, 0, y0 - g, 0, p.d - 0.06);
+  p.box(c, 0, p.w, y0 - g, y0, 0, p.d);
+  p.box(c, 0, p.w, y1, h, 0, p.d);
+  p.box(c, 0, p.w, y0, y1, 0, 0.01);
+  for (const x of [0, p.w - g]) p.box(c, x, x + g, y0, y1, 0.01, p.d);
+  const [x0, x1] = [g, p.w - g];
+  if (what !== 'door') return openGap(p, c, x0, x1, y0, y1, what === 'rail');
+  wardrobeInside(p, c, x0, x1, y0, y1, f0 - 0.01, 0);
+  p.leaf('left', [x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.002], p.d - 0.01, () => {
+    p.box(c, x0 + 0.002, x1 - 0.002, y0 + 0.002, y1 - 0.002, f0, p.d - 0.01);
+    // Handle on the side opposite the hinge
+    p.box(c, x1 - 0.045, x1 - 0.03, 0.95, 1.25, p.d - 0.01, p.d + 0.012);
+  });
+}
 /** `knobs`: on which side of each door its handle is */
 function wardrobe(p: Piece, m: Furniture, h: number, knobs: (1 | -1)[], y0 = 0.06) {
   const c = mat(m.color!, 0.5);

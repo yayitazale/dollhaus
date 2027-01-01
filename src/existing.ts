@@ -12,7 +12,9 @@ const LOOSE = /^(blind|island-hood|projection-screen|ceiling-(antenna|camera)|ce
 const OUTSIDE = new Set<unknown>(['outdoor', 'bistro', 'folding', 'stacking']);
 const CATEGORIES: [RegExp, string][] = [
   [/^lounger$/, t('Terrace')],
-  [/^kitchen-(base|wall|tall|trolley)$/, t('Kitchen units')],
+  [/^kitchen-(base|wall|tall|trolley)$|^(inset-sink|splashback)$/, t('Kitchen units')],
+  [/^wall-basin$/, t('Bathroom')],
+  [/^boiler$/, t('Appliances')],
   [/^(toilet|bidet)$/, t('Toilets and bidets')],
   [/^shower-/, t('Showers')],
   [/^(bathtub|bath-filler)$/, t('Baths')],

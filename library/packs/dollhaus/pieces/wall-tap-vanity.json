@@ -1,0 +1,10 @@
+{
+  "name": "Vanity with a wall tap",
+  "category": "Bathroom",
+  "type": "wall-vanity",
+  "design": "wall-tap",
+  "size": [1.2, 0.5, 0.51],
+  "color": "#4b423d",
+  "y": 0.35,
+  "againstWall": true
+}
