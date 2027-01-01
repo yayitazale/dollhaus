@@ -157,7 +157,8 @@ export function assess(home: Home, d: Layout): Report {
     if ('fixture' in q) return ofFixed(q.fixture);
     return ofFurniture(q.item, q.side && bedSide(q.side));
   };
-  const isThere = (q: Spot) => ('fixture' in q ? !!fixture(q.fixture) : 'item' in q ? !!item(q.item) : true);
+  const isOpen = (id: string) => v.walls.some((m) => m.openings?.some((h) => h.id === id));
+  const isThere = (q: Spot) => ('entrance' in q ? isOpen(q.entrance) : 'balconyDoor' in q ? isOpen(q.balconyDoor) : 'fixture' in q ? !!fixture(q.fixture) : 'item' in q ? !!item(q.item) : true);
   const trips = routes.map((r) => (isThere(r.from) && isThere(r.to) ? path(r.name, spot(r.from), spot(r.to)) : { name: r.name, metres: null, width: null, missing: true }));
 
   /** How far you can go from the front before bumping, at the worst point of its width */

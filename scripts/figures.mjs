@@ -188,8 +188,9 @@ const FIGURES = {
     await page.click('#mode-works');
     await page.click('#building [value=yes]');
     await page.click('#plan-drawn');
-    await page.click('#t-works');
-    await page.locator('#works-list .choose', { hasText: 'Living room window' }).first().click();
+    const at = (p) => page.evaluate((q) => { const c = window.viewer.canvas.getBoundingClientRect(); const [x, y] = window.viewer.onPlan(q); return [x + c.left, y + c.top]; }, p);
+    await page.waitForTimeout(800);
+    await page.mouse.click(...(await at([7.6, 4.15])));
   }),
   proposals: screen(720, 1.5, redesign('#t-layout')),
   compare: screen(720, 1.5, async (page) => {

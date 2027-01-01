@@ -10,7 +10,7 @@ import { cleanLook } from './glow';
 import { ledFor, ledForFixture } from './leds';
 import { withPiece, MATERIAL, MATERIALS } from './material-catalog';
 import { DATA } from './data';
-import { withLoad, driving, isPoint, problems, underCeiling } from './fitting';
+import { withLoad, driving, isPoint, problems, underCeiling, wallMissing } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
 import { isBuiltIn } from './built-in';
@@ -18,6 +18,7 @@ import { isExtendable } from './extendable';
 import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
 import { withFixed, withPlan } from './fixture-changes';
+import { roomFor, withWalls } from './walls';
 import { cleanPlan, isSource, spotlightAt } from './parts';
 import { FRAME, isPicture, MOUNT } from './pictures';
 import { floorOf } from './materials';
@@ -190,6 +191,9 @@ const cementOf = (base: Style) => {
 };
 /** The finishes a design starts from, room by room, before what its style changes */
 export function startOf(base: Style, goes: Variant): Style {
+  // A room that the building work has made begins with the finishes of the one it was part of
+  const made = Object.entries(goes.plan?.rooms ?? {}).filter(([id, p]) => p.from && !base.rooms[id] && base.rooms[p.from]);
+  if (made.length) base = { ...base, rooms: { ...base.rooms, ...Object.fromEntries(made.map(([id, p]) => [id, base.rooms[p.from!]])) } };
   const isCement = (id: string) => (goes.rooms[id]?.style ?? goes.style) === CEMENT;
   if (goes.style !== CEMENT && !Object.keys(base.rooms).some(isCement)) return base;
   const cement = cementOf(base);
@@ -279,6 +283,7 @@ function fitted(m: Furniture, fittings: Record<string, string> | undefined, v?: 
 function wired(d: Layout, { plan, fittings }: Variant, v?: Home): Layout {
   const points = plan?.points;
   if (!points && !fittings) return d;
+  const now = v && withWalls(v, plan);
   const own = new Set(d.furniture.map((m) => m.id));
   const furniture = [
     ...d.furniture.filter((m) => !points?.[m.id]?.removed).map((m): Furniture => {
@@ -286,7 +291,7 @@ function wired(d: Layout, { plan, fittings }: Variant, v?: Home): Layout {
       return { ...m, ...place };
     }),
     ...Object.entries(points ?? {}).filter(([id, p]) => p.from && !p.removed && !own.has(id) && PIECES.has(p.from)).map(([id, p]) => mount({ id, ...p } as New)),
-  ].map((m) => fitted(m, fittings, v));
+  ].map((m) => fitted(m, fittings, now));
   // A spotlight of the home leaves its place to the lamp that goes there
   const lights = { ...d.fixtures?.lights };
   for (const id of Object.keys(fittings ?? {})) {
@@ -295,7 +300,7 @@ function wired(d: Layout, { plan, fittings }: Variant, v?: Home): Layout {
     const moved = lights[at.light]?.[at.key];
     if (moved === null) continue;
     const m = { id, type: '', name: '', room: at.room, center: moved ?? at.center, turn: 0, size: [0, 0, 0] } as Furniture;
-    const lamp = fitted(m, fittings, v);
+    const lamp = fitted(m, fittings, now);
     if (lamp === m) continue;
     lights[at.light] = { ...lights[at.light], [at.key]: null };
     furniture.push(lamp);
@@ -309,6 +314,16 @@ function changesOf(goes: Variant, id: string): Partial<Furniture> | undefined {
   const { center: _c, turn: _t, room: _r, y: _y, size: _s, removed: _g, ...rest } = c;
   return rest;
 }
+
+/** Each thing in the room where it is now, once the walls of the plan are others. A plan can change under a layout that was made before. */
+const housed = <T extends Pick<Furniture, 'room' | 'center'>>(all: T[], goes: Variant, v?: Home): T[] => {
+  const now = v && withWalls(v, goes.plan);
+  if (!now || now.rooms === v.rooms) return all;
+  return all.map((m) => {
+    const room = roomFor(now, m.room, m.center);
+    return room === m.room ? m : { ...m, room };
+  });
+};
 
 /** The layout a design starts from, today's with its proposals or nothing at all, and what it moves in the plan */
 export const layoutOf = (dist: Layout, goes: Variant, proposals: DerivedLayout[], v?: Home): Layout =>
@@ -363,19 +378,20 @@ function withoutDiners(goes: Variant, d: Layout) {
   for (const n of leftOver) delete goes.furniture[n.id];
 }
 /** Furniture of a variant where it is, without styles */
-const placedOnes = (goes: Variant, d: Layout) => [...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...changesOf(goes, m.id) })).filter((m) => !m.removed);
+const placedOnes = (goes: Variant, d: Layout, v: Home) => housed([...d.furniture, ...(goes.added ?? []).map(mount)].map((m): Furniture => ({ ...m, ...changesOf(goes, m.id) })).filter((m) => !m.removed), goes, v);
 /** What collides, by item */
-function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[]) {
+function collisions(goes: Variant, v: Home, dist: Layout, proposals: DerivedLayout[], otherWalls = false) {
   const d = layoutOf(dist, goes, proposals, v);
-  const all = placedOnes(goes, d);
+  const all = placedOnes(goes, d, v);
   const work = withFixed(v, d);
-  return { all, problems: new Map(all.map((m) => [m.id, problems(m, all, work)])) };
+  return { all, problems: new Map(all.map((m) => [m.id, [...problems(m, all, work), ...(otherWalls ? wallMissing(m, work) : [])]])) };
 }
 /** What collides in a design and did not in any of these others, by item. What the files of the home already have, or what was saved before, is nobody's fault now. */
 export function clashes(goes: Variant, known: Variant[], v: Home, dist: Layout, proposals: DerivedLayout[]): Map<string, string[]> {
-  const wrong = [...collisions(goes, v, dist, proposals).problems].filter(([, p]) => p.length);
+  const otherWalls = Object.keys(goes.plan?.walls ?? {}).length + Object.keys(goes.plan?.limits ?? {}).length > 0;
+  const wrong = [...collisions(goes, v, dist, proposals, otherWalls).problems].filter(([, p]) => p.length);
   if (!wrong.length) return new Map();
-  const before = known.map((q) => collisions(q, v, dist, proposals).problems);
+  const before = known.map((q) => collisions(q, v, dist, proposals, otherWalls).problems);
   return new Map(wrong.map(([id, p]): [string, string[]] => [id, p.filter((x) => !before.some((q) => q.get(id)?.includes(x)))]).filter(([, p]) => p.length));
 }
 /** Puts back what was moved by hand and now collides, with its cluster and what it carries, and removes added pieces that no longer fit */
@@ -474,13 +490,13 @@ export function apply(base: Style, derived: DerivedStyle[], dist: Layout, goes: 
     if (key) style.openings = { ...style.openings, [id]: key };
   }
   dist = layoutOf(dist, goes, proposals, v);
-  const furniture = [...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
+  const furniture = housed([...dist.furniture, ...(goes.added ?? []).map(mount)].map((m) => {
     const own = changesOf(goes, m.id);
     const room = own?.room ?? m.room;
     const from = styleOf(itsOwn(room) ?? goes.style);
     const fromPalette = palette && !itsOwn(room) ? Object.fromEntries((FROM_PALETTE[m.type] ?? []).filter(([k]) => (!k.startsWith('legs') || /^#/.test(String(m[k]))) && !(k === 'color' && finishOf(m) === 'item')).map(([k, i]) => [k, palette.colors[i]])) : {};
     return { ...m, ...(from?.furniture?.[m.id] ?? from?.furniture?.[m.like ?? '']), ...fromPalette, ...own, ...otherName(m, own) } as Furniture;
-  }).filter((m) => !m.removed);
+  }).filter((m) => !m.removed), goes, v);
   return { style, layout: { ...dist, furniture, ...(goes.lights && { glow: goes.lights }) } };
 }
 
@@ -512,10 +528,15 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     const p: Placed = { ...(known && suits(known, s) && { material: known.id }), ...(color(tone) && { color: tone }) };
     return Object.keys(p).length ? p : undefined;
   };
-  for (const e of [...v.rooms, ...v.terraces]) {
+  // First the building work: the rooms, the walls and the openings are those it leaves
+  r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, proposals);
+  const plan = cleanPlan(o.plan, withFixed(v, unfold(dist, ...proposals.filter((x) => r.proposals.includes(x.id)))));
+  if (plan) r.plan = plan;
+  const now = withWalls(v, plan);
+  for (const e of [...now.rooms, ...now.terraces]) {
     const c = o.rooms?.[e.id];
     if (!c || e.shared) continue;
-    const openAir = v.terraces.includes(e);
+    const openAir = now.terraces.includes(e);
     const q: Variant['rooms'][string] = { ...(!openAir && typeof c.style === 'string' && c.style.length < 40 && { style: c.style }) };
     for (const s of openAir ? (['floor'] as const) : (['floor', 'wall', 'worktop', 'fronts'] as const)) {
       const p = placement(s, c[s]);
@@ -528,7 +549,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
         ...(typeof height === 'number' && height >= SKIRTING_LIMITS[0] && height <= SKIRTING_LIMITS[1] && { height }),
       };
       if (Object.keys(skirting).length) q.skirting = skirting;
-      const walls = wallSides(v).filter((w) => w.room === e.id).flatMap((w) => {
+      const walls = wallSides(now).filter((w) => w.room === e.id).flatMap((w) => {
         const p = placement('wall', c.walls?.[w.key]);
         return p ? [[w.key, p] as const] : [];
       });
@@ -536,24 +557,21 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     }
     if (!openAir || q.floor) r.rooms[e.id] = q;
   }
-  const kinds = new Map(v.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, joineryOf(h)] as const)));
-  const openings = openingIds(v).flatMap((id) => {
+  const kinds = new Map(now.walls.flatMap((m) => (m.openings ?? []).map((h) => [h.id, joineryOf(h)] as const)));
+  const openings = openingIds(now).flatMap((id) => {
     const p = finish(o.openings?.[id], kinds.get(id) ?? 'windows');
     return p ? [[id, p] as const] : [];
   });
   if (openings.length) r.openings = Object.fromEntries(openings);
   const numb = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
-  r.proposals = combinable(Array.isArray(o.proposals) ? o.proposals : [], v, dist, proposals);
-  const plan = cleanPlan(o.plan, withFixed(v, unfold(dist, ...proposals.filter((x) => r.proposals.includes(x.id)))));
-  if (plan) r.plan = plan;
   if (PALETTES.some((p) => p.id === o.palette)) r.palette = o.palette;
-  const zones = [...v.rooms, ...v.terraces].filter((z) => !z.shared);
+  const zones = [...now.rooms, ...now.terraces].filter((z) => !z.shared);
   const size = (q: unknown): q is Furniture['size'] => Array.isArray(q) && q.length === 3 && q.every((n) => numb(n) && n > 0 && n < 5);
   const pointAt = (q: unknown): q is Point => Array.isArray(q) && q.length === 2 && q.every(numb);
   const elevation = (n: unknown) => numb(n) && (n as number) >= 0 && (n as number) < v.clearHeight;
-  const listed = [o.added, o.lost].flatMap((l) => (Array.isArray(l) ? l.slice(0, 60) : []) as Lost[]).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && typeof n.from === 'string' && (PIECES.has(n.from) || isSource(n.from)) && zones.some((z) => z.id === n.room) && pointAt(n.center) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
+  const listed = [o.added, o.lost].flatMap((l) => (Array.isArray(l) ? l.slice(0, 60) : []) as Lost[]).filter((n) => n && typeof n.id === 'string' && /^n-[a-z0-9-]{1,40}$/.test(n.id) && typeof n.from === 'string' && (PIECES.has(n.from) || isSource(n.from)) && pointAt(n.center) && (zones.some((z) => z.id === n.room) || (now !== v && [...v.rooms, ...v.terraces].some((z) => z.id === n.room && !z.shared))) && numb(n.turn) && (n.from !== 'print' || isImage(n.image)));
   const placed = listed.map((n) => ({
-    id: n.id, from: n.from, room: n.room, center: n.center, turn: turning(n.turn),
+    id: n.id, from: n.from, room: zones.some((z) => z.id === n.room) ? n.room : roomFor(now, n.room, n.center), center: n.center, turn: turning(n.turn),
     ...(elevation(n.y) && { y: n.y }), ...(typeof n.name === 'string' && { name: n.name.slice(0, 40) }), ...(size(n.size) && { size: n.size }), ...(elevation(n.end) && { end: n.end }), ...(n.from === 'print' && { image: n.image }),
     ...(dist.furniture.some((m) => m.cluster && m.cluster === n.cluster && m.id === n.like) && { cluster: n.cluster, like: n.like }),
   }));
@@ -573,7 +591,7 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   });
   if (lost.length) r.lost = lost;
   const wiredOnes = layoutOf({ ...dist, furniture: [] }, { ...r, proposals: [] }, [], v).furniture;
-  for (const m of [...[...dist.furniture, ...proposed].map((q) => fitted(q, r.fittings, v)), ...(r.added ?? []).map(mount), ...wiredOnes]) {
+  for (const m of [...[...dist.furniture, ...proposed].map((q) => fitted(q, r.fittings, now)), ...(r.added ?? []).map(mount), ...wiredOnes]) {
     const c = changesOn(m.id) as Partial<Furniture> | undefined;
     if (!c) continue;
     const q: Partial<Furniture> = {};
