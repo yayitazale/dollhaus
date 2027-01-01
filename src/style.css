@@ -48,7 +48,9 @@ h2 { font-size: 18px; font-weight: 600; margin: 0; }
 
 main { position: relative; }
 /* It goes on under the redesign panel, which floats over it */
-:is(canvas, #sheet) { position: absolute; left: 0; top: 0; width: calc(100% + var(--beside)); height: calc(100% + var(--below)); --beside: 0px; --below: 0px; display: block; touch-action: none; cursor: grab; outline-offset: -3px; }
+:is(canvas, #sheet) { position: absolute; left: 0; top: 0; width: calc(100% + var(--beside)); height: calc(100% + var(--below)); --beside: 0px; --below: 0px; display: block; touch-action: none; outline-offset: -3px; }
+/* Apart from the rule above: with the id in it, no other cursor would ever win */
+canvas, #sheet { cursor: grab; }
 canvas:active { cursor: grabbing; }
 /* The plan as a drawing: always on white, like the one that is printed */
 #sheet { display: none; pointer-events: none; background: #ffffff; color: #0b6e78; font-family: inherit; }
