@@ -41,6 +41,10 @@ export function basinsOf(m: Furniture): { rects: Rect[]; tall: number } {
     case 'wall-vanity:small': return { rects: [[0.035, 0.035, w - 0.035, d - 0.035]], tall: 0.12 };
     case 'wall-vanity:board':
     case 'vanity:open': return vessel();
+    case 'wall-vanity:slab': return { rects: [[w / 2 - 0.22, 0.05, w / 2 + 0.22, d - 0.05]], tall: 0.16 };
+    case 'wall-vanity:wall-tap': return { rects: [[Math.min(w * 0.6, w - 0.28) - 0.28, 0, Math.min(w * 0.6, w - 0.28) + 0.28, d - 0.06]], tall: 0.2 };
+    case 'wall-basin:undefined': return { rects: [[0, 0, w, d]], tall: 0.1 };
+    case 'inset-sink:undefined': return { rects: [[0, 0, w, d]], tall: 0.28 };
     default: return { rects: [], tall: 0 };
   }
 }

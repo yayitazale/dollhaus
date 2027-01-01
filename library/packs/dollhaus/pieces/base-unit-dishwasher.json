@@ -1,0 +1,10 @@
+{
+  "name": "Base unit with a dishwasher",
+  "category": "Kitchen units",
+  "type": "kitchen-base",
+  "design": "dishwasher",
+  "size": [0.6, 0.6, 0.89],
+  "color": "#f2f2ef",
+  "top": "#39332f",
+  "againstWall": true
+}

@@ -29,7 +29,7 @@ const filled = (m: Furniture, v: Home, more: Furniture[] = []) => {
 
 describe('built-in wardrobes', () => {
   it('there are hinged and sliding ones in the catalogue', () => {
-    expect(pieces.map((p) => p.design).sort()).toEqual(['hinged', 'mirror', 'sliding']);
+    expect(pieces.map((p) => p.design).sort()).toEqual(['hinged', 'mirror', 'panelled', 'sliding']);
   });
   it('they fill their gap from wall to wall and up to the ceiling, whichever wall they are on', () => {
     for (const { design } of pieces)

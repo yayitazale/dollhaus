@@ -17,7 +17,8 @@ const CERAMIC = 0.025;
 const DEEP = 0.1;
 /** A little darker than the top, so that the basin can be told from it in full light */
 const BASIN = mat('#dfe2e1', 0.15);
-const woodOf = (m: Furniture) => mat(m.color!, 0.5);
+/** Without a colour of their own, that of the fronts of their room, or else white */
+const woodOf = (p: Piece, m: Furniture) => (m.color ? mat(m.color, 0.5) : p.front(M.white));
 const LIGHT = gloss('#fff3df', 1.1);
 const TOWELS = ['#e9e6df', '#8fa6a3', '#c9b8a0'].map((c) => mat(c, 0.95));
 
@@ -72,19 +73,19 @@ function twoDrawers(p: Piece, c: THREE.Material, x0: number, x1: number, y0: num
 /** Vanity units that hang from the wall, by design */
 export const WALL_VANITIES: Record<string, Constructor> = {
   drawers(p, m, h) {
-    twoDrawers(p, woodOf(m), 0, p.w, 0, h - CERAMIC);
+    twoDrawers(p, woodOf(p, m), 0, p.w, 0, h - CERAMIC);
     ceramic(p, 0, p.w, h);
   },
   /** For two people: two basins and two columns of drawers */
   double(p, m, h) {
     for (const x of [0, p.w / 2]) {
-      twoDrawers(p, woodOf(m), x, x + p.w / 2, 0, h - CERAMIC);
+      twoDrawers(p, woodOf(p, m), x, x + p.w / 2, 0, h - CERAMIC);
       ceramic(p, x, x + p.w / 2, h);
     }
   },
   /** Shallow, for a small toilet, with its tap on one side */
   small(p, m, h) {
-    const c = woodOf(m);
+    const c = woodOf(p, m);
     const top = h - CERAMIC;
     openAbove(p, c, 0, p.w, 0, top, p.d - T - 0.002);
     bathroom(p, 0.04, p.w - 0.04, T, 0.03, p.d - T - 0.03, top - DEEP - 0.05, 0);
@@ -96,9 +97,38 @@ export const WALL_VANITIES: Record<string, Constructor> = {
     o.g.position.set(p.w - 0.06, h, p.d / 2);
     p.g.add(o.g);
   },
+  /** Two drawers under a slab with a shallow basin, and a black tap */
+  slab(p, m, h) {
+    const c = woodOf(p, m);
+    const black = m.top === '#17181a';
+    const [f, z, y] = [p.d - 0.028, p.d - 0.01, h - 0.035];
+    hollow(p, c, 0, p.w, 0, y, 0, f);
+    const mid = y / 2;
+    for (const [a, b] of [[0, mid + 0.005], [mid + 0.01, y]]) drawer(p, c, 0, p.w, a, b, f, z, () => p.box(c, 0, p.w, a, b, f, z), f - 0.05, 'bathroom');
+    p.box(m.top ? mat(m.top as string, black ? 0.25 : 0.12) : M.porcelain, -0.002, p.w + 0.005, y, h, 0, p.d);
+    const x = p.w / 2;
+    p.box(black ? M.graphite : M.plinthOf, x - 0.22, x + 0.22, h - 0.01, h + 0.0015, 0.13, p.d - 0.05);
+    p.cyl(M.black, 0.014, 0.16, x, h + 0.075, 0.07);
+    p.box(M.black, x - 0.01, x + 0.01, h + 0.135, h + 0.155, 0.06, 0.19);
+  },
+  /** Drawers with dark fronts under a porcelain top, and a tap that comes out of the wall */
+  'wall-tap'(p, m, h) {
+    const dark = woodOf(p, m);
+    const top = h - 0.025;
+    hollow(p, M.porcelain, 0, p.w, 0, h - 0.01, 0, p.d - 0.02);
+    const mid = top / 2;
+    for (const [a, b] of [[0.015, mid], [mid + 0.005, top - 0.005]])
+      drawer(p, M.porcelain, 0.015, p.w - 0.015, a, b, p.d - 0.02, p.d - 0.005, () => p.box(dark, 0.015, p.w - 0.015, a, b, p.d - 0.02, p.d - 0.005), p.d - 0.07, 'bathroom');
+    p.box(M.porcelain, 0, p.w, top, h, 0, p.d);
+    // The basin is off centre, as far as the unit is wide enough
+    const c = Math.min(p.w * 0.6, p.w - 0.28);
+    p.box(M.plinthOf, c - 0.28, c + 0.28, h - 0.005, h + 0.0015, 0.14, p.d - 0.06);
+    p.box(M.steel, c - 0.1, c + 0.1, h + 0.14, h + 0.2, 0, 0.012);
+    p.box(M.steel, c - 0.012, c + 0.012, h + 0.16, h + 0.18, 0, 0.18);
+  },
   /** A thick board with a basin on it, and nothing below */
   board(p, m, h) {
-    p.box(woodOf(m), 0, p.w, 0, h, 0, p.d, 0.004);
+    p.box(woodOf(p, m), 0, p.w, 0, h, 0, p.d, 0.004);
     vessel(p, h);
   },
 };
@@ -107,7 +137,7 @@ export const WALL_VANITIES: Record<string, Constructor> = {
 export const VANITIES: Record<string, Constructor> = {
   /** Two doors on turned legs, under a ceramic top */
   doors(p, m, h) {
-    const c = woodOf(m);
+    const c = woodOf(p, m);
     const [y, top] = [0.16, h - CERAMIC];
     const leg = mat((m.legs as string | undefined) ?? m.color!, 0.5);
     for (const x of [0.04, p.w - 0.04]) for (const z of [0.04, p.d - 0.05]) p.add(new THREE.CylinderGeometry(0.019, 0.012, y, 20), leg, x, y / 2, z);
@@ -119,7 +149,7 @@ export const VANITIES: Record<string, Constructor> = {
   },
   /** Open frame with a slatted shelf for towels, and a basin on its top */
   open(p, m, h) {
-    const c = woodOf(m);
+    const c = woodOf(p, m);
     const g = 0.04;
     p.box(mat((m.top as string | undefined) ?? m.color!, 0.35), 0, p.w, h - 0.035, h, 0, p.d, 0.004);
     for (const x of [0.01, p.w - 0.01 - g]) for (const z of [0.01, p.d - 0.01 - g]) p.box(c, x, x + g, 0, h - 0.035, z, z + g);
@@ -149,8 +179,12 @@ function lit(p: Piece, h: number, r: number | null) {
   plate(p.w, h, p.d * 0.4, p.d * 0.85, LIGHT);
   plate(p.w - 0.045, h - 0.045, p.d * 0.85, p.d, M.moon);
 }
-/** Lit mirrors by design */
+/** Mirrors by design */
 export const BATHROOM_MIRRORS: Record<string, Constructor> = {
+  /** A plain sheet, without a light */
+  plain: (p, _m, h) => p.box(M.moon, 0, p.w, 0, h, 0, p.d),
+  /** With round ends */
+  capsule: (p, _m, h) => lit(p, h, p.w / 2),
   /** Round, or oval if it is taller than wide */
   round: (p, _m, h) => lit(p, h, null),
   rectangular: (p, _m, h) => lit(p, h, 0.03),
@@ -158,7 +192,7 @@ export const BATHROOM_MIRRORS: Record<string, Constructor> = {
 
 /** Shallow cabinet whose doors are mirrors, one for every 40 cm or so */
 export const mirrorCabinet: Constructor = (p, m, h) => {
-  const c = woodOf(m);
+  const c = woodOf(p, m);
   const f = p.d - T - 0.002;
   shelved(p, c, 0, p.w, 0, h, f, 1, Math.max(1, Math.round(h / 0.24) - 1), jars);
   const n = Math.max(1, Math.round(p.w / 0.42));
@@ -174,7 +208,7 @@ export const mirrorCabinet: Constructor = (p, m, h) => {
 
 /** Narrow column of doors: from 1.2 m on it is divided in two */
 function column(p: Piece, m: Furniture, y0: number, h: number) {
-  const c = woodOf(m);
+  const c = woodOf(p, m);
   const f = p.d - T - 0.002;
   const cut = y0 + (h - y0) * 0.45;
   for (const [i, [a, b]] of (h - y0 > 1.2 ? [[y0, cut], [cut, h]] : [[y0, h]]).entries()) {
@@ -190,7 +224,7 @@ export const BATHROOM_CABINETS: Record<string, Constructor> = {
   },
   /** A deep front that comes out with the bag for the dirty clothes, and a drawer over it */
   laundry(p, m, h) {
-    const c = woodOf(m);
+    const c = woodOf(p, m);
     p.box(M.black, 0.02, p.w - 0.02, 0, 0.06, 0.01, p.d - 0.04);
     const f = p.d - T - 0.002;
     const cut = h - 0.18;
@@ -218,7 +252,7 @@ const SIDE = 0.03;
 export const OVER_TOILET_FEET = (w: number, d: number): Rect[] => [[0, 0, SIDE, d], [w - SIDE, 0, w, d]];
 /** Shelves on two sides that leave room for a toilet below */
 export const overToilet: Constructor = (p, m, h) => {
-  const c = woodOf(m);
+  const c = woodOf(p, m);
   const low = Math.min(1.05, h * 0.62);
   for (const x of [0, p.w - SIDE]) {
     for (const z of [0, p.d - SIDE]) p.box(c, x, x + SIDE, 0, h, z, z + SIDE);
@@ -236,7 +270,7 @@ export const overToilet: Constructor = (p, m, h) => {
 
 /** Ladder that leans on the wall, with towels on two of its rungs */
 export const towelLadder: Constructor = (p, m, h) => {
-  const c = woodOf(m);
+  const c = woodOf(p, m);
   const r = 0.014;
   // From the floor, at the front, to the wall
   const at = (k: number): [number, number] => [r + (h - 2 * r) * k, p.d - r - (p.d - 2 * r) * k];
@@ -271,4 +305,18 @@ export const laundryBasket: Constructor = (p, m, h) => {
     o.rotation.x = Math.PI / 2;
     o.scale.y = s;
   }
+};
+
+/** Small basin of porcelain that hangs on its own, with its tap and the pipe under it. Its height goes up to the rim. */
+export const wallBasin: Constructor = (p, _m, h) => {
+  const s = new THREE.Shape();
+  s.moveTo(-p.w / 2, 0);
+  s.lineTo(-p.w / 2, -p.d * 0.5);
+  s.bezierCurveTo(-p.w / 2, -p.d * 1.15, p.w / 2, -p.d * 1.15, p.w / 2, -p.d * 0.5);
+  s.lineTo(p.w / 2, 0);
+  p.add(new THREE.ExtrudeGeometry(s, { depth: 0.17, bevelEnabled: false, curveSegments: 20 }), M.porcelain, p.w / 2, h - 0.17, 0).rotation.x = -Math.PI / 2;
+  p.cyl(M.plinthOf, p.w * 0.34, 0.004, p.w / 2, h + 0.002, p.d * 0.52).scale.z = 0.7;
+  p.cyl(M.steel, 0.018, 0.1, p.w / 2, h + 0.05, 0.08);
+  p.box(M.steel, p.w / 2 - 0.01, p.w / 2 + 0.01, h + 0.07, h + 0.09, 0.08, 0.2);
+  p.cyl(M.steel, 0.02, h - 0.17, p.w / 2, (h - 0.17) / 2, 0.14);
 };

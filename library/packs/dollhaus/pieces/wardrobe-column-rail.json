@@ -1,0 +1,9 @@
+{
+  "name": "Open wardrobe column with a rail",
+  "category": "Storage",
+  "type": "wardrobe",
+  "design": "rail",
+  "size": [0.84, 0.6, 2.38],
+  "color": "#d3c8b5",
+  "againstWall": true
+}

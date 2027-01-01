@@ -1,0 +1,9 @@
+{
+  "name": "Wall basin",
+  "category": "Bathroom",
+  "type": "wall-basin",
+  "size": [0.5, 0.35, 0.37],
+  "color": "#f2f2ef",
+  "y": 0.48,
+  "againstWall": true
+}

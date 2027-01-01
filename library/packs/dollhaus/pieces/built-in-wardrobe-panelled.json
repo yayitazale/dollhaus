@@ -1,0 +1,9 @@
+{
+  "name": "Built-in wardrobe with panelled doors",
+  "category": "Storage",
+  "type": "fitted-wardrobe",
+  "design": "panelled",
+  "size": [1.6, 0.6, 2.39],
+  "color": "#f2f2ef",
+  "againstWall": true
+}

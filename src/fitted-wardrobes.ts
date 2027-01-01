@@ -34,10 +34,16 @@ function body(p: Piece, x0: number, x1: number, y0: number, y1: number, z1: numb
   else wardrobeInside(p, LINING, ...inner, seed, what === 'rail');
 }
 
+/** Moulding that follows the edge of a door, and its upright steel handle */
+function moulding(p: Piece, x0: number, x1: number, y0: number, y1: number) {
+  for (const [a, b, c, d] of [[x0 + 0.06, x1 - 0.06, y0 + 0.07, y0 + 0.085], [x0 + 0.06, x1 - 0.06, y1 - 0.085, y1 - 0.07], [x0 + 0.06, x0 + 0.075, y0 + 0.07, y1 - 0.07], [x1 - 0.075, x1 - 0.06, y0 + 0.07, y1 - 0.07]]) p.box(M.plinthOf, a, b, c, d, p.d, p.d + 0.004);
+}
+
 function hinged(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture) {
   frame(p, c, h);
   const top = h - FRAME;
-  const cut = cutOf(h);
+  const cut = cutOf(h, m);
+  const panelled = m.design === 'panelled';
   const a = (p.w - 2 * FRAME) / n;
   // One body for each pair of doors, and another for the one that is left
   for (const [k, { x0, x1, y0, y1, front }] of bodiesOf(m).entries()) {
@@ -52,14 +58,18 @@ function hinged(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture)
       p.leaf(left ? 'left' : 'right', [x0, x1, b0, b1], p.d, () => {
         p.box(c, x0, x1, b0, b1, p.d - T, p.d, 0.002);
         const x = left ? x1 - 0.04 : x0 + 0.04;
-        if (y0 === PLINTH) handle(p, x, 0.92, 1.22);
+        if (panelled) {
+          moulding(p, x0, x1, b0, b1);
+          const y = y0 === PLINTH ? 1.05 : b0 + 0.12;
+          p.box(M.steel, x - 0.007, x + 0.007, y - 0.06, y + 0.06, p.d, p.d + 0.022);
+        } else if (y0 === PLINTH) handle(p, x, 0.92, 1.22);
         else handle(p, x, b0 + 0.05, b0 + 0.17);
       });
     }
 }
 
 function sliding(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture) {
-  const top = slidingTop(h);
+  const top = slidingTop(h, m);
   frame(p, c, h, h - top);
   const [x0, x1] = [FRAME, p.w - FRAME];
   // Two tracks, one behind the other
@@ -85,7 +95,8 @@ function sliding(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture
 }
 
 export const fittedWardrobe: Constructor = (p, m, h) => {
-  const c = mat(m.color!, 0.5);
+  // Without a colour of its own, that of the fronts of its room
+  const c = m.color ? mat(m.color, 0.5) : p.front(M.white);
   const drawn = { ...m, size: [p.w, p.d, h] as Furniture['size'] };
   (slides(m) ? sliding : hinged)(p, c, h, doorsOf(drawn), drawn);
 };
