@@ -1063,16 +1063,20 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const loose: Furniture[] = [];
     const along: Furniture[] = [];
     const wrong = (m: Furniture, v: Home) => wallMissing(m, v).length + problems(m, [], v).length > 0;
-    for (const m of shown().layout.furniture.filter((q) => q.type === 'socket' || q.type === 'switch')) {
+    for (const m of shown().layout.furniture.filter(isPoint)) {
       const now = movedOnes.find((q) => q.id === m.id) ?? m;
       if (!wrong(now, edit.home) || wrong(m, viewer.home)) continue;
-      // First a little to one side, when it was left in a corner
+      // First a little to one side: along its wall when it was left in a corner, or away from the new one on the ceiling
+      const above = driving(m) === 'ceiling';
       const turn = (now.turn * Math.PI) / 180;
-      const near = [0.05, -0.05, 0.1, -0.1, 0.15, -0.15, 0.2, -0.2].map((d): Furniture => ({ ...now, center: [now.center[0] + d * Math.cos(turn), now.center[1] - d * Math.sin(turn)] })).find((q) => !wrong(q, edit.home));
+      const ways = [[Math.cos(turn), -Math.sin(turn)], ...(above ? [[Math.sin(turn), Math.cos(turn)]] : [])].flatMap(([x, z]) => [[x, z], [-x, -z]]);
+      const near = [0.05, 0.1, 0.15, 0.2, ...(above ? [0.3, 0.4] : [])].flatMap((d) => ways.map(([x, z]): Furniture => ({ ...now, center: [now.center[0] + d * x, now.center[1] + d * z] }))).find((q) => !wrong(q, edit.home));
+      // A light can be given another place, but a socket is of its wall
+      if (!near && above) continue;
       if (near) along.push(near);
       else loose.push(m);
     }
-    if (loose.length) say(loose.length > 1 ? t('{0} sockets and switches have gone with the wall. You can undo it.', loose.length) : t('A socket or switch has gone with the wall. You can undo it.'));
+    if (loose.length) say(loose.length > 1 ? t('{0} sockets, switches or lights have gone with the wall. You can undo it.', loose.length) : t('A socket, switch or light has gone with the wall. You can undo it.'));
     change(key, (v) => {
       put(v, [...movedOnes.filter((m) => ![...loose, ...along].some((q) => q.id === m.id)), ...along]);
       for (const m of loose) takePoint(v, m.id);
