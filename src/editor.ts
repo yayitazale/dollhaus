@@ -38,7 +38,7 @@ import { isRadiator, radiatorDesign, radiatorDesigns, type RadiatorDesign, type 
 import { RAILING_DESIGNS, railingColor, railingDesign, withRailing } from './railings';
 import { blindsOf, changeOf, isPart, isWork, NAME, newOpening, partLimits, openingOf, partsOf, pointChange, spotlightAt, tryDoor, tryMeasure, tryPart, tryType, tryWalls, wallParts, type Part, type WallTrial } from './parts';
 import { tryOut } from './move';
-import { bringBack, placeOf, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
+import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
 import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
 import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
 import { inside } from './geometry';
@@ -355,9 +355,16 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const b = option(() => putPlaced(m, others), photo, name);
       b.className = 'choose';
       li.append(b);
-      if (isPart(m)) return li;
-      bringable(b, viewer.isHere, () => (building ? null : bringWaiting(m, others)));
-      const x = option(() => change('', (v) => { for (const q of [m, ...others]) { wait(v, q.id, false); extract(v, q.id, true); } }), icon('bin'));
+      if (!isPart(m)) bringable(b, viewer.isHere, () => (building ? null : bringWaiting(m, others)));
+      const x = option(() => change('', (v) => {
+        for (const q of [m, ...others]) {
+          if (isPart(q)) removeFixture(v, q.id);
+          else {
+            wait(v, q.id, false);
+            extract(v, q.id, true);
+          }
+        }
+      }), icon('bin'));
       x.className = 'ico';
       x.title = t('Remove');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
@@ -918,12 +925,28 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       x.title = isWork(m) ? t('Move it in Building work') : m.locked ? t('Unlock') : t('Lock');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
       li.append(b, ...(isWork(m) && DECORATES ? [] : [x]));
+      if (mayTake(m)) li.append(small(m, 'bin', t('Remove'), () => take(m)));
       return li;
     };
-    const rows = viewer.planParts().filter(here).map(row);
+    const gone = (m: Part) => {
+      const li = document.createElement('li');
+      const b = option(() => putBack(m), icon(signOf(m)), text('span', m.name));
+      b.className = 'choose outside';
+      li.append(b, small(m, 'back', t('Put back'), () => putBack(m)));
+      return li;
+    };
+    const rows = [...viewer.planParts().filter(here).map(row), ...fixturesGone().filter((m) => !isWork(m) && here(m)).map(gone)];
     $('plan-list').replaceChildren(...rows);
     $('of-plan').hidden = !rows.length;
   }
+  /** A button of a list with only its sign */
+  const small = (m: Furniture, sign: string, title: string, f: () => void) => {
+    const b = Object.assign(option(f, icon(sign)), { className: 'ico', title });
+    b.setAttribute('aria-label', `${title}: ${m.name}`);
+    return b;
+  };
+  /** What is built in and has been taken away */
+  const fixturesGone = () => (!comparing && Object.values(goes.plan?.fixtures ?? {}).some((c) => c.removed) ? planBefore().filter((m) => m.part === 'fixture' && goes.plan!.fixtures![m.id]?.removed) : []);
   const signOf = (m: Furniture) => (isPart(m) && m.part === 'wall' ? 'wall' : m.type === 'socket' || m.type === 'switch' ? 'socket' : isPoint(m) || (isPart(m) && m.part === 'light') ? 'bulb' : m.type === 'window' ? 'window' : isPart(m) && m.part === 'opening' ? 'door' : isPart(m) && isRadiator(m) ? 'radiator' : 'unit');
   /** What belongs to the building work, with what has been taken away from it */
   function listWorks(all: Furniture[]) {
@@ -940,7 +963,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       b.setAttribute('aria-pressed', String(chosen?.id === m.id));
       li.append(b);
       if (!outside && !canTake(m)) return li;
-      const x = option(() => (outside ? putBack(m) : isPart(m) && m.part === 'opening' ? closeUp(m) : change('', (v) => takePoint(v, m.id))), icon(outside ? 'back' : 'bin'));
+      const x = option(() => (outside ? putBack(m) : take(m)), icon(outside ? 'back' : 'bin'));
       x.className = 'ico';
       x.title = outside ? t('Put back') : t('Remove');
       x.setAttribute('aria-label', `${x.title}: ${m.name}`);
@@ -949,7 +972,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     };
     $('works-list').replaceChildren(
       ...[...parts.filter(isWork), ...all.filter(isPoint)].filter(here).map((m) => row(m, false)),
-      ...(comparing ? [] : [...closedOnes, ...lightsGone, ...pointsGone]).filter(here).map((m) => row(m, true)),
+      ...(comparing ? [] : [...closedOnes, ...fixturesGone().filter(isWork), ...lightsGone, ...pointsGone]).filter(here).map((m) => row(m, true)),
     );
     paintRoom();
     $('walls-gone').replaceChildren(...(comparing ? [] : wallParts(home, home).filter((m) => goes.plan?.walls?.[m.id]?.removed)).map((m) => row(m, true)));
@@ -1054,7 +1077,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   viewer.building = building;
 
   // --- Sockets, switches and lights, which are in the plan ---
-  const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' || (m.part === 'wall' && !fixedWall(home, m.id)) || (building && m.part === 'opening' && !onlyWayIn(viewer.home, m.id)) : isPoint(m));
+  const canTake = (m: Furniture) => (isPart(m) ? m.part === 'light' || m.part === 'fixture' || (m.part === 'wall' && !fixedWall(home, m.id)) || (building && m.part === 'opening' && !onlyWayIn(viewer.home, m.id)) : isPoint(m));
+  /** Whether it can be taken away in this mode. What is built in does not wait for its padlock, which is there so as not to move it by accident. */
+  const mayTake = (m: Furniture) => canTake(m) && isOfWorks(m) === building;
+  /** Takes away a part of the plan, or a point. What was on a fixture waits for another place. */
+  function take(m: Furniture) {
+    if (isPart(m) && m.part === 'wall') return void takeWall(m.id);
+    if (isPart(m) && m.part === 'opening') return closeUp(m);
+    if (!isPart(m) || m.part !== 'fixture') return change('', (v) => takePoint(v, m.id));
+    const on = withLoad(m, shown().layout.furniture).filter((q) => q.id !== m.id && !isPoint(q));
+    if (on.length) alsoSaid = on.length > 1 ? t('What was on it is in “To place”: {0} pieces.', on.length) : t('What was on it is in “To place”: {0}.', on[0].name);
+    change('', (v) => {
+      removeFixture(v, m.id);
+      for (const q of on) wait(v, q.id, true);
+    });
+  }
   /** What a layout from before says of where a point is */
   const PLACE = ['center', 'turn', 'room', 'y', 'size', 'removed'];
   const withoutPlace = (v: Variant, id: string) => {
@@ -1114,6 +1151,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (m.part === 'wall') {
       const own = home.walls.find((q) => q.id === m.id)!;
       return void giveWalls(tryThese(withBack(viewer.home.walls, own, home.walls)));
+    }
+    if (m.part === 'fixture' && goes.plan?.fixtures?.[m.id]?.removed) {
+      const own = m.moves === 'still' ? null : placeOf(goes, m.id, space);
+      const a = own ?? (m.moves === 'still' ? null : placeOf(goes, m.id, space, roomFor(viewer.home, m.room, m.center)));
+      if (!a && m.moves !== 'still') return say(t('There is no room for “{0}” in: {1}. Remove something first.', m.name, (zonesOn(space).get(roomFor(viewer.home, m.room, m.center)) ?? '').toLowerCase()));
+      notify('');
+      return change('', (v) => {
+        waitFixture(v, m.id, false);
+        if (a && !own) put(v, [a]);
+        // What was on it goes back too
+        else if (own) bringBack(v, [...builtIn(space), structuredClone(v)], space);
+      });
     }
     const before = planBefore().find((q) => q.id === m.id);
     if (!before) return;
@@ -1908,12 +1957,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     library.keep({ ...piece, category: FURNITURE_CATALOG.find((p) => p.id === from)?.category ?? piece.category });
   });
   $('card-remove').addEventListener('click', () => {
-    if (building) {
-      const m = chosen!;
-      if (isPart(m) && m.part === 'wall') return void takeWall(m.id);
-      if (isPart(m) && m.part === 'opening') return closeUp(m);
-      return change('', (v) => takePoint(v, m.id));
-    }
+    if (building || isPart(chosen!)) return take(chosen!);
     const ids = together();
     change('', (v) => {
       for (const id of ids) extract(v, id, true);
@@ -3107,7 +3151,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || like === 'across' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-save-piece').hidden = !MAY_KEEP || building || isPart(m);
-      $('card-remove').hidden = locked || (isPart(m) && (!canTake(m) || m.part === 'wall'));
+      $('card-remove').hidden = isPart(m) ? !mayTake(m) || m.part === 'wall' : locked;
       $('card-restore').hidden = locked || !(isPart(m) ? changedPart(m) : ofWorks && changedPoint(m));
       const ways = viewer.ways(m).map((q) => q.way);
       for (const b of document.querySelectorAll<HTMLElement>('#card-move [data-way]')) b.hidden = !ways.includes(b.dataset.way as Way);

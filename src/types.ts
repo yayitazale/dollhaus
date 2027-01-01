@@ -433,8 +433,7 @@ export interface PlanChanges {
   /** Where two rooms meet with no wall between them */
   limits?: Record<string, LimitPlace>;
   openings?: Record<string, OpeningPlace>;
-  /** `waiting`: it does not fit where it was, and is not drawn until it has another place */
-  fixtures?: Record<string, Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook & { waiting?: true }>;
+  fixtures?: Record<string, FixturePlace>;
   lights?: Record<string, Record<string, Point | null>>;
   /** Whether each wall unit or wardrobe of the home has its light */
   leds?: Record<string, boolean>;
@@ -445,6 +444,8 @@ export interface PlanChanges {
   /** What the rooms and terraces are called, and which ones there are */
   rooms?: Record<string, RoomPlace>;
 }
+/** Where a fixture of the home is and, if it is a radiator, what it looks like. Neither one that is `waiting`, because it does not fit where it was, nor one that has been `removed` is drawn. They keep where they were. */
+export type FixturePlace = Partial<Pick<Fixture, 'rect' | 'front' | 'room'>> & RadiatorLook & { waiting?: true; removed?: true };
 /** Where a socket, a switch or a light is */
 export interface PointPlace {
   /** Which piece of the catalogue it is, if it does not come with the home */

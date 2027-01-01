@@ -116,6 +116,8 @@ When decorating, tap one, or find it in **Furniture → Part of the house**. It 
 
 Kitchen units, wardrobes and bathroom fixtures that come with the home are moved here too. They come locked: open the padlock of their card.
 
+**Remove**, on the card, in **Furniture → Part of the house** or with the `Del` key, takes them away, also with the padlock closed. What was on them goes to **To place**. They stay crossed out in the list, and **Put back** brings them back. Radiators are taken away in the same way in building work, under **Fittings**, and so are ducts, downpipes, stripes on the floor, light tubes, sensors and gate motors, which do not move.
+
 ### Colour and brightness of a light
 
 The card of any lamp, spotlight, strip or lit mirror has **Its light**: four whites, from candle light to cool, any other colour and the **Brightness**. **Same light in the whole room** gives it to the others in its room. It is changed when decorating, and it is saved with the design.

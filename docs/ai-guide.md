@@ -69,6 +69,8 @@ HOUSE=<name> npm run views -- --views plan,dollhouse --output /tmp/views
 
 Kitchen, bathrooms, wardrobes and radiators, from the photos. Standard measurements help: base units are 0.6 m deep and 0.6 m wide each, wall units 0.35 m deep, a wardrobe 0.6 m, a shower 0.7 to 0.8 m, a toilet about 0.37 × 0.68 m. A row of cupboards in a photo gives the length of the wall: count the doors.
 
+Everything you put in `fixtures`, except the stairs, can be taken away in the web, and put back: nothing is there for good because it is in the file.
+
 ## 5. Finishes: `styles/current.json`
 
 Put `"style": "styles/current.json"` back in `house.json`.
