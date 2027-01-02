@@ -135,7 +135,7 @@ export async function readData({ house, libraries, outside = [], leaveOut = ({ f
 
 /** What the web needs to take the pictures of some pieces, without any house */
 export async function readStudio(libraries, pieces, locales) {
-  const home = { id: 'home', data: { rooms: [], terraces: [], fixtures: [], clearHeight: 2.5 }, style: { materials: {} }, layout: { furniture: [] }, derived: [], proposals: [] };
+  const home = { id: 'home', data: { rooms: [], terraces: [], fixtures: [], lights: [], clearHeight: 2.5 }, style: { materials: {} }, layout: { furniture: [] }, derived: [], proposals: [] };
   return { studio: true, locales, spaces: { home }, ...(await readLibrary(libraries)), catalog: { furniture: [], pictures: [] }, models: await readModels(libraries, pieces) };
 }
 
