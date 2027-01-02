@@ -1,4 +1,4 @@
-import { LANG, t } from './i18n';
+import { t } from './i18n';
 import { notify } from './notices';
 import { deliver, forFile } from './downloads';
 import { assess, type Report } from './evaluate';
@@ -10,6 +10,7 @@ import { withFixed } from './fixture-changes';
 import { closestFree, obstacles, zoneAt } from './walk';
 import { zip } from './zip';
 import { WHOLE } from './variant';
+import { area, short } from './units';
 
 /** A design that can be put next to another */
 export interface Design {
@@ -251,16 +252,16 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       if (myOwn !== turnNo || !comparison.open) return;
       reports.push(assess(home, d.view(id).layout));
     }
-    const row = (what: string, [a, b]: (number | null)[], unit: string, missing: (boolean | undefined)[] = []) => {
+    const row = (what: string, [a, b]: (number | null)[], unit: (x: number) => string, missing: (boolean | undefined)[] = []) => {
       const tr = create('tr');
-      const cell = (x: number | null, other: number | null, i: number) => create('td', x !== null && !missing[1 - i] && (other === null || x > other) ? 'best' : '', missing[i] ? '–' : x === null ? t('No way through') : `${x.toLocaleString(LANG)} ${unit}`);
+      const cell = (x: number | null, other: number | null, i: number) => create('td', x !== null && !missing[1 - i] && (other === null || x > other) ? 'best' : '', missing[i] ? '–' : x === null ? t('No way through') : unit(x));
       tr.append(cell(a, b, 0), create('th', '', what), cell(b, a, 1));
       return tr;
     };
     const free = (i: number, id: string) => reports[i].free[id]?.m2 ?? null;
     table.append(
-      ...home.measure.floor.map((id) => row(t('Free floor: {0}', zones.find((q) => q.id === id)!.name.toLowerCase()), [free(0, id), free(1, id)], 'm²')),
-      ...reports[0].trips.map((r, i) => row(t('Narrowest gap: {0}', r.name.toLowerCase()), [r.width, reports[1].trips[i].width], 'cm', [r.missing, reports[1].trips[i].missing])),
+      ...home.measure.floor.map((id) => row(t('Free floor: {0}', zones.find((q) => q.id === id)!.name.toLowerCase()), [free(0, id), free(1, id)], (x) => area(x, {}))),
+      ...reports[0].trips.map((r, i) => row(t('Narrowest gap: {0}', r.name.toLowerCase()), [r.width, reports[1].trips[i].width], (x) => short(x / 100), [r.missing, reports[1].trips[i].missing])),
     );
     }
   }

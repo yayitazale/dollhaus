@@ -1,10 +1,11 @@
-import { LANG, t } from './i18n';
+import { t } from './i18n';
 import { DATA } from './data';
 import { M } from './fixtures';
 import { SPACES, type Space } from './spaces';
 import { elongated } from './materials';
 import { suits } from './surfaces';
 import type { MaterialDef, Fixture, Material, Surface } from './types';
+import { sizes } from './units';
 
 /** Kind under which the materials already in the house come up */
 export const FROM_HOUSE = t('The ones in the house');
@@ -69,5 +70,5 @@ export const withHerringbone = (d: MaterialDef, s: Covering) => s === 'floor' &&
 /** Size of the plank or tile, to be read */
 export function sizeLabel(d: MaterialDef) {
   const m = d.plank ?? d.piece;
-  return m ? `${m.map((n) => (n * 100).toLocaleString(LANG, { maximumFractionDigits: 1 })).join(' × ')} cm` : '';
+  return m ? sizes(m) : '';
 }

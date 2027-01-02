@@ -416,8 +416,8 @@ describe('links that show a house without a user', () => {
     // What it imports is within its path too, and is there without logging in
     const linkPage = await (await request(null, 'GET', '/view')).text();
     const imported = [...linkPage.matchAll(/^import .* from '([^']+)';$/gm)].map(([, path]) => path);
-    expect(imported).toEqual(['/view/choices.mjs', '/view/i18n.mjs', '/view/lists.mjs']);
-    for (const path of [...imported, '/choices.mjs', '/i18n.mjs', '/lists.mjs']) expect(await state(null, 'GET', path), path).toBe(200);
+    expect(imported).toEqual(['/view/choices.mjs', '/view/i18n.mjs', '/view/lists.mjs', '/view/units.mjs']);
+    for (const path of [...imported, '/choices.mjs', '/i18n.mjs', '/lists.mjs', '/units.mjs']) expect(await state(null, 'GET', path), path).toBe(200);
     const r = await open(token);
     const { path } = await r.json();
     expect(r.headers.get('set-cookie')).toContain(`Path=${path}; HttpOnly; SameSite=Lax`);
@@ -1264,6 +1264,30 @@ describe('what is new', () => {
     expect(await told(ana)).toBe('0.3.0');
     expect(await (await request(null, 'GET', '/')).text()).not.toContain('Something told after the update');
     expect(await state(null, 'PUT', '/api/news', { version: '0.3.0' })).toBe(401);
+  });
+});
+
+describe('the units', () => {
+  const told = async (who, path = '/account') => {
+    const d = await dataOf(await request(who, 'GET', path));
+    return (d.session ?? d).me.units;
+  };
+
+  it('are those of each person, on any device and in any house', async () => {
+    const ana = await setUp();
+    await signUp(ana, 'eva', { houses: { one: 'view' } });
+    const eva = await enter('eva');
+    expect(await told(eva)).toBeUndefined();
+    expect(await state(eva, 'PUT', '/api/units', { units: 'imperial' })).toBe(204);
+    expect([await told(eva), await told(eva, '/houses/one/'), await told(await enter('eva')), await told(ana)]).toEqual(['imperial', 'imperial', 'imperial', undefined]);
+    // Changing what they can do does not forget them, and the administration does not say them
+    expect(await state(ana, 'PUT', '/api/admin/users/eva', { name: 'Eva', houses: { one: 'save' } })).toBe(200);
+    expect(await told(eva)).toBe('imperial');
+    expect((await dataOf(await request(ana, 'GET', '/admin'))).users.some((u) => 'units' in u)).toBe(false);
+    // Anything else is metres
+    expect(await state(eva, 'PUT', '/api/units', { units: 'cubits' })).toBe(204);
+    expect(await told(eva)).toBe('metric');
+    expect(await state(null, 'PUT', '/api/units', { units: 'imperial' })).toBe(401);
   });
 });
 

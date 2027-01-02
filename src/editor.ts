@@ -60,6 +60,7 @@ import { measuresOf, resize } from './resize';
 import { findSpot } from './wall';
 import { canBeLikeWall, canWash } from './sanitary';
 import { isEnclosure } from './wet-room';
+import { area, IMPERIAL, lengthIn, long, short, showLength } from './units';
 
 /** `crypto.randomUUID` does not exist over http:// on the local network; `getRandomValues` does. */
 const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -627,7 +628,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const [skirtingOn, skirtingTall, wallSide] = [$<HTMLInputElement>('skirting-on'), $<HTMLInputElement>('skirting-height'), $<HTMLSelectElement>('wall-side')];
   [skirtingTall.min, skirtingTall.max] = SKIRTING_LIMITS.map((n) => String(Math.round(n * 100)));
   skirtingOn.addEventListener('change', () => putSkirting('', { on: skirtingOn.checked }));
-  skirtingTall.addEventListener('input', () => putSkirting(`skirting|${where.value}`, { height: Number(skirtingTall.value) / 100 }));
+  skirtingTall.addEventListener('input', () => {
+    const height = lengthIn(skirtingTall);
+    if (!Number.isNaN(height)) putSkirting(`skirting|${where.value}`, { height });
+  });
   wallSide.addEventListener('change', () => {
     onlyWall = wallSide.value;
     paint();
@@ -642,7 +646,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $('t-materials').click();
   };
   const LOOKS: Record<Side, () => string> = { S: () => t('At the top of the plan'), N: () => t('At the bottom of the plan'), E: () => t('On the left of the plan'), W: () => t('On the right of the plan') };
-  const wallName = (w: WallSide) => `${w.look ? LOOKS[w.look]() : w.key.endsWith(':in') ? t('Curved, inner side') : t('Curved, outer side')}, ${w.length.toLocaleString(LANG, { maximumFractionDigits: 2 })} m`;
+  const wallName = (w: WallSide) => `${w.look ? LOOKS[w.look]() : w.key.endsWith(':in') ? t('Curved, inner side') : t('Curved, outer side')}, ${long(w.length)}`;
   const sin = (p: Placed, k: keyof Placed) => {
     const { [k]: _, ...q } = p;
     return q;
@@ -753,8 +757,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (s === 'skirting') {
       skirtingOn.checked = !!e.rooms[ref]?.skirting;
       $('skirting-tall').hidden = !skirtingOn.checked;
-      const cm = Math.round((e.rooms[ref]?.skirtingHeight ?? SKIRTING) * 100);
-      if (document.activeElement !== skirtingTall) skirtingTall.value = String(cm);
+      if (document.activeElement !== skirtingTall) showLength(skirtingTall, e.rooms[ref]?.skirtingHeight ?? SKIRTING);
     }
     /** These have what they are made of apart from the finishes of the room */
     const apart = isJoinery(s) || !!onlyWall;
@@ -832,7 +835,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       apartFromIt && t('For the kitchen, bathrooms or terraces, choose the room above.'),
       s === 'fronts' && t('These are the doors and drawers of the kitchen, wardrobes and washbasins. Tap loose furniture to change it.'),
       s === 'floor' && g.length > 1 && !square && t('The direction is the one seen in the floor plan.'),
-      inHerringbone && def.herringbone && def.type === 'wood' && !def.joint && t('In herringbone, long planks are cut to about 60 cm.'),
+      inHerringbone && def.herringbone && def.type === 'wood' && !def.joint && t('In herringbone, long planks are cut to about {0}.', IMPERIAL ? '2 ft' : '60 cm'),
     ].filter(Boolean).join(' ');
   }
   $('original-tone').addEventListener('click', () => putAt('', (p) => sin(p, 'color')));
@@ -982,7 +985,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     if (document.activeElement !== roomName) roomName.value = z.name;
     roomName.placeholder = own;
     const inside = viewer.home.rooms.find((q) => q.id === z.id);
-    $('room-size').textContent = `${z.surface.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²${inside ? ` · ${t('Ceiling at {0} m', inside.ceiling.toLocaleString(LANG, { minimumFractionDigits: 2 }))}` : ''}`;
+    $('room-size').textContent = `${area(z.surface)}${inside ? ` · ${t('Ceiling at {0}', long(inside.ceiling, { minimumFractionDigits: 2 }))}` : ''}`;
     const others = inside ? viewer.home.rooms.filter((q) => q !== inside && !q.shared && apartFrom(inside, q)) : [];
     $('room-divide').hidden = !inside;
     roomJoin.hidden = !others.length;
@@ -1216,7 +1219,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     for (const id of edit.made) {
       const z = edit.home.rooms.find((q) => q.id === id)!;
       if (!z.from) continue;
-      const name = await askName(t('A new room'), z.name, { note: t('“{0}” is divided in two. What is the other part called, the one of {1} m²?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, z.surface.toLocaleString(LANG)), taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
+      const name = await askName(t('A new room'), z.name, { note: t('“{0}” is divided in two. What is the other part called, the one of {1}?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, area(z.surface, {})), taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
       if (!vivid) return false;
       if (!name) return dressUp(), false;
       rooms[id] = { ...rooms[id], name: name.name };
@@ -1356,7 +1359,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   for (const b of document.querySelectorAll<HTMLElement>('[data-wall]')) b.addEventListener('click', () => chosen && onWall[b.dataset.wall!]());
   $('card-bow-cm').addEventListener('change', (e) => {
     const { depth } = drawnWith(viewer.home, wallOf(chosen!.id));
-    bendWall(((e.target as HTMLInputElement).valueAsNumber / 100) * (depth < 0 ? -1 : 1));
+    const written = lengthIn(e.target as HTMLInputElement);
+    if (!Number.isNaN(written)) bendWall(written * (depth < 0 ? -1 : 1));
+    else paint();
   });
   /** What of the card is only of walls */
   let wallShown = '';
@@ -1371,8 +1376,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     for (const [id, yes] of Object.entries({ split: !still, branch: true, bend: !still && !own.openings?.length, remove: !fixed })) document.querySelector<HTMLElement>(`[data-wall="${id}"]`)!.hidden = !yes;
     for (const b of document.querySelectorAll<HTMLElement>('[data-open]')) b.hidden = !!own.arc || (b.dataset.open === 'balcony-door' && own.type !== 'facade');
     $('card-bow').hidden = !own.arc || fixed;
-    if (own.arc) $<HTMLInputElement>('card-bow-cm').value = String(Math.round(Math.abs(drawnWith(viewer.home, own).depth) * 100));
-    const beside = roomBeside(viewer.home, own).map((x) => t('{0} cm', Math.round(x.length * 100)));
+    if (own.arc) showLength($('card-bow-cm') as HTMLInputElement, Math.abs(drawnWith(viewer.home, own).depth));
+    const beside = roomBeside(viewer.home, own).map((x) => short(Math.round(x.length * 100) / 100));
     $('card-beside').textContent = beside.length ? `${t('Free at each side')}: ${beside.join(' · ')}` : '';
     const ends = still ? [true, true] : heldEnds(viewer.home, own);
     const [before, after] = m.turn ? [t('The one at the top'), t('The one at the bottom')] : [t('The one on the left'), t('The one on the right')];
@@ -1419,7 +1424,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     const d = $<HTMLDialogElement>('measure');
     const i = $<HTMLInputElement>('measure-cm');
-    i.value = String(Math.round(now * 1000) / 10);
+    showLength(i, now, 1);
     d.returnValue = '';
     d.showModal();
     // Over the number itself, as far as it fits
@@ -1428,11 +1433,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     d.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, (box.top + box.bottom - h) / 2))}px`;
     i.select();
     await new Promise((done) => d.addEventListener('close', done, { once: true }));
-    const length = Math.round(Number(i.value) * 10) / 1000;
+    const length = Math.round(lengthIn(i) * 1000) / 1000;
+    if (d.returnValue === 'yes' && Number.isNaN(length)) return say(t('Write it in feet and inches, such as 12′ 6″.'));
     if (d.returnValue !== 'yes' || !vivid || !(length > 0) || Math.abs(length - now) < 0.0005) return;
     if (part) {
       const [[least, most]] = partLimits(part, viewer.home)!;
-      if (length < least || length > most) return say(t('It can be between {0} and {1} cm wide.', Math.round(least * 100), Math.round(most * 100)));
+      if (length < least || length > most) return say(t('It can be between {0} and {1} wide.', short(Math.round(least * 100) / 100), short(Math.round(most * 100) / 100)));
       const r = tryPart(part, { ...part, size: [length, part.size[1], part.size[2]] }, all, viewer.home, viewer.name);
       if (r.problems.length) return say(reasonText(r.problems));
       return place(r.movedOnes);
@@ -1452,7 +1458,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     try {
       await refresh(true);
       const r = tryOutside(ALL, files, space.id, wall, out);
-      if (!r) return say(t('A measure of the outside can be put right by up to one metre at a time.'));
+      if (!r) return say(IMPERIAL ? t('A measure of the outside can be put right by up to 3′ 3″ at a time.') : t('A measure of the outside can be put right by up to one metre at a time.'));
       if (r.wrong) return say(reasonOf(r.wrong));
       if (r.broken.length) return say(t('The walls of this plan would no longer fit: {0}. Change them first.', r.broken.join(', ')));
       const what = [
@@ -1860,10 +1866,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const [min, max] = viewer.heights(m);
     const y = $<HTMLInputElement>('card-y');
     [y.min, y.max] = [min, max].map((n) => String(Math.round(n * 100)));
-    if (!typing) y.value = String(Math.round((m.y ?? 0) * 100));
+    if (!typing) showLength(y, m.y ?? 0);
     $<HTMLInputElement>('card-angle').value = String(Math.round(m.turn));
     $('card-degrees').textContent = `${Math.round(m.turn) % 360}°`;
-    if (isPart(m) && (m.part === 'opening' || m.part === 'wall')) for (const [k, i] of [['width', 0], ...(m.part === 'wall' ? [['depth', 1]] as const : [['tall', 2]] as const)] as const) $<HTMLInputElement>(`card-${k}`).value = String(Math.round(m.size[i] * 100));
+    if (isPart(m) && (m.part === 'opening' || m.part === 'wall')) for (const [k, i] of [['width', 0], ...(m.part === 'wall' ? [['depth', 1]] as const : [['tall', 2]] as const)] as const) showLength($(`card-${k}`) as HTMLInputElement, m.size[i]);
   }
   // Seen at once and settled on release
   $('card-angle').addEventListener('input', (e) => viewer.probeTurn(Number((e.target as HTMLInputElement).value)));
@@ -1872,7 +1878,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   height.addEventListener('input', () => (typing = true));
   height.addEventListener('change', () => {
     typing = false;
-    if (height.value) viewer.probeHeight(Number(height.value) / 100);
+    const written = lengthIn(height);
+    if (!Number.isNaN(written)) viewer.probeHeight(written);
     viewer.release();
     if (chosen) measure(chosen);
   });
@@ -2211,7 +2218,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   for (const id of ['card-close', 'card-back']) $(id).addEventListener('click', () => viewer.choose(null));
   $('card-height').addEventListener('input', (e) => {
     const { id, size } = chosen!;
-    const height = Number((e.target as HTMLInputElement).value) / 100;
+    const height = lengthIn(e.target as HTMLInputElement);
+    if (Number.isNaN(height)) return;
     // What it carries goes up and down with the table
     const on = withLoad(chosen!, shown().layout.furniture).filter((q) => q.id !== id && q.y);
     change(`${id}|height`, (v) => {
@@ -2220,16 +2228,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
   });
 
-  /** Width, depth and height, in centimetres. A bed is measured by its mattress. */
+  /** Width, depth and height. A bed is measured by its mattress. */
   const SIDES = ['width', 'depth', 'tall'] as const;
-  const giveSize = (i: number, cm: number) => {
+  const inBox = (k: (typeof SIDES)[number]) => lengthIn($(`card-${k}`) as HTMLInputElement);
+  const giveSize = (i: number, length: number) => {
     const m = chosen!;
+    if (Number.isNaN(length)) return;
     // The wall is made again on release
-    if (isPart(m) && m.part === 'wall') return viewer.probeSize(...(['width', 'depth'].map((k) => Number($<HTMLInputElement>(`card-${k}`).value) / 100) as [number, number]), Number(wallEnd.value));
-    if (isPart(m)) return viewer.probeSize(...(SIDES.map((k) => Number($<HTMLInputElement>(`card-${k}`).value) / 100).filter((_, j) => j !== 1) as [number, number]));
+    if (isPart(m) && m.part === 'wall') return viewer.probeSize(...((['width', 'depth'] as const).map(inBox) as [number, number]), Number(wallEnd.value));
+    if (isPart(m)) return viewer.probeSize(...(SIDES.map(inBox).filter((_, j) => j !== 1) as [number, number]));
     const { extra, round } = measuresOf(m)!;
     const size = [...m.size] as Furniture['size'];
-    size[i] = Math.round(cm * 10 + (extra[i] ?? 0) * 1000) / 1000;
+    size[i] = Math.round((length + (extra[i] ?? 0)) * 1000) / 1000;
     if (round && i === 0) size[1] = size[0];
     if (isPicture(m) && (m.lozenge || $<HTMLInputElement>('card-proportion').checked)) {
       // Both sides grow alike, as far as either of them can
@@ -2252,7 +2262,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     });
   };
   SIDES.forEach((k, i) => {
-    $(`card-${k}`).addEventListener('input', (e) => giveSize(i, Number((e.target as HTMLInputElement).value)));
+    $(`card-${k}`).addEventListener('input', (e) => giveSize(i, lengthIn(e.target as HTMLInputElement)));
     // If it stopped where it no longer fits, the control goes back to the real size
     $(`card-${k}`).addEventListener('change', () => {
       viewer.release();
@@ -2277,7 +2287,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (!margin) return;
       const now = cm(m.size[i] - (a.extra[i] ?? 0));
       [r.min, r.max, r.step] = [Math.min(cm(margin[0]), now), Math.max(cm(margin[1]), now), a.step * 100].map((n) => String(Math.round(n)));
-      r.value = String(now);
+      showLength(r, m.size[i] - (a.extra[i] ?? 0));
     });
     const { inches } = a as { inches?: number[] };
     $('card-usual').hidden = !a.usual.length && !inches;
@@ -2288,9 +2298,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       return b;
     }));
     $('card-usual').replaceChildren(...a.usual.map((n) => {
-      const b = option(() => giveSize(0, cm(n)), String(cm(n)));
+      const b = option(() => giveSize(0, cm(n) / 100), IMPERIAL ? short(n) : String(cm(n)));
       b.setAttribute('aria-pressed', String(cm(n) === cm(m.size[0] - a.extra[0])));
-      b.setAttribute('aria-label', t('{0} cm wide', cm(n)));
+      b.setAttribute('aria-label', t('{0} wide', short(cm(n) / 100)));
       return b;
     }));
   }
@@ -2309,7 +2319,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     change('', (v) => {
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, ...(q.id === m.id && { size: q.size }), ...(q.y !== undefined && { y: q.y }) };
     });
-    say(t('Made to measure: {0} cm wide and {1} cm tall.', Math.round(a.size[0] * 100), Math.round(a.size[2] * 100)));
+    say(t('Made to measure: {0} wide and {1} tall.', short(Math.round(a.size[0] * 100) / 100), short(Math.round(a.size[2] * 100) / 100)));
   });
   $('card-doors-range').addEventListener('input', (e) => {
     const { id } = chosen!;
@@ -2359,7 +2369,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     change(key && `${id}|${key}`, (v) => (v.furniture[id] = { ...v.furniture[id], ...look }));
   };
   for (const [k, field] of [['frame', 'frameWidth'], ['mount', 'mountWidth']] as const)
-    $(`card-${k}-cm`).addEventListener('input', (e) => borders(k, { [field]: Math.round((e.target as HTMLInputElement).valueAsNumber * 10) / 1000 }));
+    $(`card-${k}-cm`).addEventListener('input', (e) => {
+      const width = lengthIn(e.target as HTMLInputElement);
+      if (!Number.isNaN(width)) borders(k, { [field]: Math.round(width * 1000) / 1000 });
+    });
   $('card-with-frame').addEventListener('click', () => borders('', { frameWidth: bordersOf(chosen!).frame ? 0 : FRAME.usual }));
   $('card-with-mount').addEventListener('click', () => borders('', { mountWidth: bordersOf(chosen!).mount ? 0 : MOUNT.usual }));
   $('card-image').addEventListener('click', () => $('card-print').click());
@@ -2398,7 +2411,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $(`card-${k}`).hidden = !n;
       const box = $<HTMLInputElement>(`card-${k}-cm`);
       [box.min, box.max] = ['0.5', String(Math.max(0.5, Math.floor(Math.min(most * 100, free) * 2) / 2))];
-      box.value = String(Math.round(n * 1000) / 10);
+      showLength(box, n, 1);
     }
   }
 
@@ -3373,7 +3386,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       padlock.title = locked ? t('Unlock') : t('Lock');
       padlock.setAttribute('aria-label', padlock.title);
       padlock.setAttribute('aria-pressed', String(locked));
-      if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
+      if (like && KEYBOARD && !onGlass(m)) $('card-hint').textContent += ` ${IMPERIAL ? t('With the arrow keys it moves 1 in at a time, or 4 in with Shift.') : t('With the arrow keys it moves 1 cm at a time, or 10 cm with Shift.')}`;
       $('card-rotate').hidden = $('card-turn').hidden = !like || like === 'wall' || like === 'along' || like === 'across' || (like === 'ceiling' && m.size[0] === m.size[1]) || (isPart(m) && m.part === 'light');
       $('card-save-piece').hidden = !MAY_KEEP || building || isPart(m);
       $('card-remove').hidden = isPart(m) ? !mayTake(m) || m.part === 'wall' : locked;
@@ -3415,7 +3428,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       paintGlow(m);
       paintUse();
       $('card-extend').hidden = !isExtendable(m) || locked;
-      if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0} cm', Math.round(m.closed * 100)) : t('Open to {0} cm', Math.round(m.open * 100));
+      if (isExtendable(m)) $('card-extend').textContent = isItOpen(m) ? t('Close to {0}', short(Math.round(m.closed * 100) / 100)) : t('Open to {0}', short(Math.round(m.open * 100) / 100));
       paintMeasures(m);
       paintWall(m);
       paintPicture(m);
@@ -3446,7 +3459,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (m.liftable) {
         const r = $<HTMLInputElement>('card-height');
         [r.min, r.max] = DESK_HEIGHT.map((a) => String(a * 100));
-        r.value = String(Math.round(m.size[2] * 100));
+        showLength(r, m.size[2]);
       }
     }
 

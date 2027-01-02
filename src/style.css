@@ -399,6 +399,8 @@ body:has(> #panel:not([hidden])) :is(canvas, #sheet) { --beside: 371px; }
 .little .ico { width: 40px; height: 38px; touch-action: none; user-select: none; -webkit-touch-callout: none; }
 .little input { flex: none; width: 44px; min-height: 38px; padding: 0 2px 0 6px; font: inherit; text-align: right; color: inherit; background: none; border: 0; border-left: var(--border); border-radius: 0; appearance: textfield; }
 .little input:focus-visible { outline: none; }
+/* Feet and inches take more room, and no unit goes after them */
+.little input[data-length][type='text'] { width: 76px; padding-right: 6px; }
 .little .group:has(input:focus-visible) { outline: 2px solid var(--action); outline-offset: 2px; }
 .little input::-webkit-inner-spin-button { appearance: none; }
 .little input + span { padding: 0 10px 0 3px; }
@@ -596,6 +598,7 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
 #draw-length { position: absolute; z-index: 3; left: 0; top: 0; display: flex; align-items: center; gap: 2px; padding: 0 8px 0 2px; box-shadow: none; font-size: 14px; }
 #draw-length input { flex: none; width: 48px; min-height: 30px; padding: 0 4px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: right; appearance: textfield; }
 #draw-length input::-webkit-inner-spin-button { appearance: none; }
+#draw-length input[type='text'] { width: 72px; }
 #draw-length.only-read { pointer-events: none; }
 #draw-length.typed { border-color: var(--pick); outline: 2px solid var(--pick); }
 #draw-hint { position: absolute; z-index: 2; left: 50%; bottom: 76px; translate: -50% 0; max-width: calc(100% - 24px); width: max-content; margin: 0; padding: 7px 14px; font-size: 14px; font-weight: 500; }

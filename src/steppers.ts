@@ -1,12 +1,32 @@
+import { INCH } from '../server/units.mjs';
+import { IMPERIAL, inchesIn, inchStep, lengthIn, setUpLengthBoxes, showLength } from './units';
+
 /**
  * Boxes to write a number, with − and + beside it. They speak like a slider: `input` while the value changes and `change` when it settles,
  * so what is half written is not heard.
  */
 const ready = new WeakSet<HTMLElement>();
-const shown = (n: number) => String(Math.round(n * 10) / 10);
+const rounded = (n: number) => String(Math.round(n * 10) / 10);
+/** Those of lengths work in centimetres here, whatever units they are written in */
+const isLength = (box: HTMLInputElement) => IMPERIAL && box.dataset.length !== undefined;
+const valueOf = (box: HTMLInputElement) => (isLength(box) ? lengthIn(box) * 100 : box.valueAsNumber);
+function put(box: HTMLInputElement, n: number) {
+  if (isLength(box)) showLength(box, n / 100);
+  else box.value = rounded(n);
+}
+/** Where a button takes a box: from 1.8 it goes to 2, and then on in whole steps */
+function stepped(box: HTMLInputElement, way: number): number {
+  const size = Number(box.step) || 1;
+  const whole = (n: number) => (way > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1);
+  if (!isLength(box)) return whole(box.valueAsNumber / size) * size;
+  // In inches, and from the figure that is read
+  const inches = inchStep(size);
+  return whole(inchesIn(box) / inches) * inches * INCH * 100;
+}
 
 export function setUpSteppers() {
-  for (const box of document.querySelectorAll<HTMLInputElement>('.stepper input[type="number"]')) {
+  setUpLengthBoxes();
+  for (const box of document.querySelectorAll<HTMLInputElement>('.stepper input')) {
     if (ready.has(box)) continue;
     ready.add(box);
     const say = (type: 'input' | 'change') => box.dispatchEvent(new Event(type, { bubbles: true }));
@@ -19,20 +39,17 @@ export function setUpSteppers() {
     box.addEventListener('input', (e) => e.isTrusted && e.stopImmediatePropagation());
     box.addEventListener('change', (e) => {
       if (!e.isTrusted) return;
-      const n = box.valueAsNumber;
-      box.value = Number.isNaN(n) ? before : shown(within(n));
+      const n = valueOf(box);
+      if (Number.isNaN(n)) box.value = before;
+      else put(box, within(n));
       if (box.value !== before) say('input');
       before = box.value;
     });
     for (const b of box.parentElement!.querySelectorAll<HTMLButtonElement>('button[data-step]')) {
       const step = () => {
-        const size = Number(box.step) || 1;
-        const way = Number(b.dataset.step);
-        // From 1.8 it goes to 2, and then on in whole steps
-        const n = box.valueAsNumber / size;
-        const next = within((way > 0 ? Math.floor(n + 1e-6) + 1 : Math.ceil(n - 1e-6) - 1) * size);
-        if (Number.isNaN(next) || next === box.valueAsNumber) return;
-        box.value = shown(next);
+        const next = within(stepped(box, Number(b.dataset.step)));
+        if (Number.isNaN(next) || Math.abs(next - valueOf(box)) < 1e-6) return;
+        put(box, next);
         say('input');
       };
       let wait: ReturnType<typeof setTimeout> | null = null;

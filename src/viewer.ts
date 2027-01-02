@@ -37,6 +37,8 @@ import { canOpen, canTilt, isGlazed, MIN_TURN, freeTurns, panels } from './windo
 import { ceilingAt, on, parapetOf, shellOf, skylightsOf, THICKNESS, topOf } from './roofs';
 import { wallAt, wallSides } from './surfaces';
 import type { Layout, Style, Opening, Furniture, Wall, Point, Rect, Home, Zone } from './types';
+import { INCH } from '../server/units.mjs';
+import { IMPERIAL } from './units';
 
 /** `whole`: all the floors, on top of each other */
 export type Mode = 'dollhouse' | 'plan' | 'interior' | 'whole';
@@ -1012,13 +1014,17 @@ export class Viewer {
     else if (!this.previousOne) this.onRelease([], why, true);
   }
 
-  /** Moves the chosen item 1 cm and, while it is held, on and on: 20 cm a second and, after one, 40, however long each picture takes. Returns how to stop. */
+  /** Moves the chosen item 1 cm, or 1 inch, and, while it is held, on and on: 20 cm a second and, after one, 40, however long each picture takes. Returns how to stop. */
   push(way: Way): () => void {
     const m = this.chosen && this.item(this.chosen);
     const found = m && !this.moving && this.ways(m).find((q) => q.way === way);
     if (!m || !found) return () => {};
     const { to, up } = found;
-    const go = (cm: number, again: boolean) => this.step(m, to.map((n) => (n * cm) / 100) as Point, (up * cm) / 100, again);
+    // In inches, as many as give about the same speed
+    const go = (cm: number, again: boolean) => {
+      const moved = IMPERIAL ? Math.max(1, Math.round(cm / 2.5)) * INCH : cm / 100;
+      this.step(m, to.map((n) => n * moved) as Point, up * moved, again);
+    };
     go(1, false);
     let [since, last] = [0, 0];
     const on = () => {

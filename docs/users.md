@@ -2,7 +2,7 @@
 
 People enter with their own username and password, and see only the homes they have been given. Administrators enter them all and decide who else can. The home page has the homes each person can enter. To go back to it from a home, click its name, at the top left: there are **Home page and your houses** and, for administrators, **Administration**.
 
-The home page offers to go on with the last home opened on that device, and has all of them with a search box. The button with your initial, at the top right, is for your password, the language and logging out. It is also in the administration.
+The home page offers to go on with the last home opened on that device, and has all of them with a search box. The button with your initial, at the top right, is for your password, the language, the units and logging out. It is also in the administration.
 
 The light or dark appearance is chosen with the three icons of the bar: light, dark, and automatic, which follows the device. Before logging in they are at the foot of the page, and in the homes, in the menu. The choice is remembered on each device, and is the same everywhere.
 

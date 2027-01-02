@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { WHOLE } from './floors.mjs';
 import { BadData, isFor, isSpace } from './house.mjs';
+import { pickUnits } from './units.mjs';
 
 export class Failure extends Error {
   constructor(code, message) {
@@ -267,11 +268,15 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
         const itsOnes = [u, ...groups].map((x) => (Object.hasOwn(x.houses ?? {}, house) ? PERMISSIONS.indexOf(x.houses[house]) : -1));
         return PERMISSIONS[Math.max(...itsOnes)] ?? null;
       };
-      return { id: s.username, name: u.name, admin: u.admin === true, permission, news: u.news };
+      return { id: s.username, name: u.name, admin: u.admin === true, permission, news: u.news, units: u.units };
     },
     /** They have seen the news of that version, so they are not shown again, on any device */
     hasSeen: (id, version) => change((a) => {
       if (byId(a, id)) a.users[id].news = version;
+    }),
+    /** Metres or feet and inches: what they see, on any device */
+    setUnits: (id, units) => change((a) => {
+      if (byId(a, id)) a.users[id].units = pickUnits(units);
     }),
     async changePassword(id, { current, fresh }) {
       newPassword(fresh);
@@ -289,14 +294,14 @@ export async function openAccess(data, { code = randomBytes(5).toString('hex'), 
       const everything = await read();
       const a = scope ? within(everything, scope) : everything;
       const links = Object.entries(await readLinks()).filter(([, l]) => !scope || scope.includes(l.house));
-      return { users: Object.entries(a.users).map(([id, { password: _, news: _n, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
+      return { users: Object.entries(a.users).map(([id, { password: _, news: _n, units: _u, ...u }]) => ({ id, ...u })), groups: Object.entries(a.groups).map(([id, g]) => ({ id, ...g })), invitations: Object.entries(a.invitations).filter(([, i]) => !i.username).map(([id, { hash: _, ...i }]) => ({ id, ...i })), links: links.map(([id, { token: _, ...l }]) => ({ id, ...l })) };
     },
     /** `known` are the homes there are: a page from before one was deleted cannot give it again. Those they already had stay. */
     async saveUser(id, x, known) {
       await change((a) => {
         const before = byId(a, id);
         if (!before) throw new Failure(404, 'That person is no longer there. Reload the page.');
-        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses, known && [...known, ...Object.keys(before.houses ?? {})]), news: before.news };
+        a.users[id] = { name: text(x.name, 'The name'), password: before.password, admin: x.admin === true, groups: validGroups(a, x.groups), houses: permissions(x.houses, known && [...known, ...Object.keys(before.houses ?? {})]), news: before.news, units: before.units };
       });
     },
     /** Someone new, with the houses and groups they will have. Returns what goes in their link, which is not seen again. */

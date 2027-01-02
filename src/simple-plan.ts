@@ -1,6 +1,7 @@
 import { exterior, metres } from './dimensions';
 import { envelope, inside } from './geometry';
 import { t } from './i18n';
+import { area, IMPERIAL } from './units';
 import type { Home, Point, Rect, Zone } from './types';
 
 /** Where each point of the home falls in a picture of it, in pixels */
@@ -18,7 +19,7 @@ export interface RoomSize {
 export const roomSize = (z: Zone): RoomSize => {
   const [x0, z0, x1, z1] = envelope(z.polygon);
   const bent = z.surface < FILLS * (x1 - x0) * (z1 - z0);
-  return { name: z.name, size: z.shared || bent ? null : `${metres(x1 - x0)} × ${metres(z1 - z0)}`, area: `${metres(z.surface)} m²` };
+  return { name: z.name, size: z.shared || bent ? null : `${metres(x1 - x0)} × ${metres(z1 - z0)}`, area: area(z.surface, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) };
 };
 
 /** From a point of a room to the nearest of its sides */
@@ -144,6 +145,6 @@ export async function drawSizes(picture: Blob, s: Sizes): Promise<Blob | null> {
   g.textAlign = 'left';
   g.font = `400 ${1.3 * u}px ${FONT}`;
   g.fillStyle = '#6c6070';
-  g.fillText(t('Approximate sizes, in metres.'), left, c.height - 2.2 * u);
+  g.fillText(IMPERIAL ? t('Approximate sizes, in feet and inches.') : t('Approximate sizes, in metres.'), left, c.height - 2.2 * u);
   return new Promise((ready) => c.toBlob(ready, 'image/jpeg', 0.92));
 }

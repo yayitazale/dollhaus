@@ -6,6 +6,7 @@ import type { Space } from './spaces';
 import type { CatalogPiece, Furniture, Layout } from './types';
 import { allPieces, pieceById } from './variant';
 import { at, type Cell, inSheet, type Sheet, sheetNames } from './xlsx';
+import { sizes } from './units';
 
 /** What a floor has in a design, and what its rooms are called in it */
 export interface Stocked {
@@ -100,7 +101,7 @@ export function totalOf(lines: Line[]): { sums: Price[]; unpriced: number } {
 
 export const money = ({ amount, currency }: Price) => amount.toLocaleString(LANG, { style: 'currency', currency });
 /** Width, depth and height */
-export const sizeOf = (m: Furniture) => `${m.size.map((n) => (n * 100).toLocaleString(LANG, { maximumFractionDigits: 1 })).join(' × ')} cm`;
+export const sizeOf = (m: Furniture) => sizes(m.size);
 export const unpricedText = (n: number) => (n === 1 ? t('One item has no price and is not in the total.') : t('{0} items have no price and are not in the total.', n));
 
 export function grouped(lines: Line[], f: (l: Line) => string): [string, Line[]][] {

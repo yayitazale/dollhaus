@@ -1,5 +1,6 @@
 import { sweepsOf } from './doors';
-import { LANG, t } from './i18n';
+import { t } from './i18n';
+import { area as areaOf, bare } from './units';
 import { arcCrossings, arcPoint, inWall, wallRects } from './curves';
 import { inside, axisOf, envelope, doOverlap } from './geometry';
 import { ceilingSpan } from './roofs';
@@ -14,7 +15,8 @@ const STRIP = 0.3;
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 export const near = (a: number, b: number) => Math.abs(a - b) < EPS;
 const unique = (l: number[]) => [...new Set(l.map(mm))].sort((a, b) => a - b);
-export const metres = (n: number) => n.toLocaleString(LANG, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** A length on a plan, without its unit: metres, or feet and inches if that is what whoever looks uses */
+export const metres = (n: number) => bare(n);
 
 export type PlanSide = 'above' | 'below' | 'left' | 'right';
 export const SIDES: PlanSide[] = ['above', 'below', 'left', 'right'];
@@ -359,7 +361,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     const ceiling = 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map(metres).join('–')) : null;
     const block = ([x, y]: Point, k: number, halves: boolean): Label[] => {
       const name = halves && i > 0 ? [z.name.slice(0, i), z.name.slice(i + 1)] : [z.name];
-      const area = `${metres(z.surface)} m²`;
+      const area = areaOf(z.surface, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const data = !ceiling ? [area] : halves ? [area, ceiling] : [`${area} · ${ceiling}`];
       const lines = [...name.map((text) => ({ text, dims: 0.24 * k, kind: 'name' as const })), ...data.map((text) => ({ text, dims: 0.17 * k, kind: 'datum' as const }))];
       let height = y - lines.reduce((t, l) => t + l.dims * 1.2, 0) / 2;

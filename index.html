@@ -60,7 +60,7 @@
   <canvas id="canvas" tabindex="0" aria-label="3D model of the home"></canvas>
   <div id="tags"></div>
   <div id="limit-bar" class="tile" role="toolbar" aria-label="What to do with the boundary" hidden><button type="button" data-limit="wall"><i data-i="straight"></i><span>Put a wall</span></button><button type="button" data-limit="remove"><i data-i="bin"></i><span>Remove</span></button></div>
-  <form id="draw-length" class="tile" hidden><input type="number" id="draw-cm" min="1" step="0.1" inputmode="decimal" enterkeyhint="done" aria-label="Length of the wall"><span>cm</span></form>
+  <form id="draw-length" class="tile" hidden><input type="number" id="draw-cm" data-length min="1" step="0.1" inputmode="decimal" enterkeyhint="done" aria-label="Length of the wall"><span class="unit">cm</span></form>
   <p id="draw-hint" class="tile" role="status" hidden></p>
   <p id="preparing" role="status">Preparing the view…</p>
 
@@ -174,32 +174,32 @@
       <button type="button" class="link" id="card-glow-back">Back to its own light</button>
     </div>
     <div id="card-raise" class="little"><label for="card-height">Height</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-height" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-height" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
     <div id="card-frame" class="little"><label for="card-frame-cm">Frame width</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-frame-cm" step="0.5" inputmode="decimal"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-frame-cm" data-length step="0.5" inputmode="decimal"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
     <div id="card-mount" class="little"><label for="card-mount-cm">Mount width</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-mount-cm" step="0.5" inputmode="decimal"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-mount-cm" data-length step="0.5" inputmode="decimal"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
     <div id="card-measures" hidden>
       <p class="note" id="card-mattress">Mattress size</p>
       <div id="card-usual"></div>
       <div class="little"><label for="card-width" id="card-width-name">Width</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-width" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-width" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <div class="little"><label for="card-depth" id="card-depth-name">Depth</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-depth" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-depth" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <div class="little"><label for="card-tall" id="card-tall-name">Height</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-tall" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-tall" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <label id="card-keep"><input type="checkbox" id="card-proportion" checked><span>Keep the proportions</span></label>
     </div>
     <div id="card-wall">
       <div class="little" id="card-end-row"><label for="card-end">End that moves</label><select id="card-end"></select></div>
       <div class="little" id="card-bow"><label for="card-bow-cm">Depth of the curve</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-bow-cm" step="5" min="0" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="card-bow-cm" data-length step="5" min="0" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       <p class="note" id="card-beside"></p>
     </div>
@@ -210,7 +210,7 @@
       <button type="button" class="ico" data-way="left" aria-label="Left" title="Left"><i data-i="to-left"></i></button><button type="button" class="ico" data-way="away" aria-label="Away" title="Away"><i data-i="to-top"></i></button><button type="button" class="ico" data-way="near" aria-label="Nearer" title="Nearer"><i data-i="to-bottom"></i></button><button type="button" class="ico" data-way="right" aria-label="Right" title="Right"><i data-i="to-right"></i></button>
     </div></div>
     <div id="card-hang" class="little"><label for="card-y">From the floor</label><div class="group edge">
-      <button type="button" class="ico" data-way="lower" aria-label="Lower it" title="Lower it"><i data-i="minus"></i></button><input type="number" id="card-y" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-way="raise" aria-label="Raise it" title="Raise it"><i data-i="plus"></i></button>
+      <button type="button" class="ico" data-way="lower" aria-label="Lower it" title="Lower it"><i data-i="minus"></i></button><input type="number" id="card-y" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-way="raise" aria-label="Raise it" title="Raise it"><i data-i="plus"></i></button>
     </div></div>
     <label id="card-turn" class="rule"><span>Turn <output id="card-degrees" for="card-angle"></output></span><input type="range" id="card-angle" min="0" max="359" step="1"></label>
     <div class="buttons">
@@ -274,6 +274,7 @@
       <button type="button" data-opens="p-help"><i data-i="keyboard"></i><span>Controls</span></button>
     </div>
     <div id="language"></div>
+    <div id="units"></div>
     <input type="file" id="file" accept=".json,application/json" hidden>
   </section>
   <section class="tile popover" id="p-view" aria-label="What is shown" hidden>
@@ -444,7 +445,7 @@
       <div id="of-skirting">
         <label class="toggle"><input type="checkbox" id="skirting-on">With skirting board</label>
         <div id="skirting-tall" class="little"><label for="skirting-height">Height</label><div class="group edge stepper">
-        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="skirting-height" step="1" inputmode="numeric"><span>cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="skirting-height" data-length step="1" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
       </div></div>
       </div>
       <p class="note" id="materials-note"></p>
@@ -551,7 +552,7 @@
   <form method="dialog">
     <label id="measure-title" for="measure-cm">New measure</label>
     <div id="measure-moves" class="group edge" role="group" aria-label="Which wall moves"><button type="button" class="ico" data-moves="from"></button><button type="button" class="ico" data-moves="both"></button><button type="button" class="ico" data-moves="to"></button></div>
-    <div class="row"><input type="number" id="measure-cm" min="1" step="0.1" required inputmode="decimal" enterkeyhint="done"><span>cm</span><button value="yes" class="primary">Change</button></div>
+    <div class="row"><input type="number" id="measure-cm" data-length min="1" step="0.1" required inputmode="decimal" enterkeyhint="done"><span class="unit">cm</span><button value="yes" class="primary">Change</button></div>
   </form>
 </dialog>
 <dialog id="sure" class="small" aria-labelledby="sure-title">

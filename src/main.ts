@@ -1,5 +1,7 @@
 import { entryTo } from './going';
-import { languageChoice, setUpTheme, themeChoice } from '../server/choices.mjs';
+import { languageChoice, setUpTheme, themeChoice, unitsChoice } from '../server/choices.mjs';
+import { INCH } from '../server/units.mjs';
+import { area, IMPERIAL, long, UNITS } from './units';
 import { LANG, LOCALES, t } from './i18n';
 import './style.css';
 import { setUpAbout, tellNews } from './about';
@@ -14,7 +16,7 @@ import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
-import { usefulArea } from './roofs';
+import { usefulArea, USEFUL_HEIGHT } from './roofs';
 import type { Opening, Zone } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
@@ -24,7 +26,6 @@ import { Viewer, type Mode, type Passage } from './viewer';
 import { setUpWorkPlan } from './work-plan';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const m2 = (n: number) => `${n.toLocaleString(LANG, { minimumFractionDigits: 2 })} m²`;
 
 function center(z: Zone): [number, number] {
   if (z.label) return z.label;
@@ -45,6 +46,11 @@ const remembered = (what: string) => {
 const remember = (what: string, value: string) => {
   try { localStorage.setItem(`dollhaus-${what}`, value); } catch { /* Without storage it is not remembered */ }
 };
+/** Saves the units in the account of whoever has one */
+async function keepUnits(units: string) {
+  const r = await fetch('../../api/units', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ units }) });
+  if (!r.ok) throw new Error(`The server answered ${r.status}`);
+}
 /** Which of the two plans with dimensions is shown to save: the simple one, unless the other was chosen */
 let planDetail: Detail = remembered('plan-detail') === 'detailed' ? 'detailed' : 'simple';
 const planChoice = {
@@ -197,7 +203,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     const tagsOf = () => [...zones].sort((a, b) => b.surface - a.surface).map((z) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.append(z.name, Object.assign(document.createElement('small'), { textContent: m2(z.surface) }));
+      b.append(z.name, Object.assign(document.createElement('small'), { textContent: area(z.surface) }));
       b.addEventListener('click', () => enter(z));
       $('tags').append(b);
       return { z, b, c: center(z) };
@@ -240,10 +246,10 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       n.textContent = z.name;
       const s = document.createElement('small');
       const useful = usefulArea(viewer.home, z.id);
-      s.textContent = m2(z.surface);
+      s.textContent = area(z.surface);
       if (useful !== null) {
-        s.append(document.createElement('br'), t('{0} usable', m2(Math.round(useful * 100) / 100)));
-        s.title = t('Usable: where the ceiling is 1.5 m high or more');
+        s.append(document.createElement('br'), t('{0} usable', area(Math.round(useful * 100) / 100)));
+        s.title = t('Usable: where the ceiling is {0} high or more', long(USEFUL_HEIGHT));
       }
       b.append(n, s);
       b.addEventListener('click', () => enter(z));
@@ -557,7 +563,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       const whole = viewer.viewMode === 'whole';
       $('where-am-i').textContent = inside && current ? current.name : whole ? t('The whole house') : space.whole;
       const surfaces = (v: { rooms: Zone[] }) => v.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0);
-      $('surface').textContent = m2(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e === space ? viewer.home : roomsOf(e)), 0) : surfaces(viewer.home));
+      $('surface').textContent = area(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e === space ? viewer.home : roomsOf(e)), 0) : surfaces(viewer.home));
       for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
       $('separate').hidden = !whole;
       $('show-roof').hidden = !viewer.canRoof;
@@ -763,6 +769,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     setUpTheme(signal);
     $('appearance').replaceWith(themeChoice(t));
     $('language').replaceWith(languageChoice(t, LOCALES, LANG) ?? '');
+    $('units').replaceWith(unitsChoice(t, UNITS, DATA.session?.me && keepUnits));
     const QUALITIES: Record<Quality, string> = {
       light: t('No contact shadows or reflections. The one that uses the least power.'),
       auto: t('When you stop, the image sharpens on its own. If the device struggles, it is simplified while moving.'),
@@ -834,7 +841,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     /** What it does, with which key and how it is done by touch */
     const EDITING: typeof CONTROLS = [
       [t('Change or move an item'), '', t('tap it and drag')],
-      [t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
+      [IMPERIAL ? t('Move the chosen item 1 in, or 4 in with Shift') : t('Move the chosen item 1 cm, or 10 cm with Shift'), '← ↑ ↓ →', ''],
       [t('Turn an item'), '', t('tap it and drag the button of its ring')],
       [t('Move an item little by little'), '', t('tap it and hold an arrow of its card')],
       [t('Remove the chosen item'), t('Del'), ''],
@@ -938,7 +945,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       // With an item chosen, the arrows move it. The letters still walk.
       const nudge = NUDGE[e.code];
       if (nudge && !$('card').hidden && !(e.target instanceof HTMLInputElement) && !(e.target instanceof Element && e.target.closest('[role="tab"]'))) {
-        const step = e.shiftKey ? 0.1 : 0.01;
+        const step = IMPERIAL ? (e.shiftKey ? 4 : 1) * INCH : e.shiftKey ? 0.1 : 0.01;
         if (viewer.nudge(nudge[0] * step, nudge[1] * step, e.repeat)) return e.preventDefault();
       }
       const rotating = e.code === 'KeyQ' || e.code === 'KeyE';

@@ -1,4 +1,6 @@
 import { t } from './i18n';
+import { FOOT } from '../server/units.mjs';
+import { IMPERIAL, long } from './units';
 import { wallPath } from './curves';
 import { addDimensions } from './dimensions';
 import { stairDrawings, svg } from './drawings';
@@ -100,6 +102,8 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const foot = box[3] + 0.75;
   // On a narrow plan, the note goes lower so as not to touch the scale
   const footNote = B - (v.pitchedRoofs?.length ? 0.9 : 0.65);
+  // The scale, in two halves: 2 m, or 6 ft
+  const half = IMPERIAL ? 3 * FOOT : 1;
   const toNorth = (-v.site.planUpAzimuth * Math.PI) / 180;
   const [nx, ny] = [R - 0.9, foot - 0.05];
   const north = svg('g', { transform: `translate(${nx} ${ny}) rotate(${-v.site.planUpAzimuth}) scale(0.7)` }, svg('path', { d: 'M0 -0.55L0.2 0.3L0 0.16L-0.2 0.3Z', fill: '#174d3c' }));
@@ -125,12 +129,12 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   return svg('svg', { xmlns: 'http://www.w3.org/2000/svg', viewBox: `${L} ${T} ${R - L} ${B - T}`, 'font-family': 'Jost, system-ui, sans-serif', role: 'img', 'aria-label': t('Dimensioned plan') },
     svg('rect', { x: L, y: T, width: R - L, height: B - T, fill: '#ffffff' }),
     ...plan,
-    note(t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
+    note(IMPERIAL ? t('Dimensions in feet and inches, wall face to wall face. h: opening height · sill: sill height · doors: width × height.') : t('Dimensions in metres, wall face to wall face. h: opening height · sill: sill height · doors: width × height.'), footNote),
     note(t('Some sizes are estimates: check them with a tape measure before ordering anything made to measure.'), footNote + 0.25),
-    ...(v.pitchedRoofs?.length ? [note(t('Grey: less than 1.5 m high, under the roof. Dashed: roof windows.'), footNote + 0.5)] : []),
+    ...(v.pitchedRoofs?.length ? [note(t('Grey: less than {0} high, under the roof. Dashed: roof windows.', long(USEFUL_HEIGHT)), footNote + 0.5)] : []),
     north, text('N', nx + Math.sin(toNorth) * 0.55, ny + 0.07 - Math.cos(toNorth) * 0.55, { 'font-weight': 600 }),
-    svg('path', { d: `M${R - 4} ${foot}h2M${R - 4} ${foot - 0.08}v0.16m1 -0.16v0.16m1 -0.16v0.16`, stroke: '#2a1a2e', 'stroke-width': 0.025 }),
-    text('2 m', R - 3, foot + 0.3, { 'font-size': 0.17 }),
+    svg('path', { d: `M${R - 4} ${foot}h${2 * half}M${R - 4} ${foot - 0.08}v0.16m${half} -0.16v0.16m${half} -0.16v0.16`, stroke: '#2a1a2e', 'stroke-width': 0.025 }),
+    text(IMPERIAL ? '6 ft' : '2 m', R - 4 + half, foot + 0.3, { 'font-size': 0.17 }),
   );
 }
 
