@@ -1,6 +1,7 @@
-// The appearance and the language: the same two controls on every page, in the homes (`src/main.ts`) and in `account.html`.
+// The appearance, the language and the units: the same controls on every page, in the homes (`src/main.ts`) and in `account.html`.
 // They bring their own style, so that they look the same in both. What is chosen is remembered in this browser.
 import { el, icon } from './lists.mjs';
+import { UNITS_KEY } from './units.mjs';
 
 const THEME = 'dollhaus:theme';
 const LANGUAGE = 'dollhaus:language';
@@ -70,4 +71,23 @@ export function languageChoice(t, locales, now) {
     write(LANGUAGE, e.target.value);
     location.reload();
   } }, all.map(([value, textContent]) => el('option', { value, textContent, selected: value === now }))));
+}
+/**
+ * Metres or feet and inches, and the page is loaded again, as with the language. `keep`: saves it in the account of whoever has one,
+ * so that it is the same on any device.
+ */
+export function unitsChoice(t, now, keep) {
+  const select = el('select', { onchange: async () => {
+    try {
+      await keep?.(select.value);
+    } catch (err) {
+      // It stays as it was
+      console.error(err);
+      select.value = now;
+      return;
+    }
+    write(UNITS_KEY, select.value);
+    location.reload();
+  } }, [['metric', 'm, cm'], ['imperial', 'ft, in']].map(([value, textContent]) => el('option', { value, textContent, selected: value === now })));
+  return el('label', { className: 'language' }, icon('ruler'), el('span', { textContent: t('Units') }), select);
 }

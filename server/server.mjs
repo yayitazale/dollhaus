@@ -122,7 +122,7 @@ const LINK_COOKIE_DAYS = 90;
 const secretIn = (req, name) => new RegExp(`(?:^|;\\s*)${name}=([0-9a-f]{64})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1];
 const cardOf = (req) => secretIn(req, COOKIE);
 /** What a page of a link needs is also under /view: that way it is enough to give access to that path */
-const FOR_LINKS = [["'/choices.mjs'", "'/view/choices.mjs'"], ["'/i18n.mjs'", "'/view/i18n.mjs'"], ["'/lists.mjs'", "'/view/lists.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
+const FOR_LINKS = [["'/choices.mjs'", "'/view/choices.mjs'"], ["'/i18n.mjs'", "'/view/i18n.mjs'"], ["'/lists.mjs'", "'/view/lists.mjs'"], ["'/units.mjs'", "'/view/units.mjs'"], ['"/icons/', '"/view/icons/'], ['<link rel="manifest" href="/manifest.webmanifest">', '']];
 const forLinks = (page) => FOR_LINKS.reduce((p, [a, b]) => p.replaceAll(a, b), page);
 
 /**
@@ -141,7 +141,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   const [linkHtml, linkPage] = [html, account].map(forLinks);
   const icons = new Map(await Promise.all(Object.keys(ICONS).map(async (n) => [n, await readFile(new URL(`icons/${n}`, import.meta.url))])));
   /** What the account page imports */
-  const modules = new Map(await Promise.all(['/choices.mjs', '/i18n.mjs', '/lists.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
+  const modules = new Map(await Promise.all(['/choices.mjs', '/i18n.mjs', '/lists.mjs', '/units.mjs'].map(async (n) => [n, await readFile(new URL(`.${n}`, import.meta.url), 'utf8')])));
   await mkdir(data, { recursive: true });
   const updates = openUpdates(updateOptions);
   const access = await openAccess(data, { ...options, newest: updates.newest });
@@ -733,6 +733,11 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return withSession(req, res, '');
     }
     if (req.method === 'POST' && path === '/api/password') return withSession(req, res, await access.changePassword(me.id, await body(req)));
+    if (path === '/api/units') {
+      if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
+      await access.setUnits(me.id, ((await body(req)) ?? {}).units);
+      return res.writeHead(204).end();
+    }
     if (path === '/api/news') {
       if (req.method !== 'PUT') throw new Failure(405, 'Method not allowed');
       // The page may have been open since before an update: only what it showed has been seen
@@ -792,7 +797,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     let { pathname: path, search } = new URL(req.url, 'http://localhost');
     const read = req.method === 'GET' || req.method === 'HEAD';
     if (path === '/health') return res.writeHead(200).end('ok');
-    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/((choices|i18n|lists)\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
+    if (path === '/view' || (path.startsWith('/view/') && !/^\/view\/((choices|i18n|lists|units)\.mjs$|icons\/)/.test(path))) return attendLink(req, res, path);
     path = path.replace(/^\/view(?=\/)/, '');
     if (path.startsWith('/api/')) return attendApi(req, res, path);
 
@@ -815,7 +820,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       return (await access.notSetUp()) ? sendAccountPage(res, 200, { view: 'setUp' }) : sendAccountPage(res, 401, { view: 'enter' });
     }
     const myHouses = (await all()).filter((c) => me.permission(c.id));
-    const withAccount = async (x) => ({ ...x, about: updates.about(), news: updates.newsFor(me.news), me: { id: me.id, name: me.name, admin: me.admin }, houses: await describe(myHouses, me) });
+    const withAccount = async (x) => ({ ...x, about: updates.about(), news: updates.newsFor(me.news), me: { id: me.id, name: me.name, admin: me.admin, units: me.units }, houses: await describe(myHouses, me) });
     if (house) {
       // The same if it does not exist as if it is not theirs: that way nobody learns which houses there are
       const c = myHouses.find((x) => x.id === house);
@@ -829,7 +834,7 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
         await turn.catch(() => {});
         const outside = await outsideOf(house);
         const houseData = await openHouse(c, outside);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, ...(outside.length && { outside }), about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, ...(outside.length && { outside }), about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin, units: me.units }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;

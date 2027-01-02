@@ -453,14 +453,18 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
 <main id="body"></main>
 <script type="application/json" id="data"></script>
 <script type="module">
-import { languageChoice, savedLanguage, setUpTheme, themeChoice } from '/choices.mjs';
+import { languageChoice, savedLanguage, setUpTheme, themeChoice, unitsChoice } from '/choices.mjs';
 import { LOGO, NAME, pickLanguage, translateAnswer, translateData, translator } from '/i18n.mjs';
 import { LOW, controls, dragToClose, el, icon, matchesQuery, plainText, remembered, svg } from '/lists.mjs';
+import { formats, pickUnits, savedUnits } from '/units.mjs';
 const D = JSON.parse(document.getElementById('data').textContent);
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const LANG = pickLanguage(D.locales, savedLanguage(), navigator.languages);
 const TEXTS = D.locales[LANG]?.texts ?? {};
 const t = translator(TEXTS);
+/** Whoever has entered has theirs in their account; a link, in the browser */
+const UNITS = pickUnits(D.me ? D.me.units : savedUnits());
+const measures = formats(UNITS, LANG);
 const { searchBox, selectOf, strip, sheetTop, listOf } = controls(t, LANG);
 /** The names of the samples and of what comes with the program are translated */
 const inLanguage = (d) => {
@@ -833,7 +837,7 @@ function menu() {
       if (k === E.type) b.setAttribute('aria-current', 'page');
       return b;
     })]).flat(),
-    el('div', { className: 'me' }, newVersion(), themeChoice(t), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language and log out') }))), aboutLinks()));
+    el('div', { className: 'me' }, newVersion(), themeChoice(t), el('button', { onclick: () => goTo('/account') }, icon('start'), t('Home page')), el('button', { onclick: openMe }, face(D.me), el('span', {}, D.me.name, el('span', { className: 'note', textContent: t('Password, language, units and log out') }))), aboutLinks()));
 }
 async function logOut() {
   await request('POST', '/api/leave', {}).catch(() => {});
@@ -873,6 +877,7 @@ function openMe() {
     D.view === 'admin' && row('start', t('Home page'), () => goTo('/account')),
     row('keyIcon', t('Change the password'), () => { d.close(); changePassword(); }),
     languageChoice(t, D.locales, LANG),
+    unitsChoice(t, UNITS, (units) => request('PUT', '/api/units', { units })),
     row('leave', t('Log out'), logOut),
     // On a phone there is no room for it beside the sections
     D.view === 'admin' && el('div', { className: 'only-mobile' }, newVersion(), aboutLinks())));
@@ -1313,7 +1318,7 @@ const groupCard = (g, close) => sideCard(g, close, {
 
 // ---------- Catalogues: the packs of pieces of the server ----------
 const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'AGPL-3.0-only'];
-const metres = (size) => size.map((n) => n.toLocaleString(LANG, { maximumFractionDigits: 2 })).join(' × ');
+const dimensionsOf = (size) => (measures.imperial ? measures.sizes(size) : `${size.map((n) => n.toLocaleString(LANG, { maximumFractionDigits: 2 })).join(' × ')} m`);
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'CAD', 'AUD', 'JPY', 'MXN', 'ARS', 'CLP', 'COP'];
 const priceOf = (x) => x.price !== undefined && x.price.toLocaleString(LANG, { style: 'currency', currency: x.currency });
 /** What is wrong comes as “where: what” */
@@ -1514,7 +1519,7 @@ function pieceCard(p, x, close) {
   const name = t(x.name);
   const uses = p.uses.filter((u) => u.pieces[x.id]);
   const facts = [
-    [t('Kind'), kindOf(x)], [t('Size'), `${metres(x.size)} m`], [t('Supplier'), x.maker], [t('Price'), priceOf(x)], [t('Image'), x.credit],
+    [t('Kind'), kindOf(x)], [t('Size'), dimensionsOf(x.size)], [t('Supplier'), x.maker], [t('Price'), priceOf(x)], [t('Image'), x.credit],
   ].filter(([, v]) => v);
   const onOff = onSwitch(!x.off, name, () => turn(!x.off, { pieces: [x.id] }, name));
   onOff.title = x.off ? t('Off: it is not offered in Add') : t('On: it is offered in Add');
@@ -1576,7 +1581,7 @@ function piecesOf(p) {
       ['large', t('Largest first'), (a, b) => volume(b) - volume(a)], ['small', t('Smallest first'), (a, b) => volume(a) - volume(b)]],
     kinds: { name: t('Group by kind'), of: kindOf, select: (kind) => t('Select {0}', kind), folds: (n) => n <= FEW },
     picture: (x) => photo(x), off: (x) => x.off, extra: (x) => onSwitch(!x.off, t(x.name), () => turn(!x.off, { pieces: [x.id] }, t(x.name))),
-    note: (x) => [LOOKS.now.grouped ? null : kindOf(x), LOOKS.now.grid ? null : `${metres(x.size)} m`, priceOf(x), used(x) ? t('used: {0}', used(x)) : t('not used')].filter(Boolean).join(' · '),
+    note: (x) => [LOOKS.now.grouped ? null : kindOf(x), LOOKS.now.grid ? null : dimensionsOf(x.size), priceOf(x), used(x) ? t('used: {0}', used(x)) : t('not used')].filter(Boolean).join(' · '),
     batch: (some) => {
       const what = some.length === 1 ? t(some[0].name) : t('{0} pieces', some.length);
       const ids = (l) => l.map((x) => x.id);
@@ -1628,7 +1633,7 @@ function ago(time) {
   const [n, unit] = days < 7 ? [days, 'day'] : days < 31 ? [Math.round(days / 7), 'week'] : days < 365 ? [Math.round(days / 30.5), 'month'] : [Math.round(days / 365), 'year'];
   return new Intl.RelativeTimeFormat(LANG, { numeric: 'auto' }).format(-n, unit);
 }
-const sizeOf = ({ plan: { surface, rooms, floors } }) => [surface > 0 && `${surface.toLocaleString(LANG, { maximumFractionDigits: 0 })} m²`, countOf(rooms, 'room', 'rooms'), floors > 1 && countOf(floors, 'floor', 'floors')].filter(Boolean).join(' · ');
+const sizeOf = ({ plan: { surface, rooms, floors } }) => [surface > 0 && measures.area(surface, { maximumFractionDigits: 0 }), countOf(rooms, 'room', 'rooms'), floors > 1 && countOf(floors, 'floor', 'floors')].filter(Boolean).join(' · ');
 const BLOCKS = ['#f7a823', '#0b6e78', '#e8492e', '#f0cfa4', '#7a2a5c', '#8fc5c3'];
 /** Each house keeps its colour, whatever the order */
 const colorsOf = (houses) => new Map([...houses].sort(byName).map((c, i) => [c.id, BLOCKS[i % BLOCKS.length]]));

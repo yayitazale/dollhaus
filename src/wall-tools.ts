@@ -2,6 +2,7 @@ import { arcPoint, arcSteps, middleOf } from './curves';
 import { curved, depthAt, drawnWith, firstDepth, type Guide, type Hold, lengthened, limitAt, NEW_WALL, roomBeside, straight, type Stretch, tipAt, type Tip, wallNear, withLines } from './draw';
 import { svg } from './drawings';
 import { metres } from './dimensions';
+import { lengthIn, showLength } from './units';
 import { t } from './i18n';
 import { openingRect } from './geometry';
 import { sweepsOf } from './doors';
@@ -87,7 +88,8 @@ export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open,
     return o && x ? Math.hypot(x[0] - o[0], x[1] - o[1]) : 50;
   };
   const hold = (thickness = tool === 'limit' ? 0 : NEW_WALL): Hold => ({ thickness, slack: Math.min(0.5, (touching ? FINGER : MAGNET) / perMetre()), loose });
-  const written = () => (input.value && box.classList.contains('typed') ? Number(input.value) / 100 : undefined);
+  const typed = () => !!input.value && box.classList.contains('typed');
+  const written = () => (typed() ? lengthIn(input) || undefined : undefined);
   const wallChosen = (): Wall | undefined => viewer.home.walls.find((m) => m.id === viewer.chosenId);
   const fresh = (): Wall => ({ id: newIn('wall', [...original.walls, ...viewer.home.walls].map((m) => m.id)), type: 'partition', rect: [0, 0, 0, 0] });
 
@@ -130,7 +132,8 @@ export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open,
   /** Ends the stretch where the pointer is, or with the length that is written. The next one starts there, unless it got to a wall. */
   async function finish() {
     const s = line();
-    if (!s || busy) return;
+    // What is half written does not end it
+    if (!s || busy || (typed() && Number.isNaN(lengthIn(input)))) return;
     forget();
     let done: boolean;
     if (tool === 'limit') {
@@ -414,16 +417,16 @@ export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open,
     paintLimits(on);
 
     // The length goes with the end of the wall, out of its way
-    const showLength = (!!s && (!touching || pulling)) || !!held?.wall;
+    const measured = (!!s && (!touching || pulling)) || !!held?.wall;
     box.classList.toggle('only-read', touching);
     const now = held?.wall ?? null;
-    box.hidden = !showLength;
-    if (showLength) {
+    box.hidden = !measured;
+    if (measured) {
       const rect = now ? now.rect : s!.rect;
       const alongX = rect[2] - rect[0] >= rect[3] - rect[1];
       const [x, y] = now ? px(heartOfWall(now)) : px([(rect[0] + rect[2]) / 2, (rect[1] + rect[3]) / 2]);
       const length = now?.arc ? Math.abs(drawnWith(viewer.home, now).depth) : now ? Math.max(rect[2] - rect[0], rect[3] - rect[1]) : s!.length;
-      if (!box.classList.contains('typed')) input.value = String(Math.round(length * 1000) / 10);
+      if (!box.classList.contains('typed')) showLength(input, length, 1);
       box.style.transform = `translate(${Math.round(x + (alongX ? -46 : 18))}px, ${Math.round(y + (alongX ? 16 : -18))}px)`;
     }
 

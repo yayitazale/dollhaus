@@ -1,4 +1,5 @@
 import { svg } from './drawings';
+import { short } from './units';
 
 type Pixel = [number, number];
 /** What is drawn around the chosen item, in canvas pixels */
@@ -43,7 +44,7 @@ export class Controls {
     const turn = a.ring?.turn;
     const beside = turn !== undefined ? a.ring!.knob : a.height?.at;
     set(this.digit, beside && [beside[0], beside[1] - (turn !== undefined ? 24 : 12)]);
-    this.digit.textContent = turn !== undefined ? `${Math.round(turn)}°` : a.height ? `${Math.round(a.height.value * 100)} cm` : '';
+    this.digit.textContent = turn !== undefined ? `${Math.round(turn)}°` : a.height ? short(Math.round(a.height.value * 100) / 100) : '';
   }
 
   remove() {
