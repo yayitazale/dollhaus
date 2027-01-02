@@ -1127,6 +1127,9 @@ describe('the house is read from its files', () => {
     // The page that draws them has no house in it, and is only for administrators
     const studio = await dataOf(await request(ana, 'GET', '/admin/studio'));
     expect([studio.studio, studio.spaces.home.data.rooms, studio.session]).toEqual([true, [], undefined]);
+    // The web reads it like any house: without all its lists it stops before drawing anything
+    const { allAsPieces } = await import('../src/as-pieces');
+    expect(() => allAsPieces(studio.spaces, [])).not.toThrow();
     // It is what searches the catalogue there, so it needs the words of each language
     expect(studio.locales.es.search.words.wc).toBeTruthy();
     await signUp(ana, 'eva', { houses: { one: 'admin' } });
