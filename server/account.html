@@ -219,6 +219,8 @@ label.field :is(select, textarea) { width: 100%; min-height: 46px; padding: 8px 
 .list .item .portrait { width: 44px; height: 44px; border: 0; background: none; }
 .list .portrait .face { width: 40px; height: 40px; font-size: 16px; }
 .item.open .face.group { background: var(--panel); }
+/* The cards of the grids, with the same shadow on hover as those of the layouts (`#variants li` in `src/style.css`) */
+.grid .item:hover { box-shadow: var(--shadow); }
 .with-parts > header .face { width: 40px; height: 40px; }
 .item .photo.block { background: var(--block); padding: 14px; }
 .list .item .photo.block { padding: 5px; }
