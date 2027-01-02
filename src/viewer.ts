@@ -283,6 +283,8 @@ export class Viewer {
   /** If true, they all turn on at dusk and off at dawn */
   automatic = true;
   private atNight = false;
+  /** The day and the minute of it that are on show */
+  private hour!: [Day, number];
   onLightsChange: () => void = () => {};
   private map: ReturnType<typeof dayMap>;
   private day: Float32Array<ArrayBuffer>;
@@ -1758,6 +1760,7 @@ export class Viewer {
   }
 
   setHour(day: Day, min: number) {
+    this.hour = [day, min];
     const e = this.home.site;
     const date = moment(day, min);
     this.elevation = this.home.underground ? 40 : sunPosition(date, e.latitude, e.longitude).elevation;
@@ -2398,8 +2401,13 @@ export class Viewer {
 
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
-  /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking. `paper`: on white, and it is told where each point of the home falls in the picture, in pixels, and how high the walls are seen. */
-  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, paper?: (at: (x: number, y: number, z: number) => Point, top: number) => void): Promise<Blob | null> {
+  /** Whether a floor can be pictured from the one on show */
+  knows(floor: string): boolean {
+    return this.floors.some((f) => f.space.id === floor);
+  }
+
+  /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking. `paper`: on white, and it is told where each point of the home falls in the picture, in pixels, and how high the walls are seen. `atNoon`: as it is kept for others, and `around` then gives a room to go closer to. */
+  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, paper?: (at: (x: number, y: number, z: number) => Point, top: number) => void, atNoon = false, around?: Point[]): Promise<Blob | null> {
     const index = this.floors.findIndex((f) => f.space.id === floor);
     const other = index >= 0 && index !== this.here;
     if (withX) {
@@ -2422,9 +2430,26 @@ export class Viewer {
     const covered = this.floors.length <= 1 && this.showsRoof() && this.viewMode === 'dollhouse';
     if (this.floors.length <= 1) this.roofed = false;
     if (covered) this.raise();
+    // Those kept for others show the home as it is, not as whoever makes them has left it
+    const left = atNoon ? { furniture: this.withFurniture, fixtures: this.withFixtures, blinds: this.blinds, known: this.knownBlinds } : null;
     // Images are of the house: made with nobody inside
     this.query = this.separates = 0;
     this.choose(null);
+    // Those to be compared at a glance are all with the same light, by day, whatever the time is
+    const light = atNoon ? { hour: this.hour, automatic: this.automatic, night: this.atNight } : null;
+    const fronts = new Map([...this.openFronts].map(([k, p]) => [k, { ...p }]));
+    if (left) {
+      this.withFurniture = this.withFixtures = true;
+      this.blinds = new Map();
+      this.knownBlinds = new Map();
+      this.openFronts.clear();
+    }
+    if (light) {
+      this.automatic = false;
+      this.setHour(seasonDay(this.home.site, 'spring'), 720);
+      if (!this.home.underground) this.litOnes = new Set();
+      this.atNight = false;
+    }
     if (withX) {
       const { style, layout } = withX(this.floors[this.here]?.space.id ?? '');
       this.dressUp(style, layout);
@@ -2446,6 +2471,13 @@ export class Viewer {
     } else if (typeof view === 'string') {
       if (storey) this.guest = { storey, alone: true };
       this[view]();
+      // Closer to one room, with its walls, and without going so close to a very small one that it is not known
+      if (view === 'plan' && around) {
+        const [x0, z0, x1, z1] = envelope(around);
+        const [x, z] = [(x0 + x1) / 2, (z0 + z1) / 2];
+        const [w, d] = [Math.max(x1 - x0 + 0.5, 2.5) / 2, Math.max(z1 - z0 + 0.5, 2.5) / 2];
+        this.frameView(new THREE.Vector3(0, 1, 0.0001), [x - w, x + w].flatMap((px) => [z - d, z + d].map((pz) => new THREE.Vector3(px, 0, pz))));
+      }
       this.adapt(1);
     } else if (storey) {
       this.guest = { storey, alone: false };
@@ -2494,10 +2526,26 @@ export class Viewer {
     this.cutaway = cutaway;
     Object.assign(this.apart, apart);
     this.litOnes = before.litOnes;
+    if (left) {
+      this.withFurniture = left.furniture;
+      this.withFixtures = left.fixtures;
+      this.blinds = left.blinds;
+      this.knownBlinds = left.known;
+    }
+    if (light) {
+      this.atNight = light.night;
+      this.setHour(...light.hour);
+      this.automatic = light.automatic;
+    }
     if (withX) {
       this.guise = null;
       this.leaveFloors();
       this.dressUp(before.style, before.layout);
+      // What the other design does not have, or does not let open, has been closed
+      if (fronts.size) {
+        for (const [k, p] of fronts) this.openFronts.set(k, p);
+        this.listFronts();
+      }
     }
     this.change(before.viewMode);
     this.roofed = roofed;

@@ -18,7 +18,7 @@ If the home has more than one floor, their numbers are next to its name: 0 is th
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
 - **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right (at the bottom on a phone), separates them to look inside.
 
-[Plans and layouts](designs.md#plans-and-layouts) are of the whole house: opening one changes all its floors. The proposals and the 3D model are of the floor you are on. The proposals of the other floors are in the same list, greyed out: go to their floor to use them. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
+[Plans and layouts](designs.md#plans-and-layouts) are of the whole house: opening one changes all its floors. The proposals and the 3D model are of the floor you are on: go to another floor to see those it has. The ones in **Whole house**, such as other stairs, change several floors at once and can be chosen from any of them. The panel and the menu you have open stay as they are when you change floor. **Images and plan** is of the whole house: at the top you can choose a single floor.
 
 ![The two-floor example, whole and with its floors apart](images/floors.jpg)
 
