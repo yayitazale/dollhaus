@@ -13,7 +13,7 @@ A pack has only data, never code: using somebody else's runs nothing on your ser
 
 ## Manage the catalogues
 
-**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, how many times they are used, whose it is, its license, whether it is on, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. Each one has its switch, to turn it off or on whole. Tick several to do it at once, or to remove them.
+**Administration → Catalogues** lists what the server has loaded: how many pieces each one has, how many times they are used, whose it is, its license, whether it is on, whether it comes with Dollhaus or from a link, and whether any of its files is wrong. Only administrators see it. They can be seen as a list, which is a table, or as a grid of cards. Each one has its switch, to turn it off or on whole. Tick several to do it at once, or to remove them.
 
 Open one to see its **pieces**:
 

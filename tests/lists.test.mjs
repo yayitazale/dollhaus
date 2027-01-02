@@ -225,6 +225,35 @@ describe('as a table', () => {
     put(table());
     expect(names()[0]).toBe('pear');
   });
+  it('with pictures, it can also be seen as a grid, which has its own order', () => {
+    const sizes = { ...table({ open: vi.fn() }), orders: [['name', 'By name', byName], ['size', 'Biggest first', (a, b) => b.size - a.size || byName(a, b), true]] };
+    put(sizes);
+    const order = () => $('select[aria-label="Order"]');
+    expect([$('table') !== null, order().hidden]).toEqual([true, true]);
+    press('Grid');
+    expect([$('table'), order().hidden, $$('.item').length, kept().grid]).toEqual([null, false, 4, true]);
+    pick('Order', 'size');
+    expect(names()).toEqual(['pear', 'plum', 'apple', 'lime']);
+    // The table goes on in the same order
+    press('List');
+    expect([order().hidden, $('th[aria-sort]').getAttribute('aria-sort'), names()[0]]).toEqual([true, 'descending', 'pear']);
+    // What only the table can be ordered by is by name in the grid
+    $('#by-name').click();
+    press('Grid');
+    expect([order().value, names()]).toEqual(['name', ['apple', 'lime', 'pear', 'plum']]);
+  });
+  it('a card of its grid opens the page too', () => {
+    const open = vi.fn();
+    put(table({ open }), { grid: true });
+    // What it opens is not a card, and it does not say it is
+    expect([$('.item .see').textContent, $('.item .see').getAttribute('aria-label')]).toEqual(['See', 'See pear']);
+    $('.item .see').click();
+    expect(open).toHaveBeenCalledExactlyOnceWith(FRUIT[0]);
+  });
+  it('without pictures, it is only a table', () => {
+    put(table({ picture: undefined }), { grid: true });
+    expect([$('table') !== null, $('.strip')]).toEqual([true, null]);
+  });
   it('a row opens its page, and its box only selects it', () => {
     const open = vi.fn();
     put(table({ open }));

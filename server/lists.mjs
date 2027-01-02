@@ -151,13 +151,14 @@ export function controls(t, lang) {
    *   many can be chosen: then `options` are [name, how many] and `passes` receives them all.
    * - `state`: kept between paints, but not remembered: what is looked for, the filters, those selected and the card that is open.
    * - `looks`: what each person likes, from `remembered`.
-   * - `orders`: [value, text, compare]. Without `compare`, as they come.
+   * - `orders`: [value, text, compare, down]. Without `compare`, as they come. In a list with `columns` too, `down` says that the table puts them that way from high to low.
    * - `kinds`: { name, of(x), select(kind), folds, last }. They are seen by groups if `looks` says `grouped`. `of` can give several, and it is then in each one.
    *   With `folds` they are accordions, and `folds(n)` says whether they start open when there are `n` things.
    *   `last` is the one that goes after the others. `total(some)` is said beside the title of each one.
    *   With `by`, as [value, text], there are several ways to group them, and `looks.now.by` is the one chosen: then they always are.
    * - `picture(x)`, `note(x)`, `tags(x)`, `extra(x)` and `off(x)`: what is seen of each one, as a list or as a grid.
    * - `columns`: { id, title, cell(x), order(x), kind, always }: it is a table instead. `title` and `badge(x)` are of the first one, the name, and `note(x)` goes under it on a phone.
+   *   With `picture` too, it can also be seen as a grid, which is put in order with `orders`.
    * - `batch(some)`: the buttons for those selected. Without it, nothing is selected.
    * - `link(x)`: where its name leads to. `searchId`: that of its search box, where `search` is taken. `found(some)`: hears what is on show, in its order.
    * - `card(x, close)`, `hint` while there is none, and `opened(id, x)` when another one is chosen. Or `open(x)`, to go to a page of its own. Without either, there is nothing to open.
@@ -186,9 +187,11 @@ export function controls(t, lang) {
       const { found, closest } = !asked() ? { found: all } : own.find ? own.find(asked()) : { found: all.filter((x) => matchesQuery(asked(), ...own.words(x))) };
       return { found: found.filter((x) => filters.every((f) => !chosen(f) || f.passes(x, state.filters[f.id]))), closest };
     };
+    /** A list with columns and pictures is a table or a grid, as each person likes */
+    const asTable = () => !!own.columns && !(own.picture && looks.now.grid);
     const inOrder = (l) => {
-      if (!own.columns) {
-        const compare = (own.orders.find(([value]) => value === looks.now.order) ?? own.orders[0])[2];
+      if (!asTable()) {
+        const compare = (own.orders?.find(([value]) => value === looks.now.order) ?? own.orders?.[0])?.[2];
         return compare ? [...l].sort(compare) : l;
       }
       const byName = [...l].sort((a, b) => own.name(a).localeCompare(own.name(b), lang, { numeric: true }));
@@ -263,7 +266,7 @@ export function controls(t, lang) {
     };
     const item = (x) => drawn(x, el('div', { className: `item ${own.off?.(x) ? 'off' : ''}` }, own.batch && tick(x), own.picture(x),
       el('span', { className: 'text' }, own.link?.(x) ? el('strong', {}, el('a', { href: own.link(x), target: '_blank', rel: 'noopener', textContent: own.name(x) })) : el('strong', { textContent: own.name(x) }), el('span', { className: 'note', textContent: own.note(x) }), tagsOf(x)), own.extra?.(x),
-      (own.card || own.open) && el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', own.name(x)), onclick: () => (own.card ? choose(own.id(x)) : own.open(x)) })));
+      (own.card || own.open) && el('button', { className: 'button see', textContent: own.card ? t('See card') : t('See'), 'aria-label': own.card ? t('See the card of {0}', own.name(x)) : t('See {0}', own.name(x)), onclick: () => (own.card ? choose(own.id(x)) : own.open(x)) })));
     const itemsOf = (l) => el('div', { className: 'items' }, l.map(item));
 
     function table(l) {
@@ -320,16 +323,21 @@ export function controls(t, lang) {
     function draw() {
       const { found, closest } = find();
       shown = inOrder(found);
+      // The headings of a table put it in order. Without them, that is chosen here.
+      if (ordering) {
+        ordering.hidden = asTable();
+        ordering.value = (own.orders.find(([value]) => value === looks.now.order) ?? own.orders[0])[0];
+      }
       items.clear();
       boxes = [];
-      shelf.className = `shelf ${own.columns ? 'table' : looks.now.grid ? 'grid' : 'list'} ${byId.has(state.open) ? 'with-piece' : ''} ${own.card ? '' : 'alone'}`;
+      shelf.className = `shelf ${asTable() ? 'table' : looks.now.grid ? 'grid' : 'list'} ${byId.has(state.open) ? 'with-piece' : ''} ${own.card ? '' : 'alone'}`;
       const groups = kinds && (kinds.by || looks.now.grouped) && shown.length ? groupsOf(shown) : null;
       const foldAll = (text, open) => el('button', { type: 'button', className: 'button', textContent: text, onclick: () => { fold(groups.map(([kind]) => kind), open); draw(); } });
       list.scrollTop = 0;
       list.replaceChildren(...[
         shown.length > 0 && closest && el('p', { className: 'note', textContent: t('Nothing has all of that. These are the closest:') }),
         groups && kinds.folds && el('div', { className: 'buttons folds' }, foldAll(t('Open all'), true), foldAll(t('Close all'), false)),
-        ...(!shown.length ? [el('p', { className: 'note no-nothing', textContent: all.length ? t('Nothing matches that search.') : own.none })] : own.columns ? [table(shown)] : groups ? groups.map(groupOf) : [itemsOf(shown)]),
+        ...(!shown.length ? [el('p', { className: 'note no-nothing', textContent: all.length ? t('Nothing matches that search.') : own.none })] : asTable() ? [table(shown)] : groups ? groups.map(groupOf) : [itemsOf(shown)]),
       ].filter(Boolean));
       count();
       own.found?.(shown);
@@ -343,13 +351,14 @@ export function controls(t, lang) {
       looks.set(x);
       draw();
     };
+    const ordering = own.orders && selectOf(t('Order'), own.orders, looks.now.order, (order) => like(own.columns ? { order, down: !!own.orders.find(([value]) => value === order)[3] } : { order }));
     const grouping = kinds?.by ? strip(kinds.by, looks.now.by, (by) => like({ by }), kinds.name) : kinds && el('button', { type: 'button', className: 'on-switch grouping', role: 'switch', 'aria-checked': String(!!looks.now.grouped), onclick: () => { like({ grouped: !looks.now.grouped }); grouping.setAttribute('aria-checked', String(looks.now.grouped)); } }, el('i'), kinds.name);
     tools.append(...[
       searchBox(own.search, state.q ?? '', (v) => { state.q = v; again(); }, { id: own.searchId ?? 'search' }),
       ...filters.flatMap(({ id, name, every, several, options }) => (several ? chooser(name, every, several, options, state.filters[id], again) : selectOf(name, options, state.filters[id], (v) => { state.filters[id] = v; again(); }))),
-      own.orders && selectOf(t('Order'), own.orders, looks.now.order, (order) => like({ order })),
+      ordering,
       grouping,
-      !own.columns && strip([['', t('List')], ['grid', t('Grid')]], looks.now.grid ? 'grid' : '', (v) => like({ grid: !!v }), t('How to see them')),
+      (!own.columns || own.picture) && strip([['', t('List')], ['grid', t('Grid')]], looks.now.grid ? 'grid' : '', (v) => like({ grid: !!v }), t('How to see them')),
     ].filter(Boolean));
     draw();
     if (own.card) show();
