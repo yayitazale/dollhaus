@@ -4,6 +4,7 @@ import { inside as inPolygon, fitsIn, verticalFaces, outlines, envelope, planRec
 import { ceilingOver } from './roofs';
 import type { Furniture, Point, Home } from './types';
 import { zoneAt } from './walk';
+import { levelOf, seenFrom } from './levels';
 import { freeSeat, isBase, isEnclosure, showerWalls } from './wet-room';
 import { wetFootprint } from './wet-shapes';
 
@@ -70,7 +71,8 @@ export function onPane(m: Furniture, c: Face, u: number, y = m.y): Furniture | n
 }
 
 /** Between which heights something fixed to a room's wall can go */
-export function heightMargin(m: Furniture, v: Home): [number, number] {
+export function heightMargin(m: Furniture, home: Home): [number, number] {
+  const v = seenFrom(home, levelOf(home, m.room));
   const ceiling = Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingOver(v, m.room, outlines(m)));
   return [m.leans ? 0 : 0.1, Math.max(0.1, mm(ceiling - m.size[2] - 0.02))];
 }
@@ -94,7 +96,8 @@ export function onNearbyWall(m: Furniture, [x, z]: Point, v: Home, reach = 0.8):
 }
 
 /** Height of a picture: its centre at eye level unless told otherwise, and always below the ceiling */
-export function pictureHeight(m: Furniture, v: Home, room: string, center = 1.5) {
+export function pictureHeight(m: Furniture, home: Home, room: string, center = 1.5) {
+  const v = seenFrom(home, levelOf(home, room));
   const ceiling = v.rooms.find((e) => e.id === room)?.ceiling ?? v.clearHeight;
   return Math.min(Math.max(center - m.size[2] / 2, 0.1), ceiling - m.size[2] - 0.05);
 }

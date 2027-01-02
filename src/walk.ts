@@ -4,6 +4,7 @@ import { lowParts } from './roofs';
 import { voidRects } from './voids';
 import { isOutlet } from './fitting';
 import { openLeaves } from './doors';
+import { isSteps, levelBarriers } from './levels';
 import { wetBarrier } from './wet-shapes';
 import { panels } from './windows';
 import type { Layout, Point, Rect, Home } from './types';
@@ -34,11 +35,12 @@ export function obstacles(v: Home, d: Layout | null, withFixtures = true, withLe
   for (const b of v.railings) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const b of v.bounds ?? []) for (let i = 1; i < b.length; i++) line(b[i - 1], b[i], 0.03);
   for (const [a, b] of v.dividers) line(a, b, 0.06);
+  r.push(...levelBarriers(v));
   // Where the roof comes down, one would have to walk bent over
   if (v.pitchedRoofs) r.push(...lowParts(v, STEP_HEIGHT));
   // Nor where there is no floor
   r.push(...voidRects(v));
-  for (const q of v.fixtures) if ((withFixtures || isStairs(q)) && !q.onCeiling && !HUNG.has(q.type)) r.push(...fixtureRects(q));
+  for (const q of v.fixtures) if ((withFixtures || isStairs(q)) && !q.onCeiling && !isSteps(q) && !HUNG.has(q.type)) r.push(...fixtureRects(q));
   for (const m of d?.furniture ?? []) {
     const y = m.y ?? 0;
     if (m.type === 'blind' || m.type === 'curtain' || isOutlet(m) || y > STEP_HEIGHT || y + m.size[2] < 0.1) continue;

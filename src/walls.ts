@@ -1,6 +1,7 @@
 import { area, axisOf, doOverlap, inside } from './geometry';
 import { arcBlocks, arcPoint, asCurved, bow, chordOf, endIn, endOfArc, inWall, middleOf, wallRects } from './curves';
 import { t } from './i18n';
+import { isSteps } from './levels';
 import { isArc } from '../server/curves.mjs';
 import { fixtureRects, isStairs } from './stairs';
 import type { Home, LimitPlace, Opening, OpeningPlace, PlanChanges, Point, Rect, Room, RoomPlace, Wall, WallPlace, Zone } from './types';
@@ -599,7 +600,7 @@ function faults(v: Home, plan: WallWork): string[] {
     const lines = Array.from({ length: n }, (_, i) => beside(m, -((i + 0.5) * wide) / n)[0]);
     if (lines.flat().some((p) => !isIn(p) && !(m.arc && others.some((q) => inWall(p, q))))) r.push(t('it has to stay inside the home'));
     r.push(...cutOff(placed(m)));
-    if (v.fixtures.filter(isStairs).some((q) => fixtureRects(q).some((s) => wallRects(m).some((w) => doOverlap(w, s))))) r.push(t('it bumps into: {0}', t('stairs')));
+    if (v.fixtures.filter((q) => isStairs(q) || isSteps(q)).some((q) => fixtureRects(q).some((s) => wallRects(m).some((w) => doOverlap(w, s))))) r.push(t('it bumps into: {0}', t('stairs')));
   }
   if (r.length || !(changed.length || walls.length !== v.walls.length || Object.keys(plan.limits ?? {}).length)) return [...new Set(r)];
   const parts = partsOf(v, walls, plan.limits);
@@ -848,6 +849,10 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
     const first = gone.find((z) => z.id === stays) ?? old[j];
     names[i] = first.id;
     if (gone.length) joined.push({ id: first.id, gone: [old[j], ...gone].filter((z) => z !== first) });
+  }
+  // Two floors at different heights are not one room
+  if (joined.some(({ id, gone }) => gone.some((z) => ((z as Room).level ?? 0) !== (old.find((q) => q.id === id)?.level ?? 0)))) {
+    return { plan: { walls: plan?.walls, limits: plan?.limits, rooms: plan?.rooms }, problems: [t('rooms at different heights cannot become one')], home: now, made: [], joined: [] };
   }
   const used = new Set([...v.rooms, ...v.terraces, ...now.rooms].map((z) => z.id));
   const made: string[] = [];

@@ -1,5 +1,6 @@
 import { planRects, openingRect, stretches } from './geometry';
 import { openLeaves } from './doors';
+import { levelOf } from './levels';
 import type { Layout, Rect, Home } from './types';
 
 /** Volume the camera cannot go through */
@@ -34,7 +35,7 @@ export function boxesOf(v: Home, d: Layout | null, fixtureList: Box[], closedOne
   for (const q of v.bulkheads) r.push({ rect: q.rect, y0: q.elevation, y1: v.clearHeight });
   for (const m of d?.furniture ?? []) {
     if (m.type === 'blind' || m.type === 'curtain' || m.type === 'pergola') continue;
-    const y0 = m.y ?? 0;
+    const y0 = (m.y ?? 0) + levelOf(v, m.room);
     for (const rect of planRects(m)) r.push({ rect, y0, y1: y0 + m.size[2] });
   }
   return r;
@@ -68,7 +69,7 @@ export function zoomOut(start: Point3, dir: Point3, farOff: number, boxes: Box[]
     if (typeof t === 'number') limit = Math.min(limit, t);
     else if (t[0] >= 0 && t[0] < t[1]) limit = Math.min(limit, t[0]);
   }
-  if (dir[1] < 0) limit = Math.min(limit, (floor + FLOOR - start[1]) / dir[1]);
+  if (dir[1] < 0 && start[1] > floor + FLOOR) limit = Math.min(limit, (floor + FLOOR - start[1]) / dir[1]);
   // The ceiling height changes from one room to another
   for (let t = 0; t < limit; t += 0.05)
     if (start[1] + dir[1] * t > ceiling(start[0] + dir[0] * t, start[2] + dir[2] * t) - SLACK) return Math.max(0, t - 0.05);

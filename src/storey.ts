@@ -1,3 +1,4 @@
+import { lifted } from './levels';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { withFixed } from './fixture-changes';
@@ -101,7 +102,7 @@ export class Storey {
     for (const [id, list] of this.house.glosses) this.house.glosses.set(id, list.map((m) => copyOf(m) as THREE.MeshStandardMaterial));
 
     const map = (this.map = dayMap(withDoorsClosed(home, closed)));
-    this.day = blendDay(map, map.windows.map((w) => aperture(w, blinds)));
+    this.day = blendDay(map, map.windows.map((w) => aperture(w, blinds.map((b) => ({ ...b, m: lifted(this.home, b.m) })))));
     setDay(map, this.day, this.light);
     this.lights = lightsOf(home, layout);
     const spotlights = this.lights.flatMap((l) => l.spotlights);

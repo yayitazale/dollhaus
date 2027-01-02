@@ -13,6 +13,7 @@ import { roofAt } from './roofs';
 import { behindMeasure, besideWall, cleanWalls, editWalls, fixedWall, onlyWayIn, pushed, reach, roomFor, SHORTEST, THICKNESS, whyFixed, withWalls, type WallEdit, type WallWork } from './walls';
 import type { Fixture, FixedLight, Furniture, Home, Opening, OpeningChange, OpeningPlace, PlanChanges, Point, Rect, Side, Wall } from './types';
 import { isStairs } from './stairs';
+import { isSteps, offLevel } from './levels';
 import { onNearbyWall } from './wall';
 import { cleanDoor, openLeaves, slideOf, sweepsOf } from './doors';
 import { cleanType, typeChange, type WindowType } from './window-types';
@@ -34,7 +35,7 @@ export const isPart = (m: Furniture): m is Part => 'part' in m;
 const SIDES: Side[] = ['S', 'E', 'N', 'W'];
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 /** What belongs to the building and is not moved in a design. It can be taken away, except for the stairs, which are of two floors. */
-const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell']);
+const OF_BUILDING = new Set(['stripes', 'downpipe', 'duct', 'light-tube', 'gate-motor', 'sensor', 'stairs', 'stairwell', 'steps']);
 const isStill = (q: Pick<Fixture, 'type' | 'onCeiling'>) => !!q.onCeiling || OF_BUILDING.has(q.type);
 /** Fixtures that hang on a wall */
 const ON_WALL = new Set(['radiator', 'vertical-radiator', 'towel-rail', 'wall-units', 'pantry-cupboard', 'boiler', 'wall-basin', 'wall-hung-basin', 'folding-table', 'shelf-panel', 'charging-cable', 'car-charger', 'alarm']);
@@ -84,7 +85,7 @@ function lightParts(l: FixedLight): Part[] {
 /** Everything in the plan that can be moved or taken away */
 export const partsOf = (v: Home): Part[] => [
   ...v.walls.flatMap((m) => (m.openings ?? []).map((h) => openingPart(v, m, h))),
-  ...v.fixtures.filter((q) => !isStairs(q)).map((q) => fixturePart(v, q)),
+  ...v.fixtures.filter((q) => !isStairs(q) && !isSteps(q)).map((q) => fixturePart(v, q)),
   ...v.lights.flatMap(lightParts),
 ];
 
@@ -222,6 +223,7 @@ function reasons(v: Home, m: Part, all: Furniture[], name: (id: string) => strin
   }
   const { wall, h } = wallOf(v, m.id);
   const r = wall.openings!.filter((o) => o !== h && o.from < h.to + 0.02 && o.to > h.from - 0.02).map((o) => bumps(o.id));
+  if (offLevel(v, wall, h)) r.push(t('the floor is at another height there'));
   // Another wall that ends against this one
   const [x0, z0, x1, z1] = openingRect(wall, h);
   const faces: Rect[] = axisOf(wall) === 'x' ? [[x0, z0 - 0.02, x1, z0], [x0, z1, x1, z1 + 0.02]] : [[x0 - 0.02, z0, x0, z1], [x1, z0, x1 + 0.02, z1]];

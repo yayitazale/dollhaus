@@ -1,3 +1,4 @@
+import { levelOf, seenFrom } from './levels';
 import * as THREE from 'three';
 import { problems } from './fitting';
 import { M, type Piece } from './fixtures';
@@ -76,7 +77,7 @@ export function panesOf(v: Home): Pane[] {
         const face = alongX ? wall.rect[s > 0 ? 3 : 1] : wall.rect[s > 0 ? 2 : 0];
         const point = (n: number): Point => (alongX ? [middle, n] : [n, middle]);
         const room = v.rooms.find((e) => !e.shared && inside(point(face + s * 0.05), e.polygon));
-        if (room) r.push({ id: h.id, room: room.id, at: point(face), turn: alongX ? (s > 0 ? 0 : 180) : s > 0 ? 90 : 270, width: h.to - h.from, sill: h.sill, lintel: h.lintel });
+        if (room) r.push({ id: h.id, room: room.id, at: point(face), turn: alongX ? (s > 0 ? 0 : 180) : s > 0 ? 90 : 270, width: h.to - h.from, sill: mm(h.sill - (room.level ?? 0)), lintel: mm(h.lintel - (room.level ?? 0)) });
       }
     }
   known.set(v, r);
@@ -91,7 +92,7 @@ export function paneOf(m: Furniture, v: Home): Pane | undefined {
 /** The curtain or blind made to measure for a window. A curtain goes down to the floor or, if there is something under it such as a radiator, a little below the sill */
 export function hungOn(m: Furniture, w: Pane, all: Furniture[], v: Home): Furniture {
   const r = (w.turn * Math.PI) / 180;
-  const ceiling = v.rooms.find((e) => e.id === w.room)!.ceiling;
+  const ceiling = seenFrom(v, levelOf(v, w.room)).rooms.find((e) => e.id === w.room)!.ceiling;
   const top = Math.min(w.lintel + 0.12, ceiling - 0.02);
   const out = m.size[1] / 2 + 0.002;
   const center: Point = [mm(w.at[0] + Math.sin(r) * out), mm(w.at[1] + Math.cos(r) * out)];

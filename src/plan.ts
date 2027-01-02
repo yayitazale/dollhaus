@@ -1,3 +1,4 @@
+import { isSteps, levelEdges, stepsOf } from './levels';
 import { t } from './i18n';
 import { FOOT } from '../server/units.mjs';
 import { IMPERIAL, long } from './units';
@@ -124,8 +125,16 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
       return [svg('path', { d: `M${x0} ${z0}L${x1} ${z1}M${x1} ${z0}L${x0} ${z1}`, stroke: '#a9a499', 'stroke-width': 0.014, 'stroke-dasharray': '0.16 0.1', fill: 'none' }), text(t('Open to below'), (x0 + x1) / 2, (z0 + z1) / 2 - 0.15, { 'font-size': 0.17, fill: '#6c6070', ...HALO })];
     }),
     ...furniture.map((m) => m.drawing),
-    ...fixtures.filter((e) => !isStairs(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
+    ...fixtures.filter((e) => !isStairs(e) && !isSteps(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
     ...stairs,
+    // Split levels: where the floor ends in the air and the treads of the steps
+    ...levelEdges(v).map(({ a, b }) => svg('path', { d: `M${a.join(' ')}L${b.join(' ')}`, stroke: '#6d756f', 'stroke-width': 0.022, fill: 'none' })),
+    ...v.fixtures.filter(isSteps).flatMap((q) => {
+      const { rect: [x0, z0, x1, z1], front, risers } = stepsOf(v, q);
+      const alongX = front === 'E' || front === 'W';
+      const lines = Array.from({ length: Math.max(0, risers - 2) }, (_, i) => (i + 1) / (risers - 1));
+      return svg('path', { d: `M${x0} ${z0}H${x1}V${z1}H${x0}Z` + lines.map((k) => (alongX ? `M${x0 + (x1 - x0) * k} ${z0}V${z1}` : `M${x0} ${z0 + (z1 - z0) * k}H${x1}`)).join(''), stroke: '#6d756f', 'stroke-width': 0.012, fill: '#f7f6f2' });
+    }),
     ...v.walls.map((m) => svg('path', { d: wallPath(m), fill: '#3d323f' })),
     ...openings,
     ...skylightsOf(v).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#dbe7ee', 'fill-opacity': 0.5, stroke: '#5c86a0', 'stroke-width': 0.025, 'stroke-dasharray': '0.1 0.06' })),

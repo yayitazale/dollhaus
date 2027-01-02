@@ -14,11 +14,11 @@ my-houses/flat/
   layouts/<id>.json       proposals: only what changes
 ```
 
-`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors), `tests/houses/double-height`, with a [double height](#double-heights), and `tests/houses/villa-garage`, with [two garages](#garages).
+`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors), `tests/houses/double-height`, with a [double height](#double-heights), `tests/houses/split-level`, with [split levels](#split-levels), and `tests/houses/villa-garage`, with [two garages](#garages).
 
 - [Coordinates](#coordinates)
 - [house.json](#housejson): [several floors](#several-floors), [garages](#garages)
-- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [double heights](#double-heights), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
+- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [double heights](#double-heights), [split levels](#split-levels), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
 - [Styles](#styles)
 - [Layouts](#layouts)
 - [Kinds of furniture](#kinds-of-furniture)
@@ -230,6 +230,7 @@ They go inside their wall:
 - `label`: where its name goes, if the middle is not a good place.
 - `shared`: a common area of the building. It can be walked but not furnished.
 - `openBelow`: `true` for a room with no floor, open to the floor below: see [double heights](#double-heights).
+- `level`: how much higher its floor is than the rest, in metres; negative, sunken. See [split levels](#split-levels).
 
 #### Double heights
 
@@ -246,6 +247,26 @@ A room that is as high as two floors is drawn on both. On the floor below it is 
 - Where it meets another room with no wall, there is a railing. `railing` says [what it looks like](#railings).
 - Nobody walks in it. Furniture cannot stand on it, but lamps hang from its ceiling and pictures go on its walls. A lamp that belongs to the room below, in that layout, hangs from the ceiling up there too.
 - `surface` is that of its outline, and does not count in that of the home.
+
+#### Split levels
+
+A part of a floor that is higher or lower than the rest is a room of its own, with `level`, and the steps up to it:
+
+```json
+{ "id": "study", "name": "Study", "level": 0.54, "surface": 7.4, "ceiling": 2.8,
+  "polygon": [[4, 0.3], [7.7, 0.3], [7.7, 2.3], [4, 2.3]],
+  "view": { "pos": [7.3, 1.9], "lookAt": [4.4, 0.6] } }
+```
+
+```json
+{ "id": "study-steps", "type": "steps", "room": "dining-room", "rect": [6.2, 2.3, 7.4, 2.86], "front": "S" }
+```
+
+- **Heights of the building are measured from the base of the floor**, as in the other rooms: `ceiling`, the `sill` and `lintel` of its windows and the `elevation` of lamps. So the study above has 2.26 m from its floor to its ceiling. **What stands in a room is measured from its own floor**: the `y` of the furniture.
+- `level` goes from -1.5 to 1.5, and a room needs 2 m from its floor to its ceiling. Only the lowest floor can have sunken rooms.
+- The two rooms can be open to each other, with their polygons sharing a side: the floor ends there in a step of that height. Or there can be a wall between them.
+- The `steps` go **in the lower room**, against the higher one. `front` is the side of the first step. Their number comes out of the height, and each one needs 22 cm of depth in `rect`. Up to 20 cm is walked over with no steps.
+- A room at another height only has windows: doors go between rooms at the height of the floor. Stairs do not start or end in it, and it cannot be under a sloping ceiling.
 
 ### Fixtures
 
@@ -272,6 +293,7 @@ Kitchens, bathrooms and built-in wardrobes written here, as homes had them befor
 | `fireplace` | `color` of the chimneypiece, `tiles`: colour of the surround and the hearth. The hearth is part of `rect` |
 | `shelf-panel`, `folding-table`, `lattice` | `shelf-panel`: `panel`, `baskets`. `lattice`: `vertical`, upright slats up to `end`, in `color` |
 | `stairs` | [Below](#stairs) |
+| `steps` | [Split levels](#split-levels). `color` of the risers |
 | `light-tube`, `duct`, `downpipe`, `gate-motor`, `sensor`, `alarm`, `stripes`, `charging-cable`, `car-charger` | For the garage |
 
 ### Radiators

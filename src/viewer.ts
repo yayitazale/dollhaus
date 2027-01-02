@@ -24,6 +24,7 @@ import { route } from './route';
 import { BELOW } from './fixtures';
 import { zoomOut, boxesOf, type Box, type Point3 } from './camera';
 import { RADIUS, walk, setAside, obstacles, zoneAt } from './walk';
+import { floorAt, levelOf, lifted, lowestLevel } from './levels';
 import { Person } from './person';
 import { shine } from './glow';
 import { aperture, withDoorsClosed, blocksLight, covers, dayAt, lightsOf, dayMap, blendDay, zoneNumber, silhouettes, type Light } from './lights';
@@ -796,7 +797,7 @@ export class Viewer {
   /** What goes on something, on the surface under the cursor or on the floor */
   private onSurface(m: Furniture, ray: THREE.Ray, grip: THREE.Vector3): Furniture | null {
     const atHeight = (y: number): Point | null => {
-      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.level(m.room) - y - grip.y), new THREE.Vector3());
+      const p = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.partLevel(m) - y - grip.y), new THREE.Vector3());
       return p && p.distanceTo(this.center) < 30 ? [Math.round((p.x - grip.x) * 100) / 100, Math.round((p.z - grip.z) * 100) / 100] : null;
     };
     if (ray.direction.y >= 0) return null;
@@ -818,7 +819,9 @@ export class Viewer {
     return this.house.furniture.getObjectByName(id) ?? this.house.hanging.getObjectByName(id);
   }
 
-  private level = (room: string) => (this.home.terraces.some((t) => t.id === room) ? outsideLevel(this.home) : 0);
+  /** Doors and windows are measured from the base of the floor; what stands in a room, from its floor */
+  private partLevel = (m: Furniture) => (isPart(m) && m.part === 'opening' ? 0 : this.level(m.room));
+  private level = (room: string) => (this.home.terraces.some((t) => t.id === room) ? outsideLevel(this.home) : levelOf(this.home, room));
 
   private locateGroup(m: Furniture) {
     const g = this.group(m.id);
@@ -873,7 +876,7 @@ export class Viewer {
       this.frame.rotation.y = side.look === 'E' || side.look === 'W' ? Math.PI / 2 : 0;
     } else if (part) {
       this.frame.scale.set(part.size[0] + 0.04, part.size[2] + 0.04, part.size[1] + 0.04);
-      this.frame.position.set(part.center[0], this.level(part.room) + part.y! + part.size[2] / 2, part.center[1]);
+      this.frame.position.set(part.center[0], this.partLevel(part) + part.y! + part.size[2] / 2, part.center[1]);
       this.frame.rotation.y = THREE.MathUtils.degToRad(part.turn);
     } else if (g) {
       // The box is measured unturned and turned afterwards, so that it follows the item
@@ -1246,7 +1249,7 @@ export class Viewer {
     const like = m && driving(m);
     if (!m || !like || this.gathering || !this.shows(m)) return null;
     const wrong = !!this.previousOne?.problems.length;
-    const y = this.level(m.room) + (m.y ?? 0);
+    const y = this.partLevel(m) + (m.y ?? 0);
     const before = this.item(m.id)!;
     const hung = like === 'wall' || like === 'along' || like === 'across';
     const center = new THREE.Vector3(m.center[0], hung ? y + m.size[2] / 2 : y + 0.01, m.center[1]);
@@ -1724,7 +1727,7 @@ export class Viewer {
       g.getObjectByName('fabric')!.scale.y = long;
       g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
     }
-    blendDay(this.map, this.map.windows.map((w) => (this.withFurniture ? aperture(w, [...this.blinds.values()]) : 1)), this.day);
+    blendDay(this.map, this.map.windows.map((w) => (this.withFurniture ? aperture(w, [...this.blinds.values()].map((b) => ({ ...b, m: lifted(this.home, b.m) }))) : 1)), this.day);
     setDay(this.map, this.day);
     this.illuminate();
     this.openBalconyDoors();
@@ -1830,7 +1833,7 @@ export class Viewer {
 
   /** How far the camera can go from someone at p, along a unit direction */
   private opening(p: Point, y: number, dir: Point3, farOff: number) {
-    const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m).map((rect) => ({ rect, y0: 0, y1: e.m.y ?? 0 }))) : [];
+    const blinds = this.withFurniture ? [...this.blinds.values()].filter((e) => e.value > BLIND_COVERS).flatMap((e) => planRects(e.m).map((rect) => ({ rect, y0: 0, y1: lifted(this.home, e.m).y ?? 0 }))) : [];
     const gaps = this.climb ? this.climb.on.stairs.parts : [];
     const ceiling = (x: number, z: number) => gaps.some((g) => inRect([x, z], g)) || (this.climb?.on.base ?? 0) < 0 ? Infinity : ceilingAt(this.home, zoneAt([x, z], this.home)?.id, [x, z]);
     return zoomOut([p[0], y + this.rise, p[1]], dir, farOff, [...this.boxes, ...blinds], ceiling, this.climb?.on.base);
@@ -2156,6 +2159,7 @@ export class Viewer {
 
   private locate([x, z]: Point) {
     this.foot = [x, z];
+    if (!this.climb && !this.guest) this.rise = floorAt(this.home, this.foot);
     this.placeCamera();
     const zone = zoneAt([x, z], this.home);
     if (!zone || zone.id === this.zone?.id) return;
@@ -2491,7 +2495,7 @@ export class Viewer {
       this.lens(56);
       const { at, room } = storey.standing(view.pos, this.withFurniture, this.withFixtures);
       this.foot = at;
-      this.rise = this.levelOf(index, 0);
+      this.rise = this.levelOf(index, 0) + floorAt(storey.home, at);
       if (storey.daylight(at) < 0.45) asBefore = storey.brighten(room);
       this.illuminate();
       this.adapt(1);
@@ -2512,7 +2516,8 @@ export class Viewer {
       this.turn = Math.atan2(x - view.lookAt[0], z - view.lookAt[1]);
       this.bob = -0.09;
       this.orient();
-      this.camera.position.y = 1.45;
+      this.rise = floorAt(this.home, this.foot);
+      this.camera.position.y = this.rise + 1.45;
     }
     const { background } = this.scene;
     if (paper) this.scene.background = new THREE.Color('#ffffff');
@@ -2758,7 +2763,9 @@ export class Viewer {
     }
     // The ground goes under the house, not under the floor one is on
     const home = this.floors.findIndex((f) => f.space.id === 'home');
-    this.ground.position.y = -0.32 + (inside ? this.levelOf(home, 0) : whole ? this.levelOf(0, apart) : 0);
+    // Under the lowest floor, sunken rooms included
+    const under = Math.min(0, ...this.floors.map((f) => lowestLevel(f.space.data)), lowestLevel(this.home));
+    this.ground.position.y = -0.32 + under + (inside ? this.levelOf(home, 0) : whole ? this.levelOf(0, apart) : 0);
     const { camera } = this.sun.shadow;
     const reach = whole ? 14 + 3 * (this.floors.length - 1) * (1 + apart) : 14;
     if (camera.right === reach) return;
@@ -2988,7 +2995,7 @@ export class Viewer {
       const m = this.chosen && this.item(this.chosen);
       if (!m || a || e.button > 0) return;
       e.stopPropagation();
-      const y = this.level(m.room) + (m.y ?? 0);
+      const y = this.partLevel(m) + (m.y ?? 0);
       const plan = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y);
       const bearing = (q: PointerEvent) => {
         const p = beam(q).intersectPlane(plan, new THREE.Vector3());

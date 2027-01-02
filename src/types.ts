@@ -122,6 +122,8 @@ export interface Zone {
 }
 export interface Room extends Zone {
   ceiling: number;
+  /** Height of its floor above the base of its floor, if it is not 0: split levels. Negative, sunken. */
+  level?: number;
   /** Id of the room it shares its light with, when there is no wall between them */
   lightsWith?: string;
   /** It has no floor: it is open to the floor below, which is as high as both. Its railing comes out where it meets another room with no wall. */

@@ -4,11 +4,12 @@ import { BELOW, equip } from './fixtures';
 import { KEPT, leavesIn } from './leaves';
 import { mergeMeshes } from './merge';
 import { trimmed } from './curves';
-import { curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces, axisOf, wallBlocks, type Facet } from './geometry';
+import { cellsOf, curvedFaces, inside, fromRect, outlinesOverlap, tilesOf, verticalFaces, axisOf, wallBlocks, type Facet } from './geometry';
 import { outOf, pieces, profile, shellOf, skylightsOf, on, parapetOf, reachOf, roofAt, POT, THICKNESS, type Piece } from './roofs';
 import { drawRailing, railingColor, railingDesign, terraceOf } from './railings';
 import { holes, openSides, sidePieces, toLocal, wellRailings } from './stairs';
 import { openRooms, voidRects, wider } from './voids';
+import { isSteps, levelEdges, levelOf, stepsOf } from './levels';
 import { ledForFixture } from './leds';
 import { isLamp, zoneNumber } from './lights';
 import { createMaterial, floorOf } from './materials';
@@ -236,8 +237,12 @@ const GRAVEL: MaterialDef = { type: 'terrazzo', color: '#a9a59b', roughness: 1 }
 /** Clay tiles, for a style that does not say which ones */
 const TILES: MaterialDef = { type: 'brick', color: '#874e3e', joint: '#603628', piece: [0.24, 0.32], staggered: true, variation: 0.12, roughness: 0.95 };
 const without = (r: Rect, gaps: Rect[]) => gaps.reduce((q, g) => q.flatMap((c) => subtract(c, g)), [r]);
-/** Stairs know which of their sides are in the air: there go the railings */
+/** Stairs know which of their sides are in the air: there go the railings. Steps between two levels, how much they climb. */
 function withRailings(q: Fixture, v: Home): Fixture {
+  if (isSteps(q)) {
+    const { low, high, risers } = stepsOf(v, q);
+    return { ...q, rise: high - low, risers };
+  }
   if (q.type !== 'stairs' && q.type !== 'stairwell') return q;
   const p = toLocal(q);
   return { ...q, sides: q.type === 'stairs' ? openSides(q, v).map((s) => ({ ...s, a: p(s.a), b: p(s.b) })) : wellRailings(q, v).map(([a, b]) => ({ a: p(a), b: p(b), ya: 0, yb: 0 })) };
@@ -312,7 +317,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   const keyOf = wallKeys(faces);
   /** Rooms with no floor: their walls go on down to the ceiling of the floor below */
   const open = new Set(openRooms(v).map((z) => z.id));
-  const footOf = (room: string, y0: number) => (open.has(room) && y0 === 0 ? -v.below!.walls : y0);
+  /** And those of a room at another height start at its floor */
+  const footOf = (room: string, y0: number) => (y0 !== 0 ? y0 : open.has(room) ? -v.below!.walls : levelOf(v, room));
   /** Where this floor has no ceiling, because the floor above is open to it */
   const openAbove = (v.openAbove ?? []).map((o) => o.rect);
   /** The stretches of a face with a ceiling over them */
@@ -327,13 +333,15 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const styleX = style.rooms[c.finish];
     const material = styleX?.wall ? mat(styleX.walls?.[keyOf(c)] ?? styleX.wall) : c.finish === 'facade' ? mat(style.facade) : c.finish === 'jamb' ? m.jamb : m.exterior;
     const y0 = c.finish === 'facade' && c.y0 === 0 ? TERRACE_LEVEL : footOf(c.finish, c.y0);
+    if (y1 <= y0) continue;
+    const up = levelOf(v, c.finish);
     if (!sloped) face(material, c.finish, vertical(c.axis, c.pos, c.normal, c.u0, c.u1, y0, y1));
     else for (const [a, b, ya, yb] of profile(v, c.axis, c.pos, c.u0, c.u1, y1)) {
       const g = gableEnd(c.axis, c.pos, c.normal, a, b, y0, ya, yb);
       if (g) face(material, c.finish, g);
     }
     const ceiling = ceilingOf.get(c.finish);
-    if (ceiling && c.y0 === 0 && !open.has(c.finish)) walls.add(m.contact, contact(c, 0.003, true));
+    if (ceiling && c.y0 === 0 && !open.has(c.finish)) walls.add(m.contact, contact(c, up + 0.003, true));
     if (ceiling && c.y1 === v.clearHeight) for (const [from, to] of ceiled(c)) {
       if (!sloped) above.add(m.contact, contact({ ...c, u0: from, u1: to }, ceiling - 0.003, false));
       else for (const [u0, u1, ya, yb] of profile(v, c.axis, c.pos, from, to, ceiling)) if (Math.min(ya, yb) > ceiling - 0.001) above.add(m.contact, contact({ ...c, u0, u1 }, ceiling - 0.003, false));
@@ -341,8 +349,8 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     if (styleX?.skirting && c.y0 === 0 && !open.has(c.finish)) {
       const [p0, p1] = [c.pos, c.pos + c.normal * SKIRTING_DEPTH].sort((a, b) => a - b);
       // Under a low window it does not go over its sill
-      const h = Math.min(styleX.skirtingHeight ?? SKIRTING, c.y1);
-      face(skirtingMat(c.finish), c.finish, grained(c.axis === 'x' ? boxOf(c.u0, 0, p0, c.u1, h, p1) : boxOf(p0, 0, c.u0, p1, h, c.u1)));
+      const h = Math.min(up + (styleX.skirtingHeight ?? SKIRTING), c.y1);
+      face(skirtingMat(c.finish), c.finish, grained(c.axis === 'x' ? boxOf(c.u0, up, p0, c.u1, h, p1) : boxOf(p0, up, c.u0, p1, h, c.u1)));
     }
   }
   for (const c of curvedFaces(v)) {
@@ -355,14 +363,15 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const g = facet(c, c.finish === 'facade' ? TERRACE_LEVEL : footOf(c.finish, c.y0), Math.min(y1, ra), Math.min(y1, rb));
     if (g) face(material, c.finish, g);
     const ceiling = ceilingOf.get(c.finish);
+    const up = levelOf(v, c.finish);
     if (ceiling) {
-      if (!open.has(c.finish)) walls.add(m.contact, contactOn(c, 0.003, true));
+      if (!open.has(c.finish)) walls.add(m.contact, contactOn(c, up + 0.003, true));
       if (Math.min(ra, rb) > ceiling - 0.001) above.add(m.contact, contactOn(c, ceiling - 0.003, false));
     }
     if (styleX?.skirting && !open.has(c.finish)) {
       const out = (p: Point, n: Point): Point => [p[0] + n[0] * SKIRTING_DEPTH, p[1] + n[1] * SKIRTING_DEPTH];
-      const h = styleX.skirtingHeight ?? SKIRTING;
-      face(skirtingMat(c.finish), c.finish, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, 0, h, h)!);
+      const h = up + (styleX.skirtingHeight ?? SKIRTING);
+      face(skirtingMat(c.finish), c.finish, facet({ ...c, a: out(c.a, c.na), b: out(c.b, c.nb) }, up, h, h)!);
       face(skirtingMat(c.finish), c.finish, horizontal([c.a, c.b, out(c.b, c.nb), out(c.a, c.na)], h, true).toNonIndexed());
     }
   }
@@ -962,7 +971,17 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   const [wells, climbs] = [[...holes(v, 'stairwell'), ...voids], holes(v, 'stairs')];
   /** Where there is no ceiling: over the stairs, and where the floor above is open */
   const skyward = [...climbs, ...openAbove];
-  for (const e of v.rooms) if (!open.has(e.id)) floors.add(createMaterial(floorOf(style, e.id)), withGaps(e.polygon, wells, 0, true));
+  for (const e of v.rooms) if (!open.has(e.id)) floors.add(createMaterial(floorOf(style, e.id)), withGaps(e.polygon, wells, e.level ?? 0, true));
+  // The riser where a floor ends in the air
+  for (const { a, b, normal: [nx, nz], low, high } of levelEdges(v)) {
+    // Counterclockwise seen from the lower side
+    const [p, q] = (b[0] - a[0]) * nz - (b[1] - a[1]) * nx > 0 ? [a, b] : [b, a];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    floors.add(m.jamb, picture([[p[0], low, p[1]], [q[0], low, q[1]], [q[0], high, q[1]], [p[0], high, p[1]]], [nx, 0, nz], [[0, low], [long, low], [long, high], [0, high]]));
+  }
+  /** Sunken rooms: the slab makes way for them and goes under their floor */
+  const sunken = v.rooms.filter((e) => (e.level ?? 0) < 0).flatMap((e) => cellsOf(e.polygon, []).map((rect) => ({ rect, level: e.level! })));
+  for (const { rect: [x0, z0, x1, z1], level } of sunken) floors.add(m.concrete, boxOf(x0 - 0.01, level - 0.24, z0 - 0.01, x1 + 0.01, level - 0.01, z1 + 0.01));
   for (const t of v.terraces) floors.add(createMaterial(floorOf(style, t.id)), withGaps(t.polygon, wells, TERRACE_LEVEL, true));
   const threshold = createMaterial(floorOf(style, v.rooms[0].id));
   for (const wall of v.walls)
@@ -980,7 +999,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
     const s = new THREE.Shape(t.polygon.map(([x, z]) => new THREE.Vector2(x, -z)));
     floors.add(m.concrete, new THREE.ExtrudeGeometry(s, { depth: 0.24, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, TERRACE_LEVEL - 0.245, 0));
   }
-  slabs(v, v.slab.flatMap((q) => without(q, [...wells, ...voids.map(wider)])), floors, m.concrete, TERRACE_LEVEL - 0.24, -0.01);
+  slabs(v, v.slab.flatMap((q) => without(q, [...wells, ...voids.map(wider), ...sunken.map((s) => wider(s.rect))])), floors, m.concrete, TERRACE_LEVEL - 0.24, -0.01);
 
   // --- Railings and dividers ---
   const outside = new Batch();
@@ -1066,6 +1085,10 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   outside.dump(root);
   const dress = dressedIn(style);
   const fixtures = equip(v.fixtures.filter((e) => !e.onCeiling).map((e) => withRailings(e, v)), dress, (room) => createMaterial(floorOf(style, room)));
+  for (const q of v.fixtures) {
+    const g = !q.onCeiling && fixtures.getObjectByName(q.id);
+    if (g) g.position.y += levelOf(v, q.room);
+  }
   const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
   ceilings.add(onCeiling);
   for (const l of v.lights) if (l.fixture) glosses.set(l.id, takeOwnership((fixtures.getObjectByName(l.fixture) ?? ceilings.getObjectByName(l.fixture))!));
@@ -1174,7 +1197,7 @@ export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number
     g.removeFromParent();
     g.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
   }
-  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : 0), (item) => {
+  const { furniture, hanging } = furnish(d, (id) => (v.terraces.some((t) => t.id === id) ? outsideLevel(v) : levelOf(v, id)), (item) => {
     const e = style.rooms[item.room];
     const wall = style.materials[(e?.walls && e.walls[wallBehind(v, item) ?? '']) ?? e?.wall ?? ''];
     const skirting = e?.skirting ? createMaterial(skirtingOf(style, item.room), 'piece') : undefined;
