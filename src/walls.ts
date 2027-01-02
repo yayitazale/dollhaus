@@ -55,7 +55,8 @@ function fixedOnes(v: Home) {
     if (m.type === 'pillar' || m.type === 'shaft') return 'building';
     if (m.type !== 'partition') return 'outside';
     const out = beside(m, 0.06, 0.08).flat().some((p) => {
-      if (v.walls.some((q) => q !== m && inWall(p, q))) return false;
+      // A point right on the face where another one ends is in it
+      if (v.walls.some((q) => q !== m && inWall(p, q, -0.002))) return false;
       const zone = v.rooms.find((z) => inside(p, z.polygon));
       return !zone || !!zone.shared;
     });

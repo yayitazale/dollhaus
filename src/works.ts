@@ -53,7 +53,7 @@ export const planFile = ({ id, name, works }: Pick<KnownPlan, 'id' | 'name' | 'w
   const { designs, floors } = works;
   const [e] = all;
   const own = floors?.[e.id];
-  return all.length > 1 ? { kind: 'plan', id, name, space: WHOLE, ...(designs?.length && { designs }), floors: floors ?? {} }
+  return savedUnder(e) === WHOLE ? { kind: 'plan', id, name, space: WHOLE, ...(designs?.length && { designs }), floors: floors ?? {} }
     : { kind: 'plan', id, name, ...(e.id !== 'home' && { space: e.id }), ...(own && { plan: own }) };
 };
 
@@ -146,7 +146,7 @@ export function layoutFile(parts: Parts, all: Space[], { id, name, of, adjust }:
     return [e.id, { ...v, proposals: v.proposals.filter((x) => !isWhole(e, x)), ...(looks && { plan: looks }) }];
   });
   const more = { ...(of && { of }), ...(adjust && { adjust }) };
-  return all.length > 1 ? joinVariant(id, name, own, more) : { ...own[0][1], id, name, ...(all[0].id !== 'home' && { space: all[0].id }), ...more };
+  return savedUnder(all[0]) === WHOLE ? joinVariant(id, name, own, more) : { ...own[0][1], id, name, ...(all[0].id !== 'home' && { space: all[0].id }), ...more };
 }
 
 /** What today's design and its plan are called */
@@ -166,7 +166,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
   const written = new Set(files.map((x) => (x as Partial<Plan> | null)?.id));
   const plans = (read as Plan[]).filter((x) => isPlan(x) && typeof x.id === 'string' && typeof x.name === 'string').map((x): KnownPlan => {
     carry((x as { pieces?: unknown }).pieces);
-    const on = (f: Space) => (all.length > 1 ? x.floors?.[f.id] : x.plan);
+    const on = (f: Space) => (unit === WHOLE ? x.floors?.[f.id] : x.plan);
     const designs = Array.isArray(x.designs) ? agreeing(all, x.designs.filter((id) => isWhole(e, id))) : [];
     return { id: x.id, name: x.id === now ? today.name : x.name.slice(0, 40), works: worksIn(designs, all.map((f) => [f.id, split(cleanPlan(on(f), f.data), f.data).works])), filed: written.has(x.id), ...(isDraft(x) && { draft: true }), ...(x.main === true && { main: true }), ...(x.locked === true && { locked: true }) };
   });
@@ -183,7 +183,7 @@ export function readPlans(files: unknown[], all: Space[]): { plans: KnownPlan[];
   for (const x of read as (Variant & HouseVariant)[]) {
     if (isPlan(x)) continue;
     const p = x.of ? known.get(x.of) : undefined;
-    const parts = partsIn(!p ? x : all.length > 1 ? { ...x, floors: Object.fromEntries(all.map((f) => [f.id, put(x.floors?.[f.id], f, p)])) } : put(x, e, p), all);
+    const parts = partsIn(!p ? x : unit === WHOLE ? { ...x, floors: Object.fromEntries(all.map((f) => [f.id, put(x.floors?.[f.id], f, p)])) } : put(x, e, p), all);
     if (!parts) continue;
     layouts.push(parts);
     if (!p && x.of !== now) before.push(parts);

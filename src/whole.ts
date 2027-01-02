@@ -96,7 +96,8 @@ export function splitVariant(x: unknown, floors: Space[]): Parts | null {
 
 /** The part of each floor in what was just read: in a house with only one, all of it */
 export function partsIn(x: unknown, floors: Space[]): Parts | null {
-  if (floors.length > 1) return splitVariant(x, floors);
+  // Those of a house that has had more floors are of the whole house
+  if (floors.length > 1 || floors[0].house) return splitVariant(x, floors);
   const [e] = floors;
   const v = x && typeof x === 'object' && spaceOf(x) === e.id ? sanitize(x, e.data, e.layout, e.proposals) : null;
   return v && new Map([[e.id, v]]);

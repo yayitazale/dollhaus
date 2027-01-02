@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { bareStyle } from './bare.mjs';
 import { bend, outlineOf } from './curves.mjs';
 import { currentId, WHOLE } from './floors.mjs';
-import { homeAs, spacesWith } from './outside.mjs';
+import { spacesAfter } from './outside.mjs';
+import { goneFloors, namesAfter } from './storeys.mjs';
 import { readCatalog } from './packs.mjs';
 import { unitLights } from './strips.mjs';
 
@@ -114,14 +115,16 @@ async function readSpace(folder, card, derived, proposals, floors) {
 /**
  * Everything the web needs from a house.
  * `house`: folder with its `house.json`. `libraries`: folders with the shared files; for each one, the first found is used. Packs add up.
- * `outside`: the measures of the outside that have been put right, in order.
+ * `outside`: the measures of the outside that have been put right, and the floors that have been added, taken away or renamed, in order.
  * `leaveOut` hears about each piece of the catalogue that is wrong and the house opens without it. If it is not given, the house does not open.
  */
 export async function readData({ house, libraries, outside = [], leaveOut = ({ file, what }) => wrong(file, what) }) {
   const card = await readCard(house);
   const [derived, proposals] = await Promise.all([derivedFrom(join(house, 'styles')), derivedFrom(join(house, 'layouts'))]);
   const floors = card.spaces.map((e) => e.id);
-  const spaces = outside.reduce(spacesWith, Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)]))));
+  const spaces = spacesAfter(Object.fromEntries(await Promise.all(card.spaces.map(async (e) => [e.id, await readSpace(house, e, derived, proposals, floors)]))), outside);
+  // With a floor taken away, what is saved is still of the whole house, even if only one is left
+  if (goneFloors(outside).length) spaces.home = { ...spaces.home, several: true };
   if (typeof card.current === 'string') spaces.home.houseNow = card.current;
 
   const library = await readLibrary(libraries);
@@ -188,7 +191,8 @@ export async function readLocales(folders) {
 export async function planOf(folder, outside = []) {
   try {
     const { spaces } = await readCard(folder);
-    const floors = await Promise.all(spaces.filter((e) => !isGarage(e)).map(async (e) => ({ id: e.id, data: homeAs(e.id, await readJson(join(folder, e.data)), outside) })));
+    const read = await Promise.all(spaces.map(async (e) => [e.id, { ...e, ...(isGarage(e) && { garage: true }), data: await readJson(join(folder, e.data)), layout: { furniture: [] }, proposals: [] }]));
+    const floors = Object.values(spacesAfter(Object.fromEntries(read), outside)).filter((e) => !isGarage(e));
     const rooms = floors.flatMap((e) => e.data.rooms);
     const v = bend(floors.find((e) => e.id === 'home').data);
     return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
@@ -197,15 +201,15 @@ export async function planOf(folder, outside = []) {
   }
 }
 
-/** The floors of a house and its garages, `{ id, name }`, as `wholeFiles` wants them. None if it cannot be read. */
-export const spacesOf = async (folder) => (await readCard(folder).catch(() => ({ spaces: [] }))).spaces.map(({ id, name }) => ({ id, name }));
+/** The floors of a house and its garages, `{ id, name }`, as `wholeFiles` wants them, after its changes. None if it cannot be read. */
+export const spacesOf = async (folder, outside = []) => namesAfter((await readCard(folder).catch(() => ({ spaces: [] }))).spaces, outside);
 
 /** The designs that every house has without anyone giving them a name, as `builtIn` in `src/variant.ts`. None if the house cannot be read. */
-export async function designNames(folder) {
+export async function designNames(folder, outside = []) {
   const { spaces, current } = await readCard(folder).catch(() => ({ spaces: [] }));
   if (!spaces.length) return [];
   const home = spaces.find((e) => e.id === HOME);
-  const [space, name] = spaces.length > 1 ? [WHOLE, current ?? 'Current house'] : [HOME, home.current];
+  const [space, name] = namesAfter(spaces, outside).length > 1 ? [WHOLE, current ?? 'Current house'] : [HOME, home.current];
   return [
     ...(spaces.every((e) => e.layout === undefined) ? [] : [{ space, id: currentId(space), name, ...(home.date && { date: home.date }) }]),
     { space, id: 'empty', name: 'Empty, in cement' },

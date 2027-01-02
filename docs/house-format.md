@@ -85,6 +85,8 @@ Each floor is one more space, with its own plan and its own furniture:
 - `entrance` is where you start: on the other floors, the room where the stairs come out. `roof` is what is over that floor, `slab` what is under it, and `terraces` can be on top of the rooms below.
 - Two spaces cannot be at the same height. What is on one level goes in one plan.
 
+Whoever manages a home on a server can also [add, rename and remove floors](redesign.md#floors) in the web. Those changes are kept by the server, in its data folder, and the files of the home are not touched.
+
 ### Garages
 
 A garage is one more space, with its own plan, and there can be several. The one with the `id` `garage` is one without saying so; the others have `"garage": true`:

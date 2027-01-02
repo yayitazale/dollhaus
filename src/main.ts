@@ -9,6 +9,8 @@ import { designOf, namedZones, roomsOf, setUpChanges, unsavedElsewhere } from '.
 import { DATA, DECORATES, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
+import { setUpFloorChooser } from './floor-chooser';
+import { AFTER } from './floor-tools';
 import { dragToClose, LOW } from './sheets';
 import { setUpGallery, type Detail } from './gallery';
 import { setUpShoppingList } from './shopping-list';
@@ -108,8 +110,8 @@ interface Left {
   /** Which category, type of material and surface were on show */
   selects: Map<string, string>;
   surface: number;
-  /** Whether the keyboard was on the buttons of the floors */
-  onFloors: boolean;
+  /** Where the keyboard was among the buttons of the floors, if there */
+  onFloors: string | null;
 }
 
 function show(whichOne: SpaceId, entry?: Entry) {
@@ -152,25 +154,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
   document.body.dataset.space = whichOne;
   $('title').textContent = (!space.garage && DATA.session && t(DATA.session.house)) || space.title;
   setUpPlace();
-  // The floors, from the lowest to the highest, all of them together, and the garages on their own. It only makes sense if there are two or more.
   const level = FLOORS.findIndex((e) => e.id === whichOne);
-  const ground = FLOORS.findIndex((e) => e.id === 'home');
   const several = FLOORS.length > 1;
-  const choices = [
-    ...(several ? [{ id: 'whole', name: t('Whole house'), sign: icon('layers') }] : []),
-    ...FLOORS.map((e, i) => ({ id: e.id, name: e.name, sign: several ? Object.assign(document.createElement('b'), { textContent: String(i - ground) }) : icon('house') })),
-    ...ALL.filter((e) => !FLOORS.includes(e)).map((e) => ({ id: e.id, name: e.name, sign: icon('car') })),
-  ];
-  $('spaces').hidden = choices.length < 2;
-  $('spaces').classList.toggle('several', several);
-  $('spaces').replaceChildren(...choices.map(({ id, name, sign }) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', title: name });
-    b.dataset.space = id;
-    b.setAttribute('aria-label', name);
-    b.append(sign, Object.assign(document.createElement('span'), { textContent: name }));
-    return b;
-  }));
-  const spaceButtons = [...$('spaces').querySelectorAll<HTMLElement>('button')];
+  /** Goes to a floor, once the home is on show */
+  let goToFloor = (_: SpaceId) => {};
+  const chooser = setUpFloorChooser($('spaces'), $('choose-floor'), whichOne, (id) => goToFloor(id));
   $('credit-car').hidden = !DATA.models.car?.credit;
   $('credit-car').textContent = `${t('Garage car')}: ${DATA.models.car?.credit}`;
   try {
@@ -184,11 +172,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       viewer.turnOff();
       sheet.remove();
       changes.tools.remove();
+      changes.floorTools.remove();
       document.body.classList.remove('planning');
     });
     const sheet = setUpWorkPlan(viewer, zones, center);
     viewer.onTapPlan = (x, y) => {
-      if (changes.tools.tap(x, y)) return true;
+      if (changes.floorTools.tap(x, y) || changes.tools.tap(x, y)) return true;
       const at = changes.building && viewer.sketched && !viewer.isOnWall(x, y) ? sheet.measureAt(x, y) : null;
       if (at) changes.writeMeasure(at);
       return !!at;
@@ -219,6 +208,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     viewer.onPaint = () => {
       sheet.paint();
       changes.tools.paint();
+      changes.floorTools.paint();
       plan.show(viewer.home);
       plan.locate(viewer.spot(), viewer.viewMode === 'interior' ? (current?.id ?? null) : null);
       const view = !viewer.sketched && viewer.viewMode !== 'interior' && viewer.viewMode !== 'whole' && $<HTMLInputElement>('show-names').checked;
@@ -337,26 +327,32 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         menu.style.top = `${at.bottom - own.top - 1.5}px`;
         menu.style.right = `${own.right - at.right}px`;
       }
-      joinPlans();
+      joinBelow($('open-plans'), $('p-plans'));
+      const floor = document.getElementById('floor-here');
+      if (floor) joinBelow(floor, $('p-floors'), $('spaces'));
     }
-    /** The plans go on from their button, both as wide as the one that needs more */
-    function joinPlans() {
-      const [b, p] = [$('open-plans'), $('p-plans')];
-      for (const e of [b, p]) e.style.removeProperty('--wide');
-      p.style.top = '';
+    /** The plans and the floors go on from their button, both as wide as the one that needs more */
+    function joinBelow(b: HTMLElement, p: HTMLElement, tile = b) {
+      for (const e of [tile, p]) e.style.removeProperty('--wide');
+      p.style.top = p.style.left = '';
       if (p.hidden || narrow.matches) return;
       b.setAttribute('aria-expanded', 'false');
-      const [at, own] = [b.getBoundingClientRect(), $('view').getBoundingClientRect()];
+      const [at, own] = [tile.getBoundingClientRect(), $('view').getBoundingClientRect()];
       b.setAttribute('aria-expanded', 'true');
       const wide = Math.max(at.width, p.getBoundingClientRect().width);
-      b.style.setProperty('--own', `${at.width}px`);
-      for (const e of [b, p]) e.style.setProperty('--wide', `${wide}px`);
+      tile.style.setProperty('--own', `${at.width}px`);
+      for (const e of [tile, p]) e.style.setProperty('--wide', `${wide}px`);
       p.style.top = `${at.bottom - own.top - 1.5}px`;
+      p.style.left = `${at.left - own.left}px`;
     }
     narrow.addEventListener('change', () => open(null), { signal });
     const openButton = () => buttons.find((b) => b.getAttribute('aria-expanded') === 'true');
     open(null);
-    for (const b of buttons) b.addEventListener('click', () => open(openButton() === b ? null : b.dataset.opens!));
+    for (const b of buttons) b.addEventListener('click', () => {
+      open(openButton() === b ? null : b.dataset.opens!);
+      // With the keyboard, the list of floors is walked from the one on show
+      if (b.id === 'floor-here' && openButton() === b) $('choose-floor').querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
+    });
     document.addEventListener('pointerdown', (e) => {
       const t = e.target as Element;
       if (openButton() && !t.closest('.popover, [data-opens], #spaces, dialog')) open(null);
@@ -474,7 +470,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }, { signal });
     /** The house is framed in the space the bars leave */
     function margins() {
-      viewer.marginBox = { above: narrow.matches ? 120 : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 120) : 40 };
+      viewer.marginBox = { above: narrow.matches ? ($('spaces').hidden ? 120 : 170) : 84, below: narrow.matches ? (document.body.classList.contains('redesigning') ? 10 : 120) : 40 };
     }
     margins();
     narrow.addEventListener('change', margins, { signal });
@@ -564,7 +560,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       $('where-am-i').textContent = inside && current ? current.name : whole ? t('The whole house') : space.whole;
       const surfaces = (v: { rooms: Zone[] }) => v.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0);
       $('surface').textContent = area(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e === space ? viewer.home : roomsOf(e)), 0) : surfaces(viewer.home));
-      for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
+      chooser.mark(whole ? 'whole' : whichOne);
       $('separate').hidden = !whole;
       $('show-roof').hidden = !viewer.canRoof;
       $('show-roof').setAttribute('aria-pressed', String(viewer.roofed));
@@ -608,7 +604,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       controls: !document.body.classList.contains('no-controls'),
       selects: new Map(['category', 'kind'].map((id) => [id, $<HTMLSelectElement>(id).value])),
       surface: surfaces().findIndex((b) => b.getAttribute('aria-pressed') === 'true'),
-      onFloors: $('spaces').contains(document.activeElement),
+      onFloors: chooser.focused(),
     });
     function putBack({ tab: which, scroll, popover, rooms: list, controls, selects, surface, onFloors }: Left) {
       const button = surfaces()[surface];
@@ -625,10 +621,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       if (popover) open(popover);
       rooms(list);
       document.body.classList.toggle('no-controls', !controls);
-      if (onFloors) spaceButtons.find((b) => b.dataset.space === whichOne)?.focus();
+      if (onFloors) chooser.focus(onFloors);
     }
     const others = (): Entry => ({ left: asLeft(), switches: new Map(SWITCHES.map((id) => [id, $<HTMLInputElement>(id).checked])), third: viewer.third });
-    function goToFloor(id: SpaceId) {
+    goToFloor = (id: SpaceId) => {
+      // Chosen in the list, it goes away
+      if (openButton()?.dataset.opens === 'p-floors') open(null);
       const working = changes.building && viewer.redesigning;
       if (id === 'whole') {
         // From the garage or a basement, with no daylight, the house is seen from its main floor
@@ -637,8 +635,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       } else if (id === whichOne) {
         if (viewer.viewMode === 'whole') fromAfar(working ? 'plan' : 'dollhouse');
       } else show(id, entryTo(others(), { view: viewer.viewMode, working, alike: level >= 0 && FLOORS.some((e) => e.id === id) }));
-    }
-    for (const b of spaceButtons) b.addEventListener('click', () => goToFloor(b.dataset.space!));
+    };
     viewer.onPickFloor = goToFloor;
     viewer.onFloor = (which, p) => show(FLOORS[level + which].id, { ...others(), passage: { ...p, which }, keys: new Set(keys) });
     $('separate').addEventListener('click', () => {
@@ -915,7 +912,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     addEventListener('keydown', (e) => {
       if (document.querySelector('dialog[open]')) return;
       if (e.code in SPIN && !e.ctrlKey && !e.metaKey && !e.altKey && viewer.spin(SPIN[e.code])) return e.preventDefault();
-      if (e.key === 'Escape' && openButton()) return open(null);
+      if (e.key === 'Escape' && openButton()) {
+        const back = $('p-floors').contains(document.activeElement) ? openButton() : null;
+        open(null);
+        return back?.focus();
+      }
       if (e.key === 'Escape' && !$('card').hidden) return viewer.choose(null);
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') {
         e.preventDefault();
@@ -1018,11 +1019,24 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       viewer.seenFromOutside(third);
       enter(entrance());
     } else fromAfar(view);
+    // After a change of floors the home is opened again, on the same tab
+    if (reopen()) void changes.resume().then((yes) => yes && redesign(true, 'rooms'));
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {
     console.error(e);
     loaded();
     $('help').textContent = t('3D could not start. Check that WebGL is turned on in the browser.');
+  }
+}
+
+/** Whether the home has just been opened again after changing its floors. Only once. */
+function reopen() {
+  try {
+    const yes = sessionStorage.getItem(AFTER) !== null;
+    sessionStorage.removeItem(AFTER);
+    return yes;
+  } catch {
+    return false;
   }
 }
 

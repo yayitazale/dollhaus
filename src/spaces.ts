@@ -29,6 +29,8 @@ export interface Space {
   garage?: boolean;
   /** What today's state of the whole house is called, if its files say. Only `home` has it. */
   houseNow?: string;
+  /** Only `home` has it: the house has had floors taken away, and what is saved is still of the whole house, even if only one is left */
+  several?: boolean;
   /** In a house with other floors or garages, whose designs are of all of them: what today's is called, its day and whether there is only a plan */
   house?: { current: string; date?: string; bare: boolean };
   data: Home;
@@ -86,7 +88,7 @@ export function linkFloors(spaces: Spaces): Spaces {
     }
   }
   const all = Object.values(r);
-  if (all.length < 2) return r;
+  if (all.length < 2 && !r.home.several) return r;
   const { houseNow, date } = r.home;
   const house = { current: houseNow ?? t('Current house'), ...(date && { date }), bare: all.every((e) => e.bare) };
   return Object.fromEntries(Object.entries(r).map(([id, e]) => [id, { ...e, house }])) as Spaces;
