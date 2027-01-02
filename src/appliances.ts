@@ -4,7 +4,7 @@ import { coldDoor, coldRoom, dishCavity, drawer, drum, hollow, ovenCavity, SOOT 
 import { M, ownColor, ownTop, type Piece } from './fixtures';
 import { mat } from './paint';
 import type { Constructor } from './furniture';
-import type { Furniture } from './types';
+import type { Furniture, MicrowaveFace } from './types';
 
 /** Painted sheet, or brushed steel if the piece says `steel` */
 const coat = (m: Furniture) => (m.steel ? mat(m.color!, 0.34, 0.55) : mat(m.color!, 0.3));
@@ -260,6 +260,10 @@ export const COOKERS: Record<string, Constructor> = {
 /** Appliances that can also go behind the fronts of a kitchen: they say so with `integrated`, and `top` is the colour of their worktop */
 const INTEGRABLE = new Set(['refrigerator:combi', 'refrigerator:low', 'dishwasher', 'washing-machine', 'dryer', 'microwave']);
 export const canIntegrate = (m: Furniture) => !m.shape && INTEGRABLE.has(m.design ? `${m.type}:${m.design}` : m.type);
+/** The colours there are for the front of a built-in microwave */
+export const FACES: MicrowaveFace[] = ['black', 'steel', 'white'];
+/** Whether it is a built-in microwave whose front can be chosen. Those built in before there was a choice have none. */
+export const hasFace = (m: Furniture) => !m.shape && ((m.type === 'kitchen-wall' && m.design === 'microwave') || (m.type === 'microwave' && !!m.integrated && !!m.face));
 
 /** Plinth and, if it has one, worktop of a kitchen unit of the same make as the fixed ones. Returns where its body and its fronts end. */
 function unit(p: Piece, m: Furniture, h: number, worktop: boolean) {

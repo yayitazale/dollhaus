@@ -139,7 +139,7 @@ export function measuresOf(m: Furniture): Measures | null {
     return { ...plain, limits: [m.design === 'cluster' ? null : [least, most], null, [drop, 2]], round: m.design !== 'linear' };
   }
   if (m.type === 'desk' && m.design) return { ...plain, limits: m.design === 'secretary' ? [[0.7, 1.3], null, null] : [[m.design === 'drawers' ? 1.05 : 0.9, 2], [0.5, 0.9], null], usual: [1, 1.2, 1.4, 1.6, 1.8].filter((n) => m.design !== 'secretary' || n < 1.3) };
-  const storage = m.model ? undefined : STORAGE_LIMITS[m.type === 'microwave' && m.integrated ? 'microwave:unit' : m.design ? `${m.type}:${m.design}` : m.type];
+  const storage = m.model ? undefined : STORAGE_LIMITS[m.type === 'microwave' && m.integrated ? (m.face ? 'kitchen-wall:microwave' : 'microwave:unit') : m.design ? `${m.type}:${m.design}` : m.type];
   // Usual widths of a kitchen, to complete a row at a tap
   const units = storage && m.type.startsWith('kitchen-') && storage[0][1] > 0.6 ? [0.3, 0.4, 0.45, 0.6, 0.8, 0.9, 1.2].filter((n) => n >= storage[0][0] && n <= storage[0][1]) : [];
   if (storage && units.length > 1) return { ...plain, limits: storage, usual: units };

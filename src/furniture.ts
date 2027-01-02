@@ -512,7 +512,7 @@ export const FURNITURE: Record<string, Constructor> = {
   'stick-vacuum': stickVacuum,
   'ironing-board': ironingBoard,
   'clothes-horse': clothesHorse,
-  microwave: (p, m, h) => (m.integrated ? microwaveUnit : microwave)(p, m, h),
+  microwave: (p, m, h) => (!m.integrated ? microwave : m.face ? KITCHEN_WALLS.microwave : microwaveUnit)(p, m, h),
   'mini-oven': miniOven,
   'air-fryer': airFryer,
   'portable-hob': portableHob,

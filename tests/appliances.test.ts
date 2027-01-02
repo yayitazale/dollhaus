@@ -22,7 +22,7 @@ const placed = (id: string) => findSpot(pieces.find((p) => p.id === id)!, room.i
 describe('appliances', () => {
   it('every design is in the catalogue, and only changes colour', () => {
     for (const [type, all] of [['refrigerator', REFRIGERATORS], ['cooker', COOKERS], ['hob', HOBS]] as const) expect(pieces.filter((p) => p.type === type).map((p) => p.design).sort(), type).toEqual(Object.keys(all).sort());
-    for (const p of pieces) expect(finishOf(p), p.id).toBe(p.type === 'oven' ? 'item' : null);
+    for (const p of pieces) expect(finishOf(p), p.id).toBe(p.type === 'oven' || p.type === 'kitchen-wall' ? 'item' : null);
   });
   it('they fill their size, from the smallest to the largest', () => {
     for (const p of pieces)
@@ -44,7 +44,7 @@ describe('appliances', () => {
       const q = findSpot(p, room.id, p.type === 'hob' ? oven.center : [3, 3], under, v)!;
       expect(q, p.id).toBeTruthy();
       expect(problems(q, [...under, q], v), p.id).toEqual([]);
-      expect(driving(q), p.id).toBe(p.type === 'hob' ? 'on' : p.type === 'wall-hood' || p.type === 'boiler' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
+      expect(driving(q), p.id).toBe(p.type === 'hob' ? 'on' : p.type === 'wall-hood' || p.type === 'boiler' || p.type === 'kitchen-wall' ? 'wall' : p.type === 'island-hood' ? 'ceiling' : 'floor');
     }
   });
   it('a hood goes over a cooker, and the one for an island keeps its top on the ceiling', () => {

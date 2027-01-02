@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import catalog from './catalog';
-import { canIntegrate } from '../src/appliances';
+import { canIntegrate, FACES, hasFace } from '../src/appliances';
 import { driving, problems, sinkRect } from '../src/fitting';
 import { equip } from '../src/fixtures';
 import { furnish } from '../src/furniture';
@@ -72,6 +72,34 @@ describe('small appliances', () => {
     const q = findSpot(builtIn, room.id, [3, 6], [], v)!;
     expect(q.y).toBe(1.4);
     expect(problems(q, [q], v)).toEqual([]);
+  });
+  it('the one built in from its card is the unit of the catalogue, and those of before stay as they were', () => {
+    const unit = catalog.furniture.find((p) => p.id === 'built-in-microwave')!;
+    const size = unit.size as Furniture['size'];
+    const meshes = (m: Furniture) => {
+      const all: string[] = [];
+      drawn(m).traverse((o) => void (o instanceof THREE.Mesh && all.push(`${(o.material as THREE.MeshStandardMaterial).color.getHexString()} ${boxOf(o).getSize(new THREE.Vector3()).toArray().map((n) => n.toFixed(3))}`)));
+      return all.sort();
+    };
+    const fromCard = { ...piece('microwave'), integrated: true, face: 'black', color: unit.color, size } as Furniture;
+    const added = { ...unit, room: room.id, center: [0, 0], turn: 0 } as unknown as Furniture;
+    expect(meshes(fromCard)).toEqual(meshes(added));
+    expect(meshes({ ...builtIn, size })).not.toEqual(meshes(added));
+    for (const face of FACES) expect(meshes({ ...added, face }), face).toHaveLength(meshes(added).length);
+    expect(meshes({ ...added, face: 'white' })).not.toEqual(meshes(added));
+    expect([fromCard, added].every(hasFace)).toBe(true);
+    expect([builtIn, piece('microwave'), piece('kettle')].some(hasFace)).toBe(false);
+  });
+  it('its front is flush with the door above it, and covers the width of the cupboard', () => {
+    const added = { ...catalog.furniture.find((p) => p.id === 'built-in-microwave')!, room: room.id, center: [0, 0], turn: 0 } as unknown as Furniture;
+    const g = drawn(added);
+    // It also places the fronts
+    const all = boxOf(g);
+    const [front, door] = leavesIn(g).map(boxOf).sort((a, b) => a.min.y - b.min.y);
+    expect(Math.abs(front.max.z - door.max.z)).toBeLessThan(0.002);
+    // With the controls, beside its door
+    expect(front.min.x - all.min.x).toBeLessThan(0.005);
+    expect(front.max.y).toBeLessThan(door.min.y);
   });
   it('doors and the basket open towards the front and shut as they were', () => {
     const fronts: Record<string, number> = { microwave: 1, 'mini-oven': 1, 'air-fryer': 1 };

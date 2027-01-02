@@ -389,8 +389,11 @@ export interface Furniture {
   led?: boolean;
   /** Its own shape, part by part: it is drawn with it instead of as its `type` */
   shape?: Shape;
+  /** What the front of a built-in microwave is like. Black without it. */
+  face?: MicrowaveFace;
   [option: string]: unknown;
 }
+export type MicrowaveFace = 'black' | 'steel' | 'white';
 
 /** Proposal that starts from another layout and only says what changes */
 export interface DerivedLayout {

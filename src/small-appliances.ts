@@ -5,7 +5,7 @@ import { hollow, ovenCavity, SOOT } from './inside';
 import { mat } from './paint';
 import { curved, tube } from './shapes';
 import type { Constructor } from './furniture';
-import type { Furniture } from './types';
+import type { Furniture, MicrowaveFace } from './types';
 
 const coat = (m: Furniture) => (m.steel ? mat(m.color!, 0.32, 0.6) : mat(m.color!, 0.3));
 const DARK = mat('#1f2224', 0.4);
@@ -50,7 +50,57 @@ export const microwave: Constructor = (p, m, h) => {
   hollow(p, c, 0, p.w, low, h, 0, z1 - 0.024, 0.01);
   microwaveFront(p, c, [0, p.w, low, h], z1 - 0.022, z1);
 };
-/** Kitchen wall unit with a microwave below and a cupboard above */
+/** Glass or metal of each front, and what is written on it */
+const FACES: Record<MicrowaveFace, [body: THREE.Material, marks: THREE.Material]> = {
+  black: [mat('#111315', 0.1), mat('#787d80', 0.5)],
+  steel: [mat('#b9bdbe', 0.3, 0.6), mat('#3b3f42', 0.5)],
+  white: [mat('#f6f7f6', 0.15), mat('#55595c', 0.5)],
+};
+/** Front of a microwave to be built into a cupboard 60 cm wide, as it is sold */
+const FRONT = { w: 0.594, h: 0.382, thick: 0.02, body: 0.317 };
+/**
+ * A microwave built into a unit, with its front level with the doors beside it and no frame around it: a steel strip at the top, the glass
+ * door with its window and, on the right, the controls. `x` and `y` are its lower left corner, and `room` what there is from side to side.
+ */
+export function builtInMicrowave(p: Piece, m: Furniture, x: number, y: number, room: number) {
+  const [body, marks] = FACES[m.face ?? 'black'] ?? FACES.black;
+  const w = Math.min(FRONT.w, room - 0.006);
+  const [x0, x1] = [x + (room - w) / 2, x + (room + w) / 2];
+  const [y0, y1] = [y, y + FRONT.h];
+  const [z0, z1] = [p.d - FRONT.thick, p.d];
+  const strip = y1 - 0.016;
+  const panel = x1 - Math.min(0.125, w * 0.24);
+  const back = Math.max(0.005, z0 - FRONT.body);
+  p.box(DARK, x0 + 0.017, x1 - 0.017, y0 + 0.004, y1 - 0.012, back, back + 0.02);
+  hollow(p, mat('#e4e5e2', 0.4), x0 + 0.022, panel - 0.008, y0 + 0.018, strip - 0.012, back + 0.02, z0 - 0.002, 0.014);
+  const deep = z0 - back;
+  p.kept(() => p.cyl(mat('#cfdcdc', 0.12), Math.min((panel - x0) / 2 - 0.05, deep / 2 - 0.03), 0.006, (x0 + panel) / 2, y0 + 0.042, back + deep / 2 + 0.01));
+  p.box(STEEL, x0, x1, strip, y1, z0, z1, 0.001);
+  // Controls: the clock, what is picked and the button that opens it
+  p.box(body, panel, x1, y0, strip - 0.002, z0, z1, 0.002);
+  const [c0, c1] = [panel + 0.018, x1 - 0.018];
+  p.box(SOOT, c0, c1, strip - 0.07, strip - 0.035, z1, z1 + 0.0006);
+  p.box(LED, c0 + (c1 - c0) * 0.25, c1 - (c1 - c0) * 0.25, strip - 0.058, strip - 0.047, z1 + 0.0006, z1 + 0.001);
+  const wide = (c1 - c0) / 3;
+  for (let i = 0; i < 9; i++) {
+    const [a, k] = [c0 + (i % 3) * wide, strip - 0.11 - Math.floor(i / 3) * 0.032];
+    p.box(marks, a + wide * 0.32, a + wide * 0.68, k, k + 0.007, z1, z1 + 0.0006);
+  }
+  p.box(marks, c0, c1, y0 + 0.032, y0 + 0.068, z1, z1 + 0.0006);
+  p.box(body, c0 + 0.002, c1 - 0.002, y0 + 0.034, y0 + 0.066, z1 + 0.0006, z1 + 0.001);
+  p.leaf('left', [x0, panel - 0.002, y0, strip - 0.002], z1, () => {
+    const [a, b, c, d] = [x0, panel - 0.002, y0, strip - 0.002];
+    p.box(body, a, b, c, d, z0, z1, 0.002);
+    // The window, with a thin line around it
+    p.box(marks, a + 0.038, b - 0.022, c + 0.052, d - 0.05, z1, z1 + 0.0004);
+    p.box(SMOKED, a + 0.041, b - 0.025, c + 0.055, d - 0.053, z1 + 0.0002, z1 + 0.001);
+    p.box(SMOKED, a + 0.041, b - 0.025, c + 0.055, d - 0.053, z0 - 0.0015, z0 + 0.001);
+  });
+}
+/**
+ * Kitchen wall unit with a microwave below and a cupboard above, as `Build in` used to make it, with a steel frame around a smaller one.
+ * Designs saved like that stay as they were: those made now have a `face`.
+ */
 export const microwaveUnit: Constructor = (p, m, h) => {
   const c = mat(m.color!, 0.3);
   const [f0, f1] = [p.d - 0.036, p.d - 0.017];
