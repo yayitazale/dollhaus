@@ -20,7 +20,7 @@ export function unfold(dist: Layout, ...from: DerivedLayout[]): Layout {
     ...(works.some((f) => f.leds) && { leds: Object.assign({}, ...works.map((f) => f.leds)) }),
     ...(works.some((f) => f.railings) && { railings: Object.assign({}, ...works.map((f) => f.railings)) }),
   };
-  return { id: from.map((p) => p.id).join('+'), name: from.map((p) => p.name).join(' + '), furniture, ...(works.length && { fixtures }) };
+  return { id: from.map((p) => p.id).join('+'), name: from.map((p) => p.name).join(' + '), furniture, ...(works.length && { fixtures }), ...(dist.converted && { converted: dist.converted, catalog: dist.catalog }) };
 }
 
 /** Rooms a proposal changes, in the order of the home */

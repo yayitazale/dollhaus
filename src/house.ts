@@ -1034,8 +1034,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   wood.dump(root);
   floors.dump(root, false);
   outside.dump(root);
-  const ofPiece = (id?: string) => (id ? createMaterial(style.materials[id], 'piece') : undefined);
-  const dress = (room: string) => ({ worktop: ofPiece(style.rooms[room]?.worktop), fronts: ofPiece(style.rooms[room]?.fronts) });
+  const dress = dressedIn(style);
   const fixtures = equip(v.fixtures.filter((e) => !e.onCeiling).map((e) => withRailings(e, v)), dress, (room) => createMaterial(floorOf(style, room)));
   const onCeiling = equip(v.fixtures.filter((e) => e.onCeiling));
   ceilings.add(onCeiling);
@@ -1125,6 +1124,12 @@ function trimTo(g: THREE.Object3D, cutHeight: number, v: Home) {
   });
 }
 
+/** What worktops and fronts have been chosen for each room */
+function dressedIn(style: Style) {
+  const ofPiece = (id?: string) => (id ? createMaterial(style.materials[id], 'piece') : undefined);
+  return (room: string) => ({ worktop: ofPiece(style.rooms[room]?.worktop), fronts: ofPiece(style.rooms[room]?.fronts) });
+}
+
 /** Replaces the furniture of a house already built */
 export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number, style: Style) {
   for (const g of [house.furniture, house.hanging]) {
@@ -1136,7 +1141,7 @@ export function putFurniture(house: House, v: Home, d: Layout, cutHeight: number
     const wall = style.materials[(e?.walls && e.walls[wallBehind(v, item) ?? '']) ?? e?.wall ?? ''];
     const skirting = e?.skirting ? createMaterial(skirtingOf(style, item.room), 'piece') : undefined;
     return wall && { wall: createMaterial(wall, 'piece'), skirting, height: e?.skirtingHeight };
-  });
+  }, dressedIn(style));
   trimTo(furniture, cutHeight, v);
   for (const m of d.furniture) if (isLamp(m)) house.glosses.set(m.id, takeOwnership((furniture.getObjectByName(m.id) ?? hanging.getObjectByName(m.id))!));
   for (const g of [...furniture.children, ...hanging.children]) mergeItem(g);

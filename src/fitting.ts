@@ -66,9 +66,9 @@ export const isPoint = (m: Pick<Furniture, 'type'>) => isOutlet(m) || isFixedLam
 export const isFlush = (m: Pick<Furniture, 'type'>) => m.type === 'ceiling-light' || m.type === 'spotlights' || m.type === 'ceiling-fitting' || ON_CEILING.has(m.type);
 /** Kitchen, bathroom, their appliances, built-in wardrobes and radiators, for what they are: those of the home are fixtures, and these come from the catalogue */
 const FIXED = /^(kitchen-(base|wall|tall)|toilet|bidet|shower-.+|bathtub|bath-filler|(wall-)?vanity|(wall-)?bathroom-cabinet|mirror-cabinet|bathroom-mirror|over-toilet-shelves|towel-ladder|refrigerator|dishwasher|cooker|oven|hob|(island|wall)-hood|washing-machine|dryer|laundry-tower|top-loader|microwave|mini-oven|air-fryer|portable-hob|espresso-machine|filter-coffee|coffee-maker|toaster|kettle|blender|stand-mixer|juicer|fitted-wardrobe|electric-radiator|inset-sink|splashback|boiler|wall-basin|folding-table|shelf-panel)$/;
-export const isFixedElement = (m: Pick<Furniture, 'type'>) => FIXED.test(m.type);
+export const isFixedElement = (m: Pick<Furniture, 'type' | 'was'>) => !!m.was || FIXED.test(m.type);
 /** Whether it is seen with the furniture or the fixed elements hidden. Sockets, switches and the lights of ceilings and walls always are, as doors and windows. */
-export const isShown = (m: Pick<Furniture, 'type'>, furniture: boolean, fixed: boolean) => isPoint(m) || (isFixedElement(m) ? fixed : furniture);
+export const isShown = (m: Pick<Furniture, 'type' | 'was'>, furniture: boolean, fixed: boolean) => isPoint(m) || (isFixedElement(m) ? fixed : furniture);
 /** A layout without what is hidden */
 export const onShow = (d: Layout, furniture: boolean, fixed: boolean): Layout => (furniture && fixed ? d : { ...d, furniture: d.furniture.filter((m) => isShown(m, furniture, fixed)) });
 /** Whether it is held where it is */
@@ -106,8 +106,10 @@ export const hasBack = (v: Home, m: Furniture) => {
   const [a, d] = [(m.turn * Math.PI) / 180, m.size[1] / 2 + 0.03];
   return v.walls.some((q) => inWall([m.center[0] - Math.sin(a) * d, m.center[1] - Math.cos(a) * d], q));
 };
+/** The pipe of a shower that was built in goes where its tray goes, against a wall or not */
+const withItsTray = (m: Furniture) => !!m.was && m.type === 'shower-fitting';
 /** Why what goes on a wall cannot be where it is, once a plan has other walls */
-export const wallMissing = (m: Furniture, v: Home): string[] => (driving({ ...m, locked: false }) !== 'wall' || hasBack(v, m) ? [] : [t('there is no wall behind it any more')]);
+export const wallMissing = (m: Furniture, v: Home): string[] => (driving({ ...m, locked: false }) !== 'wall' || withItsTray(m) || hasBack(v, m) ? [] : [t('there is no wall behind it any more')]);
 
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
 export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 } : m);

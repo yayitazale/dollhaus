@@ -8,6 +8,7 @@ import type { Furniture, Home, PlanChanges, Point, Rect } from '../src/types';
 import { apply, inWhite, sanitize } from '../src/variant';
 import { editWalls, fixedWall, newIn, withBack, withWalls, without as wallsWithout } from '../src/walls';
 import { split } from '../src/works';
+import { WRITTEN } from './written';
 
 const space = SPACES.home;
 const v = space.data;
@@ -160,7 +161,8 @@ describe('walls of a plan', () => {
     expect(problems(other, [other], s.edit.home).length).toBeGreaterThan(0);
   });
   it('what it goes through in a kitchen needs another place, and radiators go along', () => {
-    const k = push('kitchen-hall', -0.3, v, undefined, [], v);
+    const own = WRITTEN.home.data;
+    const k = push('kitchen-hall', -0.3, own, undefined, [], own);
     expect([k.problems, k.aside]).toEqual([[], ['fridge']]);
     const r = { id: 'r', type: 'radiator', room: 'study', rect: [6.1, 1, 6.2, 2], front: 'E' } as Home['fixtures'][number];
     const h = { ...bare, fixtures: [r] } as Home;

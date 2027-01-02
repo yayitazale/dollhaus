@@ -10,13 +10,13 @@ import { covered, leavesIn } from '../src/leaves';
 import { LED } from '../src/leds';
 import { isLamp, lightsOf } from '../src/lights';
 import { partsOf } from '../src/parts';
-import { SPACES } from '../src/spaces';
+import { WRITTEN } from './written';
 import type { Fixture, Furniture, Home, Layout } from '../src/types';
 import { apply, inWhite, sanitize } from '../src/variant';
 import { readPlans, split } from '../src/works';
 import * as THREE from 'three';
 
-const { data, layout, style } = SPACES.home;
+const { data, layout, style } = WRITTEN.home;
 const none = { furniture: [] } as unknown as Layout;
 const units = data.fixtures.find((q) => q.type === 'wall-units')!;
 const ledsIn = (g: THREE.Object3D) => {
@@ -98,7 +98,7 @@ describe('homes and designs from before', () => {
     expect(sanitize({ ...saved, plan: { lights: { strip: { 0: null } } } }, v, layout)!.plan).toBeUndefined();
   });
   it('also when it was the plan that took it away', () => {
-    const e = { ...SPACES.home, data: v, house: undefined };
+    const e = { ...WRITTEN.home, data: v, house: undefined };
     const files = [{ kind: 'plan', id: 'plan-a', name: 'A', plan: { lights: { strip: { 0: null, 1: null } } } }, { ...inWhite(), id: 'x', name: 'x', of: 'plan-a' }, { ...inWhite(), id: 'y', name: 'y', of: 'plan-a', plan: { leds: { [units.id]: true } } }];
     const { layouts } = readPlans(files, [e]);
     const of = (id: string) => layouts.map((p) => p.get('home')!).find((g) => g.id === id)!.plan?.leds;

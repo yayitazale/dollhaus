@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { hasBack, problems } from '../src/fitting';
 import { withFixed } from '../src/fixture-changes';
 import { changeOf, cleanPlan, partsOf, tryWalls } from '../src/parts';
-import { SPACES } from '../src/spaces';
+import { WRITTEN } from './written';
 import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from '../src/to-place';
 import type { Home, Rect } from '../src/types';
 import { apply, builtIn, inWhite, layoutOf, sanitize, type Variant } from '../src/variant';
 import { newIn } from '../src/walls';
 import { split } from '../src/works';
 
-const space = SPACES.home;
+const space = WRITTEN.home;
 const v = space.data;
 const known = builtIn(space);
 const shown = (goes: Variant) => apply(space.style, space.derived, space.layout, goes, space.proposals, v).layout;

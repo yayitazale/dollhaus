@@ -1,6 +1,6 @@
 import type * as THREE from 'three';
 import { bodiesOf, cutOf, DOOR_THICKNESS, doorsOf, FRAME, OVERLAP, PLINTH, slides, slidingTop, stepOf, TRACK } from './wardrobe-parts';
-import { M, type Piece } from './fixtures';
+import { M, ownColor, type Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { hollow, storage, wardrobeInside } from './inside';
 import { mat } from './paint';
@@ -96,7 +96,7 @@ function sliding(p: Piece, c: THREE.Material, h: number, n: number, m: Furniture
 
 export const fittedWardrobe: Constructor = (p, m, h) => {
   // Without a colour of its own, that of the fronts of its room
-  const c = m.color ? mat(m.color, 0.5) : p.front(M.white);
+  const c = ownColor(p, m, 0.5);
   const drawn = { ...m, size: [p.w, p.d, h] as Furniture['size'] };
   (slides(m) ? sliding : hinged)(p, c, h, doorsOf(drawn), drawn);
 };

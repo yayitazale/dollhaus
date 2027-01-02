@@ -9,7 +9,8 @@ import { COMPUTERS, MONITORS, ceilingAntenna, ceilingCamera, keyboard, nas, netw
 import { ELECTRICS } from './electrics';
 import { curtain } from './curtains';
 import { reface } from './finish';
-import { M, Piece } from './fixtures';
+import { M, Piece, type Dressed } from './fixtures';
+import { projectOnto } from './project-uv';
 import { CONSOLES, SPEAKERS, TELEVISIONS, projectionScreen, projector, turntable, wallSpeaker } from './media';
 import { boxes, drawer, hollow, shelved } from './inside';
 import { canvasBasket, clothesHorse, dryer, ironingBoard, laundryTower, robotVacuum, stickVacuum, topLoader, washingMachine } from './laundry';
@@ -35,6 +36,7 @@ import { SHOWER_CURTAINS, SHOWER_FITTINGS, SHOWER_SCREENS, SHOWER_TRAYS, bathFil
 import { BATHROOM_CABINETS, BATHROOM_MIRRORS, VANITIES, WALL_VANITIES, laundryBasket, mirrorCabinet, overToilet, towelLadder, wallBasin, wallBathroomCabinet } from './bathroom';
 import { BOOKCASES, COAT_RACKS, DRESSERS, GLASS_CABINETS, SIDEBOARDS, TV_UNITS, WARDROBES } from './cabinets';
 import { WORKSHOP } from './workshop';
+import { shaped } from './shaped';
 import type { Layout, Furniture } from './types';
 import { VEHICLES } from './vehicles';
 
@@ -1004,11 +1006,11 @@ export const FURNITURE: Record<string, Constructor> = {
   ...MICROCARS,
 };
 
-/** How an item is drawn: by its shop model, if known, or by its type */
-export const builderOf = (m: Furniture): Constructor | undefined => MODELS[m.model as string] ?? FURNITURE[m.type];
+/** How an item is drawn: by its own shape, if it has one, by its shop model, if known, or by its type */
+export const builderOf = (m: Furniture): Constructor | undefined => (m.shape ? shaped : MODELS[m.model as string] ?? FURNITURE[m.type]);
 
 /** Places each item by its centre and its turn in degrees (0 faces the south of the plan, 90 the east). */
-export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Furniture) => WallFinish | undefined): { furniture: THREE.Group; hanging: THREE.Group } {
+export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Furniture) => WallFinish | undefined, dress: (room: string) => Dressed = () => ({})): { furniture: THREE.Group; hanging: THREE.Group } {
   const furniture = new THREE.Group();
   // What is fixed to the ceiling is hidden with it so as not to cover the dollhouse view
   const hanging = new THREE.Group();
@@ -1016,12 +1018,18 @@ export function furnish(d: Layout, base: (room: string) => number, wall?: (m: Fu
     const create = builderOf(m);
     if (!create) throw new Error(`Unknown type of furniture: ${m.type}`);
     const [w, f, h] = m.size;
-    const p = new Piece(w, f);
+    // Only what has no colour of its own takes that of its room
+    const selected = dress(m.room);
+    const p = new Piece(w, f, selected);
     (m.integrated && canIntegrate(m) && m.type !== 'microwave' ? integrated : create)(p, m, h);
+    p.g.traverse((o) => o instanceof THREE.Mesh && o.material.map && Object.values(selected).includes(o.material) && projectOnto(o));
     reface(p.g, m);
     const led = m.led ? ledFor(m) : undefined;
-    if (led === 'under') drawUnder(p, 0);
-    else if (led) drawInside(p, insideOf(m));
+    // Those with their own shape draw it as one more of their parts
+    if (led && !m.shape) {
+      if (led === 'under') drawUnder(p, 0);
+      else drawInside(p, insideOf(m));
+    }
     // A piece for the other side is the same one seen in a mirror
     const side = m.mirror ? -1 : 1;
     p.g.scale.x = side;

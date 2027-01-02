@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { TAP, VESSEL_TAP, basinHole, smallHole, vesselAt } from './basins';
 import { bar } from './fitted-furniture';
-import { M, Piece } from './fixtures';
+import { M, ownColor, Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { bathroom, drawer, hollow, shelved } from './inside';
 import { onShow, openAbove, sunk, tap } from './kitchen-units';
@@ -18,7 +18,7 @@ const DEEP = 0.1;
 /** A little darker than the top, so that the basin can be told from it in full light */
 const BASIN = mat('#dfe2e1', 0.15);
 /** Without a colour of their own, that of the fronts of their room, or else white */
-const woodOf = (p: Piece, m: Furniture) => (m.color ? mat(m.color, 0.5) : p.front(M.white));
+const woodOf = (p: Piece, m: Furniture) => ownColor(p, m, 0.5);
 const LIGHT = gloss('#fff3df', 1.1);
 const TOWELS = ['#e9e6df', '#8fa6a3', '#c9b8a0'].map((c) => mat(c, 0.95));
 
@@ -100,12 +100,13 @@ export const WALL_VANITIES: Record<string, Constructor> = {
   /** Two drawers under a slab with a shallow basin, and a black tap */
   slab(p, m, h) {
     const c = woodOf(p, m);
-    const black = m.top === '#17181a';
+    const top = (m.top as string | undefined) ?? m.usualTop;
+    const black = top === '#17181a';
     const [f, z, y] = [p.d - 0.028, p.d - 0.01, h - 0.035];
     hollow(p, c, 0, p.w, 0, y, 0, f);
     const mid = y / 2;
     for (const [a, b] of [[0, mid + 0.005], [mid + 0.01, y]]) drawer(p, c, 0, p.w, a, b, f, z, () => p.box(c, 0, p.w, a, b, f, z), f - 0.05, 'bathroom');
-    p.box(m.top ? mat(m.top as string, black ? 0.25 : 0.12) : M.porcelain, -0.002, p.w + 0.005, y, h, 0, p.d);
+    p.box(top ? mat(top, black ? 0.25 : 0.12) : M.porcelain, -0.002, p.w + 0.005, y, h, 0, p.d);
     const x = p.w / 2;
     p.box(black ? M.graphite : M.plinthOf, x - 0.22, x + 0.22, h - 0.01, h + 0.0015, 0.13, p.d - 0.05);
     p.cyl(M.black, 0.014, 0.16, x, h + 0.075, 0.07);

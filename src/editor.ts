@@ -28,6 +28,7 @@ import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, 
 import { changesPlan, wholeFiles } from '../server/floors.mjs';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, split, withWorks, worksOf } from './works';
 import { type RoomLook, type Setting, WHOLE, untouched, savedUnder, type HouseVariant, builtIn, currentId, layoutOf, sameDesign, startOf, range, wooden, toggleProposal, apply, PICTURE_CATALOG, FURNITURE_CATALOG, COLORS, defOf, spaceOf, SHEET, mount, type Lost, type New, asToday, oldLook, sanitize, withPieces, withoutProposals, clashes, type Variant } from './variant';
+import { builtInOf } from './as-pieces';
 import { pieceOf } from './existing';
 import { MAY_KEEP, setUpLibrary } from './library';
 import { setUpSteppers } from './steppers';
@@ -315,7 +316,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** What has to be said of a change together with what it leaves without a place */
   let alsoSaid = '';
   /** What has its pipes in the wall or in the floor */
-  const PIPED = /^(base-units|kitchen-base|toilet|bidet|bathtub|shower|shower-tray|shower-fitting|bath-filler|washbasin|wall-basin|wall-hung-basin|bathroom-cabinet|wall-bathroom-cabinet|washer|washing-machine|boiler)$/;
+  const PIPED = /^(base-units|kitchen-base|inset-sink|dishwasher|toilet|bidet|bathtub|shower|shower-tray|shower-fitting|bath-filler|washbasin|(wall-)?vanity|wall-basin|wall-hung-basin|bathroom-cabinet|wall-bathroom-cabinet|washer|washing-machine|boiler)$/;
   /** When walls, doors or windows change, what no longer fits waits for another place, and what fits again goes back to its own. What to say about it. */
   function makeRoom(before: Variant): string {
     const built = (v: Variant) => JSON.stringify([v.plan?.walls, v.plan?.limits, v.plan?.openings, v.proposals]);
@@ -596,7 +597,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     const work = withFixed(home, shown().layout);
     if (!where.value) return range(s, starting(), work);
-    const owns = s === 'floor' || (!isTerrace(where.value) && (s === 'wall' || withPiece(s, work.fixtures).includes(where.value)));
+    const owns = s === 'floor' || (!isTerrace(where.value) && (s === 'wall' || withPiece(s, builtInOf(work)).includes(where.value)));
     return owns ? [where.value] : [];
   }
   /** The walls of the chosen room that can be changed one by one */
@@ -774,7 +775,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const apart = isJoinery(s) || !!onlyWall;
     const opening = (style: Style, from: Home) => joineryDef(style, from.walls.flatMap((m) => m.openings ?? []).find((h) => h.id === ref) ?? { id: ref, type: 'window' });
     const key = apart ? undefined : e.rooms[ref]?.[s as Surface];
-    const today = s === 'doors' || s === 'windows' ? opening(base, home) : s === 'skirting' ? skirtingOf(base, ref) : onlyWall ? defOf(e, ref, 'wall') : (s === 'worktop' || s === 'fronts') && !base.rooms[ref]?.[s] ? currentPiece(s, withFixed(home, shown().layout).fixtures, ref) : defOf(base, ref, s);
+    const today = s === 'doors' || s === 'windows' ? opening(base, home) : s === 'skirting' ? skirtingOf(base, ref) : onlyWall ? defOf(e, ref, 'wall') : (s === 'worktop' || s === 'fronts') && !base.rooms[ref]?.[s] ? currentPiece(s, builtInOf(withFixed(home, shown().layout)), ref) : defOf(base, ref, s);
     const def = s === 'doors' || s === 'windows' ? opening(e, viewer.home) : s === 'skirting' ? skirtingOf(e, ref) : onlyWall ? (e.materials[e.rooms[ref]?.walls?.[onlyWall] ?? ''] ?? today) : key ? defOf(e, ref, s) : today;
     const placement = comparing ? undefined : chosenAt(goes, s, ref);
     // Which catalogue material is on show, whether chosen by the person or by the style
@@ -875,7 +876,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       const tone = document.createElement('span');
       tone.className = 'tone';
       const colors = m.colors as string[] | undefined;
-      tone.style.background = colors ? `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1] ?? colors[0]} 50%)` : (m.color ?? TONE[m.type] ?? '#8b8f8a');
+      tone.style.background = colors ? `linear-gradient(135deg, ${colors[0]} 50%, ${colors[1] ?? colors[0]} 50%)` : (m.color ?? m.usual ?? TONE[m.type] ?? '#8b8f8a');
       const b = option(() => (outside ? remove(m.id, false) : gathered ? viewer.onGather(m.id) : viewer.choose(m.id)), tone, text('span', m.name));
       b.className = `choose${outside ? ' outside' : ''}`;
       b.setAttribute('aria-pressed', String(chosen?.id === m.id || !!gathered?.has(m.id)));
@@ -1962,7 +1963,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         v.furniture[m.id] = { ...free, center: s.center, turn: s.turn, y: s.y };
       });
     }
-    const like = (s: 'fronts' | 'worktop') => (style.rooms[m.room]?.[s] ? defOf(style, m.room, s) : currentPiece(s, withFixed(home, layout).fixtures, m.room));
+    const like = (s: 'fronts' | 'worktop') => (style.rooms[m.room]?.[s] ? defOf(style, m.room, s) : currentPiece(s, builtInOf(withFixed(home, layout)), m.room));
     const fronts = like('fronts');
     const same = MATERIALS.filter((x) => x.appliesTo.includes('item') && x.def.type === fronts.type && fronts.type !== 'plain');
     const material = (same.find((x) => x.def.color === fronts.color) ?? same[0])?.id;
@@ -3204,7 +3205,9 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
           if (!l.hidden && document.activeElement !== i) i.value = tone;
           continue;
         }
-        const own = isPicture(m) && (k === 'frame' || k === 'mount') ? (bordersOf(m)[k] ? m[k] ?? (k === 'frame' ? FRAME : MOUNT).color : '') : m[k] ?? '';
+        // One that follows its room starts from its usual colour
+        const usual = k === 'color' ? m.usual : k === 'top' ? m.usualTop : undefined;
+        const own = isPicture(m) && (k === 'frame' || k === 'mount') ? (bordersOf(m)[k] ? m[k] ?? (k === 'frame' ? FRAME : MOUNT).color : '') : m[k] ?? usual ?? '';
         l.hidden = !/^#/.test(String(own)) || (k === 'color' && canBeLikeWall(m) && !!m.likeWall) || building;
         if (!l.hidden && document.activeElement !== i) i.value = own as string;
       }
