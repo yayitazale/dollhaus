@@ -2398,8 +2398,8 @@ export class Viewer {
 
   model3D = () => toGlb(this.house, (id) => this.item(id)?.name ?? id);
 
-  /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking */
-  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string): Promise<Blob | null> {
+  /** Image of any view, with other finishes and furniture if asked, without moving whoever is looking. `paper`: on white, and it is told where each point of the home falls in the picture, in pixels, and how high the walls are seen. */
+  portray(view: View, width: number, height: number, withX?: (floor: string) => { style: Style; layout: Layout }, floor?: string, paper?: (at: (x: number, y: number, z: number) => Point, top: number) => void): Promise<Blob | null> {
     const index = this.floors.findIndex((f) => f.space.id === floor);
     const other = index >= 0 && index !== this.here;
     if (withX) {
@@ -2476,8 +2476,18 @@ export class Viewer {
       this.orient();
       this.camera.position.y = 1.45;
     }
+    const { background } = this.scene;
+    if (paper) this.scene.background = new THREE.Color('#ffffff');
     this.realism.finished(this.camera, 8);
     const r = new Promise<Blob | null>((ready) => this.canvas.toBlob(ready, 'image/jpeg', 0.9));
+    if (paper) {
+      this.camera.updateMatrixWorld();
+      paper((x, y, z) => {
+        const p = new THREE.Vector3(x, y, z).project(this.camera);
+        return [((p.x + 1) / 2) * width, ((1 - p.y) / 2) * height];
+      }, this.cut());
+      this.scene.background = background;
+    }
     // Everything goes back to its place before it can be seen
     asBefore();
     this.guest = null;

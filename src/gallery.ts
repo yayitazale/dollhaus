@@ -2,7 +2,8 @@ import { LANG, t } from './i18n';
 import { notify } from './notices';
 import { deliver, forFile } from './downloads';
 import { assess, type Report } from './evaluate';
-import { toPng, planWithDimensions } from './plan';
+import { toPng, planWithDimensions, asBuilt } from './plan';
+import { drawSizes, sizesOn, type Sizes } from './simple-plan';
 import type { Layout, Style, Point, Home, Zone } from './types';
 import type { View, Viewer } from './viewer';
 import { withFixed } from './fixture-changes';
@@ -58,7 +59,15 @@ function takes(zones: Zone[]) {
   return r;
 }
 
-export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: (z: Zone) => Point, current: () => { name: string; layout: Layout }, designs: () => Design[], levels: Level[] = []) {
+/** The plan with dimensions: the home from above with the size of each room, or drawn with lines and everything measured */
+export type Detail = 'simple' | 'detailed';
+/** Which one, as the person last chose it */
+export interface PlanDetail {
+  get(): Detail;
+  set(detail: Detail): void;
+}
+
+export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: (z: Zone) => Point, current: () => { name: string; layout: Layout }, designs: () => Design[], levels: Level[], detail: PlanDetail) {
   for (const b of document.querySelectorAll<HTMLElement>('dialog [data-close]')) b.addEventListener('click', () => b.closest('dialog')!.close());
 
   // --- Catalogue images and plan ---
@@ -92,13 +101,36 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       foot.append(create('span', '', name), b);
       f.append(picture, foot);
       lattice.append(f);
+      let file: { name: string; data: Blob } | null = null;
+      b.addEventListener('click', async () => file && (await deliver(`house-${file.name}`, file.data)) && notify(t('Image saved.')));
+      /** Puts the picture in its frame, also in place of another one */
       return (data: Blob, what: Element, ext: string) => {
-        const file = { name: `${String(filePaths.length + 1).padStart(2, '0')}-${forFile(level ? `${level.name} ${name}` : name)}.${ext}`, data };
-        filePaths.push(file);
-        picture.append(what);
+        if (file) file.data = data;
+        else filePaths.push((file = { name: `${String(filePaths.length + 1).padStart(2, '0')}-${forFile(level ? `${level.name} ${name}` : name)}.${ext}`, data }));
+        picture.replaceChildren(what);
         b.disabled = false;
-        b.addEventListener('click', async () => (await deliver(`house-${file.name}`, data)) && notify(t('Image saved.')));
       };
+    };
+    /** Each plan, to draw it again when another detail is chosen */
+    const plans: (() => Promise<void>)[] = [];
+    /** Simple or detailed, next to each plan: all of them follow */
+    const choice = () => {
+      const box = create('div', 'segments two plan-detail');
+      box.setAttribute('role', 'group');
+      box.setAttribute('aria-label', t('Detail of the plan'));
+      for (const [value, name] of [['simple', t('Simple')], ['detailed', t('Detailed')]] as const) {
+        const b = create('button', '', name);
+        b.type = 'button';
+        b.dataset.detail = value;
+        b.setAttribute('aria-pressed', String(detail.get() === value));
+        b.addEventListener('click', async () => {
+          detail.set(value);
+          for (const q of lattice.querySelectorAll<HTMLElement>('[data-detail]')) q.setAttribute('aria-pressed', String(q.dataset.detail === value));
+          for (const paint of plans) await paint();
+        });
+        box.append(b);
+      }
+      return box;
     };
     const jobs: (() => Promise<void>)[] = [];
     const shoot = ({ name, view }: Take, wide: boolean, level?: Level) => {
@@ -112,11 +144,29 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
     };
     const draw = (v: Home, layout: Layout, z: Zone[], level?: Level) => {
       const put = set(t('Dimensioned plan'), true, level);
-      jobs.push(async () => {
-        const plan = planWithDimensions(v, layout, z, center);
-        const b = await toPng(plan);
-        if (b && !over()) put(b, plan, 'png');
-      });
+      lattice.lastElementChild!.querySelector('figcaption button')!.before(choice());
+      let latest = 0;
+      /** The home from above, as it looks, with its sizes over it */
+      const simple = async () => {
+        const built = asBuilt(v, layout, z);
+        let sizes: Sizes | null = null;
+        const shot = await viewer.portray('plan', 2400, 1800, undefined, level?.id, (at, top) => (sizes = sizesOn(at, top, built.home, built.zones, center)));
+        return shot && sizes ? drawSizes(shot, sizes) : null;
+      };
+      const paint = async () => {
+        const turn = ++latest;
+        const late = () => turn !== latest || over();
+        if (detail.get() === 'simple') {
+          const b = await simple();
+          if (b && !late()) put(b, Object.assign(new Image(), { src: galleryUrl(b), alt: t('Dimensioned plan'), className: 'plan' }), 'jpg');
+        } else {
+          const plan = planWithDimensions(v, layout, z, center);
+          const b = await toPng(plan);
+          if (b && !late()) put(b, plan, 'png');
+        }
+      };
+      plans.push(paint);
+      jobs.push(paint);
     };
     if (levels.length > 1) {
       if (!which.value) {
