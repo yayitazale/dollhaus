@@ -10,7 +10,7 @@ import { DATA, DECORATES, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
-import { setUpGallery } from './gallery';
+import { setUpGallery, type Detail } from './gallery';
 import { setUpShoppingList } from './shopping-list';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
@@ -51,6 +51,15 @@ async function keepUnits(units: string) {
   const r = await fetch('../../api/units', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ units }) });
   if (!r.ok) throw new Error(`The server answered ${r.status}`);
 }
+/** Which of the two plans with dimensions is shown to save: the simple one, unless the other was chosen */
+let planDetail: Detail = remembered('plan-detail') === 'detailed' ? 'detailed' : 'simple';
+const planChoice = {
+  get: () => planDetail,
+  set: (detail: Detail) => {
+    planDetail = detail;
+    remember('plan-detail', detail);
+  },
+};
 /** The loading screen of index.html gives way to the home */
 function loaded() {
   const screen = document.getElementById('loading');
@@ -801,7 +810,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         return e === space ? zones : namedZones(e);
       },
       layout: () => (e === space ? changes.current() : designOf(e)).layout,
-    })));
+    })), planChoice);
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
     menu('menu-list', setUpShoppingList(() => {
