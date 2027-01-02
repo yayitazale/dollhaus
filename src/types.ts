@@ -124,6 +124,8 @@ export interface Room extends Zone {
   ceiling: number;
   /** Id of the room it shares its light with, when there is no wall between them */
   lightsWith?: string;
+  /** It has no floor: it is open to the floor below, which is as high as both. Its railing comes out where it meets another room with no wall. */
+  openBelow?: boolean;
 }
 
 export interface Fixture {
@@ -228,6 +230,10 @@ export interface Home {
   clearHeight: number;
   /** With another floor above, what there is between this ceiling and that floor. `linkFloors` works it out. */
   gapAbove?: number;
+  /** Where the floor above is open to this one, and how high its ceiling is there. `linkFloors` works it out. */
+  openAbove?: { rect: Rect; ceiling: number }[];
+  /** With rooms open to the floor below: how far down that floor is, its walls reach and the edge of this one goes. `linkFloors` works it out. */
+  below?: { rise: number; walls: number; edge: number };
   /** Zone in which daylight is worked out: the house with some margin */
   map: Rect;
   /** Parts of that zone that belong to another home or to the stairwell: neither inside nor open air */

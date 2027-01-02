@@ -9,6 +9,7 @@ import { withFixed } from './fixture-changes';
 import { outlines, axisOf, envelope } from './geometry';
 import { flatShape, isPoint } from './fitting';
 import { lowRooms, skylightsOf, USEFUL_HEIGHT } from './roofs';
+import { openRooms } from './voids';
 import type { Layout, Point, Home, Zone } from './types';
 import { actionOf, EDGE } from './doors';
 import { innerSide, isGlazed, panels } from './windows';
@@ -117,6 +118,11 @@ export function planWithDimensions(home: Home, d: Layout, zones: Zone[], center:
   const plan = [
     ...zones.map((z) => svg('polygon', { points: points(z.polygon), fill: v.terraces.includes(z) ? '#f3f5f2' : '#ffffff', stroke: v.terraces.includes(z) ? '#a9b2ab' : 'none', 'stroke-width': 0.03 })),
     ...lowRooms(v, USEFUL_HEIGHT).map((p) => svg('polygon', { points: points(p), fill: '#ecebe6' })),
+    // Where there is no floor, crossed out as in an architect's plan
+    ...openRooms(v).flatMap((z) => {
+      const [x0, z0, x1, z1] = envelope(z.polygon);
+      return [svg('path', { d: `M${x0} ${z0}L${x1} ${z1}M${x1} ${z0}L${x0} ${z1}`, stroke: '#a9a499', 'stroke-width': 0.014, 'stroke-dasharray': '0.16 0.1', fill: 'none' }), text(t('Open to below'), (x0 + x1) / 2, (z0 + z1) / 2 - 0.15, { 'font-size': 0.17, fill: '#6c6070', ...HALO })];
+    }),
     ...furniture.map((m) => m.drawing),
     ...fixtures.filter((e) => !isStairs(e)).map(({ rect: [x0, z0, x1, z1] }) => svg('rect', { x: x0, y: z0, width: x1 - x0, height: z1 - z0, fill: '#f7f6f2', stroke: '#d3d0c6', 'stroke-width': 0.012 })),
     ...stairs,

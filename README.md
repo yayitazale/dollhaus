@@ -84,7 +84,7 @@ npm run dev                      # the sample house in http://localhost:5173, wi
 
 ## What it does not do yet
 
-- Several floors, joined by stairs, share the same origin and each has its own plan. There are no split levels or double heights.
+- Several floors, joined by stairs, share the same origin and each has its own plan. A room can be [open to the floor above](docs/house-format.md#double-heights), with its railing. There are no split levels.
 - Flat roofs, roof terraces, sloping roofs with one, two or four slopes, attics and roof windows. There are no dormers, and roof windows have no blinds.
 - Walls that follow the two directions of the plan, or curved ones that are part of a circle: no slanted ones, and no doors or windows in the curved ones. Furniture does turn to any angle.
 - A home can have several garages: [under the house or over it](docs/house-format.md#garages), joined by stairs as one more floor, or on their own. Two buildings are not seen together.

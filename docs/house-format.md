@@ -14,11 +14,11 @@ my-houses/flat/
   layouts/<id>.json       proposals: only what changes
 ```
 
-`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors), and `tests/houses/villa-garage`, with [two garages](#garages).
+`styles/garage.json` and `layouts/garage.json` are those of the garage. `tests/houses/two-floors` is an example with [several floors](#several-floors), `tests/houses/double-height`, with a [double height](#double-heights), and `tests/houses/villa-garage`, with [two garages](#garages).
 
 - [Coordinates](#coordinates)
 - [house.json](#housejson): [several floors](#several-floors), [garages](#garages)
-- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
+- [home.json](#homejson): [walls](#walls), [openings](#openings), [rooms](#rooms-and-terraces), [double heights](#double-heights), [fixtures](#fixtures), [stairs](#stairs), [lights](#lights)
 - [Styles](#styles)
 - [Layouts](#layouts)
 - [Kinds of furniture](#kinds-of-furniture)
@@ -229,6 +229,23 @@ They go inside their wall:
 - `lightsWith`: `id` of the room it shares its light with, if there is no wall between them. The two polygons share that side.
 - `label`: where its name goes, if the middle is not a good place.
 - `shared`: a common area of the building. It can be walked but not furnished.
+- `openBelow`: `true` for a room with no floor, open to the floor below: see [double heights](#double-heights).
+
+#### Double heights
+
+A room that is as high as two floors is drawn on both. On the floor below it is a room like any other, with its usual `ceiling`. **On the floor above**, the part with no floor is one more room, with `openBelow`:
+
+```json
+{ "id": "living-void", "name": "Upper part of the living room", "openBelow": true, "surface": 21.06, "ceiling": 2.5,
+  "polygon": [[3.8, 0.3], [7.7, 0.3], [7.7, 5.7], [3.8, 5.7]],
+  "view": { "pos": [3.4, 3], "lookAt": [7, 3] } }
+```
+
+- All of it has to be over rooms of the floor below. Those are left without a ceiling there, and reach the ceiling of this one.
+- Its walls are those of the floor above, with their windows, and they are drawn down to the ceiling of the floor below. It needs its entry in the style, as any room: its wall colour is that of the upper part.
+- Where it meets another room with no wall, there is a railing. `railing` says [what it looks like](#railings).
+- Nobody walks in it. Furniture cannot stand on it, but lamps hang from its ceiling and pictures go on its walls. A lamp that belongs to the room below, in that layout, hangs from the ceiling up there too.
+- `surface` is that of its outline, and does not count in that of the home.
 
 ### Fixtures
 

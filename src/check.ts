@@ -13,7 +13,7 @@ import { builderOf, furnish, FURNITURE } from './furniture';
 import { finishOf } from './finish';
 import { FROM_HOUSE, MATERIAL } from './material-catalog';
 import { inWall } from './curves';
-import { area, axisOf, curvedFaces, tilesOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
+import { cellsOf, area, axisOf, curvedFaces, tilesOf, doOverlap, fitsIn, fromRect, inRect, inside, openingRect, planRects, verticalFaces } from './geometry';
 import { flatShape, heights } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
@@ -22,7 +22,7 @@ import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slo
 import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import { cleanLook, LEVELS } from './glow';
-import type { CatalogPiece, Fixture, Furniture, Home, Layout, LightLook, Point, Zone } from './types';
+import type { CatalogPiece, Fixture, Furniture, Home, Layout, LightLook, Point, Zone, Rect, Room } from './types';
 import { apply, inWhite } from './variant';
 import { obstacles, RADIUS, setAside, STEP_HEIGHT, zoneAt } from './walk';
 
@@ -84,7 +84,10 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
       oneOf(`${where}, ${nameOf('openings', h, j)}`, 'type', h.type, OPENING_TYPES);
     });
   });
-  home.rooms?.forEach((z, i) => look('data', nameOf('rooms', z, i), z, { ...ZONE, ceiling: 'number' }));
+  home.rooms?.forEach((z, i) => {
+    look('data', nameOf('rooms', z, i), z, { ...ZONE, ceiling: 'number' });
+    if (z?.openBelow !== undefined && typeof z.openBelow !== 'boolean') say('data', `${nameOf('rooms', z, i)}: “openBelow” has to be true or false`);
+  });
   home.terraces?.forEach((z, i) => look('data', nameOf('terraces', z, i), z, ZONE));
   home.fixtures?.forEach((q, i) => {
     look('data', nameOf('fixtures', q, i), q, FIXTURE);
@@ -149,7 +152,8 @@ function checkPlan(v: Home, say: (what: string) => void) {
     // Tiles take up to 2.5 cm of each wall, and what a plan says rarely counts them. On terraces it may count the railing or not
     const slack = v.rooms.includes(z as never) ? Math.max(real * 0.02, perimeter(z.polygon) * 0.025) : real * 0.08;
     if (Math.abs(real - z.surface) > slack) say(`“${z.id}”: its polygon measures ${real.toFixed(2)} m² and “surface” says ${z.surface}. One of the two is wrong`);
-    if (!inside(z.view.pos, z.polygon)) say(`“${z.id}”: “view.pos” ${at(z.view.pos)} is outside the room`);
+    // Nobody stands in a room with no floor
+    if (!(z as Room).openBelow && !inside(z.view.pos, z.polygon)) say(`“${z.id}”: “view.pos” ${at(z.view.pos)} is outside the room`);
   }
 
   // Each room, closed by walls all around, except where it opens onto another one
@@ -203,6 +207,7 @@ function checkPlan(v: Home, say: (what: string) => void) {
     else for (const p of l.points) if (!inside(p, zone.polygon) && !v.rooms.some((r) => r.lightsWith === l.room && inside(p, r.polygon))) say(`light “${l.id}”: the point ${at(p)} is outside “${l.room}”`);
   }
   if (!v.rooms.some((r) => r.id === v.entrance)) say(`“entrance” says “${v.entrance}”, which is not a room`);
+  if (v.rooms.some((r) => r.id === v.entrance && r.openBelow)) say(`“entrance” says “${v.entrance}”, which has no floor`);
   if (!v.fixtures.some(isStairs) && !v.walls.some((m) => m.openings?.some((h) => h.type === 'entrance' || h.type === 'gate'))) say('there is no way in: some wall needs an opening of type “entrance” (or “gate” in a garage), or, on another floor, stairs have to reach it');
 }
 
@@ -254,12 +259,25 @@ function checkFloors(spaces: Spaces, say: (what: string) => void) {
   const floors = floorsOf(spaces);
   if (spaces.home.elevation) say('“home” is the floor the others are measured from: its “elevation” is 0, or nothing');
   floors.forEach((e, i) => {
+    const under = floors[i - 1];
+    for (const z of e.data.rooms.filter((q) => q.openBelow)) {
+      const where = `“${z.id}” of “${e.id}”`;
+      if (!under) { say(`${where}: “openBelow” needs a floor below`); continue; }
+      if (cellsOf(z.polygon, []).some((cell) => !covered(cell, under.data))) say(`${where}: with “openBelow”, all of it has to be over rooms of “${under.id}”`);
+    }
     const above = floors[i + 1];
     if (!above) return;
     if ((above.elevation ?? 0) === (e.elevation ?? 0)) return say(`“${e.id}” and “${above.id}” are at the same height: draw them in one plan or, if one is a garage on its own, take out its “elevation”`);
     const gap = (above.elevation ?? 0) - (e.elevation ?? 0) - e.data.clearHeight;
     if (gap < 0.1 || gap > MAX_GAP) say(`between “${e.id}” and “${above.id}” there are ${cm(gap)}: “elevation” is the height from floor to floor, that is, “clearHeight” (${e.data.clearHeight}) plus the thickness of the floor, from 0.2 to 0.4`);
   });
+}
+
+/** Whether all of a rectangle is over rooms or walls of a floor, looked at every 10 cm */
+function covered([x0, z0, x1, z1]: Rect, v: Home) {
+  for (let x = x0 + 0.05; x < x1; x += 0.1)
+    for (let z = z0 + 0.05; z < z1; z += 0.1) if (!v.rooms.some((q) => inside([x, z], q.polygon)) && !v.walls.some((m) => inWall([x, z], m))) return false;
+  return true;
 }
 
 /** The stairs of a floor. The space has already been linked with the one above. */
@@ -370,7 +388,7 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
   }
   // One stoops into a store room under the roof
   const low = lowParts(v, STEP_HEIGHT);
-  for (const z of zones) if (!arrives.has(z.id) && tilesOf(z.polygon, low).length) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
+  for (const z of zones) if (!(z as Room).openBelow && !arrives.has(z.id) && tilesOf(z.polygon, low).length) say(`“${z.id}” cannot be walked to from “${v.entrance}”: a door is missing or something is in front of it`);
 }
 
 /** Everything that is wrong in a house. Empty if it is ready to be opened. */

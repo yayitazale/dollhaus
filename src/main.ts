@@ -17,7 +17,7 @@ import { icon, putIcons } from './icons';
 import { notify } from './notices';
 import { deliver } from './downloads';
 import { usefulArea, USEFUL_HEIGHT } from './roofs';
-import type { Opening, Zone } from './types';
+import type { Opening, Zone, Room } from './types';
 import { seasonDay, inHouse, sunriseAndSunset, clock, type Season } from './sun';
 import { savedQuality, rememberQuality, type Quality } from './realism';
 import type { Kept } from './storey';
@@ -143,7 +143,9 @@ function start(whichOne: SpaceId, { view = 'dollhouse', third = false, passage, 
   const space = SPACES[whichOne]!;
   const home = space.data;
   // Their names can be changed in building work
-  const zones: Zone[] = [...home.rooms, ...home.terraces].map((z) => ({ ...z }));
+  // One does not walk into a room with no floor
+  const walkable = (z: Zone) => !(home.below && 'openBelow' in z && z.openBelow);
+  const zones: Zone[] = [...home.rooms, ...home.terraces].filter(walkable).map((z) => ({ ...z }));
   const end = new AbortController();
   const { signal } = end;
   leave = () => end.abort();
@@ -273,7 +275,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     // With other walls there are other rooms, or they are of another size
     changes.onNames = (now) => {
       const before = new Map(zones.map((z) => [z.id, z]));
-      zones.splice(0, zones.length, ...now.map((z) => Object.assign(before.get(z.id) ?? ({} as Zone), z)));
+      zones.splice(0, zones.length, ...now.filter(walkable).map((z) => Object.assign(before.get(z.id) ?? ({} as Zone), z)));
       $('tags').replaceChildren();
       tags = tagsOf();
       $('rooms').replaceChildren();
@@ -562,7 +564,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       for (const { z, b } of list) b.setAttribute('aria-pressed', String(inside && current === z));
       const whole = viewer.viewMode === 'whole';
       $('where-am-i').textContent = inside && current ? current.name : whole ? t('The whole house') : space.whole;
-      const surfaces = (v: { rooms: Zone[] }) => v.rooms.reduce((n, z) => n + (z.shared ? 0 : z.surface), 0);
+      const surfaces = (v: { rooms: Zone[] }) => v.rooms.reduce((n, z) => n + (z.shared || (z as Room).openBelow ? 0 : z.surface), 0);
       $('surface').textContent = area(inside && current ? current.surface : whole ? FLOORS.reduce((n, e) => n + surfaces(e === space ? viewer.home : roomsOf(e)), 0) : surfaces(viewer.home));
       for (const b of spaceButtons) b.setAttribute('aria-pressed', String(b.dataset.space === (whole ? 'whole' : whichOne)));
       $('separate').hidden = !whole;

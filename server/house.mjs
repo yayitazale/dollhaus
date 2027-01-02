@@ -191,7 +191,7 @@ export async function planOf(folder, outside = []) {
     const floors = await Promise.all(spaces.filter((e) => !isGarage(e)).map(async (e) => ({ id: e.id, data: homeAs(e.id, await readJson(join(folder, e.data)), outside) })));
     const rooms = floors.flatMap((e) => e.data.rooms);
     const v = bend(floors.find((e) => e.id === 'home').data);
-    return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
+    return { floors: floors.length, rooms: rooms.length, surface: rooms.reduce((n, z) => n + (z.openBelow ? 0 : z.surface || 0), 0), zones: v.rooms.map((z) => z.polygon), air: v.terraces.map((z) => z.polygon), walls: v.walls.filter((m) => !m.arc).map((m) => m.rect), curves: v.walls.filter((m) => m.arc).map(outlineOf) };
   } catch {
     return null;
   }

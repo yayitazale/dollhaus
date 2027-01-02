@@ -1,0 +1,241 @@
+{
+ "units": "m",
+ "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards.",
+ "source": "Invented house. It does not belong to anyone.",
+ "entrance": "gallery",
+ "clearHeight": 2.5,
+ "map": [
+  -0.5,
+  -0.5,
+  8.5,
+  6.5
+ ],
+ "site": {
+  "latitude": 48.2,
+  "longitude": 11.6,
+  "planUpAzimuth": 0,
+  "timeZone": "Europe/Berlin"
+ },
+ "framing": {
+  "center": [
+   4,
+   3
+  ],
+  "outline": [
+   [
+    0,
+    0
+   ],
+   [
+    8,
+    0
+   ],
+   [
+    8,
+    6
+   ],
+   [
+    0,
+    6
+   ]
+  ]
+ },
+ "slab": [
+  [
+   0,
+   0,
+   8,
+   6
+  ]
+ ],
+ "neighbours": [],
+ "walls": [
+  {
+   "id": "upper-north",
+   "type": "facade",
+   "rect": [
+    0,
+    0,
+    8,
+    0.3
+   ],
+   "openings": [
+    {
+     "id": "v-gallery",
+     "name": "Gallery window",
+     "type": "window",
+     "from": 1.4,
+     "to": 2.6,
+     "sill": 0.9,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    },
+    {
+     "id": "v-double-north",
+     "name": "North window of the upper part of the living room",
+     "type": "window",
+     "from": 4.6,
+     "to": 6.6,
+     "sill": 0.6,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upper-west",
+   "type": "facade",
+   "rect": [
+    0,
+    0.3,
+    0.3,
+    5.7
+   ]
+  },
+  {
+   "id": "upper-east",
+   "type": "facade",
+   "rect": [
+    7.7,
+    0.3,
+    8,
+    5.7
+   ],
+   "openings": [
+    {
+     "id": "v-double-east",
+     "name": "East window of the upper part of the living room",
+     "type": "window",
+     "from": 2.2,
+     "to": 3.8,
+     "sill": 0.6,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "upper-south",
+   "type": "facade",
+   "rect": [
+    0,
+    5.7,
+    8,
+    6
+   ],
+   "openings": [
+    {
+     "id": "v-double-south",
+     "name": "South window of the upper part of the living room",
+     "type": "window",
+     "from": 4.6,
+     "to": 6.6,
+     "sill": 0.6,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  }
+ ],
+ "rooms": [
+  {
+   "id": "gallery",
+   "name": "Gallery",
+   "surface": 18.9,
+   "ceiling": 2.5,
+   "polygon": [
+    [
+     0.3,
+     0.3
+    ],
+    [
+     3.8,
+     0.3
+    ],
+    [
+     3.8,
+     5.7
+    ],
+    [
+     0.3,
+     5.7
+    ]
+   ],
+   "view": {
+    "pos": [
+     1.0,
+     4.9
+    ],
+    "lookAt": [
+     4.4,
+     2.2
+    ]
+   }
+  },
+  {
+   "id": "living-void",
+   "name": "Upper part of the living room",
+   "surface": 21.06,
+   "ceiling": 2.5,
+   "polygon": [
+    [
+     3.8,
+     0.3
+    ],
+    [
+     7.7,
+     0.3
+    ],
+    [
+     7.7,
+     5.7
+    ],
+    [
+     3.8,
+     5.7
+    ]
+   ],
+   "view": {
+    "pos": [
+     3.4,
+     3
+    ],
+    "lookAt": [
+     7,
+     3
+    ]
+   },
+   "openBelow": true
+  }
+ ],
+ "terraces": [],
+ "bulkheads": [],
+ "lights": [],
+ "fixtures": [],
+ "railings": [],
+ "dividers": [],
+ "roof": [
+  [
+   0,
+   0,
+   8,
+   6
+  ]
+ ]
+}

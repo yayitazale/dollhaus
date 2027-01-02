@@ -38,8 +38,11 @@ const withOpenings = (v: Home, openings: Record<string, OpeningPlace>): Home => 
   walls: v.walls.map((m) => (m.openings?.some((h) => openings[h.id]) ? { ...m, openings: m.openings.map((h) => changedOpening(h, openings[h.id])) } : m)),
 });
 
-/** The home with other railings around its terraces */
-const withRailings = (v: Home, looks: NonNullable<PlanChanges['railings']>): Home => ({ ...v, terraces: v.terraces.map((z) => (looks[z.id] ? { ...z, railing: { ...z.railing, ...looks[z.id] } } : z)) });
+/** The home with other railings around its terraces and around the rooms open to the floor below */
+function withRailings(v: Home, looks: NonNullable<PlanChanges['railings']>): Home {
+  const dressed = <T extends Zone>(z: T): T => (looks[z.id] ? { ...z, railing: { ...z.railing, ...looks[z.id] } } : z);
+  return { ...v, rooms: v.rooms.map(dressed), terraces: v.terraces.map(dressed) };
+}
 
 /** The home with other names for its rooms and terraces */
 function withNames(v: Home, names: NonNullable<PlanChanges['rooms']>): Home {

@@ -218,7 +218,13 @@ export function band({ data, style }: Pick<Space, 'data' | 'style'>, gap: number
   const mat = createMaterial(style.materials[style.facade]);
   const out = 0.004;
   const outer = data.walls.filter((m) => m.type === 'facade' || m.type === 'party-wall');
-  const g = boxes(outer.filter((m) => !m.arc).map(({ rect: [x0, z0, x1, z1] }) => [mat, x0 - out, -gap, z0 - out, x1 + out, outsideLevel(data) + 0.001, z1 + out]));
+  // Where a double height looks at it, it stays behind the face of the wall
+  const inner = data.rooms.filter((z) => z.openBelow);
+  const grow = (x: number, z: number) => (inner.some((q) => inside([x, z], q.polygon)) ? -out : out);
+  const g = boxes(outer.filter((m) => !m.arc).map(({ rect: [x0, z0, x1, z1] }) => {
+    const [cx, cz] = [(x0 + x1) / 2, (z0 + z1) / 2];
+    return [mat, x0 - grow(x0 - 0.02, cz), -gap, z0 - grow(cx, z0 - 0.02), x1 + grow(x1 + 0.02, cz), outsideLevel(data) + 0.001, z1 + grow(cx, z1 + 0.02)];
+  }));
   const curves = outer.flatMap((m) => (m.arc ? arcBlocks({ ...m.arc, inner: m.arc.inner - out, outer: m.arc.outer + out }) : []));
   if (curves.length) g.add(prisms(mat, curves, -gap, outsideLevel(data) + 0.001));
   return g;

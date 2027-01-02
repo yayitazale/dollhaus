@@ -1,0 +1,84 @@
+{
+  "id": "current",
+  "name": "Current finishes",
+  "materials": {
+    "warm-white": {
+      "type": "plain",
+      "color": "#e8e3d8"
+    },
+    "white": {
+      "type": "plain",
+      "color": "#f3f1ec"
+    },
+    "oak-floor": {
+      "name": "Oak floor",
+      "type": "wood",
+      "color": "#a98660",
+      "plank": [
+        1.4,
+        0.18
+      ]
+    },
+    "grey-stoneware": {
+      "name": "Grey stoneware",
+      "type": "tile",
+      "color": "#a7a49d",
+      "joint": "#8d8a84",
+      "piece": [
+        0.6,
+        0.6
+      ]
+    },
+    "white-tile": {
+      "name": "White tile",
+      "type": "tile",
+      "color": "#ebe9e3",
+      "joint": "#cfccc4",
+      "piece": [
+        0.3,
+        0.1
+      ],
+      "staggered": true
+    },
+    "terrace-stoneware": {
+      "name": "Terrace stoneware",
+      "type": "tile",
+      "color": "#b5ab9b",
+      "joint": "#968d7f",
+      "piece": [
+        0.6,
+        0.3
+      ]
+    },
+    "white-plaster": {
+      "type": "plain",
+      "color": "#efece4"
+    }
+  },
+  "joinery": {
+    "doors": "#f3f1ec",
+    "windows": "#3f5560",
+    "skirting": "#f3f1ec"
+  },
+  "facade": "white-plaster",
+  "rooms": {
+    "living-room": {
+      "floor": "oak-floor",
+      "wall": "warm-white",
+      "ceiling": "white",
+      "skirting": true
+    },
+    "gallery": {
+      "floor": "oak-floor",
+      "wall": "warm-white",
+      "ceiling": "white",
+      "skirting": true
+    },
+    "living-void": {
+      "floor": "oak-floor",
+      "wall": "warm-white",
+      "ceiling": "white",
+      "skirting": true
+    }
+  }
+}

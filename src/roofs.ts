@@ -67,8 +67,12 @@ export function roofAt(v: Home, p: Point): number {
   for (const r of roofsOf(v)) if (within(p, r.rect)) y = Math.max(y, Math.min(...slopesOf(r).map((s) => on(s, p))));
   return y === -Infinity ? Infinity : y;
 }
-/** Free height in a room at a point: that of its ceiling or, if it is lower, the slope */
-export const ceilingAt = (v: Home, room: string | undefined, p: Point) => Math.min(v.rooms.find((e) => e.id === room)?.ceiling ?? Infinity, roofAt(v, p));
+/** Free height in a room at a point: that of its ceiling or, if it is lower, the slope. Where the floor above is open, up to the ceiling of that one. */
+export function ceilingAt(v: Home, room: string | undefined, p: Point): number {
+  const own = v.rooms.find((e) => e.id === room)?.ceiling ?? Infinity;
+  const open = own === Infinity ? undefined : v.openAbove?.find(({ rect }) => within(p, rect));
+  return open ? open.ceiling : Math.min(own, roofAt(v, p));
+}
 /** Free height over a whole outline */
 export const ceilingOver = (v: Home, room: string | undefined, all: Outline[]) => Math.min(...all.flat().map((p) => ceilingAt(v, room, p)));
 /** The highest point of the walls and roofs of a floor */

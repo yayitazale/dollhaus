@@ -308,6 +308,8 @@ export interface DayMap {
   base: Float32Array;
   /** How the light of each room is carried on into its walls and what is behind them, by zone number. Not underground. */
   beyond?: Beyond[];
+  /** How far under the floor it is still indoors: the walls of a double height go down past it */
+  foot?: number;
 }
 /** Cells to fill, one after another, each with the average of the four in `from`. The first ones are those of the room. */
 interface Beyond {
@@ -407,7 +409,8 @@ export function dayMap(v: Home): DayMap {
   const base = Float32Array.from(zone, (z) => (z === -2 ? 1 : 0));
   // Stairs that go up to another floor let its light down
   const wells = v.fixtures.some((q) => q.type === 'stairs' && q.rise !== undefined) ? holes(v, 'stairs') : [];
-  const fromAbove = [...wells.map((rect) => ({ rect, strength: WELL_LIGHT, high: v.clearHeight })), ...skylightsOf(v).map(({ rect, middle }) => ({ rect, strength: SKYLIGHT, high: Math.max(0.8, roofAt(v, middle) - 0.8) }))];
+  const open = (v.openAbove ?? []).map((o) => o.rect);
+  const fromAbove = [...[...wells, ...open].map((rect) => ({ rect, strength: WELL_LIGHT, high: v.clearHeight })), ...skylightsOf(v).map(({ rect, middle }) => ({ rect, strength: SKYLIGHT, high: Math.max(0.8, roofAt(v, middle) - 0.8) }))];
   for (const { rect: [a, b, c, d], strength, high } of fromAbove) {
     const direct = new Float32Array(n);
     const M = 3;
@@ -424,7 +427,7 @@ export function dayMap(v: Home): DayMap {
   }
   const numbers = zoneNumber(v);
   const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
-  return { x0, z0, width, height, windows, zones, base, beyond: beyondRooms(zones, neighbours) };
+  return { x0, z0, width, height, windows, zones, base, beyond: beyondRooms(zones, neighbours), ...(v.below && { foot: v.below.walls }) };
 }
 
 /**

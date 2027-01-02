@@ -1,0 +1,95 @@
+{
+ "id": "ground-floor",
+ "name": "As it is now",
+ "furniture": [
+  {
+   "id": "sofa",
+   "name": "Sofa",
+   "type": "sofa",
+   "room": "living-room",
+   "center": [
+    5.6,
+    5.2
+   ],
+   "size": [
+    2.2,
+    0.9,
+    0.8
+   ],
+   "turn": 180,
+   "color": "#5c7480"
+  },
+  {
+   "id": "coffee-table",
+   "name": "Coffee table",
+   "type": "table",
+   "room": "living-room",
+   "center": [
+    5.6,
+    3.9
+   ],
+   "size": [
+    1.0,
+    0.6,
+    0.4
+   ],
+   "turn": 0,
+   "color": "#d9c9ac",
+   "legs": "#efeeea"
+  },
+  {
+   "id": "dining-table",
+   "name": "Dining table",
+   "type": "table",
+   "room": "living-room",
+   "center": [
+    2.9,
+    2.0
+   ],
+   "size": [
+    1.0,
+    1.6,
+    0.75
+   ],
+   "turn": 0,
+   "color": "#a98660",
+   "legs": "#8a6544"
+  },
+  {
+   "id": "bookcase",
+   "name": "Bookcase",
+   "type": "bookcase",
+   "room": "living-room",
+   "center": [
+    7.54,
+    1.3
+   ],
+   "size": [
+    1.6,
+    0.3,
+    2.1
+   ],
+   "turn": 270,
+   "color": "#efece4"
+  },
+  {
+   "id": "hanging-lamp",
+   "name": "Hanging lamp",
+   "type": "pendant",
+   "room": "living-room",
+   "center": [
+    5.6,
+    3.6
+   ],
+   "size": [
+    0.6,
+    0.6,
+    2.4
+   ],
+   "turn": 0,
+   "y": 2.9,
+   "color": "#f0e3cb",
+   "design": "dome"
+  }
+ ]
+}
