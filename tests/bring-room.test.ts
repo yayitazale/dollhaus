@@ -3,7 +3,6 @@ import { bringable, bringRooms, differingRooms } from '../src/bring-room';
 import { isPoint } from '../src/fitting';
 import { withFixed } from '../src/fixture-changes';
 import { SPACES } from '../src/spaces';
-import { removeFixture } from '../src/to-place';
 import { apply, builtIn, sanitize, toggleProposal, type Variant } from '../src/variant';
 
 const space = SPACES.home;
@@ -70,8 +69,8 @@ describe('bring a room', () => {
     check(empty, colored, ['living-room']);
   });
   it('takes what is built in as the other one has it', () => {
-    const unit = withFixed(v, shown(current).layout).fixtures.find((q) => q.room === 'kitchen')!;
-    const without = design('b', (g) => removeFixture(g, unit.id));
+    const unit = shown(current).layout.furniture.find((m) => m.was && m.room === 'kitchen')!;
+    const without = design('b', (g) => void (g.furniture[unit.id] = { removed: true }));
     check(design('a'), without, ['kitchen']);
     check(without, design('a'), ['kitchen']);
     expect(check(without, design('a'), ['study']).plan).toEqual(without.plan);

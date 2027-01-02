@@ -2818,8 +2818,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const rooms = boxes.filter((x) => x.box.checked).map((x) => x.box.value);
     if (d.returnValue !== 'yes' || !vivid || !from || !rooms.length) return;
     const { goes: next, moved } = bringRooms(goes, from.parts.get(space.id)!, rooms, space);
-    // What is locked stays where it is
-    const held = heldOn(space, goes, next);
+    // What is locked stays where it is. What the home has built in comes held so as not to move it by accident, and goes with its room.
+    const held = heldOn(space, goes, next).filter((m) => !m.was || goes.furniture[m.id]?.locked);
     if (held.length) return say(t('It would move something locked: {0}. Unlock it first.', new Intl.ListFormat(LANG).format(held.map((m) => m.name.toLowerCase()))));
     const names = new Intl.ListFormat(LANG);
     change('', (v) => {
