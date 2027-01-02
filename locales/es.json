@@ -2,7 +2,6 @@
   "name": "Español",
   "search": {
     "skip": ["a", "al", "algo", "algun", "alguna", "busco", "con", "cosas", "de", "del", "donde", "el", "en", "la", "las", "lo", "los", "me", "mi", "mis", "necesito", "o", "para", "poner", "por", "que", "quiero", "sin", "su", "un", "una", "unas", "unos", "y"],
-    "West roof window of the bedroom": "Ventana de tejado oeste del dormitorio",
     "words": {
       "2": "dos, doble",
       "3": "tres, triple",
@@ -524,6 +523,7 @@
     "This plan has layouts": "Este plano tiene distribuciones",
     "This plan has locked layouts": "Este plano tiene distribuciones bloqueadas",
     "Undo brings your changes back.": "Deshacer recupera tus cambios.",
+    "West roof window of the bedroom": "Ventana de tejado oeste del dormitorio",
     "Windows": "Ventanas",
     "With a frame": "Con marco",
     "With a mount": "Con paspartú",
