@@ -4,6 +4,13 @@ import { IMAGES } from './own-images';
 import type { HouseVariant, Variant } from './variant';
 import type { Plan } from './works';
 
+/** Where pictures are left by name, to be found later */
+export interface Shelf {
+  /** null if it is not there */
+  load(name: string): Promise<Blob | null>;
+  keep(name: string, jpeg: Blob): Promise<void>;
+}
+
 /** What is saved: a layout of a space or of the whole house, or a plan */
 export type Saved = Variant | HouseVariant | Plan;
 /** What the server says of each file: which version it is, and who saved it last and when. Those of before do not say who, and without a server there is neither. */
@@ -22,6 +29,8 @@ export interface Store {
   news?(tag: string): Promise<{ tag: string; list: unknown[] } | null>;
   /** Keeps an image of one's own, in JPEG, and gives the name the designs have for it. Without a server it goes inside the design. */
   keepImage?(jpeg: Blob): Promise<string>;
+  /** The pictures of the layouts, which whoever draws one leaves for the others. Only with a server. */
+  previews?: Shelf;
   /** Makes a plan a draft, shares it or makes it the main one. Only where others enter too. */
   setPlan?(id: string, to: 'draft' | 'shared' | 'main'): Promise<void>;
   /** What the links that show a layout of a plan are called */
@@ -135,6 +144,16 @@ async function onServer(): Promise<Store | null> {
       return { tag: res.headers.get('etag') ?? '', list: await res.json() };
     },
     save: async (v, known) => (await request(v.id, put(bare(v), from(known)))).json(),
+    previews: {
+      load: async (name) => {
+        const res = await fetch(`api/previews/${name}`);
+        return res.status === 200 && res.headers.get('content-type') === 'image/jpeg' ? res.blob() : null;
+      },
+      keep: async (name, jpeg) => {
+        // Whoever only looks does not leave anything
+        if (DATA.session?.permission !== 'view') await fetch(`api/previews/${name}`, { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: jpeg });
+      },
+    },
     keepImage: async (jpeg) => (await check(await fetch(IMAGES, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: jpeg })).json()).image,
     setPlan: async (id, to) => void (await request(id, put(to === 'main' ? {} : { draft: to === 'draft' }), to === 'main' ? '/main' : '/draft')),
     linksOf: async (id) => (await request(id, {}, '/links')).json(),

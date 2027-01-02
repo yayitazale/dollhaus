@@ -344,6 +344,7 @@
     <div class="segments two" id="mode" role="group" aria-label="What is changed">
       <button type="button" id="mode-decorate" title="Furniture, colours and materials"><i data-i="sofa"></i><span>Decorate</span></button><button type="button" id="mode-works" title="Where things are in the home, and what its rooms are called"><i data-i="works"></i><span>Building work</span></button>
     </div>
+    <p id="you-are"></p>
   </header>
   <div class="tabs" role="tablist">
     <button type="button" role="tab" id="t-rooms" aria-controls="s-rooms"><i data-i="pencil"></i><span>Rooms</span></button>
@@ -423,14 +424,9 @@
     </section>
     <section role="tabpanel" id="s-layout" aria-labelledby="t-layout">
       <p class="note" id="variant-note"></p>
-      <ul id="variants" class="designs"></ul>
-      <button type="button" class="link add" id="new-layout"><i data-i="plus"></i><span>New layout</span></button>
+      <div id="variants"></div>
+      <div class="title-bar"><button type="button" class="link add" id="new-layout"><i data-i="plus"></i><span>New layout</span></button><button type="button" class="link add" id="bring-room"><i data-i="layers"></i><span>Bring a room</span></button></div>
       <p class="note" id="variant-state" role="status"></p>
-      <details id="of-rooms" open>
-        <summary>Proposals by room</summary>
-        <p class="note">You can combine proposals for several rooms. Tap a chosen one to remove it.</p>
-        <div id="layouts"></div>
-      </details>
     </section>
     <section role="tabpanel" id="s-materials" aria-labelledby="t-materials">
       <div id="old-look" hidden>
@@ -472,6 +468,10 @@
     <button type="button" class="ico edge" id="compare" aria-pressed="false" title="Compare with the current house" aria-label="Compare with the current house"><i data-i="compare"></i></button>
     <button type="button" class="primary" id="panel-save"><i data-i="mark"></i><span>Save</span></button>
   </footer>
+  <div class="tile" id="card-menu" popover>
+    <header><h2></h2><button type="button" class="ico" title="Close" aria-label="Close"><i data-i="close"></i></button></header>
+    <div class="menu"></div>
+  </div>
 </aside>
 <dialog id="news" class="small" aria-labelledby="news-title">
   <h2 id="news-title"></h2>
@@ -511,6 +511,20 @@
     <hr>
     <p class="note" id="taken-note"></p>
     <div class="buttons"><button value="" formnovalidate>Cancel</button><button value="theirs" id="taken-theirs" formnovalidate>See theirs</button><button value="here" id="taken-here" formnovalidate>Replace theirs</button></div>
+  </form>
+</dialog>
+<dialog id="bringing" class="small" aria-labelledby="bringing-title">
+  <h2 id="bringing-title">Bring a room</h2>
+  <p class="note">What another layout has in the rooms you choose is copied to the one on show. The rest stays as it is.</p>
+  <form method="dialog">
+    <label class="field"><span>From the layout</span><select id="bring-from"></select></label>
+    <div id="bring-shot"></div>
+    <p class="label" id="bring-which">Rooms</p>
+    <div role="group" aria-labelledby="bring-which">
+      <label class="check"><input type="checkbox" id="bring-all">All the rooms of this floor</label>
+      <div id="bring-rooms"></div>
+    </div>
+    <div class="buttons"><button value="">Cancel</button><button value="yes" class="primary" id="bring-yes">Bring</button></div>
   </form>
 </dialog>
 <dialog id="naming" class="small" aria-labelledby="naming-title">
