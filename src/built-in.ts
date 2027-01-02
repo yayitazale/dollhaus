@@ -1,3 +1,4 @@
+import { levelOf, seenFrom } from './levels';
 import { heights, isOutlet, problems, withLoad } from './fitting';
 import { axisOf, doOverlap, envelope, isStraight, openingRect, outlines } from './geometry';
 import { carry, gapsOf, type Trial } from './move';
@@ -14,7 +15,8 @@ const mm = (n: number) => Math.round(n * 1000) / 1000;
 const NEAR = 0.5;
 
 /** The free height over a piece: that of the ceiling, its slope or the bulkhead that comes down there */
-function freeHeight(m: Furniture, v: Home): number {
+function freeHeight(m: Furniture, home: Home): number {
+  const v = seenFrom(home, levelOf(home, m.room));
   const all = outlines(m);
   const over = v.bulkheads.filter((b) => all.some((c) => doOverlap(envelope(c), b.rect))).map((b) => b.elevation);
   return Math.floor(Math.min(ceilingOver(v, m.room, all), ...over) * 1000 + 1e-6) / 1000;
@@ -30,7 +32,8 @@ export function toCeiling(m: Furniture, all: Furniture[], v: Home): Furniture {
 }
 
 /** How far it can grow along the wall towards each side before a window or a door of the wall behind it */
-function openingsBeside(m: Furniture, i: 0 | 1, v: Home): Record<1 | -1, number> {
+function openingsBeside(m: Furniture, i: 0 | 1, home: Home): Record<1 | -1, number> {
+  const v = seenFrom(home, levelOf(home, m.room));
   const r = { 1: Infinity, [-1]: Infinity } as Record<1 | -1, number>;
   const own = envelope(outlines(m)[0]);
   const [y0, y1] = heights(m);

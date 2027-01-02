@@ -1,3 +1,4 @@
+import { isSteps, levelOf, offLevel, ONE_STEP, stepsOf } from './levels';
 import { shapeFaults } from '../server/shape.mjs';
 import * as THREE from 'three';
 import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
@@ -47,6 +48,10 @@ const IS: Record<Shape, [(x: unknown) => boolean, string]> = {
 const WALL: Record<string, Shape> = { id: 'string', type: 'string', rect: 'rect' };
 const OPENING: Record<string, Shape> = { id: 'string', type: 'string', from: 'number', to: 'number', sill: 'number', lintel: 'number' };
 const ZONE: Record<string, Shape> = { id: 'string', name: 'string', surface: 'number', polygon: 'polygon', view: 'view' };
+/** How much higher or lower than the rest a room can be */
+const MAX_LEVEL = 1.5;
+/** What a room needs from floor to ceiling */
+const HEADROOM = 2;
 const FIXTURE: Record<string, Shape> = { id: 'string', type: 'string', room: 'string', rect: 'rect' };
 const ROOF: Record<string, Shape> = { id: 'string', shape: 'string', rect: 'rect', eaves: 'number' };
 const CHIMNEY: Record<string, Shape> = { id: 'string', rect: 'rect', top: 'number' };
@@ -87,6 +92,7 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
   home.rooms?.forEach((z, i) => {
     look('data', nameOf('rooms', z, i), z, { ...ZONE, ceiling: 'number' });
     if (z?.openBelow !== undefined && typeof z.openBelow !== 'boolean') say('data', `${nameOf('rooms', z, i)}: “openBelow” has to be true or false`);
+    if (z?.level !== undefined && !(IS.number[0](z.level) && Math.abs(z.level) <= MAX_LEVEL)) say('data', `${nameOf('rooms', z, i)}: “level” is the height of its floor above that of the rest, in metres, from -${MAX_LEVEL} to ${MAX_LEVEL}`);
   });
   home.terraces?.forEach((z, i) => look('data', nameOf('terraces', z, i), z, ZONE));
   home.fixtures?.forEach((q, i) => {
@@ -241,6 +247,7 @@ function checkRoofs(v: Home, say: (what: string) => void) {
     if (!Number.isFinite(highest)) say(`chimney “${c.id}” does not come out of any of the “pitchedRoofs”`);
     else if (c.top < highest + 0.3) say(`chimney “${c.id}”: “top” (${c.top}) hardly comes out of the roof, which is ${highest.toFixed(2)} high there`);
   }
+  checkLevels(v, say);
   if (!v.pitchedRoofs?.length) return;
   for (const m of v.walls) for (const h of m.openings ?? []) {
     const free = Math.min(...fromRect(openingRect(m, h)).map((p) => roofAt(v, p)));
@@ -254,12 +261,38 @@ function checkRoofs(v: Home, say: (what: string) => void) {
   for (const l of v.lights) if (!l.fixture) for (const p of l.points) if (l.elevation > ceilingAt(v, l.room, p) + 0.01) say(`light “${l.id}”: at ${at(p)} the ceiling is ${ceilingAt(v, l.room, p).toFixed(2)} high, below its “elevation”`);
 }
 
+/** Split levels: rooms higher or lower than the rest of their floor, and the steps between them */
+function checkLevels(v: Home, say: (what: string) => void) {
+  for (const r of v.rooms.filter((z) => z.level)) {
+    if (r.openBelow) say(`“${r.id}”: a room with no floor has no “level”`);
+    if (r.ceiling - r.level! < HEADROOM) say(`“${r.id}”: between its floor and its ceiling there are ${cm(r.ceiling - r.level!)}, and a room needs ${cm(HEADROOM)}`);
+    if (r.polygon.some((p) => roofAt(v, p) < r.ceiling - 0.001)) say(`“${r.id}”: a room at another height cannot be under a sloping ceiling`);
+  }
+  for (const m of v.walls)
+    for (const h of m.openings ?? []) {
+      const r = !m.arc && offLevel(v, m, h);
+      if (!r) continue;
+      if (h.type !== 'window') say(`opening “${h.id}” of wall “${m.id}”: a room at another height, such as “${r.id}”, can only have windows. Doors go between rooms at the height of the floor`);
+      else say(`opening “${h.id}” of wall “${m.id}”: its “sill” (${h.sill}) is below the floor of “${r.id}”, at ${r.level}. Sills are measured from the base of the floor`);
+    }
+  for (const q of v.fixtures.filter(isSteps)) {
+    const where = `steps “${q.id}”`;
+    const s = stepsOf(v, q);
+    if (s.high - s.low <= ONE_STEP / 2) say(`${where}: the room behind them is not higher than “${q.room}”. They go in the lower room, and “front” is the side of the first step`);
+    else if (s.risers < 2) say(`${where}: there are only ${cm(s.high - s.low)} to climb, which needs no steps`);
+    else if (s.depth / (s.risers - 1) < 0.22) say(`${where}: to climb ${cm(s.high - s.low)} they need to be at least ${cm(0.22 * (s.risers - 1))} deep`);
+    const room = v.rooms.find((e) => e.id === q.room);
+    if (room && !fitsIn(fromRect(q.rect), room.polygon)) say(`${where}: they stick out of “${q.room}”`);
+  }
+}
+
 /** Floors fit on top of each other, and stairs go from one to the next */
 function checkFloors(spaces: Spaces, say: (what: string) => void) {
   const floors = floorsOf(spaces);
   if (spaces.home.elevation) say('“home” is the floor the others are measured from: its “elevation” is 0, or nothing');
   floors.forEach((e, i) => {
     const under = floors[i - 1];
+    for (const z of e.data.rooms.filter((q) => (q.level ?? 0) < 0)) if (under) say(`“${z.id}” of “${e.id}”: only the lowest floor can have sunken rooms`);
     for (const z of e.data.rooms.filter((q) => q.openBelow)) {
       const where = `“${z.id}” of “${e.id}”`;
       if (!under) { say(`${where}: “openBelow” needs a floor below`); continue; }
@@ -287,6 +320,8 @@ function checkStairs({ data: v }: Space, above: Space | undefined, say: (what: s
     if (q.shape !== undefined && !['straight', 'l', 'u', 'spiral'].includes(q.shape as string)) { say(`${where}: “shape” is “${q.shape}” and has to be straight, l, u or spiral`); continue; }
     if (q.toward !== undefined && !['left', 'right'].includes(q.toward as string)) say(`${where}: “toward” has to be left or right`);
     if (!above) { say(`${where}: there is no floor above. Add it to “spaces” with its “elevation”`); continue; }
+    const levelled = [v, above.data].flatMap((home, i) => home.fixtures.filter((x) => (i ? x.stairs === q.id : x.id === q.id)).map((x) => levelOf(home, x.room)));
+    if (levelled.some((n) => n !== 0)) say(`${where}: stairs go from and to rooms at the height of their floor, not sunken or raised ones`);
     const s = stairsOf(q);
     const riser = s.rise / (s.treads.length + 1);
     if (riser < 0.12 || riser > 0.24) say(`${where}: each step is ${cm(riser)} high, and it is usually between 16 and 20. Look at “steps”`);

@@ -4,6 +4,7 @@ import { area as areaOf, bare } from './units';
 import { arcCrossings, arcPoint, inWall, wallRects } from './curves';
 import { inside, axisOf, envelope, doOverlap } from './geometry';
 import { ceilingSpan } from './roofs';
+import { besideLevel } from './levels';
 import type { Room, Opening, Wall, Point, Rect, Home, Zone } from './types';
 
 const EPS = 0.004;
@@ -358,11 +359,14 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
     const [x0, y0, x1, y1] = envelope(z.polygon);
     const c = center(z);
     const i = z.name.indexOf(' ');
-    const ceiling = 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map(metres).join('–')) : null;
+    // Of a room at another height: how high its ceiling is over its own floor, and that height
+    const up = (z as Room).level ?? 0;
+    const ceiling = 'ceiling' in z ? t('ceiling {0}', (ceilingSpan(v, z as Room) ?? [(z as Room).ceiling]).map((n) => metres(n - up)).join('–')) : null;
+    const level = up ? [`${up > 0 ? '+' : '−'}${metres(Math.abs(up))}`] : [];
     const block = ([x, y]: Point, k: number, halves: boolean): Label[] => {
       const name = halves && i > 0 ? [z.name.slice(0, i), z.name.slice(i + 1)] : [z.name];
       const area = areaOf(z.surface, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      const data = !ceiling ? [area] : halves ? [area, ceiling] : [`${area} · ${ceiling}`];
+      const data = !ceiling ? [area] : halves ? [area, ceiling, ...level] : [`${area} · ${ceiling}`, ...level];
       const lines = [...name.map((text) => ({ text, dims: 0.24 * k, kind: 'name' as const })), ...data.map((text) => ({ text, dims: 0.17 * k, kind: 'datum' as const }))];
       let height = y - lines.reduce((t, l) => t + l.dims * 1.2, 0) / 2;
       return lines.map((l) => {
@@ -421,7 +425,10 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
         const h = chain.openings[i];
         if (!h) return;
         labels.push(set(`h ${metres(h.lintel - h.sill)}`, DETAIL, 'detail', 0.13));
-        if (h.sill > 0) labels.push(set(t('sill {0}', metres(h.sill)), DETAIL, 'detail', 0.27));
+        // Measured from the floor of the room, which may be sunken or raised
+        const wall = v.walls.find((m) => m.openings?.some((o) => o.id === h.id));
+        const sill = Math.round((h.sill - ((wall && besideLevel(v, wall, h)?.level) ?? 0)) * 1000) / 1000;
+        if (sill > 0) labels.push(set(t('sill {0}', metres(sill)), DETAIL, 'detail', 0.27));
       });
       farOff = d;
     });

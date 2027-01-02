@@ -1,0 +1,15 @@
+{
+ "name": "House with split levels",
+ "spaces": [
+  {
+   "id": "home",
+   "name": "Home",
+   "title": "House with split levels",
+   "current": "Current home",
+   "whole": "The whole home",
+   "data": "home.json",
+   "style": "styles/current.json",
+   "layout": "layouts/home.json"
+  }
+ ]
+}

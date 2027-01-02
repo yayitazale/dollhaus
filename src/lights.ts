@@ -1,3 +1,4 @@
+import { levelOf, lifted, lowestLevel } from './levels';
 import { resolved, shines } from '../server/shape.mjs';
 import { arcBlocks, inWall } from './curves';
 import { letsLight } from './doors';
@@ -185,6 +186,9 @@ function furnitureLed(m: Furniture, kind: Led): Spotlight[] {
 }
 
 /** All the lights: the fixed ones of the house and the lamps of a layout */
+/** Those of what is built in are measured from the floor of its room */
+const raised = (all: Spotlight[], up: number) => (up ? all.map((s) => ({ ...s, at: [s.at[0], s.at[1] + up, s.at[2]] as Spotlight['at'] })) : all);
+
 export function lightsOf(v: Home, d: Layout): Light[] {
   /** With the colour and the brightness it has been given */
   const looking = (id: string, name: string, room: string, own: LightLook | undefined, spotlights: Spotlight[], led?: Led): Light => {
@@ -200,9 +204,9 @@ export function lightsOf(v: Home, d: Layout): Light[] {
   const fixtures = built.map(({ q, led }) => {
     const same = built.filter((o) => o.led === led && o.q.room === q.room);
     const name = led === 'under' ? t('Light under the wall units') : t('Light inside the wardrobe');
-    return looking(q.id, same.length > 1 ? `${name} ${same.findIndex((o) => o.q === q) + 1}` : name, q.room, q.glow, fixtureLed(q, led), led);
+    return looking(q.id, same.length > 1 ? `${name} ${same.findIndex((o) => o.q === q) + 1}` : name, q.room, q.glow, raised(fixtureLed(q, led), levelOf(v, q.room)), led);
   });
-  const furniture = d.furniture.filter(isLamp).map((m) => {
+  const furniture = d.furniture.filter(isLamp).map((q) => lifted(v, q)).map((m) => {
     const led = ledOf(m);
     if (led) return looking(m.id, t('Light of: {0}', m.name), m.room, m.glow, furnitureLed(m, led), led);
     if (m.shape) return looking(m.id, m.name, m.room, m.glow, shapeLights(m));
@@ -427,7 +431,7 @@ export function dayMap(v: Home): DayMap {
   }
   const numbers = zoneNumber(v);
   const zones = Uint8Array.from(zone, (z) => (z >= 0 ? numbers(v.rooms[z].id) : 0));
-  return { x0, z0, width, height, windows, zones, base, beyond: beyondRooms(zones, neighbours), ...(v.below && { foot: v.below.walls }) };
+  return { x0, z0, width, height, windows, zones, base, beyond: beyondRooms(zones, neighbours), ...(Math.max(v.below?.walls ?? 0, -lowestLevel(v)) > 0 && { foot: Math.max(v.below?.walls ?? 0, -lowestLevel(v)) }) };
 }
 
 /**

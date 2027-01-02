@@ -1,0 +1,368 @@
+{
+ "units": "m",
+ "origin": "Outer corner at the top left of the plan. x to the right, z downwards.",
+ "source": "Invented house. It does not belong to anyone.",
+ "entrance": "dining-room",
+ "clearHeight": 2.8,
+ "map": [
+  -0.5,
+  -0.5,
+  8.5,
+  6.5
+ ],
+ "site": {
+  "latitude": 48.2,
+  "longitude": 11.6,
+  "planUpAzimuth": 0,
+  "timeZone": "Europe/Berlin"
+ },
+ "framing": {
+  "center": [
+   4,
+   3
+  ],
+  "outline": [
+   [
+    0,
+    0
+   ],
+   [
+    8,
+    0
+   ],
+   [
+    8,
+    6
+   ],
+   [
+    0,
+    6
+   ]
+  ]
+ },
+ "slab": [
+  [
+   0,
+   0,
+   8,
+   6
+  ]
+ ],
+ "neighbours": [],
+ "walls": [
+  {
+   "id": "north",
+   "type": "facade",
+   "rect": [
+    0,
+    0,
+    8,
+    0.3
+   ],
+   "openings": [
+    {
+     "id": "v-living-north",
+     "name": "North window of the living room",
+     "type": "window",
+     "from": 1.1,
+     "to": 2.9,
+     "sill": 0.5,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    },
+    {
+     "id": "v-study",
+     "name": "Study window",
+     "type": "window",
+     "from": 5.1,
+     "to": 6.5,
+     "sill": 1.45,
+     "lintel": 2.45,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "west",
+   "type": "facade",
+   "rect": [
+    0,
+    0.3,
+    0.3,
+    5.7
+   ],
+   "openings": [
+    {
+     "id": "v-living-west",
+     "name": "West window of the living room",
+     "type": "window",
+     "from": 2.0,
+     "to": 3.8,
+     "sill": 0.5,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "east",
+   "type": "facade",
+   "rect": [
+    7.7,
+    0.3,
+    8,
+    5.7
+   ],
+   "openings": [
+    {
+     "id": "v-dining",
+     "name": "Dining room window",
+     "type": "window",
+     "from": 3.3,
+     "to": 4.9,
+     "sill": 0.9,
+     "lintel": 2.2,
+     "leaves": 2,
+     "hinges": [
+      "from",
+      "to"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "south",
+   "type": "facade",
+   "rect": [
+    0,
+    5.7,
+    8,
+    6
+   ],
+   "openings": [
+    {
+     "id": "p-entrance",
+     "name": "Front door",
+     "type": "entrance",
+     "from": 6.3,
+     "to": 7.25,
+     "sill": 0,
+     "lintel": 2.1,
+     "hinge": "from",
+     "opens": -1
+    }
+   ]
+  },
+  {
+   "id": "study-side",
+   "type": "partition",
+   "rect": [
+    3.9,
+    0.3,
+    4.0,
+    2.3
+   ]
+  }
+ ],
+ "rooms": [
+  {
+   "id": "living-room",
+   "name": "Living room",
+   "surface": 19.44,
+   "ceiling": 2.8,
+   "level": -0.36,
+   "polygon": [
+    [
+     0.3,
+     0.3
+    ],
+    [
+     3.9,
+     0.3
+    ],
+    [
+     3.9,
+     5.7
+    ],
+    [
+     0.3,
+     5.7
+    ]
+   ],
+   "view": {
+    "pos": [
+     3.2,
+     5.1
+    ],
+    "lookAt": [
+     1,
+     1.4
+    ]
+   }
+  },
+  {
+   "id": "dining-room",
+   "name": "Dining room",
+   "surface": 12.92,
+   "ceiling": 2.8,
+   "polygon": [
+    [
+     3.9,
+     2.3
+    ],
+    [
+     7.7,
+     2.3
+    ],
+    [
+     7.7,
+     5.7
+    ],
+    [
+     3.9,
+     5.7
+    ]
+   ],
+   "view": {
+    "pos": [
+     7.1,
+     5.1
+    ],
+    "lookAt": [
+     4.2,
+     2.6
+    ]
+   }
+  },
+  {
+   "id": "study",
+   "name": "Study",
+   "surface": 7.4,
+   "ceiling": 2.8,
+   "level": 0.54,
+   "polygon": [
+    [
+     4.0,
+     0.3
+    ],
+    [
+     7.7,
+     0.3
+    ],
+    [
+     7.7,
+     2.3
+    ],
+    [
+     4.0,
+     2.3
+    ]
+   ],
+   "view": {
+    "pos": [
+     7.3,
+     1.9
+    ],
+    "lookAt": [
+     4.4,
+     0.6
+    ]
+   }
+  }
+ ],
+ "terraces": [],
+ "bulkheads": [],
+ "lights": [
+  {
+   "id": "spotlights-living-room",
+   "name": "Living room spotlights",
+   "room": "living-room",
+   "points": [
+    [
+     2.1,
+     1.7
+    ],
+    [
+     2.1,
+     4.3
+    ]
+   ],
+   "elevation": 2.8,
+   "strength": 1.2
+  },
+  {
+   "id": "spotlights-dining-room",
+   "name": "Dining room spotlights",
+   "room": "dining-room",
+   "points": [
+    [
+     5.8,
+     4
+    ]
+   ],
+   "elevation": 2.8,
+   "strength": 1
+  },
+  {
+   "id": "spotlights-study",
+   "name": "Study spotlights",
+   "room": "study",
+   "points": [
+    [
+     5.8,
+     1.3
+    ]
+   ],
+   "elevation": 2.8,
+   "strength": 1
+  }
+ ],
+ "fixtures": [
+  {
+   "id": "living-steps",
+   "type": "steps",
+   "room": "living-room",
+   "rect": [
+    3.6,
+    3.4,
+    3.9,
+    4.8
+   ],
+   "front": "W"
+  },
+  {
+   "id": "study-steps",
+   "type": "steps",
+   "room": "dining-room",
+   "rect": [
+    6.2,
+    2.3,
+    7.4,
+    2.86
+   ],
+   "front": "S"
+  }
+ ],
+ "railings": [],
+ "dividers": [],
+ "roof": [
+  [
+   0,
+   0,
+   8,
+   6
+  ]
+ ]
+}

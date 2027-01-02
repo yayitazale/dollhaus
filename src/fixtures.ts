@@ -804,6 +804,17 @@ export const CATALOG: Record<string, Constructor> = {
     flights(p, e);
     railing(p, e);
   },
+  /** Between two levels of a floor: solid treads, from its front up to its back */
+  steps(p, e) {
+    const [rise, risers] = [e.rise as number, e.risers as number];
+    const [tread, r, body] = [p.d / Math.max(1, risers - 1), rise / risers, std(typeof e.color === 'string' ? e.color : '#efece4', 0.8)];
+    const top = p.floor(M.oak);
+    for (let i = 0; i < risers - 1; i++) {
+      const [far, near, y] = [p.d - (i + 1) * tread, p.d - i * tread, (i + 1) * r];
+      p.box(body, 0, p.w, 0, y - 0.03, far, near);
+      p.box(top, 0, p.w, y - 0.03, y, far, near);
+    }
+  },
   stairwell(p, e) {
     // The thickness of the floor, seen from the hole
     const gap = (e.gap as number | undefined) ?? 0.3;
@@ -869,7 +880,7 @@ export function equip(list: Fixture[], dress: (room: string) => Dressed = () => 
     const d = side ? x1 - x0 : z1 - z0;
     const create = CATALOG[e.type];
     if (!create) throw new Error(`Unknown type of fixture: ${e.type}`);
-    const selected: Dressed = { ...dress(e.room), ...(e.type === 'stairs' && floor && { floor: floor(e.room) }) };
+    const selected: Dressed = { ...dress(e.room), ...((e.type === 'stairs' || e.type === 'steps') && floor && { floor: floor(e.room) }) };
     const p = new Piece(w, d, selected);
     create(p, e);
     const led = e.led ? ledForFixture(e) : undefined;

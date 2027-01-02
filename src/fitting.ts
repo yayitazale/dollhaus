@@ -8,6 +8,7 @@ import { DESK_FEET } from './office';
 import { t } from './i18n';
 import { fitsIn, outlines, type Outline, inside, fromRect, distanceOf, axisOf, envelope, trimTo, openingRect, outlinesOverlap } from './geometry';
 import { FLIGHT, fixtureRects, isStairs, stairsOf } from './stairs';
+import { levelOf, lifted, seenFrom } from './levels';
 import { ceilingAt, ceilingOver } from './roofs';
 import { encloses, isEnclosure, sharePlace } from './wet-room';
 import { hasSupport, hasWallBehind, isLeaning } from './pictures';
@@ -112,7 +113,11 @@ const withItsTray = (m: Furniture) => !!m.was && m.type === 'shower-fitting';
 export const wallMissing = (m: Furniture, v: Home): string[] => (driving({ ...m, locked: false }) !== 'wall' || withItsTray(m) || hasBack(v, m) ? [] : [t('there is no wall behind it any more')]);
 
 /** What hangs from the ceiling, with its top on that of its room. Everything else stays as it is. */
-export const underCeiling = (m: Furniture, v: Home): Furniture => (driving(m) === 'ceiling' && !isFixedLamp(m) ? { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 } : m);
+export const underCeiling = (m: Furniture, home: Home): Furniture => {
+  if (driving(m) !== 'ceiling' || isFixedLamp(m)) return m;
+  const v = seenFrom(home, levelOf(home, m.room));
+  return { ...m, y: Math.round((Math.min(v.rooms.some((e) => e.id === m.room) ? Infinity : v.clearHeight, ceilingAt(v, m.room, m.center)) - m.size[2]) * 1000) / 1000 };
+};
 
 /** Surfaces on which something can be left, with their height */
 export function lids(all: Furniture[], v: Home): { height: number; outlines: Outline[] }[] {
@@ -198,6 +203,15 @@ function bodyOf(w: Wall): Outline[] {
 
 /** Reasons why an item cannot be where it is. Empty if it fits. */
 export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: string) => string = (id) => id): string[] {
+  // In a room at another height, everything is measured from its floor
+  const up = levelOf(v, m.room);
+  if (up) {
+    all = all.map((q) => {
+      const p = lifted(v, q);
+      return { ...p, y: (p.y ?? 0) - up, ...(typeof p.end === 'number' && { end: p.end - up }) };
+    });
+    v = seenFrom(v, up);
+  }
   const r: string[] = [];
   const mine = outlines(m);
   // What reaches out in the air from a small base does not go through walls either
