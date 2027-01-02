@@ -8,6 +8,8 @@ export const THICKNESS = 0.24;
 /** How far a chimney pot sticks out of the top */
 export const POT = 0.3;
 const OVERHANG = 0.4;
+/** A slope that breaks is steep at the bottom: with the usual eaves it would hang far down */
+const BROKEN_OVERHANG = 0.1;
 const PARAPET = 0.3;
 const EPS = 1e-6;
 
@@ -31,26 +33,48 @@ const ridgeOf = ({ rect: [x0, z0, x1, z1], along, ridgeAt }: PitchedRoof) => rid
 
 /** The slopes of a roof. It is as high as the lowest of them. */
 export function slopes(r: PitchedRoof): Slope[] {
+  // A flat top is the same slope from every side: counted once
+  const same = (a: Slope, b: Slope) => Math.abs(a.y - b.y) < EPS && Math.abs(a.dx - b.dx) < EPS && Math.abs(a.dz - b.dz) < EPS;
+  return sidesOf(r).filter((s, i, all) => all.findIndex((q) => same(q, s)) === i);
+}
+/** Those of each of its sides */
+function sidesOf(r: PitchedRoof): Slope[] {
   const [x0, z0, x1, z1] = r.rect;
   if (r.shape === 'flat') return [level(r.eaves)];
   const rise = crestOf(r) - r.eaves;
-  const from = (side: Side, k: number): Slope => {
-    if (side === 'N') return { y: r.eaves - k * z0, dx: 0, dz: k };
-    if (side === 'S') return { y: r.eaves + k * z1, dx: 0, dz: -k };
-    if (side === 'W') return { y: r.eaves - k * x0, dx: k, dz: 0 };
-    return { y: r.eaves + k * x1, dx: -k, dz: 0 };
+  /** The slope that rises `k` per metre towards the inside, and is `y` high at `inset` from the wall of a side */
+  const from = (side: Side, k: number, y = r.eaves, inset = 0): Slope => {
+    if (side === 'N') return { y: y - k * (z0 + inset), dx: 0, dz: k };
+    if (side === 'S') return { y: y + k * (z1 - inset), dx: 0, dz: -k };
+    if (side === 'W') return { y: y - k * (x0 + inset), dx: k, dz: 0 };
+    return { y: y + k * (x1 - inset), dx: -k, dz: 0 };
+  };
+  /** What rises from the wall of a side to the highest line, `run` metres away: one slope, or two if it breaks */
+  const up = (side: Side, run: number): Slope[] => {
+    const q = r.break;
+    if (!q) return [from(side, rise / run)];
+    return [from(side, (q.height - r.eaves) / q.inset), from(side, (crestOf(r) - q.height) / (run - q.inset), q.height, q.inset)];
   };
   if (r.shape === 'shed') {
     const low = ({ N: 'S', S: 'N', E: 'W', W: 'E' } as const)[r.high ?? 'N'];
-    return [from(low, rise / (low === 'N' || low === 'S' ? z1 - z0 : x1 - x0))];
+    return up(low, low === 'N' || low === 'S' ? z1 - z0 : x1 - x0);
   }
   const middle = ridgeOf(r);
   const [a, b, c, d] = r.along === 'z' ? [middle - x0, x1 - middle, 'W', 'E'] as const : [middle - z0, z1 - middle, 'N', 'S'] as const;
-  const sides = [from(c, rise / a), from(d, rise / b)];
+  const sides = [...up(c, a), ...up(d, b)];
   if (r.shape === 'gable') return sides;
   // The ends of a hip roof slope as much as its sides
-  const k = rise / Math.min(a, b);
-  return [...sides, ...(r.along === 'z' ? [from('N', k), from('S', k)] : [from('W', k), from('E', k)])];
+  const run = Math.min(a, b);
+  return [...sides, ...(r.along === 'z' ? [...up('N', run), ...up('S', run)] : [...up('W', run), ...up('E', run)])];
+}
+/** Whether a slope that breaks is steeper below than above, on all its sides: otherwise it would not be a roof */
+export function breaksWell(r: PitchedRoof): boolean {
+  const q = r.break;
+  if (!q) return true;
+  const [x0, z0, x1, z1] = r.rect;
+  const middle = ridgeOf(r);
+  const across = r.shape === 'shed' ? [r.high === 'E' || r.high === 'W' ? x1 - x0 : z1 - z0] : r.along === 'z' ? [middle - x0, x1 - middle] : [middle - z0, z1 - middle];
+  return q.inset > 0 && q.height <= crestOf(r) && across.every((run) => q.inset < run && (q.height - r.eaves) * run > (crestOf(r) - r.eaves) * q.inset + EPS);
 }
 
 const cache = new WeakMap<PitchedRoof, Slope[]>();
@@ -128,8 +152,10 @@ function facesOf(all: PitchedRoof[], roof: PitchedRoof, p: Outline, reach: (r: P
   });
 }
 /** How far a roof reaches, with its eaves */
-export function reachOf({ rect: [x0, z0, x1, z1], shape, overhang = shape === 'flat' ? 0 : OVERHANG }: PitchedRoof): Rect {
-  const o = (s: Side) => (typeof overhang === 'number' ? overhang : overhang[s] ?? (shape === 'flat' ? 0 : OVERHANG));
+export function reachOf(r: PitchedRoof): Rect {
+  const usual = r.shape === 'flat' ? 0 : r.break ? BROKEN_OVERHANG : OVERHANG;
+  const { rect: [x0, z0, x1, z1], overhang = usual } = r;
+  const o = (s: Side) => (typeof overhang === 'number' ? overhang : overhang[s] ?? usual);
   return [x0 - o('W'), z0 - o('N'), x1 + o('E'), z1 + o('S')];
 }
 /** What is seen of a roof from outside, with holes for its windows */

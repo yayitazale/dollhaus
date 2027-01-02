@@ -50,6 +50,6 @@ Copy the folder to `data/houses/` on the server, without the plans and photos, a
 ## What cannot be drawn yet
 
 - Several floors, joined by stairs, share the same origin and each has its own plan. There are no split levels or double heights.
-- Flat roofs, roof terraces, sloping roofs with one, two or four slopes, attics and roof windows. There are no dormers, and roof windows have no blinds.
+- Flat roofs, roof terraces, sloping roofs with one, two or four slopes, mansards, attics and roof windows. There are no dormers, and roof windows have no blinds.
 - Walls that follow the two directions of the plan, or curved ones that are part of a circle: no slanted ones, and no doors or windows in the curved ones. Furniture does turn to any angle.
 - A home can have several garages: [under the house or over it](house-format.md#garages), joined by stairs as one more floor, or on their own. Two buildings are not seen together.

@@ -308,6 +308,7 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 | `shape` | `gable` (two slopes), `hip` (four), `shed` (one) or `flat` |
 | `eaves` | Height over the **outer face** of the low walls. If you measured the inner height of the low wall, take away wall thickness × slope |
 | `ridge` | Height of the highest line. Not in `flat` |
+| `break` | `{ "height": 3.9, "inset": 0.8 }`: where the slopes change pitch, in a [mansard](#mansards). Not in `flat` |
 | `parapet` | In `flat`: how far the wall goes up around it. Without it, 0.3; `0` for none |
 | `along` | In `gable` and `hip`: `x` or `z`, the way the ridge runs. Without it, `x` |
 | `ridgeAt` | Coordinate of the ridge across it, if it is not in the middle |
@@ -315,6 +316,7 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 | `overhang` | How far the eaves stick out: a number, or by side, `{ "N": 0.4, "E": 0 }`. Without it, 0.4, or nothing in a `flat` one |
 | `skylights` | Roof windows. `rect` is the hole **seen from above**, which is shorter than the window: its length × the cosine of the slope. `fixed: true` if it does not open |
 
+- <a id="mansards"></a>**Mansards**: with `break`, each slope is two, steeper below. `height` is that of the line where they change, and `inset` how far in from the outer face of the walls it is. In `hip` it is a mansard of four sides; in `gable`, one of two with straight gable ends, also called a gambrel; in `shed`, only one side. If `ridge` is the same as `height`, the top is flat. Without `overhang`, a broken roof sticks out 0.1.
 - **Rooms under the slope**: `clearHeight` reaches the ridge, and each room says in `ceiling` the height of its flat part, or that of the ridge if it is open to the top. The ceiling is the lowest of the two at each point. Walls are cut by the slope on their own.
 - **Flat ceilings and a loft that is not used**: `clearHeight` as always, and `eaves` at that height or a little more.
 - Where several roofs meet, in an L-shaped home, write one for each wing and let them overlap: the highest one wins at each point.
@@ -331,6 +333,7 @@ They come out opposite the first step if they are straight, to one side in `l`, 
 | `tests/houses/attic` | Two slopes, with an attic under them |
 | `tests/houses/roof-shed` | One slope, with the rooms open to it |
 | `tests/houses/roof-hip` | Four slopes, over flat ceilings |
+| `tests/houses/roof-mansard` | A mansard, with the attic under it |
 | `tests/houses/roof-l-shape` | Two roofs that cross, in an L-shaped home |
 | `tests/houses/roof-flat` | Flat, with its parapet |
 | `tests/houses/roof-terrace-house` | Flat, with a terrace the stairs lead to |

@@ -1,0 +1,26 @@
+{
+  "name": "House with a mansard",
+  "spaces": [
+    {
+      "id": "home",
+      "name": "Ground floor",
+      "title": "House with a mansard",
+      "current": "Current ground floor",
+      "whole": "The whole ground floor",
+      "data": "ground-floor.json",
+      "style": "styles/current.json",
+      "layout": "layouts/ground-floor.json"
+    },
+    {
+      "id": "attic",
+      "name": "Attic",
+      "elevation": 2.8,
+      "title": "House with a mansard",
+      "current": "Current attic",
+      "whole": "The whole attic",
+      "data": "attic.json",
+      "style": "styles/current.json",
+      "layout": "layouts/attic.json"
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { problems } from '../src/fitting';
 import { area, fromRect } from '../src/geometry';
 import { blendDay, dayAt, dayMap } from '../src/lights';
-import { ceilingAt, ceilingSpan, lowParts, pieces, profile, reachOf, roofAt, shellOf, skylightsOf, slopes, topOf, usefulArea } from '../src/roofs';
+import { breaksWell, ceilingAt, ceilingSpan, lowParts, pieces, profile, reachOf, roofAt, shellOf, skylightsOf, slopes, topOf, usefulArea } from '../src/roofs';
 import type { Data } from '../src/data';
 import type { Furniture, Home, PitchedRoof, Rect } from '../src/types';
 import { checkHouse } from '../src/check';
@@ -135,5 +135,46 @@ describe('the checker', () => {
   it('finds what does not fit under the slope', () => {
     expect(wrong((_, v) => (v.lights[0].points = [[8.2, 0.6]]))).toContain('below its “elevation”');
     expect(wrong((_, v) => v.fixtures.push({ id: 'w', type: 'wardrobe', room: 'bedroom', rect: [1, 0.3, 2, 0.9], front: 'S' }))).toContain('goes through the ceiling');
+  });
+});
+
+describe('mansard roofs', () => {
+  it('have two slopes on each side, steeper below, and meet where they break', () => {
+    const mansard = withRoofs({ shape: 'hip', break: { height: 3, inset: 1 } });
+    const [r] = mansard.pitchedRoofs;
+    expect(slopes(r)).toHaveLength(8);
+    expect(roofAt(mansard, [5, 0])).toBeCloseTo(1);
+    expect(roofAt(mansard, [5, 0.5])).toBeCloseTo(2);
+    expect(roofAt(mansard, [5, 1])).toBeCloseTo(3);
+    expect(roofAt(mansard, [5, 2])).toBeCloseTo(3.5);
+    expect(roofAt(mansard, [5, 3])).toBeCloseTo(4);
+    expect(roofAt(mansard, [0.5, 3])).toBeCloseTo(2);
+    expect(slopes(withRoofs({ break: { height: 3, inset: 1 } }).pitchedRoofs[0])).toHaveLength(4);
+    const shed = withRoofs({ shape: 'shed', high: 'N', break: { height: 3, inset: 1 } });
+    expect(roofAt(shed, [5, 5])).toBeCloseTo(3);
+    expect(roofAt(shed, [5, 0])).toBeCloseTo(4);
+  });
+
+  it('can have a flat top, cover the plan once and stick out only a little', () => {
+    const flat = withRoofs({ shape: 'hip', ridge: 3, break: { height: 3, inset: 1 } });
+    expect(roofAt(flat, [5, 3])).toBeCloseTo(3);
+    for (const v of [flat, withRoofs({ shape: 'hip', break: { height: 3, inset: 1 } }), withRoofs({ break: { height: 3, inset: 1 } })]) {
+      const all = pieces(v, fromRect([-1, -1, 11, 10]), 9);
+      expect(total(all)).toBeCloseTo(132, 3);
+      expect(reachOf(v.pitchedRoofs[0])).toEqual([-0.1, -0.1, 10.1, 6.1]);
+    }
+  });
+
+  it('are only right if they are steeper below than above', () => {
+    const r = (q: Partial<PitchedRoof>) => breaksWell(withRoofs(q).pitchedRoofs[0]);
+    expect(r({ break: { height: 3, inset: 1 } })).toBe(true);
+    expect(r({ break: { height: 1.5, inset: 1 } })).toBe(false);
+    expect(r({ break: { height: 4.5, inset: 1 } })).toBe(false);
+    expect(r({ break: { height: 3, inset: 3 } })).toBe(false);
+    expect(r({ shape: 'hip', rect: [0, 0, 10, 6], ridgeAt: 1, break: { height: 3, inset: 1 } })).toBe(false);
+  });
+
+  it('leave room to stand near the walls', () => {
+    expect(lowParts(withRoofs({ eaves: 1, break: { height: 3, inset: 1 } }), 1.7).map((q) => q[3] - q[1]).reduce((a, b) => a + b)).toBeCloseTo(0.7);
   });
 });
