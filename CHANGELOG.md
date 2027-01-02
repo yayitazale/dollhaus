@@ -1,5 +1,59 @@
 # Changelog
 
+## [2027.1.0](https://github.com/yayitazale/dollhaus/compare/v0.3.0...v2027.1.0) (2027-01-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* in a home with several floors or a garage, what is saved from now on is not read by earlier versions.
+* saved designs that added shelving-boxes, narrow-shelving, shelving-doors, low-cabinet, workshop-bench, smart-2, microlino, microverdi or zero-ls3 from the catalogue open without them. They are kept in the design, and come back if a file with that name is put in packs/dollhaus/pieces/ of the library.
+
+### New
+
+* "What is shown" has its own button ([#107](https://github.com/yayitazale/dollhaus/issues/107)) ([81067fc](https://github.com/yayitazale/dollhaus/commit/81067fc04c20913756c48157b519fdcfea03ec61))
+* a built-in microwave, with its front and real measures ([#176](https://github.com/yayitazale/dollhaus/issues/176)) ([8814bd7](https://github.com/yayitazale/dollhaus/commit/8814bd7c7d16310f04dae57cc272cad020c37c9d))
+* a home page with the last home and a search box ([7fcb294](https://github.com/yayitazale/dollhaus/commit/7fcb2945c8861d975ce4e65676f517a8ba6ad0b8))
+* a home page with the last home, a search box and what is of each person in one panel ([0c34a05](https://github.com/yayitazale/dollhaus/commit/0c34a057bfb80f008322a197f860e029bac3e018))
+* building work and decorating, two modes ([#139](https://github.com/yayitazale/dollhaus/issues/139)) ([88e4e83](https://github.com/yayitazale/dollhaus/commit/88e4e8326e315508c1898c30ed8fc67803860ace))
+* catalogue pieces for what comes built into a home ([#165](https://github.com/yayitazale/dollhaus/issues/165)) ([db1ddf7](https://github.com/yayitazale/dollhaus/commit/db1ddf7664352a4a52f03ed942a634bc5750ff93))
+* choose light or dark on every page, also before logging in ([#154](https://github.com/yayitazale/dollhaus/issues/154)) ([78cae25](https://github.com/yayitazale/dollhaus/commit/78cae257953d4b376077419baf346ebb103e1ac4)), refs [#153](https://github.com/yayitazale/dollhaus/issues/153)
+* delete homes from the administration, and restore them for 30 days ([#158](https://github.com/yayitazale/dollhaus/issues/158)) ([5b67132](https://github.com/yayitazale/dollhaus/commit/5b67132cd809fcf124fb43c917d4b07b094bb501))
+* delete several people and groups at once ([#160](https://github.com/yayitazale/dollhaus/issues/160)) ([0c8eb97](https://github.com/yayitazale/dollhaus/commit/0c8eb97a4b8a49974e2ba49857caea051fa67a1e))
+* draw, move and remove walls on the plan, and write its measures ([#145](https://github.com/yayitazale/dollhaus/issues/145)) ([e8fb30d](https://github.com/yayitazale/dollhaus/commit/e8fb30d8c577e01d54683d4f3d5af12acdf85687))
+* edit the name and the description of a home, in its card ([#136](https://github.com/yayitazale/dollhaus/issues/136)) ([96a4d91](https://github.com/yayitazale/dollhaus/commit/96a4d91cfa8cad4e837490d8dfec3c3ac7901286)), refs [#127](https://github.com/yayitazale/dollhaus/issues/127)
+* homes in the administration work as the catalogues ([f6e1bb8](https://github.com/yayitazale/dollhaus/commit/f6e1bb8f01b6d6caf5033e84daf6e8a4b49e057b))
+* homes in the administration work as the catalogues ([93460ed](https://github.com/yayitazale/dollhaus/commit/93460ed3f7e9faf85d9f1761ef7d638a71e60db8))
+* images of your own are kept as files on the server, with more quality ([#130](https://github.com/yayitazale/dollhaus/issues/130)) ([8806149](https://github.com/yayitazale/dollhaus/commit/88061498e25b424ee73e1f77dcbda39bd06cbec8))
+* layouts as cards with a picture, and bring a room from another one ([#167](https://github.com/yayitazale/dollhaus/issues/167)) ([5bee272](https://github.com/yayitazale/dollhaus/commit/5bee272d6f52b72c56b058a21000630de0ee67d9))
+* light under the wall units and inside the wardrobes ([#146](https://github.com/yayitazale/dollhaus/issues/146)) ([11dc3a5](https://github.com/yayitazale/dollhaus/commit/11dc3a52fec25a611ac18ab4f4b527c3939a8c13))
+* list what is in a design, with its prices ([#157](https://github.com/yayitazale/dollhaus/issues/157)) ([460e5a5](https://github.com/yayitazale/dollhaus/commit/460e5a54c7a72c29d016688ce18b3978ea2f3d7e))
+* nobody saves over what someone else has saved in the same home ([#114](https://github.com/yayitazale/dollhaus/issues/114)) ([3f52da9](https://github.com/yayitazale/dollhaus/commit/3f52da9ea4ca31ad1064dae5c7fd51771b579ac5))
+* on a phone, panels blur what is behind and are as tall as they need ([#137](https://github.com/yayitazale/dollhaus/issues/137)) ([6f3bdb1](https://github.com/yayitazale/dollhaus/commit/6f3bdb140050f802a1e68bb07fdc303315af7eba))
+* people and groups are seen as cards, and the kinds of a catalogue open and close ([#135](https://github.com/yayitazale/dollhaus/issues/135)) ([459034a](https://github.com/yayitazale/dollhaus/commit/459034a0defdef004abe54dc600e4b3194aa51f5))
+* people, groups and catalogues are found and selected as homes are ([#134](https://github.com/yayitazale/dollhaus/issues/134)) ([8d1c49f](https://github.com/yayitazale/dollhaus/commit/8d1c49f5394d4fac33a8222cbd4e59df1d608f1e))
+* permission only to decorate, and draft or shared plans ([#144](https://github.com/yayitazale/dollhaus/issues/144)) ([3fcfb00](https://github.com/yayitazale/dollhaus/commit/3fcfb00fec19f557a8210a5ced1fce8d12fce9d0))
+* pieces with a shape of their own, described in their file ([#170](https://github.com/yayitazale/dollhaus/issues/170)) ([6cf76f5](https://github.com/yayitazale/dollhaus/commit/6cf76f5819117008a1ad015135451b20281ba061))
+* pies y pulgadas además de centímetros, a elegir por cada persona ([#172](https://github.com/yayitazale/dollhaus/issues/172)) ([6d28c95](https://github.com/yayitazale/dollhaus/commit/6d28c95f0bdfafddb03c49c0473dba3cb674ec95))
+* plans and layouts cover all the floors, and garages are one more ([#131](https://github.com/yayitazale/dollhaus/issues/131)) ([96cece2](https://github.com/yayitazale/dollhaus/commit/96cece20a67d7a0389b2b14d4c83649bdd4f8066)), refs [#117](https://github.com/yayitazale/dollhaus/issues/117) [#66](https://github.com/yayitazale/dollhaus/issues/66)
+* plans with simple or detailed dimensions ([#169](https://github.com/yayitazale/dollhaus/issues/169)) ([b202d26](https://github.com/yayitazale/dollhaus/commit/b202d26f3a7a81263024a41df91a9632999f45f9))
+* put right a measure of the outside in all the plans ([#164](https://github.com/yayitazale/dollhaus/issues/164)) ([fb2b11b](https://github.com/yayitazale/dollhaus/commit/fb2b11bf895293e583ab00070fa31679e66aa4bc))
+* take away what is built in, and put it back ([#161](https://github.com/yayitazale/dollhaus/issues/161)) ([47928bc](https://github.com/yayitazale/dollhaus/commit/47928bc83dc5b00426a13c9a2ca049c18bb71340))
+* tell each person what is new after an update, and a news section in the website ([#149](https://github.com/yayitazale/dollhaus/issues/149)) ([c8105b4](https://github.com/yayitazale/dollhaus/commit/c8105b45ff89dc89b59c030f881b376305b7cb31)), refs [#103](https://github.com/yayitazale/dollhaus/issues/103)
+* the cards of the home page and the administration get their shadow on hover ([#180](https://github.com/yayitazale/dollhaus/issues/180)) ([0e272b3](https://github.com/yayitazale/dollhaus/commit/0e272b350b9af824d40bb80e4ca79cb47c3f8217))
+* the catalogue no longer has pieces that look like products of a brand ([#111](https://github.com/yayitazale/dollhaus/issues/111)) ([454fc58](https://github.com/yayitazale/dollhaus/commit/454fc58b0dcef0326c7f30e7bdffd1cec082d264))
+* the Styles tab goes, with the palettes ([#120](https://github.com/yayitazale/dollhaus/issues/120)) ([385ac1b](https://github.com/yayitazale/dollhaus/commit/385ac1bd78bf5799a9a472bf0d163c0bc7e01dd0))
+* the web says its version and tells administrators when there is a newer one ([#121](https://github.com/yayitazale/dollhaus/issues/121)) ([7f1c2fb](https://github.com/yayitazale/dollhaus/commit/7f1c2fb4d58c5c2e6f04ab084e11e986d0146b1e)), refs [#99](https://github.com/yayitazale/dollhaus/issues/99)
+* tray for what a wall leaves without a place, and new plans that start empty ([#159](https://github.com/yayitazale/dollhaus/issues/159)) ([253dbf9](https://github.com/yayitazale/dollhaus/commit/253dbf9b661175530342db9142da85bffe08a88c))
+* versions are numbered by year and month ([#119](https://github.com/yayitazale/dollhaus/issues/119)) ([44d9790](https://github.com/yayitazale/dollhaus/commit/44d9790fa39a1031017a24900ab6a5d214ef0dc2))
+* what is built in becomes pieces of the catalogue ([#171](https://github.com/yayitazale/dollhaus/issues/171)) ([a6b81dd](https://github.com/yayitazale/dollhaus/commit/a6b81dda06c32e7b37e4c09192be5f99e7f6b733))
+
+
+### Fixed
+
+* remove what is built in only with its padlock open ([#162](https://github.com/yayitazale/dollhaus/issues/162)) ([9ea1bb2](https://github.com/yayitazale/dollhaus/commit/9ea1bb2db047a579da1bb6a2cf22ee09ab7cc43a))
+* the card of a home no longer goes past its right side ([#132](https://github.com/yayitazale/dollhaus/issues/132)) ([c45866d](https://github.com/yayitazale/dollhaus/commit/c45866d9758875fc5ec3962f57fd301d35d827df))
+* the saved plan has the right extension ([#177](https://github.com/yayitazale/dollhaus/issues/177)) ([75d9360](https://github.com/yayitazale/dollhaus/commit/75d9360fc005f5465818396c621f2f163d76ea6b))
+
 ## [0.3.0](https://github.com/yayitazale/dollhaus/compare/v0.2.0...v0.3.0) (2026-12-27)
 
 
