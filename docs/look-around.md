@@ -43,7 +43,7 @@ The box at the bottom left has the plan (not on a phone, where you tap the box t
 | Open a door, a window, a kitchen unit, a wardrobe or an appliance, turn on a lamp | Click on it | Tap it |
 | First or third person | `V` | Buttons at the top |
 | Dollhouse, floor plan | `T`, `P` | Buttons at the top |
-| Move the chosen item 1 cm, or 10 cm with `Shift` | Arrow keys | |
+| Move the chosen item 1 cm, or 10 cm with `Shift` (1 in or 4 in) | Arrow keys | |
 | Redesign | `R` | Button at the top |
 | Save an image | `C` | Menu |
 | Hide the controls | `H` | Menu |
@@ -62,6 +62,14 @@ The buttons on the right, or in the bar at the bottom on a phone, change what is
 - **Doors and windows.** Open and close them all, or one by one. A door that hits a piece of furniture does not open, and the web tells you. A tilt and turn window first tilts, with another tap it opens and with one more it closes. Fixed windows are not in the list.
 - **Cupboards and appliances.** Tap a kitchen unit, a drawer, a wardrobe, a sideboard, a washbasin unit, a fridge, an oven, a dishwasher or a washing machine to open it and see inside, and tap it again to close it. The lid of a toilet, the door of a shower and its curtain work the same way. They stop before hitting what is in front. Sliding doors go over their neighbour, so opening one closes the one it crosses. In the doors panel there are buttons for all of them and, while you redesign, one in the card of each item.
 - **What is shown.** Hide the furniture, or the **Fixed elements**, which are the kitchen, bathrooms, built-in wardrobes and radiators, whether they came with the home or from the catalogue, cut the walls and show the names of the rooms. Doors, windows, sockets and stairs stay in view, and hiding things does not turn off their lights. If something is hidden, the button has a number on it: **Show everything** brings it all back.
+
+## Metres or feet and inches
+
+The measurements are in metres and centimetres, or in feet and inches with the areas in square feet: choose it in the menu of the home, under the language. With a user it is remembered with it, on any device; without one, in the browser. It applies to what you see, to what you download and to what you write.
+
+Where you write a measure in feet and inches, `12' 7"`, `12' 7 1/2`, `12 ft 7 in` and `12 7` are the same, and a number on its own is in inches. The − and + buttons go one inch at a time, and the arrow keys too, or four with `Shift`.
+
+The files of a home and of the catalogue are always in metres.
 
 ## If it runs slowly
 
