@@ -101,9 +101,12 @@ export function assess(home: Home, d: Layout): Report {
     const m = item(id);
     return m ? beside(planRects(m), m.room, side?.(m)) : [];
   };
+  /** The pieces in the place of something built in */
+  const piecesIn = (id: string) => d.furniture.filter((m) => m.was === id);
   const ofFixed = (id: string) => {
     const q = fixture(id);
-    return q ? beside([q.rect], q.room) : [];
+    const pieces = piecesIn(id);
+    return q ? beside([q.rect], q.room) : pieces.length ? beside(pieces.flatMap((m) => planRects(m)), pieces[0].room) : [];
   };
   function path(name: string, start: number[], end: number[]): Route {
     const goals = new Set(end);
@@ -158,7 +161,7 @@ export function assess(home: Home, d: Layout): Report {
     return ofFurniture(q.item, q.side && bedSide(q.side));
   };
   const isOpen = (id: string) => v.walls.some((m) => m.openings?.some((h) => h.id === id));
-  const isThere = (q: Spot) => ('entrance' in q ? isOpen(q.entrance) : 'balconyDoor' in q ? isOpen(q.balconyDoor) : 'fixture' in q ? !!fixture(q.fixture) : 'item' in q ? !!item(q.item) : true);
+  const isThere = (q: Spot) => ('entrance' in q ? isOpen(q.entrance) : 'balconyDoor' in q ? isOpen(q.balconyDoor) : 'fixture' in q ? !!fixture(q.fixture) || !!piecesIn(q.fixture).length : 'item' in q ? !!item(q.item) : true);
   const trips = routes.map((r) => (isThere(r.from) && isThere(r.to) ? path(r.name, spot(r.from), spot(r.to)) : { name: r.name, metres: null, width: null, missing: true }));
 
   /** How far you can go from the front before bumping, at the worst point of its width */
@@ -174,12 +177,16 @@ export function assess(home: Home, d: Layout): Report {
     return Math.round(worst * 100);
   };
   const inFront: Record<string, number> = {};
+  const facing = (turn: number) => ['S', 'E', 'N', 'W'][Math.round(turn / 90) % 4];
   for (const id of fronts) {
     const q = fixture(id);
+    // Of what is now pieces, all of them together, facing as the first
+    const [first, ...rest] = piecesIn(id).length ? piecesIn(id) : [item(id)].filter((m) => !!m);
     if (q) inFront[id] = depth(q.rect, q.front);
+    else if (first) inFront[id] = depth(envelope([first, ...rest].flatMap((m) => outlines(m).flat())), facing(first.turn));
   }
   const tv = item('tv-unit');
-  if (tv) inFront['tv-unit'] = depth(envelope(outlines(tv).flat()), ['S', 'E', 'N', 'W'][Math.round(tv.turn / 90) % 4]);
+  if (tv) inFront['tv-unit'] = depth(envelope(outlines(tv).flat()), facing(tv.turn));
 
   const free: Report['free'] = {};
   for (const z of zones) {

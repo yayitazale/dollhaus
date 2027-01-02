@@ -60,7 +60,9 @@ export function looksOf(p: Partial<Furniture> & { category?: string; againstWall
 
 /** An item of a home as a piece of the catalogue, without where it is */
 export function pieceOf(m: Furniture, e: Space): CatalogPiece {
-  const { room: _r, center: _c, turn: _g, y, cluster: _j, like: _k, ...rest } = m;
+  const { room: _r, center: _c, turn: _g, y, cluster: _j, like: _k, was, ...rest } = m;
+  // What was built in is held and put together with its run, and a copy of one of its pieces is not
+  if (was) (delete rest.locked, delete rest.group);
   const held = driving(m) !== 'floor' && m.type !== 'picture';
   return { ...rest, ...(m.type !== 'picture' && { category: categoryOf(m, e) }), ...(held && y && { y }), ...(!LOOSE.test(m.type) && !VEHICLE.has(m.type) && { againstWall: true }) };
 }

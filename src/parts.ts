@@ -539,7 +539,15 @@ export function cleanPlan(x: unknown, v: Home): PlanChanges | undefined {
       r.fixtures[m.id] = { rect: [x0, z0, x1, z1], front: c.front, room: zone.id, ...look, ...away };
     }
   }
-  for (const q of v.fixtures) if (ledForFixture(q)) {
+  // What is now pieces is no part of the plan, but a plan or a design saved before says where it was moved: `asMoved` takes it there
+  for (const e of v.converted ?? []) {
+    const c = fixtures?.[e.id];
+    const away = c?.removed === true ? { removed: true as const } : c?.waiting === true && { waiting: true as const };
+    const [x0, z0, x1, z1] = Array.isArray(c?.rect) && c.rect.length === 4 && c.rect.every(isNumber) && SIDES.includes(c.front!) ? c.rect : [];
+    const zone = x1 !== undefined ? zoneOf(c!.room, [(x0! + x1) / 2, (z0! + z1!) / 2]) : undefined;
+    if (away || zone) r.fixtures[e.id] = { ...away, ...(zone && { rect: c!.rect, front: c!.front, room: zone.id }) };
+  }
+  for (const q of [...v.fixtures, ...(v.converted ?? [])]) if (ledForFixture(q)) {
     // When it was a light of the home, it could be taken away point by point
     const strips = v.strips?.filter((s) => s.fixture === q.id) ?? [];
     const gone = strips.length > 0 && strips.every((s) => lights?.[s.light]?.[s.key] === null);
