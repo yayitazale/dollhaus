@@ -193,8 +193,12 @@ const cementOf = (base: Style) => {
 /** The finishes a design starts from, room by room, before what its style changes */
 export function startOf(base: Style, goes: Variant): Style {
   // A room that the building work has made begins with the finishes of the one it was part of
-  const made = Object.entries(goes.plan?.rooms ?? {}).filter(([id, p]) => p.from && !base.rooms[id] && base.rooms[p.from]);
-  if (made.length) base = { ...base, rooms: { ...base.rooms, ...Object.fromEntries(made.map(([id, p]) => [id, base.rooms[p.from!]])) } };
+  const made = Object.entries(goes.plan?.rooms ?? {}).filter(([id, p]) => !base.rooms[id] && (p.from ? base.rooms[p.from] : p.at));
+  if (made.length) {
+    // One drawn from nothing has nowhere to take them from: it starts in cement
+    const drawn = bareStyle(made.filter(([, p]) => !p.from).map(([id]) => id), []);
+    base = { ...base, materials: { ...drawn.materials, ...base.materials }, rooms: { ...base.rooms, ...drawn.rooms, ...Object.fromEntries(made.filter(([, p]) => p.from).map(([id, p]) => [id, base.rooms[p.from!]])) } };
+  }
   const isCement = (id: string) => (goes.rooms[id]?.style ?? goes.style) === CEMENT;
   if (goes.style !== CEMENT && !Object.keys(base.rooms).some(isCement)) return base;
   const cement = cementOf(base);

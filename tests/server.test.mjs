@@ -1467,3 +1467,68 @@ describe('a measure of the outside that was wrong', () => {
     expect(await stored('mine')).toMatchObject({ outside: 1, furniture: { desk: { center: [10.6, 1.5] } } });
   });
 });
+
+describe('drawing a home in the web', () => {
+  let ana;
+  beforeEach(async () => {
+    ana = await setUp();
+  });
+  const create = (cookie, name) => request(cookie, 'POST', '/api/admin/houses', { name, texts: { floor: 'Planta', current: 'La casa', whole: 'Toda' } });
+  /** A square room with its four walls, as the web sends it */
+  const drawing = {
+    walls: [
+      { id: 'wall-1', type: 'facade', rect: [0, 0, 4, 0.3] }, { id: 'wall-2', type: 'facade', rect: [3.7, 0.3, 4, 4] },
+      { id: 'wall-3', type: 'facade', rect: [0, 3.7, 3.7, 4] }, { id: 'wall-4', type: 'facade', rect: [0, 0.3, 0.3, 3.7] },
+    ],
+    rooms: [{ id: 'room-1', name: 'Salón', ceiling: 2.6, polygon: [[0.3, 0.3], [3.7, 0.3], [3.7, 3.7], [0.3, 3.7]], surface: 11.56, view: { pos: [2, 2], lookAt: [3, 2] } }],
+    slab: [[0, 0, 4, 4]], roof: [[0, 0, 4, 4]], framing: { center: [2, 2], outline: [[0, 0], [4, 0], [4, 4], [0, 4]] }, map: [-0.5, -0.5, 4.5, 4.5], entrance: 'room-1', clearHeight: 2.6,
+  };
+  const draw = (cookie, house, x) => request(cookie, 'POST', `/houses/${house}/api/drawing`, { space: 'home', plan: drawing, known: 0, ...x });
+  const opened = async (cookie, house) => dataOf(await request(cookie, 'GET', `/houses/${house}/`));
+
+  it('a new one is empty, and only whoever administers everything makes it', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'admin' } });
+    expect((await create(await enter('eva'), 'Nueva')).status).toBe(403);
+    expect((await create(ana, '  ')).status).toBe(400);
+    const r = await create(ana, 'Casa de Ñoño');
+    expect([r.status, (await r.json()).made]).toEqual([200, 'casa-de-nono']);
+    expect((await (await create(ana, 'Casa de ñoño')).json()).made).toBe('casa-de-nono-2');
+    const { spaces, session } = await opened(ana, 'casa-de-nono');
+    expect([session.house, spaces.home.name, spaces.home.data.walls, spaces.home.data.rooms]).toEqual(['Casa de Ñoño', 'Planta', [], []]);
+    // The one with its name is not taken over, deleted as it may be
+    expect(await state(ana, 'DELETE', '/api/admin/houses/casa-de-nono-2')).toBe(200);
+    expect((await (await create(ana, 'Casa de ñoño')).json()).made).toBe('casa-de-nono-3');
+  });
+  it('what is drawn takes the place of what its files say, which stay as they were', async () => {
+    const { made } = await (await create(ana, 'Nueva')).json();
+    const file = join(data, 'houses', made, 'home.json');
+    const before = await readFile(file, 'utf8');
+    expect((await draw(ana, made)).status).toBe(204);
+    const { spaces, session } = await opened(ana, made);
+    expect([spaces.home.data.walls.length, spaces.home.data.rooms[0].name, spaces.home.data.clearHeight]).toEqual([4, 'Salón', 2.6]);
+    expect(spaces.home.style.rooms['room-1']).toMatchObject({ floor: '~cement-floor' });
+    expect(session.outside).toEqual([{ floor: 'draw' }]);
+    expect(await readFile(file, 'utf8')).toBe(before);
+    const { houses } = await dataOf(await request(ana, 'GET', '/account'));
+    expect(houses.find((c) => c.id === made).plan).toMatchObject({ rooms: 1 });
+    // Saved once more, on top of what there is
+    expect((await draw(ana, made)).status).toBe(412);
+    expect((await draw(ana, made, { known: 1 })).status).toBe(204);
+  });
+  it('only whoever manages the home draws it, and only what can be a home', async () => {
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    expect((await draw(await enter('eva'), 'one')).status).toBe(403);
+    expect((await draw(ana, 'one', { plan: { ...drawing, rooms: [] } })).status).toBe(400);
+    expect((await draw(ana, 'one', { plan: { ...drawing, clearHeight: 20 } })).status).toBe(400);
+    expect((await draw(ana, 'one', { space: 'attic' })).status).toBe(400);
+  });
+  it('is not drawn again once there are other plans, and today’s walls stop applying on top', async () => {
+    const now = { id: 'plan-current', kind: 'plan', name: 'Current', plan: { walls: { 'wall-1': { removed: true } }, fixtures: {} } };
+    expect((await save(ana, 'one', now.id, now)).status).toBe(200);
+    expect((await draw(ana, 'one')).status).toBe(204);
+    const saved = JSON.parse(await readFile(join(data, 'variants', 'one', 'plan-current.json'), 'utf8'));
+    expect([saved.plan, saved.outside]).toEqual([{ fixtures: {} }, 1]);
+    expect((await save(ana, 'other', 'attic', { id: 'attic', kind: 'plan', name: 'Attic', plan: {} })).status).toBe(200);
+    expect((await draw(ana, 'other')).status).toBe(409);
+  });
+});

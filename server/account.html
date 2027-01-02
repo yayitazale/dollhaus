@@ -386,6 +386,7 @@ label.field small { font-weight: 400; font-size: 14px; color: var(--muted); }
   .homes h2 { flex: 1 0 100%; font-size: 26px; }
   .homes .search { flex: 1; width: auto; }
   .homes select { width: 128px; }
+  .homes .new-home { order: 1; flex: 1 0 100%; }
   .doors { gap: 14px; }
   /* Lying down, so that several are seen at once */
   .door { grid-template: auto / 118px minmax(0, 1fr); }
@@ -484,7 +485,8 @@ setUpTheme();
 /** Plan of a house, with what the server sends: zones, terraces and walls */
 function plan(c) {
   const p = c.plan;
-  if (!p) return svg('svg', { class: 'plan', viewBox: '0 0 10 10', 'aria-hidden': 'true' }, svg('polygon', { points: '1,5 5,1.5 9,5 9,9 1,9' }));
+  // Nor one with nothing drawn yet
+  if (!p || !(p.zones.length || p.air.length)) return svg('svg', { class: 'plan', viewBox: '0 0 10 10', 'aria-hidden': 'true' }, svg('polygon', { points: '1,5 5,1.5 9,5 9,9 1,9' }));
   const all = [...p.zones, ...p.air].flat();
   const [xs, zs] = [0, 1].map((k) => all.map((q) => q[k]));
   const [x, z] = [Math.min(...xs) - 0.3, Math.min(...zs) - 0.3];
@@ -743,6 +745,7 @@ const FEW = 12;
  */
 const SECTIONS = {
   houses: { name: t('Houses'), one: t('House'), icon: 'house', list: () => D.houses, looks: remembered('dollhaus:homes', { grid: true, order: 'name' }), shows: housesShow,
+    action: D.me?.admin && [t('New home'), () => newHome()],
     more: () => D.deleted?.length > 0 && el('button', { id: 'deleted-houses', className: 'button', 'aria-label': t('Deleted houses ({0})', D.deleted.length), onclick: deletedHouses }, icon('bin'), el('span', { textContent: t('Deleted houses ({0})', D.deleted.length) })) },
   users: {
     name: t('People'), one: t('Person'), icon: 'person', group: t('Access'), list: () => all(), howMany: () => D.users.length, type: typeOf, looks: remembered('dollhaus:people', { grid: true, grouped: true, order: 'name' }),
@@ -1268,6 +1271,17 @@ function deletedHouses() {
   put();
   const d = openDialog(t('Deleted houses'), el('div', { className: 'body' }, el('p', { className: 'note', textContent: t('Nobody can enter them. They come back with their designs, their links and who could enter, to the same address.') }), wrong, list));
 }
+/** A home with nothing in it yet, which is drawn on entering */
+function newHome() {
+  openDialog(t('New home'), el('div', { className: 'body' },
+    el('p', { className: 'note', textContent: t('It opens with an empty plan, for you to draw its walls.') }),
+    D.houses.some((c) => c.sample) && el('p', { className: 'note', textContent: t('The sample houses are no longer shown once you have one of your own.') }),
+    form([wholeRow(nameField(''))], t('Create and draw it'), async ({ name }) => {
+      // What the files of the home will say, in the language of whoever makes it
+      const { made } = await request('POST', '/api/admin/houses', { name, texts: { floor: t('Home'), current: t('Current house'), whole: t('The whole house') } });
+      location.assign(`/houses/${made}/`);
+    })));
+}
 /** What the list of the houses has of its own */
 function housesShow() {
   const colors = colorsOf(D.houses);
@@ -1723,6 +1737,7 @@ const VIEWS = {
     };
     draw();
     const some = D.houses.length > 0;
+    const adding = D.me.admin && el('button', { className: 'button new-home', onclick: newHome }, icon('plus'), el('span', { textContent: t('New home') }));
     return [
       el('header', { className: 'top' }, el('div', { className: 'mark', innerHTML: LOGO + NAME }), themeChoice(t),
         (D.me.admin || D.houses.some((c) => c.permission === 'admin')) && el('button', { className: 'button', 'aria-label': t('Administration'), onclick: () => goTo('/admin') }, icon('keyIcon'), el('span', { textContent: t('Administration') })),
@@ -1735,8 +1750,9 @@ const VIEWS = {
       band(),
       newVersion(),
       D.notice && el('div', { className: 'tile notice' }, el('p', { className: 'error', textContent: D.notice }), D.detail && el('p', { style: 'margin: 8px 0; overflow-wrap: anywhere' }, el('code', { textContent: D.detail })), D.broken && el('p', { className: 'note', textContent: D.me.admin ? t('Fix it and open the house again. The saved designs are still in place.') : t('Tell the administrator.') })),
+      !some && adding && el('section', { className: 'homes' }, el('header', {}, adding)),
       some && el('section', { className: 'homes' },
-        el('header', {}, el('h2', {}, t('Your houses'), el('small', { textContent: D.houses.length })), searchBox(t('Search for a house'), '', (v) => { q = v; draw(); }),
+        el('header', {}, el('h2', {}, t('Your houses'), el('small', { textContent: D.houses.length })), adding, searchBox(t('Search for a house'), '', (v) => { q = v; draw(); }),
           selectOf(t('Order'), [['opened', t('Recent')], ['name', t('By name')], ['large', t('By size')]], order, (v) => {
             order = v;
             try { localStorage.setItem(HOMES_ORDER, order); } catch { /* Without storage it is not remembered */ }

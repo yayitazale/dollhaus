@@ -37,7 +37,9 @@ export function miniPlan(v: Home, zones: Zone[]) {
   const wallsOf = (now: Home) => now.walls.map((m) => svg('path', { d: wallPath(m), class: 'wall' }));
   const walls = svg('g', {}, ...wallsOf(v));
   let drawn = v;
-  const [xs, zs] = [0, 1].map((k) => zones.flatMap((z) => z.polygon.map((p) => p[k])));
+  // A home with nothing drawn yet has no rooms to frame
+  const points = zones.length ? zones.flatMap((z) => z.polygon) : ([[v.map[0], v.map[1]], [v.map[2], v.map[3]]] as Point[]);
+  const [xs, zs] = [0, 1].map((k) => points.map((p) => p[k]));
   const [x, z] = [Math.min(...xs) - 0.4, Math.min(...zs) - 0.4];
   const s = svg('svg', { viewBox: `${x} ${z} ${Math.max(...xs) + 0.4 - x} ${Math.max(...zs) + 0.4 - z}`, 'aria-hidden': 'true' },
     ...pieces.values(),

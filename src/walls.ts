@@ -49,7 +49,10 @@ function beside(m: Wall, off: number, every = 0.1): Point[][] {
 /** Why a wall of the home stays where it is: it is part of the outside, or a pillar or a shaft. Nothing if it can be changed. */
 export type Fixed = 'outside' | 'building';
 const known = new WeakMap<Home, Map<string, Fixed | null>>();
+const NOTHING_FIXED: ReadonlyMap<string, Fixed | null> = new Map();
 function fixedOnes(v: Home) {
+  // While the home is being drawn there is no outside to keep yet
+  if (v.drawing) return NOTHING_FIXED;
   if (known.has(v)) return known.get(v)!;
   const why = (m: Wall): Fixed | null => {
     if (m.type === 'pillar' || m.type === 'shaft') return 'building';
@@ -152,8 +155,16 @@ function splitUp(v: Home, walls: Wall[], limits: Limits): Part[] {
     if (i === all.length - 1) slanted.push([b[2], b[3]]);
   });
   for (const z of rooms) if (isSlanted(z)) sidesOf(z.polygon);
+  // Drawing a home, whatever some walls close is a room: there is a margin all around, which is what is left outside
+  const open = !!v.drawing;
+  if (open && !walls.length && !rooms.length) return [];
   const [xs, zs] = [0, 1].map((k) => {
     const cuts = cutsOf([...[...v.walls, ...come].filter((m) => !m.arc).flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...[...freed, ...lines, ...noLines].flatMap((r) => [r[k], r[k + 2]]), ...rooms.filter((z) => !isSlanted(z)).flatMap((z) => z.polygon.map((p) => p[k]))]);
+    if (open) {
+      const all = [...walls.flatMap((m) => [m.rect[k], m.rect[k + 2]]), ...rooms.flatMap((z) => z.polygon.map((p) => p[k]))];
+      cuts.unshift(Math.min(...all) - 1);
+      cuts.push(Math.max(...all) + 1);
+    }
     if (!slanted.length) return cuts;
     const more = slanted.flatMap((s) => s.map((p) => p[k])).sort((a, b) => a - b).filter((n, i, all) => i === 0 || n - all[i - 1] > 1e-9);
     const all = [...cuts];
@@ -220,6 +231,11 @@ function splitUp(v: Home, walls: Wall[], limits: Limits): Part[] {
     if (through.has(i)) continue;
     const p = centre(i);
     const room = rooms.findIndex((z) => inside(p, z.polygon));
+    if (open) {
+      was[i] = room >= 0 ? room : v.terraces.some((z) => inside(p, z.polygon)) ? -2 : -1;
+      free[i] = Number(was[i] > -2 && !walls.some((m) => inWall(p, m)));
+      continue;
+    }
     was[i] = room >= 0 ? room : (freed.some((r) => inR(p, r)) || gone.some((m) => m.arc && inWall(p, m, -0.02))) && !fixed.some((m) => inWall(p, m)) && ![...v.terraces, ...v.rooms].some((z) => inside(p, z.polygon)) && gone.some((m) => inWall(p, m, -0.021)) ? -1 : -2;
     free[i] = Number(was[i] > -2 && !come.some((m) => inR(p, m.rect) && (!m.arc || arcBlocks(m.arc).some((b) => inside(p, b)))));
   }
@@ -277,7 +293,8 @@ function splitUp(v: Home, walls: Wall[], limits: Limits): Part[] {
     const has = new Map<string, number>();
     for (const i of cells) if (was[i] >= 0) has.set(rooms[was[i]].id, (has.get(rooms[was[i]].id) ?? 0) + size(i));
     const surface = cells.reduce((n, i) => n + size(i), 0);
-    if (surface < SCRAP) continue;
+    // What reaches the margin is outside
+    if (surface < SCRAP || (open && cells.some((i) => i < N && (i % W === 0 || i % W === W - 1 || i < W || i >= N - W)))) continue;
     const only = was[start];
     const whole = only >= 0 && cells.length === full[only] && cells.every((i) => was[i] === only) ? rooms[only].id : undefined;
     const own = new Set(cells);
@@ -368,6 +385,9 @@ function viewOf(poly: Point[]): Zone['view'] {
   return { pos, lookAt: far(pos) < 0.1 ? [lookAt[0], mm(lookAt[1] + 0.3)] : lookAt };
 }
 
+/** An id for a room that comes from no other one */
+const freeRoom = (taken: Iterable<string>) => newIn('room', taken);
+
 /** Which room each part is: the one with a point in it, the one of the home that has most of itself there or a new one */
 function namesFor(parts: Part[], v: Home, places: Record<string, RoomPlace>): { id: string; from?: string }[] {
   const r: ({ id: string; from?: string } | undefined)[] = parts.map(() => undefined);
@@ -375,10 +395,10 @@ function namesFor(parts: Part[], v: Home, places: Record<string, RoomPlace>): { 
   const most = (p: Part) => [...p.has].reduce((a, b) => (b[1] > a[1] ? b : a), ['', 0] as [string, number])[0];
   const taken = new Set<string>();
   for (const [id, { at, from }] of Object.entries(places)) {
-    if (!at || (!own.has(id) && !(from && own.has(from)))) continue;
+    if (!at || (!own.has(id) && !(from && own.has(from)) && !v.drawing)) continue;
     const i = parts.findIndex((p, j) => !r[j] && inside(at, p.polygon));
     if (i < 0) continue;
-    r[i] = { id, ...(!own.has(id) && { from }) };
+    r[i] = { id, ...(!own.has(id) && from && { from }) };
     taken.add(id);
   }
   // Each of the others stays where it has most of itself. If two of them are there, the largest.
@@ -398,7 +418,12 @@ function namesFor(parts: Part[], v: Home, places: Record<string, RoomPlace>): { 
   });
   return parts.map((p, i) => {
     if (r[i]) return r[i]!;
-    const from = most(p) || v.rooms.find((z) => !z.shared)!.id;
+    const from = most(p) || (v.drawing ? '' : v.rooms.find((z) => !z.shared)!.id);
+    if (!from) {
+      const id = freeRoom([...own, ...taken]);
+      taken.add(id);
+      return { id };
+    }
     let n = 2;
     while (own.has(`${from}-${n}`) || taken.has(`${from}-${n}`)) n++;
     taken.add(`${from}-${n}`);
@@ -431,7 +456,8 @@ function roomsOf(v: Home, walls: Wall[], places: Record<string, RoomPlace>, limi
   const kept = new Map(v.rooms.map((z) => [z.id, z]));
   const made = parts.map(({ polygon, surface, whole }, i): Room => {
     const { id, from } = ids[i];
-    const own = kept.get(from ?? id)!;
+    const own = kept.get(from ?? id);
+    if (!own) return { id, name: t('Room {0}', id.replace(/^room-/, '')), ceiling: v.clearHeight, polygon, surface: Math.round(surface * 100) / 100, view: viewOf(polygon), label: heartOf(polygon) };
     if (whole === id) return own;
     const { label, view, lightsWith, from: _, ...rest } = own;
     const { pos, lookAt } = view;
@@ -449,11 +475,12 @@ function roomsOf(v: Home, walls: Wall[], places: Record<string, RoomPlace>, limi
   const left = v.rooms.filter((z) => z.shared);
   // In the order of the home, and each new one after the one it was part of
   const order = new Map(v.rooms.map((z, i) => [z.id, i]));
-  const rooms = [...left, ...made].sort((a, b) => order.get(a.from ?? a.id)! - order.get(b.from ?? b.id)! || Number(!!a.from) - Number(!!b.from) || (a.id < b.id ? -1 : 1));
+  const at = (z: Room) => order.get(z.from ?? z.id) ?? order.size;
+  const rooms = [...left, ...made].sort((a, b) => at(a) - at(b) || Number(!!a.from) - Number(!!b.from) || a.id.localeCompare(b.id, 'en', { numeric: true }));
   // Light is shared only where there is still no wall, and not through a room that also shares that of another
   return rooms.map((z) => {
-    const own = kept.get(z.from ?? z.id)!;
-    if (!own.lightsWith || (z === own && rooms.some((q) => q === kept.get(own.lightsWith!)))) return z;
+    const own = kept.get(z.from ?? z.id);
+    if (!own?.lightsWith || (z === own && rooms.some((q) => q === kept.get(own.lightsWith!)))) return z;
     const other = rooms.find((q) => q.id === own.lightsWith && q !== z) ?? rooms.find((q) => q !== z && openOnto(z, q, walls));
     const { lightsWith: _, ...rest } = z;
     return other && !other.lightsWith && openOnto(z, other, walls) ? { ...rest, lightsWith: other.id } : rest;
@@ -467,6 +494,7 @@ export function roomFor(v: Home, id: string, p: Point): string {
   if (own && inside(p, own.polygon)) return id;
   const here = zones.find((z) => !z.shared && inside(p, z.polygon));
   if (here || own) return (here ?? own)!.id;
+  if (!v.rooms.some((z) => !z.shared)) return id;
   return v.rooms.filter((z) => !z.shared).reduce((a, b) => (slackIn(p, b.polygon) < slackIn(p, a.polygon) ? b : a)).id;
 }
 
@@ -533,9 +561,45 @@ export function withWalls(v: Home, plan?: WallWork): Home {
     });
     r.entrance = r.rooms.some((z) => z.id === v.entrance) ? v.entrance : roomFor(r, v.entrance, v.rooms.find((z) => z.id === v.entrance)?.view.pos ?? v.framing.center);
   }
+  if (v.drawing) Object.assign(r, shellFrom(r));
   if (made.size > 30) made.delete(made.keys().next().value!);
   made.set(key, r);
   return r;
+}
+
+// --- A home that is being drawn ---
+
+/** The rectangles a polygon is made of, in strips. One with slanted sides is only roughly so. */
+function stripsOf(poly: Point[]): Rect[] {
+  const zs = cutsOf(poly.map((p) => p[1]));
+  return zs.slice(1).flatMap((z1, i) => {
+    const z = (zs[i] + z1) / 2;
+    const xs = poly.flatMap((a, j) => {
+      const b = poly[(j + 1) % poly.length];
+      return (a[1] > z) === (b[1] > z) ? [] : [mm(a[0] + ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]))];
+    }).sort((a, b) => a - b);
+    return Array.from({ length: xs.length / 2 }, (_, j): Rect => [xs[2 * j], zs[i], xs[2 * j + 1], z1]);
+  });
+}
+/** What goes around the walls of a home that is being drawn: which walls are outer ones, the floor and the roof, and how far it all goes */
+export function shellFrom(v: Home): Partial<Home> {
+  if (!v.walls.length) return { slab: [], roof: [] };
+  const outside = (p: Point) => !v.rooms.some((z) => inside(p, z.polygon)) && !v.walls.some((q) => inWall(p, q));
+  const walls = v.walls.map((m): Wall => {
+    if (m.type !== 'partition' && m.type !== 'facade') return m;
+    // A point or two at an end do not make it one
+    const type = beside(m, 0.06).some((side) => side.filter(outside).length > 2) ? 'facade' : 'partition';
+    return type === m.type ? m : { ...m, type };
+  });
+  const roof = [...walls.map((m) => m.rect), ...v.rooms.flatMap((z) => stripsOf(z.polygon))];
+  // Under the terraces there is floor too, with the sky over them
+  const slab = [...roof, ...v.terraces.flatMap((z) => stripsOf(z.polygon))];
+  const [x0, z0, x1, z1] = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...slab.map((r) => r[i])));
+  return {
+    walls, slab, roof,
+    framing: { center: [mm((x0 + x1) / 2), mm((z0 + z1) / 2)], outline: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]] },
+    map: [x0 - 0.5, z0 - 0.5, x1 + 0.5, z1 + 0.5].map(mm) as Rect,
+  };
 }
 
 // --- What cannot be ---
@@ -597,7 +661,7 @@ function faults(v: Home, plan: WallWork): string[] {
     const wide = m.arc ? m.arc.outer - m.arc.inner : m.rect[3 - along(m)] - m.rect[1 - along(m)];
     const n = Math.max(3, Math.ceil(wide / 0.1));
     const lines = Array.from({ length: n }, (_, i) => beside(m, -((i + 0.5) * wide) / n)[0]);
-    if (lines.flat().some((p) => !isIn(p) && !(m.arc && others.some((q) => inWall(p, q))))) r.push(t('it has to stay inside the home'));
+    if (!v.drawing && lines.flat().some((p) => !isIn(p) && !(m.arc && others.some((q) => inWall(p, q))))) r.push(t('it has to stay inside the home'));
     r.push(...cutOff(placed(m)));
     if (v.fixtures.filter(isStairs).some((q) => fixtureRects(q).some((s) => wallRects(m).some((w) => doOverlap(w, s))))) r.push(t('it bumps into: {0}', t('stairs')));
   }
@@ -653,8 +717,8 @@ export function cleanWalls(x: WallWork, v: Home, longest: number): WallWork {
     const name = typeof p.name === 'string' ? p.name.trim().slice(0, longest) : '';
     const at = some && Array.isArray(p.at) && p.at.length === 2 && p.at.every(isNumber) ? ([p.at[0], p.at[1]] as Point) : undefined;
     const from = !z && typeof p.from === 'string' && v.rooms.some((q) => q.id === p.from && !q.shared) ? p.from : undefined;
-    if (!z && !(at && from)) continue;
-    const place = { ...(name && name !== z?.name && { name }), ...(at && v.rooms.some((q) => q.id === (from ?? id)) && { at }), ...(from && { from }) };
+    if (!z && !(at && (from || v.drawing))) continue;
+    const place = { ...(name && name !== z?.name && { name }), ...(at && (v.drawing || v.rooms.some((q) => q.id === (from ?? id))) && { at }), ...(from && { from }) };
     if (Object.keys(place).length) rooms[id] = place;
   }
   if (!some) return { rooms };
@@ -858,11 +922,13 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
     const back = v.rooms.find((z) => !z.shared && !names.includes(z.id) && (p.has.get(z.id) ?? 0) > z.surface * 0.5 && p.has.get(z.id)! > p.surface * 0.5);
     let id = back?.id;
     if (!id) {
-      const origin = [...p.has].reduce((a, b) => (b[1] > a[1] ? b : a), [v.rooms.find((z) => !z.shared)!.id, 0] as [string, number])[0];
-      let n = 2;
-      while (used.has(`${origin}-${n}`)) n++;
-      id = `${origin}-${n}`;
-      from.set(id, origin);
+      const origin = [...p.has].reduce((a, b) => (b[1] > a[1] ? b : a), [v.drawing ? '' : v.rooms.find((z) => !z.shared)!.id, 0] as [string, number])[0];
+      if (origin) {
+        let n = 2;
+        while (used.has(`${origin}-${n}`)) n++;
+        id = `${origin}-${n}`;
+        from.set(id, origin);
+      } else id = freeRoom(used);
     }
     used.add(id);
     names[i] = id;
@@ -873,7 +939,8 @@ export function editWalls(v: Home, now: Home, plan: WallWork | undefined, walls:
   const anchored = Object.keys(places).length + Object.keys(limits ?? {}).length > 0;
   // Only if they would not be found on their own is it written where each one is
   const alone = namesFor(parts, v, {});
-  const lost = parts.some((_, i) => alone[i].id !== names[i] || !!from.get(names[i]!));
+  // Drawing, there may be nothing in the home to tell them apart by: each one says where it is
+  const lost = !!v.drawing || parts.some((_, i) => alone[i].id !== names[i] || !!from.get(names[i]!));
   if (anchored && lost) parts.forEach((p, i) => {
     const id = names[i]!;
     const origin = from.get(id);

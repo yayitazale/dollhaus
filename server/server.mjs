@@ -14,6 +14,7 @@ import { openUpdates } from './updates.mjs';
 import { bringsWorks, changesPlan, currentId, floorOf, isDraft, isKnownWork, isNowPlan, isPlan, nowPlan, sharedOnly, spaceOf, wholeFiles, withPlan, WHOLE } from './floors.mjs';
 import { withData, BadData, designNames, spacesOf, readData, readLocales, readStudio, listHouses, planOf } from './house.mjs';
 import { correctionOf, savedWith, spacesWith, wrongWith } from './outside.mjs';
+import { drawingFrom, emptyHome, folderFor, isDrawing, withoutWalls } from './drawn.mjs';
 
 /** Of a layout, with all its floors */
 const MAX_BYTES = 1024 * 1024;
@@ -211,12 +212,12 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   /** Of what can be changed of a house: whoever saves says which one they were seeing */
   const versionOfHouse = ({ name, description }) => shortHash({ name, description });
   /** What the account page says of some houses */
-  const describe = (list, me) => Promise.all(list.map(async ({ folder, sample: _, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder, await outsideOf(c.id).catch(() => [])) })));
+  const describe = (list, me) => Promise.all(list.map(async ({ folder, ...c }) => ({ ...c, version: versionOfHouse(c), permission: me.permission(c.id), plan: await planOf(folder, await outsideOf(c.id).catch(() => [])) })));
   /** The measures of the outside of a house that have been put right, in order. Badly written, the house does not open: what is saved on it would not fit. */
   const outsideOf = async (id) => {
     const names = await readNames();
     const list = Object.hasOwn(names, id) ? names[id]?.outside ?? [] : [];
-    if (!Array.isArray(list) || !list.every((c) => c?.floors && Number.isFinite(c.by))) throw new BadData(`${namesFile}: “outside” of “${id}” is not valid`);
+    if (!Array.isArray(list) || !list.every((c) => (isDrawing(c) ? c.plan && typeof c.space === 'string' : c?.floors && Number.isFinite(c.by)))) throw new BadData(`${namesFile}: “outside” of “${id}” is not valid`);
     return list;
   };
   /** Only what comes is changed. What is again as in its files stops being kept apart. */
@@ -301,6 +302,57 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       await settle(c, Array.isArray(adjust) ? adjust : []);
     });
     return res.writeHead(204).end();
+  }
+  /** Keeps the outside of a home as it has been drawn in the web. Only while there is no other plan than today's: all of them are on this one. */
+  async function attendDrawing(req, res, c, me) {
+    if (req.method !== 'POST') throw new Failure(405, 'Method not allowed');
+    if (me.permission(c.id) !== 'admin') throw new Failure(403, 'Only whoever manages the home can draw it');
+    const x = (await body(req)) ?? {};
+    const drawing = drawingFrom(x);
+    if (!drawing) throw new Failure(400, 'It is not a home that can be kept');
+    await inTurn(async () => {
+      await stillThere(c.folder);
+      const list = await outsideOf(c.id);
+      if (x.known !== list.length) throw new Failure(412, 'Someone has changed it in the meantime. Reload the page to see how it is now.');
+      await settle(c);
+      const { spaces } = await openHouse(c, list);
+      if (!Object.hasOwn(spaces, drawing.space)) throw new Failure(400, 'It is not a floor of this home');
+      const folder = join(data, 'variants', c.id);
+      const files = (await readVariants(folder)).filter((v) => VARIANT_ID.test(v?.id ?? ''));
+      if (files.some((v) => isPlan(v) && !isNowPlan(v.id))) throw new Failure(409, 'This home has other plans, which are on the outside it has now');
+      if (files.some((v) => isPlan(v) && v.locked)) throw new Failure(423, 'Its plan is locked');
+      const names = await readNames();
+      names[c.id] = { ...names[c.id], outside: [...list, { ...drawing, at: new Date().toISOString(), who: me.name }] };
+      // The walls of today's plan are in the drawing. Should the server stop here, applying them again changes nothing.
+      for (const v of files) {
+        const without = withoutWalls(v, drawing.space);
+        if (without !== v) await save(join(folder, `${v.id}.json`), without);
+      }
+      await writeWhole(namesFile, `${JSON.stringify(names, null, 2)}\n`);
+      await settle(c);
+    });
+    return res.writeHead(204).end();
+  }
+  /** A home with nothing drawn yet, which is done in the web. Its id is the name of its folder in the data. */
+  async function newHome({ name, texts }) {
+    const called = text(name, 'The name').trim();
+    const own = join(data, 'houses');
+    const taken = new Set([
+      ...(await listHouses([own, houses])).map((c) => c.id), ...(await readHidden()), ...Object.keys(await readNames()),
+      // A deleted one comes back to the same address
+      ...(await deleted.list()).map((x) => x.house),
+      ...(await readdir(join(data, 'variants')).catch(() => [])), ...(await readdir(own).catch(() => [])),
+    ]);
+    const id = folderFor(called, (x) => taken.has(x));
+    const said = Object.fromEntries(Object.entries(texts ?? {}).filter(([k, v]) => ['floor', 'current', 'whole'].includes(k) && typeof v === 'string' && v.length > 0 && v.length <= 80));
+    try {
+      await mkdir(join(own, id), { recursive: true });
+      for (const [file, content] of Object.entries(emptyHome(called, said))) await writeWhole(join(own, id, file), `${JSON.stringify(content, null, 2)}\n`);
+    } catch (err) {
+      if (['EACCES', 'EPERM', 'EROFS'].includes(err.code)) throw new Failure(409, 'The folder of the homes cannot be written');
+      throw err;
+    }
+    return id;
   }
   for (const c of await all()) await settle(c).catch((err) => console.error(`Cannot put right what is saved of “${c.id}”. ${err.message}`));
   // A badly written file shows in the logs at start-up, without waiting for someone to enter
@@ -658,6 +710,10 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
   };
   /** What only administrators do. What it returns goes to the web along with the updated list. */
   const ADMIN = {
+    'POST houses': async (_, x, me) => {
+      const made = await inTurn(() => newHome(x));
+      return { made, ...(await housesNow(me)) };
+    },
     'PUT users :id': async (id, x) => void (await access.saveUser(id, x, (await all()).map((c) => c.id))),
     'DELETE users :id': async (id) => void (await access.removeUser(id)),
     'POST users :id link': (id) => access.passwordLink(id),
@@ -853,8 +909,9 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
     const [, rest] = /^\/api\/variants(\/.*)?$/.exec(inside ?? '') ? ['', inside.slice('/api/variants'.length)] : [];
     const [isImage, image] = /^\/api\/pictures(?:\/([^/]+))?$/.exec(inside ?? '') ?? [];
     const isOutside = inside === '/api/outside';
+    const isDrawn = inside === '/api/drawing';
     const [isPreview, preview] = /^\/api\/previews\/([^/]+)$/.exec(inside ?? '') ?? [];
-    if (!isPage && !isImage && !isPreview && !isOutside && rest === undefined) throw new Failure(404, 'It does not exist');
+    if (!isPage && !isImage && !isPreview && !isOutside && !isDrawn && rest === undefined) throw new Failure(404, 'It does not exist');
     if (isPage && !read) throw new Failure(405, 'Method not allowed');
 
     const me = await access.who(cardOf(req));
@@ -872,13 +929,16 @@ export async function createApp({ web, data, houses, library, locales, fetchLink
       if (isImage) return attendImages(req, res, c, image, me);
       if (isPreview) return attendPreviews(req, res, c, preview, me);
       if (isOutside) return attendOutside(req, res, c, me);
+      if (isDrawn) return attendDrawing(req, res, c, me);
       if (!isPage) return attendVariants(req, res, c, rest, me);
       if (!inside) return goTo(res, `/houses/${house}/${search}`);
       try {
         await turn.catch(() => {});
         const outside = await outsideOf(house);
         const houseData = await openHouse(c, outside);
-        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, ...(outside.length && { outside }), about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin, units: me.units }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
+        // Of what has been drawn the web only needs to count it: it comes in the home
+        const done = outside.map((x) => (isDrawing(x) ? { floor: x.floor } : x));
+        const text = withData(html, { ...houseData, locales: await languages(), session: { house: c.name, permission: me.permission(house), id: house, ...(done.length && { outside: done }), about: updates.about(), news: updates.newsFor(me.news), me: { name: me.name, admin: me.admin, units: me.units }, houses: myHouses.map(({ id, name }) => ({ id, name, permission: me.permission(id) })) } });
         return res.writeHead(200, { ...PAGE, 'content-security-policy': "frame-ancestors 'self'" }).end(text);
       } catch (err) {
         if (!(err instanceof BadData)) throw err;

@@ -949,7 +949,7 @@ export function buildHouse(v: Home, style: Style, layout: Layout, cutHeight = v.
   const [wells, climbs] = [holes(v, 'stairwell'), holes(v, 'stairs')];
   for (const e of v.rooms) floors.add(createMaterial(floorOf(style, e.id)), withGaps(e.polygon, wells, 0, true));
   for (const t of v.terraces) floors.add(createMaterial(floorOf(style, t.id)), withGaps(t.polygon, wells, TERRACE_LEVEL, true));
-  const threshold = createMaterial(floorOf(style, v.rooms[0].id));
+  const threshold = v.rooms.length ? createMaterial(floorOf(style, v.rooms[0].id)) : m.concrete;
   for (const wall of v.walls)
     for (const h of wall.openings ?? [])
       if (h.sill === 0) {

@@ -53,7 +53,7 @@ function openingPart(v: Home, m: Wall, h: Opening): Part {
   const rooms = sides.flatMap((p) => zoneAt(p, v)?.id ?? []);
   return {
     id: h.id, name: h.name ?? h.id, type: h.type, part: 'opening', moves: h.type === 'window' ? 'wall' : 'along',
-    rooms, room: rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0].id,
+    rooms, room: rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0]?.id ?? '',
     center: [mm(x), mm(z)], size: [mm(h.to - h.from), mm(alongX ? z1 - z0 : x1 - x0), mm(h.lintel - h.sill)], turn: alongX ? 0 : 90, y: h.sill,
   };
 }
@@ -100,7 +100,8 @@ export const wallParts = (v: Home, original: Home): Part[] => v.walls.filter((m)
   const [x0, z0, x1, z1] = m.rect;
   const alongX = axisOf(m) === 'x';
   const rooms = [...new Set(besideWall(v, m).flat().map((z) => z.id))];
-  const room = rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0].id;
+  // The walls of a home that is being drawn may not close a room yet
+  const room = rooms.find((id) => v.rooms.some((r) => r.id === id)) ?? v.rooms[0]?.id ?? '';
   if (m.arc) {
     // What it fits in, along the line between its ends
     const { a, b, depth } = chordOf(m.arc);

@@ -611,6 +611,12 @@ export class Viewer {
       const walls = JSON.stringify(this.home.walls.map((m) => m.rect));
       this.home = withFixed(this.original, layout);
       this.listParts();
+      // While the home is being drawn there is more or less of it to be seen
+      if (this.home.drawing) {
+        const [x, z] = this.home.framing.center;
+        this.center.set(x, 0, z);
+        this.outline = aroundOf(this.home);
+      }
       // Light also comes down the stairs
       this.followOpenings(stairs !== JSON.stringify(this.home.fixtures.filter(isStairs)) || walls !== JSON.stringify(this.home.walls.map((m) => m.rect)));
       // The room one is in can be another one now
@@ -1724,6 +1730,8 @@ export class Viewer {
       g.getObjectByName('fabric')!.scale.y = long;
       g.getObjectByName('counterweight')!.position.y = -long - 0.0125;
     }
+    // A home that is being drawn gets bigger or smaller, and so does what its daylight is worked out on
+    if (this.day.length !== this.map.base.length) this.day = new Float32Array(this.map.base.length);
     blendDay(this.map, this.map.windows.map((w) => (this.withFurniture ? aperture(w, [...this.blinds.values()]) : 1)), this.day);
     setDay(this.map, this.day);
     this.illuminate();

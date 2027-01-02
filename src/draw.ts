@@ -10,6 +10,8 @@ import type { Home, Point, Rect, Wall } from './types';
 
 /** How thick a new wall is, in metres */
 export const NEW_WALL = 0.1;
+/** That of the outer walls of a home that is being drawn */
+export const OUTER_WALL = 0.3;
 const EPS = 0.003;
 const mm = (n: number) => Math.round(n * 1000) / 1000;
 const cm = (n: number) => Math.round(n * 100) / 100;
