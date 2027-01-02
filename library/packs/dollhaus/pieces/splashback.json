@@ -1,0 +1,9 @@
+{
+  "name": "Splashback",
+  "category": "Kitchen units",
+  "type": "splashback",
+  "size": [1.2, 0.01, 0.56],
+  "color": "#c9c9c6",
+  "y": 0.89,
+  "againstWall": true
+}

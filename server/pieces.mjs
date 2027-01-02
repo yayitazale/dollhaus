@@ -1,4 +1,5 @@
 // What a pack of the catalogue and its pieces have to be like. It has no dependencies because the web uses it too, to read a pack before sending it.
+import { shapeFaults } from './shape.mjs';
 
 /** The pack that comes with the program. Only its pieces go without the name of the pack in front: saved designs already use those ids. */
 export const BASE = 'dollhaus';
@@ -34,6 +35,8 @@ export function faults(p) {
     else if (typeof p.image !== 'string' || !PICTURE.test(p.image)) r.push('“image” has to be the name of a .jpg of the folder “pictures”');
     if (!isText(p.credit)) r.push('“image” needs “credit”: whose it is and under which license');
   }
+  // Its measurements are worked out from its size, which has to be right first
+  if (p.shape !== undefined && !r.some((w) => w.startsWith('“size”'))) r.push(...shapeFaults(p));
   return r;
 }
 
@@ -41,5 +44,7 @@ export function faults(p) {
 export const cardFaults = (card) => (isObject(card) ? ['name', 'author', 'license'].filter((k) => !isText(card[k])).map((k) => `“${k}” has to be a text`) : ['has to be an object']);
 
 const inLine = (x) => (Array.isArray(x) ? `[${x.map(inLine).join(', ')}]` : isObject(x) ? `{ ${Object.entries(x).map(([k, v]) => `${JSON.stringify(k)}: ${inLine(v)}`).join(', ')} }` : JSON.stringify(x));
+/** A shape is long: each of its parts in its own line */
+const byParts = (parts) => `[\n${parts.map((q) => `    ${inLine(q)}`).join(',\n')}\n  ]`;
 /** A file of a pack as it is written, with one field in each line */
-export const written = (x) => `{\n${Object.entries(x).filter(([, v]) => v !== undefined).map(([k, v]) => `  ${JSON.stringify(k)}: ${inLine(v)}`).join(',\n')}\n}\n`;
+export const written = (x) => `{\n${Object.entries(x).filter(([, v]) => v !== undefined).map(([k, v]) => `  ${JSON.stringify(k)}: ${k === 'shape' && Array.isArray(v) ? byParts(v) : inLine(v)}`).join(',\n')}\n}\n`;

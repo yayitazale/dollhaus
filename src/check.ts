@@ -1,3 +1,4 @@
+import { shapeFaults } from '../server/shape.mjs';
 import * as THREE from 'three';
 import { DOOR_ACTIONS, DOOR_DESIGNS } from './doors';
 import { wallSides } from './surfaces';
@@ -319,6 +320,10 @@ function checkStyle(space: Space, shared: { rooms: Set<string>; items: Set<strin
   }
 }
 
+/** The type of a piece with its own shape that is none of the others */
+const CUSTOM = 'custom';
+const ownShapeFaults = (m: Furniture): string[] => (m.shape === undefined ? [] : shapeFaults(m));
+
 /** The furniture fits, doors open and every room can be walked to */
 function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = false, bare = false) {
   const zones = [...v0.rooms, ...v0.terraces];
@@ -326,7 +331,8 @@ function checkLayout(v0: Home, d: Layout, say: (what: string) => void, own = fal
   for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) say(`the id “${id}” is used more than once`);
   let known = true;
   for (const m of d.furniture) {
-    if (!FURNITURE[m.type]) { known = false; say(`“${m.id}”: there is no type “${m.type}”. There are: ${Object.keys(FURNITURE).join(', ')}`); }
+    for (const what of ownShapeFaults(m)) { known = false; say(`“${m.id}”: ${what}`); }
+    if (!FURNITURE[m.type] && !(m.shape && m.type === CUSTOM)) { known = false; say(`“${m.id}”: there is no type “${m.type}”. There are: ${Object.keys(FURNITURE).join(', ')}`); }
     if (!zones.some((z) => z.id === m.room)) { known = false; say(`“${m.id}”: there is no room “${m.room}”`); }
   }
   if (!known) return;
@@ -451,7 +457,7 @@ export function checkPieces(pieces: CatalogPiece[]): Mistake[] {
   return pieces.flatMap((p) => {
     const file = `piece “${p.id.split('/').at(-1)}”`;
     const m = { ...p, room: '', center: [0, 0], turn: 0 } as unknown as Furniture;
-    if (!builderOf(m)) return [{ file, what: `there is no type “${p.type}”. There are: ${Object.keys(FURNITURE).join(', ')}` }];
+    if (!builderOf(m) || (m.shape && !FURNITURE[m.type] && m.type !== CUSTOM)) return [{ file, what: `there is no type “${p.type}”. There are: ${Object.keys(FURNITURE).join(', ')}${m.shape ? `, and “${CUSTOM}” for what is none of them` : ''}` }];
     const r: Mistake[] = [];
     for (const k of ['color', 'cover', 'frame']) if (p[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(String(p[k]))) r.push({ file, what: `“${k}” has to be a colour, such as "#5d7052"` });
     const kind = finishOf(m);

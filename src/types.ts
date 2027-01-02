@@ -1,3 +1,4 @@
+import type { Shape } from '../server/shape.mjs';
 import type { RadiatorLook } from './radiators';
 
 export type Point = [number, number];
@@ -379,6 +380,8 @@ export interface Furniture {
   glow?: LightLook;
   /** With a light of its own: under it, if it is a wall unit, or inside it, if it is a built-in wardrobe */
   led?: boolean;
+  /** Its own shape, part by part: it is drawn with it instead of as its `type` */
+  shape?: Shape;
   [option: string]: unknown;
 }
 

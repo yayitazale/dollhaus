@@ -1,0 +1,11 @@
+{
+  "name": "Vanity with a flat basin",
+  "category": "Bathroom",
+  "type": "wall-vanity",
+  "design": "slab",
+  "size": [0.9, 0.47, 0.545],
+  "color": "#a08361",
+  "top": "#f2f2ef",
+  "y": 0.32,
+  "againstWall": true
+}
