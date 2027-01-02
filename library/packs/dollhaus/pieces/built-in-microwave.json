@@ -1,0 +1,10 @@
+{
+  "name": "Built-in microwave",
+  "category": "Appliances",
+  "type": "kitchen-wall",
+  "design": "microwave",
+  "size": [0.6, 0.35, 0.75],
+  "color": "#f2f2ef",
+  "y": 1.45,
+  "againstWall": true
+}

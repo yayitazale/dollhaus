@@ -1,4 +1,4 @@
-import { canIntegrate } from './appliances';
+import { canIntegrate, FACES, hasFace } from './appliances';
 import { bringable, type Bringing } from './bring';
 import { chosenPane, hungOn, isTaken, onGlass } from './curtains';
 import { LANG, t, inEnglish, SEARCH_WORDS } from './i18n';
@@ -15,7 +15,7 @@ import { firstPlace, isModule, joinedTo, sofaOf, unitOf } from './modules';
 import { asWork, joinPlans, withFixed } from './fixture-changes';
 import { LEVELS, WHITES } from './glow';
 import { icon } from './icons';
-import { ledFor, ledForFixture } from './leds';
+import { ledFor, ledForFixture, UNDERSIDE } from './leds';
 import { isLamp } from './lights';
 import { DATA, DECORATES, DEMO, NO_SAVE, SEES_DRAFTS, VIEW_ONLY } from './data';
 import { ALL, SPACES, type Space, type SpaceId } from './spaces';
@@ -23,7 +23,7 @@ import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
 import { zoneAt } from './walk';
-import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, PlanChanges, Rect, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, Point, PointPlace, Wall, Zone } from './types';
+import type { LightLook, MaterialDef, DerivedLayout, Home, Material, Furniture, CatalogPiece, Opening, Placed, PlanChanges, Rect, Side, SkirtingLook, Style, Surface, OpeningChange, DoorAction, DoorDesign, RailingDesign, RailingLook, Layout, Point, PointPlace, Wall, Zone, MicrowaveFace } from './types';
 import { agreeing, type Doing, follow, joinVariant, type Parts, partsIn, STEPS, toggleWhole, wholeOnes } from './whole';
 import { changesPlan, wholeFiles } from '../server/floors.mjs';
 import { isPlan, type KnownPlan, layoutFile, needsAdjusting, overtakenWorks, nowPlan, planFile, readPlans, sameWorks, withWorks, worksOf } from './works';
@@ -1916,6 +1916,15 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       for (const q of r.movedOnes) v.furniture[q.id] = { ...v.furniture[q.id], center: q.center, turn: q.turn, ...(q.mirror !== undefined && { mirror: !!q.mirror }) };
     });
   });
+  const face = $<HTMLSelectElement>('card-face-colour');
+  const faceNames = { black: t('Black'), steel: t('Steel'), white: t('White') };
+  face.replaceChildren(...FACES.map((f) => new Option(faceNames[f], f)));
+  face.addEventListener('change', () => {
+    const { id } = chosen!;
+    change('', (v) => {
+      v.furniture[id] = { ...v.furniture[id], face: face.value as MicrowaveFace };
+    });
+  });
   const toggles = { 'card-washes': 'washes', 'card-like-wall': 'likeWall' };
   for (const [id, k] of Object.entries(toggles))
     $(id).addEventListener('click', () => {
@@ -1944,7 +1953,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   $('card-integrate').addEventListener('click', () => {
     const m = chosen!;
     const { style, layout } = shown();
-    const { integrated: _i, color: _c, top: _t, finish: _f, ...rest } = goes.furniture[m.id] ?? {};
+    const { integrated: _i, color: _c, top: _t, finish: _f, face: _a, ...rest } = goes.furniture[m.id] ?? {};
     if (m.type === 'microwave' && m.integrated) {
       // Back to the size it had, on the nearest worktop or table
       const { size: _s, y: _y, ...free } = rest;
@@ -1963,11 +1972,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const level = m.integrated || m.design === 'combi' ? null : resize(m, [m.size[0], m.size[1], 0.89], layout.furniture, viewer.home, viewer.name);
     const fits = level && !level.problems.length;
     if (m.type === 'microwave') {
-      const size: Furniture['size'] = [0.6, 0.4, 0.72];
-      const s = findSpot({ ...m, integrated: true, size, y: 1.4 }, m.room, m.center, layout.furniture.filter((q) => q.id !== m.id), viewer.home);
+      // The same unit there is in the catalogue
+      const size: Furniture['size'] = [0.6, 0.35, 0.75];
+      const s = findSpot({ ...m, integrated: true, face: 'black', size, y: UNDERSIDE }, m.room, m.center, layout.furniture.filter((q) => q.id !== m.id), viewer.home);
       if (!s) return notify(t('There is no room for its cupboard on the walls of this room.'));
       return change('', (v) => {
-        v.furniture[m.id] = { ...rest, size, center: s.center, turn: s.turn, y: s.y, integrated: true, color: fronts.color, ...(material && { finish: material }) };
+        v.furniture[m.id] = { ...rest, size, center: s.center, turn: s.turn, y: s.y, integrated: true, face: 'black', color: fronts.color, ...(material && { finish: material }) };
       });
     }
     change('', (v) => {
@@ -3446,6 +3456,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       $('card-whole').hidden = sofaOf(m, d.furniture).length < 2;
       $('card-whole').setAttribute('aria-pressed', String(whole));
       $('card-swap').hidden = locked || !canSwap(m, d.furniture);
+      $('card-face').hidden = building || locked || !hasFace(m);
+      if (hasFace(m)) face.value = m.face ?? 'black';
       $('card-integrate').hidden = locked || !canIntegrate(m);
       $('card-integrate').textContent = m.integrated ? t('Make free-standing') : t('Build in');
       const led = ledIn(m);

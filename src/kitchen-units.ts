@@ -5,6 +5,7 @@ import { M, ownColor, ownTop, Piece } from './fixtures';
 import type { Constructor } from './furniture';
 import { crockery, dishCavity, doors, drawer, drum, hollow, ovenCavity, shelved } from './inside';
 import { mat } from './paint';
+import { builtInMicrowave } from './small-appliances';
 import { tube } from './shapes';
 import type { Furniture, Rect } from './types';
 
@@ -302,18 +303,20 @@ export const KITCHEN_WALLS: Record<string, Constructor> = {
     p.leaf('up', [0.002, p.w - 0.002, 0, h], p.d, () => p.box(c, 0.002, p.w - 0.002, 0, h, p.d - T, p.d));
   },
   open: (p, m, h) => openShelves(p, bodyOf(p, m), 0, h, p.d),
-  /** With a microwave set into its lower part, behind a black door that stands out a little */
+  /** With a microwave built into its lower part and a door above it */
   microwave(p, m, h) {
     const c = bodyOf(p, m);
     const f = p.d - T;
     const [niche, w] = [0.39, Math.min(0.6, p.w)];
     shelved(p, c, 0, p.w, niche, h, f, 0);
     doors(p, c, 0.002, p.w - 0.002, niche, h, f, p.d, 'left', 0.004);
-    ovenCavity(p, c, 0, w, 0, niche - 0.002, f);
+    // Only what frames the niche: the front of the microwave covers it
+    for (const x of [0, w - G]) p.box(c, x, x + G, 0, niche - 0.002, 0, f);
+    p.box(c, G, w - G, 0, 0.004, 0, f);
+    p.box(c, G, w - G, niche - 0.004, niche - 0.002, 0, f);
+    p.box(c, G, w - G, 0.004, niche - 0.004, 0, 0.005);
     if (p.w > w) p.box(c, w, p.w, 0, niche - 0.002, 0, p.d);
-    // The frame around its door is like the units
-    for (const [x0, x1, y0, y1] of [[0.002, 0.01, 0, niche - 0.002], [w - 0.01, w, 0, niche - 0.002], [0.01, w - 0.01, 0, 0.02], [0.01, w - 0.01, niche - 0.02, niche - 0.002]]) p.box(c, x0, x1, y0, y1, f, p.d);
-    p.leaf('left', [0.01, w - 0.01, 0.02, niche - 0.02], p.d + 0.015, () => p.box(M.black, 0.01, w - 0.01, 0.02, niche - 0.02, f + 0.002, p.d + 0.015));
+    builtInMicrowave(p, m, 0, 0.004, w);
   },
 };
 

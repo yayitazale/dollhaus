@@ -1,4 +1,4 @@
-import { canIntegrate } from './appliances';
+import { canIntegrate, FACES, hasFace } from './appliances';
 import { bareStyle } from '../server/bare.mjs';
 import { faults, ID, isObject } from '../server/pieces.mjs';
 import { translateData } from '../server/i18n.mjs';
@@ -601,6 +601,8 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
     for (const [k] of COLORS) if (color(c[k])) q[k] = c[k];
     if (c.integrated === true && canIntegrate(m)) q.integrated = true;
     if (typeof c.washes === 'boolean' && canWash(m)) q.washes = c.washes;
+    // Of a microwave built in from its card, the front is also what says which of the two it is
+    if (FACES.includes(c.face!) && (hasFace({ ...m, ...q }) || (m.type === 'microwave' && q.integrated))) q.face = c.face;
     if (typeof c.led === 'boolean' && ledFor({ ...m, ...q })) q.led = c.led;
     if (typeof c.likeWall === 'boolean' && canBeLikeWall(m)) q.likeWall = c.likeWall;
     if (isPicture(m)) {

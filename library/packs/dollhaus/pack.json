@@ -33,7 +33,7 @@
     "panel-bath", "oval-bath", "clawfoot-bath", "corner-bath", "bath-mixer", "bath-filler",
     "combi-fridge", "american-fridge", "retro-fridge", "low-fridge", "wine-fridge", "dishwasher", "glass-cooker", "wide-cooker", "chimney-hood", "glass-hob", "gas-hob", "built-in-oven", "island-hood", "gas-boiler", "wall-unit-microwave", "base-unit-washing-machine", "base-unit-dishwasher",
     "washing-machine", "dryer", "laundry-tower", "top-loader", "robot-vacuum", "stick-vacuum", "ironing-board", "clothes-horse", "canvas-laundry-basket",
-    "microwave", "mini-oven", "air-fryer", "portable-hob", "espresso-machine", "filter-coffee", "toaster", "kettle", "blender", "stand-mixer", "juicer",
+    "microwave", "built-in-microwave", "mini-oven", "air-fryer", "portable-hob", "espresso-machine", "filter-coffee", "toaster", "kettle", "blender", "stand-mixer", "juicer",
     "standing-fan", "table-fan", "ceiling-fan", "split-ac", "flat-split-ac", "console-ac", "outdoor-unit", "wall-outdoor-unit", "twin-outdoor-unit", "portable-ac", "air-purifier", "dehumidifier", "electric-radiator",
     "tower-computer", "all-in-one-computer", "laptop", "monitor", "ultrawide-monitor", "keyboard-mouse", "printer", "wifi-router", "ceiling-antenna", "wall-antenna", "table-antenna", "nas", "network-rack", "ceiling-camera", "wall-camera", "table-camera",
     "wall-television", "standing-television", "tripod-television", "soundbar", "shelf-speaker", "floor-speaker", "subwoofer", "satellite-speaker", "standing-satellite-speaker", "wall-satellite-speaker", "turntable", "projector", "projection-screen", "home-console", "handheld-console", "retro-console",
