@@ -29,7 +29,7 @@ There is no editor to draw walls with. A home is a folder of plain JSON files, i
 
 - **See it**: from above as a dollhouse, as a plan with dimensions, and in first or third person. Daylight comes in through the windows according to the date, the time and where the home is.
 - **Change it**: move, turn and add furniture; paint walls; change floors, tiles and worktops. Everything is checked: nothing goes through a wall or keeps a door from opening.
-- **Compare it**: layouts proposed for a room can be combined and measured, with walking distances, narrow passages and free floor.
+- **Compare it**: layouts proposed for a room can be brought together and measured, with walking distances, narrow passages and free floor.
 - **Share it**: users, groups and invitation links. Each person sees only the homes they have been given.
 - **Several homes** in a single container, all of them in files that you can edit.
 

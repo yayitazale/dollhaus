@@ -192,7 +192,13 @@ const FIGURES = {
     await page.waitForTimeout(800);
     await page.mouse.click(...(await at([7.6, 4.15])));
   }),
-  proposals: screen(720, 1.5, redesign('#t-layout')),
+  proposals: screen(720, 1.5, async (page) => {
+    await redesign('#t-layout')(page);
+    // The pictures of the cards are made one by one
+    await page.waitForFunction(() => [...document.querySelectorAll('#variants .shot img')].every((x) => x.src && x.complete), null, { timeout: 120000 });
+    // So that the groups of two rooms are seen, with their closer pictures
+    await page.evaluate(() => document.querySelector('#variants section:nth-child(2)').scrollIntoView());
+  }),
   compare: screen(720, 1.5, async (page) => {
     await page.click('[data-opens="p-more"]');
     await page.click('#menu-two');
@@ -216,7 +222,7 @@ const FIGURES = {
   redesign: film(async ({ tap, wait, shot }) => {
     await tap('#redesign');
     await tap('#t-layout', 700);
-    await tap('#layouts button:has-text("Chaise longue by the window")', 300);
+    await tap('#variants .choose:has-text("Chaise longue by the window")', 300);
     await wait(4, 200, 300);
     await shot(900);
     await tap('#t-materials', 600);

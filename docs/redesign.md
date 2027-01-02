@@ -150,11 +150,19 @@ Where there is a terrace or stairs, there is also **Railing**: bars, cables, gla
 
 ## Layout
 
-**Layout** has the ways to decorate the plan you are in. Tap one to see it, and **New layout** to begin another: see [Save and compare](designs.md#plans-and-layouts).
+**Layout** has the ways to decorate the plan you are in, each one as a card with its picture. Tap one to see it, and **New layout** to begin another: see [Save and compare](designs.md#plans-and-layouts).
 
-Below, **Proposals by room** are those that come with the home, each with what is gained and what is lost. You can combine those of several rooms.
+Those that are not like today’s in a single room are listed under the name of that room, and their picture is closer to it. The rest are in **General**. Tap a name to fold or open its group.
 
-![The proposals of the sample house](images/proposals.jpg)
+The picture of each layout is drawn once, kept on the server and in your browser, and drawn again only when what it shows changes: the first time the list is opened it may take a few seconds.
+
+The proposals that come with the home are in the same list, each with what is gained and what is lost. They stay as they are: give what you do on one a name to keep it.
+
+![The layouts and proposals of the sample house, as cards](images/proposals.jpg)
+
+**Bring a room** copies one or more rooms of another layout of the same plan to the one on show, and leaves the rest as it is. It is how two proposals are combined: open one and bring the other room from the other. **All the rooms of this floor** brings the whole floor. Sockets, switches and fixed lamps stay where they are, as they are part of the plan. It is also in the menu of each card.
+
+The top of the panel always says where you are: the plan and, after it, the layout.
 
 Designs that change several floors at once, such as other stairs, are in [Building work](#building-work).
 
