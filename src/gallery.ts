@@ -106,7 +106,8 @@ export function setUpGallery(viewer: Viewer, home: Home, zones: Zone[], center: 
       b.addEventListener('click', async () => file && (await deliver(`house-${file.name}`, file.data)) && notify(t('Image saved.')));
       /** Puts the picture in its frame, also in place of another one */
       return (data: Blob, what: Element, ext: string) => {
-        if (file) file.data = data;
+        // The other plan may be another kind of file
+        if (file) Object.assign(file, { data, name: file.name.replace(/[^.]+$/, ext) });
         else filePaths.push((file = { name: `${String(filePaths.length + 1).padStart(2, '0')}-${forFile(level ? `${level.name} ${name}` : name)}.${ext}`, data }));
         picture.replaceChildren(what);
         b.disabled = false;
