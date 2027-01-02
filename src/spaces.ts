@@ -1,7 +1,7 @@
 import { allAsPieces } from './as-pieces';
 import { DATA } from './data';
 import { withFixed } from './fixture-changes';
-import { inside } from './geometry';
+import { cellsOf, doOverlap, inside } from './geometry';
 import { t } from './i18n';
 import { isStairs, landing, stairsOf } from './stairs';
 import type { Layout, DerivedLayout, Fixture, FixtureChanges, Style, DerivedStyle, Home } from './types';
@@ -116,10 +116,22 @@ function joined(spaces: Spaces): Spaces {
       if (room) fixtures.get(above.id)!.push({ ...linked, id: `well-${q.id}`, type: 'stairwell', room: room.id, stairs: q.id, gap: rise - e.data.clearHeight });
     }
   });
+  const open = (x: Space) => x.data.rooms.filter((z) => z.openBelow);
+  const cells = (x: Space) => open(x).flatMap((z) => cellsOf(z.polygon, []));
   floors.forEach((e, i) => {
-    const above = floors[i + 1];
-    const gapAbove = above && (above.elevation ?? 0) - (e.elevation ?? 0) - e.data.clearHeight;
-    r[e.id] = { ...e, data: { ...e.data, fixtures: fixtures.get(e.id)!, ...(above && { gapAbove }) } };
+    const [under, above] = [floors[i - 1], floors[i + 1]];
+    const rise = above && (above.elevation ?? 0) - (e.elevation ?? 0);
+    const gapAbove = above && rise - e.data.clearHeight;
+    // The rooms above that are open to this floor, and what this floor is open to
+    const openAbove = above && gapAbove <= MAX_GAP ? open(above).flatMap((z) => cellsOf(z.polygon, []).map((rect) => ({ rect, ceiling: rise + z.ceiling }))) : [];
+    let below: Home['below'];
+    if (under && open(e).length) {
+      const down = (e.elevation ?? 0) - (under.elevation ?? 0);
+      const walls = down - under.data.clearHeight;
+      const ceilings = under.data.rooms.filter((q) => cellsOf(q.polygon, []).some((a) => cells(e).some((b) => doOverlap(a, b)))).map((q) => q.ceiling);
+      if (walls <= MAX_GAP) below = { rise: down, walls, edge: down - Math.min(under.data.clearHeight, ...ceilings) };
+    }
+    r[e.id] = { ...e, data: { ...e.data, fixtures: fixtures.get(e.id)!, ...(above && { gapAbove }), ...(openAbove.length && { openAbove }), ...(below && { below }) } };
   });
   return r;
 }

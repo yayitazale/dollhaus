@@ -1,0 +1,59 @@
+{
+ "id": "first-floor",
+ "name": "As it is now",
+ "furniture": [
+  {
+   "id": "desk",
+   "name": "Desk",
+   "type": "table",
+   "room": "gallery",
+   "center": [
+    2.2,
+    0.66
+   ],
+   "size": [
+    1.4,
+    0.65,
+    0.74
+   ],
+   "turn": 0,
+   "color": "#d9c9ac",
+   "legs": "#efeeea"
+  },
+  {
+   "id": "desk-chair",
+   "name": "Desk chair",
+   "type": "office-chair",
+   "room": "gallery",
+   "center": [
+    2.2,
+    1.35
+   ],
+   "size": [
+    0.6,
+    0.6,
+    0.95
+   ],
+   "turn": 180,
+   "color": "#3f434a"
+  },
+  {
+   "id": "armchair",
+   "name": "Armchair",
+   "type": "armchair",
+   "room": "gallery",
+   "center": [
+    3.0,
+    4.9
+   ],
+   "size": [
+    0.68,
+    0.74,
+    0.82
+   ],
+   "turn": 180,
+   "color": "#a35f44",
+   "legs": "#8a6544"
+  }
+ ]
+}

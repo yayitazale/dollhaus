@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { t } from './i18n';
 import type { Home, Point, RailingDesign, RailingLook, Zone } from './types';
+import { openRooms } from './voids';
 
 export const RAILING_DESIGNS: { id: RailingDesign; name: () => string }[] = [
   { id: 'bars', name: () => t('Upright bars') },
@@ -43,6 +44,7 @@ export function withRailing(v: Home): { id: string; room: string; stairs: boolea
   const around = new Set(v.railings.flatMap((l) => l.slice(1).map((b, i) => terraceOf(v, [l[i], b])?.id)));
   return [
     ...v.terraces.filter((z) => around.has(z.id)).map((z) => ({ id: z.id, room: z.id, stairs: false, look: z.railing })),
+    ...openRooms(v).map((z) => ({ id: z.id, room: z.id, stairs: true, look: z.railing })),
     ...v.fixtures.filter((q) => q.type === 'stairs' || q.type === 'stairwell').map((q) => ({ id: q.id, room: q.room, stairs: true, look: q.railing as RailingLook | undefined })),
   ];
 }

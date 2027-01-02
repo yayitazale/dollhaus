@@ -32,6 +32,8 @@ const lightOfFloor = () => ({
   spotlightZone: { value: new Array<number>(MAXIMUM).fill(0) },
   /** Height of the floor in the scene */
   storey: { value: 0 },
+  /** How far under it is still indoors */
+  foot: { value: 0 },
 });
 export type FloorLight = ReturnType<typeof lightOfFloor>;
 
@@ -79,6 +81,7 @@ uniform sampler2D silhouettes;
 uniform float rows;
 uniform sampler2D day;
 uniform vec4 dayBox;
+uniform float foot;
 uniform float dayLayers;
 #ifdef OWN_LIGHT
 varying float vRoom;
@@ -200,9 +203,9 @@ float layer = 0.0;
 if (abs(vRoom) > 0.5) zoneHere = layer = max(0.0, floor(vRoom + 0.5));
 if (vRoom < -0.5) onMap = false;
 #endif
-float dayShare = onMap && vHouse.y > -0.04 ? max(minDay, dayIn(dayUv, layer)) : 1.0;
+float dayShare = onMap && vHouse.y > -foot - 0.04 ? max(minDay, dayIn(dayUv, layer)) : 1.0;
 // Indoors, light comes from where there is more: faces towards the window are brighter than the others
-if (zoneHere > 0.5 && vHouse.y > -0.04) {
+if (zoneHere > 0.5 && vHouse.y > -foot - 0.04) {
   vec2 center = dayUv + houseNormal.xz * 0.2 * dayBox.zw;
   vec2 farOff = 0.35 * dayBox.zw;
   vec4 sides = vec4(dayIn(center + vec2(farOff.x, 0.0), layer), dayIn(center - vec2(farOff.x, 0.0), layer), dayIn(center + vec2(0.0, farOff.y), layer), dayIn(center - vec2(0.0, farOff.y), layer));
@@ -363,6 +366,7 @@ export function setDay(map: DayMap, values: Float32Array, floor: FloorLight = u)
   }
   floor.dayBox.value.set(map.x0, map.z0, 1 / (map.width * CELL), 1 / (map.height * CELL));
   floor.dayLayers.value = layers;
+  floor.foot.value = map.foot ?? 0;
   const pixels = floor.day.value.image.data as Uint16Array;
   for (let i = 0; i < values.length; i++) {
     pixels[2 * i] = THREE.DataUtils.toHalfFloat(Math.min(DAY_LIMIT, values[i]));

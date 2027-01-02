@@ -209,6 +209,8 @@ export function problems(m: Furniture, all: Furniture[], v: Home, name: (id: str
   else if (v.walls.some((w) => w.type === 'partition' && bodyOf(w).some((q) => whole.some((c) => outlinesOverlap(c, q, 0.012))))) r.push(t('there is a wall there'));
   else if ('ceiling' in zone && heights(m)[1] > (driving(m) === 'ceiling' ? ceilingAt(v, m.room, m.center) : ceilingOver(v, m.room, whole)) + 0.001) r.push(t('it is too tall'));
   if (driving(m) === 'ceiling' && zone && !('ceiling' in zone)) r.push(t('there is no ceiling there'));
+  // In a room open to the floor below, only what hangs or goes on a wall
+  if (v.below && zone && 'openBelow' in zone && zone.openBelow && (m.y ?? 0) < 0.3) r.push(t('there is no floor there'));
   if (isLeaning(m)) {
     if (!hasSupport(m, all, v)) r.push(t('there is nothing under it there'));
     if (!hasWallBehind(m, v)) r.push(t('it has no wall to lean against'));
