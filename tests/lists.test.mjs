@@ -245,6 +245,8 @@ describe('as a table', () => {
   it('a card of its grid opens the page too', () => {
     const open = vi.fn();
     put(table({ open }), { grid: true });
+    // What it opens is not a card, and it does not say it is
+    expect([$('.item .see').textContent, $('.item .see').getAttribute('aria-label')]).toEqual(['See', 'See pear']);
     $('.item .see').click();
     expect(open).toHaveBeenCalledExactlyOnceWith(FRUIT[0]);
   });

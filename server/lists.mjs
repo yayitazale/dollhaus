@@ -266,7 +266,7 @@ export function controls(t, lang) {
     };
     const item = (x) => drawn(x, el('div', { className: `item ${own.off?.(x) ? 'off' : ''}` }, own.batch && tick(x), own.picture(x),
       el('span', { className: 'text' }, own.link?.(x) ? el('strong', {}, el('a', { href: own.link(x), target: '_blank', rel: 'noopener', textContent: own.name(x) })) : el('strong', { textContent: own.name(x) }), el('span', { className: 'note', textContent: own.note(x) }), tagsOf(x)), own.extra?.(x),
-      (own.card || own.open) && el('button', { className: 'button see', textContent: t('See card'), 'aria-label': t('See the card of {0}', own.name(x)), onclick: () => (own.card ? choose(own.id(x)) : own.open(x)) })));
+      (own.card || own.open) && el('button', { className: 'button see', textContent: own.card ? t('See card') : t('See'), 'aria-label': own.card ? t('See the card of {0}', own.name(x)) : t('See {0}', own.name(x)), onclick: () => (own.card ? choose(own.id(x)) : own.open(x)) })));
     const itemsOf = (l) => el('div', { className: 'items' }, l.map(item));
 
     function table(l) {
