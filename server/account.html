@@ -718,6 +718,9 @@ const SUB = {
 };
 const veneer = (textContent, kind = '') => el('span', { className: `veneer ${kind}`, textContent });
 const chips = (l) => l.sort(byName).map((g) => veneer(g.name));
+const catalogTags = (p) => [p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))];
+/** How many times the pieces of a catalogue are in the saved designs */
+const piecesUsed = (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0);
 const groupsOf = (u) => D.groups.filter((g) => u.groups?.includes(g.id));
 
 const act = (textContent, onclick, kind = '') => el('button', { className: `button ${kind}`, textContent, onclick });
@@ -776,15 +779,19 @@ const SECTIONS = {
     action: [t('Add group'), () => newGroup()],
   },
   catalogs: {
-    name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, looks: remembered('dollhaus:catalogue-list', { order: 'name' }),
+    name: t('Catalogues'), one: t('Catalogue'), icon: 'box', group: t('Library'), list: () => D.catalogs, looks: remembered('dollhaus:catalogue-list', { grid: true, order: 'name' }),
     shows: () => ({
       words: (p) => [p.name, p.id, p.author ?? ''],
+      picture: portrait, off: (p) => p.off, tags: catalogTags, extra: (p) => onSwitch(!p.off, p.name, () => turn(!p.off, { packs: [p.id] }, p.name)),
+      // A card says in words what the table has in its columns
+      note: (p) => [SUB.catalogs(p), piecesUsed(p) ? t('used: {0}', piecesUsed(p)) : t('not used')].join(' · '),
+      orders: [['name', t('By name'), byName], ['pieces', t('Most pieces first'), (a, b) => b.pieces.length - a.pieces.length || byName(a, b), true], ['used', t('Most used first'), (a, b) => piecesUsed(b) - piecesUsed(a) || byName(a, b), true]],
       columns: [
         { id: 'pieces', title: t('Pieces'), cell: (p) => p.pieces.length, order: (p) => p.pieces.length, kind: 'number' },
-        { id: 'used', title: t('Used'), cell: (p) => p.uses.reduce((n, u) => n + Object.values(u.pieces).reduce((a, b) => a + b, 0), 0), order: (p) => p.uses.length, kind: 'number' },
+        { id: 'used', title: t('Used'), cell: piecesUsed, order: piecesUsed, kind: 'number' },
         { id: 'author', title: t('Whose it is'), cell: (p) => p.author ?? '', order: (p) => p.author ?? '' },
         { id: 'license', title: t('License'), cell: (p) => el('span', { className: 'note', textContent: p.license ?? '' }), order: (p) => p.license ?? '' },
-        { id: 'status', title: t('Status'), cell: (p) => [p.mistakes.length > 0 && veneer(t('With mistakes'), 'warn'), !p.own ? veneer(t('Comes with {0}', NAME), 'pine') : p.source && veneer(t('From a link'))].filter(Boolean), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
+        { id: 'status', title: t('Status'), cell: (p) => catalogTags(p).filter(Boolean), order: (p) => (p.mistakes.length ? 1 : p.own ? 3 : 2) },
         { id: 'on', title: t('On'), cell: (p) => onSwitch(!p.off, p.name, (e) => { e.stopPropagation(); turn(!p.off, { packs: [p.id] }, p.name); }), order: (p) => (p.off ? 1 : 0), kind: 'switch', always: true },
       ],
       filters: [status(D.catalogs, t('On and off'), { on: { name: t('On'), passes: (p) => !p.off }, off: { name: t('Off'), passes: (p) => p.off } })],
