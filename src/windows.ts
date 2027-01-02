@@ -94,7 +94,7 @@ export function freeTurns(v: Home, d: Layout | null, withFixtures: boolean, m: W
   const limits: Outline[] = [
     ...v.walls.filter((q) => q !== m).flatMap((q) => stretches(q, v.clearHeight)).filter((t) => blocks([t.y0, t.y1])).map((t) => fromRect(t.rect)),
     ...v.fixtures.filter((q) => (withFixtures || isStairs(q)) && !q.onCeiling && blocks(fixedHeights(q))).map((q) => fromRect(q.rect)),
-    ...(d?.furniture ?? []).filter((q) => q.type !== 'blind' && q.type !== 'curtain' && q.type !== 'pergola' && q.type !== 'shower-curtain' && !isOutlet(q) && blocks(heights(q))).flatMap(outlines),
+    ...(d?.furniture ?? []).filter((q) => q.type !== 'blind' && q.type !== 'curtain' && q.type !== 'pergola' && q.type !== 'shower-curtain' && q.type !== 'splashback' && q.type !== 'inset-sink' && !isOutlet(q) && blocks(heights(q))).flatMap(outlines),
   ];
   const side = innerSide(v, m, h);
   return panels(h).map((p) => {

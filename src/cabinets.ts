@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { bar } from './fitted-furniture';
-import { M, openGap, type Piece } from './fixtures';
+import { M, ownColor, openGap, type Piece } from './fixtures';
 import { crockery as tableware, drawer, hollow, shelved, wardrobeInside } from './inside';
 import { fronts } from './office';
 import { mat } from './paint';
@@ -380,7 +380,7 @@ export const WARDROBES: Record<string, Constructor> = {
   shelves: (p, m, h) => column(p, m, h, 'shelves'),
 };
 function column(p: Piece, m: Furniture, h: number, what: 'door' | 'rail' | 'shelves') {
-  const c = m.color ? mat(m.color, 0.55) : p.front(M.white);
+  const c = ownColor(p, m, 0.55);
   const g = 0.018;
   const [y0, y1, f0] = [0.06, h - g, p.d - 0.03];
   p.box(M.plinthOf, 0, p.w, 0, y0 - g, 0, p.d - 0.06);

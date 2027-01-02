@@ -1,3 +1,4 @@
+import { allAsPieces } from './as-pieces';
 import { DATA } from './data';
 import { withFixed } from './fixture-changes';
 import { inside } from './geometry';
@@ -124,7 +125,7 @@ function joined(spaces: Spaces): Spaces {
 }
 
 /** The spaces of the house on show */
-export const SPACES: Spaces = linkFloors(DATA.spaces);
+export const SPACES: Spaces = linkFloors(allAsPieces(DATA.spaces, DATA.catalog.furniture));
 export const FLOORS = floorsOf(SPACES);
 /** Its floors and its garages: what each design covers */
 export const ALL = allOf(SPACES);

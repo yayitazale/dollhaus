@@ -65,11 +65,23 @@ HOUSE=<name> npm run views -- --views plan,dollhouse --output /tmp/views
 
 `views` needs Playwright: `npm i --no-save playwright && npx playwright install chromium`. Without it, ask the person to open `HOUSE=<name> npm run dev` and send you a screenshot. Check that the home is **not mirrored**, that doors open to the right side, and that the windows are where they should be.
 
-## 4. What is built in: `fixtures` and `lights`
+## 4. What is built in, and `lights`
 
 Kitchen, bathrooms, wardrobes and radiators, from the photos. Standard measurements help: base units are 0.6 m deep and 0.6 m wide each, wall units 0.35 m deep, a wardrobe 0.6 m, a shower 0.7 to 0.8 m, a toilet about 0.37 × 0.68 m. A row of cupboards in a photo gives the length of the wall: count the doors.
 
-Everything you put in `fixtures`, except the stairs, can be taken away in the web, and put back: nothing is there for good because it is in the file.
+**Kitchens, bathrooms and built-in wardrobes are pieces of the catalogue**, as the rest of the furniture is, so that their size and look can be changed in the web. Write them in the `furniture` of [the layout](#6-furniture-layoutscurrentjson), not in `home.json`:
+
+- Take the piece that looks most like each one from `library/packs/dollhaus/pieces/`: copy its `type`, `design`, `color`, `top` and other options, and give it your `size`.
+- Add `"locked": true`, so that nobody moves it by accident while decorating.
+- A kitchen is a run of pieces side by side: base units (`base-unit-doors`, `base-unit-three-drawers`, `base-unit-dishwasher`…), with an `inset-sink` and a `glass-hob` on them (their `y` is 0.89), a `splashback` behind, wall units (`wall-unit-doors`, with `y` 1.45) and tall ones (`larder-unit`, `oven-column`, `combi-fridge`).
+- A bathroom: a `wall-vanity-drawers` with a `round-lit-mirror` over it, a `close-coupled-toilet`, and for a shower a `shower-tray`, a `sliding-screen` and a `shower-column`.
+- A wardrobe: `built-in-wardrobe-hinged`, `-sliding` or `-panelled`, with the number of `doors`.
+
+```json
+{ "id": "sink-unit", "name": "Sink unit", "type": "kitchen-base", "design": "doors", "room": "kitchen", "center": [0.6, 0.6], "size": [0.6, 0.6, 0.89], "turn": 0, "color": "#f2f2ef", "top": "#39332f", "locked": true }
+```
+
+In [`fixtures`](house-format.md#fixtures) of `home.json` goes only what has no piece of its own: radiators and towel rails, stairs, fireplaces, lattices and the installations of a garage. Everything there, except the stairs, can be taken away in the web, and put back.
 
 ## 5. Finishes: `styles/current.json`
 

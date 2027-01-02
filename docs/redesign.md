@@ -118,9 +118,9 @@ When decorating, tap one, or find it in **Furniture → Part of the house**. It 
 - **Type of radiator** changes a radiator or a towel rail for another: sections, panel, columns, cast iron, bars…
 - **Type of light** swaps a ceiling light for a round light, a panel, a rail, a pendant… **Type** does the same with sockets and switches.
 
-Kitchen units, wardrobes and bathroom fixtures that come with the home are moved here too. They come locked: open the padlock of their card.
+The kitchen, the wardrobes and the bathroom that come with the home are pieces of the catalogue like any other, and their size and look are changed in the same way. They come locked: open the padlock of their card to move them.
 
-**Remove**, on the card, in **Furniture → Part of the house** or with the `Del` key, takes them away once the padlock is open. What was on them goes to **To place**. They stay crossed out in the list, and **Put back** brings them back. Radiators are taken away in the same way in building work, under **Fittings**, and so are ducts, downpipes, stripes on the floor, light tubes, sensors and gate motors, which do not move.
+**Remove**, on the card, in the list or with the `Del` key, takes them away once the padlock is open. They stay crossed out in the list, and **Put back** brings them back. Radiators are taken away in the same way in building work, under **Fittings**, and so are ducts, downpipes, stripes on the floor, light tubes, sensors and gate motors, which do not move. What was on one of these goes to **To place**.
 
 ### Colour and brightness of a light
 

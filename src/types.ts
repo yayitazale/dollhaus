@@ -241,6 +241,8 @@ export interface Home {
   terraces: Zone[];
   bulkheads: { id: string; room: string; rect: Rect; elevation: number; color?: string }[];
   fixtures: Fixture[];
+  /** Those the home writes that are shown as pieces: `src/as-pieces.ts` */
+  converted?: Fixture[];
   lights: FixedLight[];
   /** Points of fixed lights that are now the light of the wall unit they were under. `server/strips.mjs` works it out. */
   strips?: { light: string; key: string; fixture: string }[];
@@ -368,6 +370,11 @@ export interface Furniture {
   color?: string;
   /** Catalogue material it is made of; `color` is its tone */
   finish?: string;
+  /** Without a `color` or a `top`, the one it has where its room has not chosen its fronts or its worktop */
+  usual?: string;
+  usualTop?: string;
+  /** The built-in element of the home it takes the place of */
+  was?: string;
   /** Held where it is by the person: it is neither moved nor given another size */
   locked?: boolean;
   /** Pieces that may overlap each other, such as a table and its chairs */
@@ -495,6 +502,9 @@ export interface Layout {
   /** What is no longer in the house but stays in the catalogue, so that saved designs that use it do not lose it */
   retired?: Furniture[];
   fixtures?: FixtureChanges;
+  /** What of the home is shown as pieces, and the catalogue they are made from: `src/as-pieces.ts` */
+  converted?: Fixture[];
+  catalog?: CatalogPiece[];
   /** Colour and brightness given to the lights in a design, by id: a lamp or a fixed light of the home */
   glow?: Record<string, LightLook>;
 }

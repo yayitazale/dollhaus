@@ -13,6 +13,7 @@ import { DATA } from './data';
 import { withLoad, driving, isPoint, problems, underCeiling, wallMissing } from './fitting';
 import { SPACES, type Space } from './spaces';
 import { existing } from './existing';
+import { builtInOf } from './as-pieces';
 import { isBuiltIn } from './built-in';
 import { isExtendable } from './extendable';
 import { canBeLikeWall, canWash } from './sanitary';
@@ -259,7 +260,7 @@ export const wooden = (base: Style) => Object.keys(base.rooms).filter((id) => ba
 export function range(s: Surface, base: Style, v: Home): string[] {
   if (s === 'wall') return painted(base);
   if (s === 'floor') return wooden(base).length ? wooden(base) : v.rooms.map((e) => e.id);
-  return withPiece(s, v.fixtures);
+  return withPiece(s, builtInOf(v));
 }
 
 /** What surrounds a picture and what it shows, which stay when it goes back to its place */
@@ -629,7 +630,10 @@ export function sanitize(x: unknown, v: Home, dist: Layout, proposals: DerivedLa
   const withLight = new Set([...[...v.lights, ...v.fixtures.filter(ledForFixture), ...dist.furniture, ...proposed, ...(r.added ?? []), ...(r.lost ?? [])].map((x) => x.id), ...Object.keys(r.fittings ?? {}), ...Object.keys(r.plan?.points ?? {})]);
   // The light under some units was one of the home, with its own id
   const formerly = (v.strips ?? []).flatMap((s) => (o.lights?.[s.light] ? [[s.fixture, o.lights[s.light]] as const] : []));
-  const lights = Object.entries({ ...Object.fromEntries(formerly), ...o.lights }).flatMap(([id, x]) => {
+  const given = { ...Object.fromEntries(formerly), ...o.lights };
+  // The one light of what is now several pieces is that of each of them
+  for (const m of dist.furniture) if (m.was && given[m.was] && ledFor(m)) given[m.id] ??= given[m.was];
+  const lights = Object.entries(given).flatMap(([id, x]) => {
     const look = withLight.has(id) && cleanLook(x);
     return look ? [[id, look] as const] : [];
   });

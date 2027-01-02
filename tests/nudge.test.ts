@@ -3,10 +3,10 @@ import { problems } from '../src/fitting';
 import { planRects } from '../src/geometry';
 import { attracted } from '../src/modules';
 import { snapped, alongWall, nudged } from '../src/move';
-import { SPACES } from '../src/spaces';
+import { WRITTEN } from './written';
 import type { Furniture, Point } from '../src/types';
 
-const { data: v, layout: d } = SPACES.home;
+const { data: v, layout: d } = WRITTEN.home;
 const item = (id: string) => d.furniture.find((m) => m.id === id)!;
 // An empty bedroom: from 6.2 to 10.9 and from 5.4 to 8.5
 const box = (x: Partial<Furniture> = {}): Furniture => ({ id: 'x', name: 'X', type: 'pouf', room: 'bedroom', center: [8.6, 6.8], size: [1, 0.6, 0.5], turn: 0, ...x });

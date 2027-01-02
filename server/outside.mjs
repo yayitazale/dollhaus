@@ -220,12 +220,14 @@ function homeWith(v, c, floor) {
     gone.add(q.id);
     return { ...q, rect: at.shifted(q.rect) };
   });
+  // What was built in and is now pieces, as the web has it, goes as the fixtures do
+  const converted = v.converted?.map((q) => (at.goes(q.rect) ? { ...q, rect: at.shifted(q.rect) } : q));
   // A strip of a few centimetres along the wall goes with it. One that crosses the room gets to it.
   const body = (r) => (r[o + 2] - r[o] < 1 ? (at.goes(r) ? at.shifted(r) : r) : at.edges(r));
   const map = v.map && [...v.map];
   if (map && by * side > 0) map[side > 0 ? o + 2 : o] = mm(map[side > 0 ? o + 2 : o] + by);
   return {
-    ...v, walls, fixtures, ...(map && { map }),
+    ...v, walls, fixtures, ...(converted && { converted }), ...(map && { map }),
     rooms: v.rooms.map(zone), terraces: v.terraces.map(zone),
     ...(v.framing && { framing: { ...v.framing, outline: v.framing.outline.map(at.vertex) } }),
     ...Object.fromEntries(FLAT.filter((k) => v[k]).map((k) => [k, v[k].map(at.edges)])),
@@ -259,12 +261,13 @@ function planWith(plan, at, { walls = [] } = {}) {
   return r;
 }
 
-/** Which pieces go with the wall, with what is on top of them */
-function carried(pieces, fixtures, at) {
+/** Which pieces go with the wall, with what is on top of them. Those of an element that was built in, in `whole`, go all together or not at all. */
+function carried(pieces, fixtures, at, whole = []) {
   const plots = pieces.map((m) => [m, plotOf(m)]);
-  const going = new Set(plots.filter(([, r]) => at.goes(r)).map(([m]) => m));
+  const built = new Map(whole.map((q) => [q.id, at.goes(q.rect)]));
+  const going = new Set(plots.filter(([m, r]) => built.get(m.was) ?? at.goes(r)).map(([m]) => m));
   const under = [...fixtures.filter((q) => isRect(q.rect) && at.goes(q.rect)).map((q) => q.rect), ...plots.filter(([m]) => going.has(m)).map(([, r]) => r)];
-  for (const m of pieces) if (!going.has(m) && under.some((r) => isOn(m, r))) going.add(m);
+  for (const m of pieces) if (!going.has(m) && !built.has(m.was) && under.some((r) => isOn(m, r))) going.add(m);
   return going;
 }
 const placedOf = (list, sizeOf) => list.filter((m) => isPoint(m?.center)).map((m) => ({ ...m, size: m.size ?? sizeOf(m.from) }));
@@ -300,7 +303,7 @@ export function spaceWith(e, c) {
   const floor = c.floors[e.id];
   if (!floor || !isStillThere(e.data, c, floor)) return e;
   const at = movesOf(c, floor);
-  const going = new Set([...carried(placedOf(e.layout.furniture, () => undefined), e.data.fixtures, at)].map((m) => m.id));
+  const going = new Set([...carried(placedOf(e.layout.furniture, () => undefined), [...e.data.fixtures, ...(e.data.converted ?? [])], at, e.data.converted)].map((m) => m.id));
   const own = new Map(e.layout.furniture.map((m) => [m.id, m]));
   const withPieces = (d) => {
     const added = placedOf(d.added ?? [], () => undefined);
