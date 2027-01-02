@@ -18,7 +18,7 @@ import { flatShape, heights } from './fitting';
 import { fixedHeights } from './fixture-heights';
 import { unfold } from './proposals';
 import { ledForFixture } from './leds';
-import { ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
+import { breaksWell, ceilingAt, ceilingOver, crestOf, lowParts, on, roofAt, skylightsOf, slopes } from './roofs';
 import { floorsOf, linkFloors, MAX_GAP, withDesign, type Space, type Spaces } from './spaces';
 import { isStairs, landing, stairsOf } from './stairs';
 import { cleanLook, LEVELS } from './glow';
@@ -100,6 +100,7 @@ function checkShape(home: Home, layout: Layout, say: (file: 'data' | 'layout', w
     if (r.shape === 'shed') oneOf(where, 'high', r.high, ['N', 'S', 'E', 'W']);
     else if (r.along !== undefined) oneOf(where, 'along', r.along, ['x', 'z']);
     if (r.ridgeAt !== undefined && !IS.number[0](r.ridgeAt)) say('data', `${where}: “ridgeAt” has to be a number`);
+    if (r.break !== undefined && (r.shape === 'flat' || !IS.number[0](r.break?.height) || !IS.number[0](r.break?.inset))) say('data', `${where}: “break” has to be { "height", "inset" }, in metres, and a flat roof has none`);
     r.skylights?.forEach((s, j) => look('data', `${where}, ${nameOf('skylights', s, j)}`, s, SKYLIGHT));
   });
   if (home.chimneys !== undefined && !Array.isArray(home.chimneys)) say('data', '“chimneys” has to be a list');
@@ -216,6 +217,7 @@ function checkRoofs(v: Home, say: (what: string) => void) {
     if (r.ridgeAt !== undefined && r.shape !== 'shed' && r.shape !== 'flat' && (r.ridgeAt <= from || r.ridgeAt >= to)) { say(`${where}: “ridgeAt” (${r.ridgeAt}) has to be between ${from} and ${to}: it is a coordinate of the plan`); continue; }
     if (r.shape === 'hip' && r.ridgeAt === undefined && (r.along === 'z' ? z1 - z0 < x1 - x0 : x1 - x0 < z1 - z0)) say(`${where}: the ridge of a hip roof runs along its longest side. Look at “along”`);
     if (!v.walls.some((m) => (m.type === 'facade' || m.type === 'pillar') && [0, 1].some((k) => Math.abs(m.rect[k] - r.rect[k]) < 0.02))) say(`${where}: “rect” does not start at the outer face of any “facade” wall or “pillar”. The eaves go apart, in “overhang”`);
+    if (r.shape !== 'flat' && !breaksWell(r)) say(`${where}: with its “break”, slopes have to be steeper below it than above: “height” (${r.break!.height}) higher than one slope from the eaves to the ridge would be at that “inset” (${r.break!.inset}), and not above “ridge”`);
     // Between a flat ceiling and the slope there is always some room
     if (r.shape === 'flat' && r.eaves < v.clearHeight - 0.01) say(`${where}: “eaves” (${r.eaves}) of a flat roof cannot be below “clearHeight” (${v.clearHeight})`);
     if (crestOf(r) > v.clearHeight + 0.01 && r.eaves < v.clearHeight - 0.01) say(`${where}: with rooms under the slope, “clearHeight” (${v.clearHeight}) has to reach the ridge (${r.ridge}). The height of a flat ceiling goes in each room, in “ceiling”`);

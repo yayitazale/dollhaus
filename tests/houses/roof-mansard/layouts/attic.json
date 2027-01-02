@@ -1,0 +1,78 @@
+{
+  "id": "attic",
+  "name": "As it is now",
+  "furniture": [
+    {
+      "id": "bed",
+      "name": "Bed",
+      "type": "bed",
+      "room": "bedroom",
+      "center": [1.33, 3.7],
+      "size": [1.7, 2.05, 0.9],
+      "turn": 90,
+      "color": "#a98660",
+      "mattress": [1.6, 1.9],
+      "cover": "#c9bfb2"
+    },
+    {
+      "id": "nightstand",
+      "name": "Bedside table",
+      "type": "nightstand",
+      "room": "bedroom",
+      "center": [0.51, 4.85],
+      "size": [0.42, 0.4, 0.5],
+      "turn": 90,
+      "color": "#efece4"
+    },
+    {"id": "bedside-lamp", "name": "Bedside lamp", "type": "table-lamp", "room": "bedroom", "center": [0.5, 4.85], "size": [0.24, 0.24, 0.33], "turn": 0, "y": 0.5},
+    {"id": "dresser", "name": "Low dresser", "type": "dresser", "room": "bedroom", "center": [1.8, 6.86], "size": [1.6, 0.46, 0.75], "turn": 180, "color": "#a98660"},
+    {
+      "id": "armchair",
+      "name": "Armchair",
+      "type": "armchair",
+      "room": "bedroom",
+      "center": [3.1, 5.6],
+      "size": [0.68, 0.74, 0.82],
+      "turn": 225,
+      "color": "#a35f44",
+      "legs": "#8a6544"
+    },
+    {"id": "desk", "name": "Desk", "type": "table", "room": "studio", "center": [5.4, 1.35], "size": [1.4, 0.65, 0.74], "turn": 0, "color": "#d9c9ac", "legs": "#efeeea"},
+    {"id": "desk-chair", "name": "Desk chair", "type": "office-chair", "room": "studio", "center": [5.4, 2.05], "size": [0.6, 0.6, 0.95], "turn": 180, "color": "#3f434a"},
+    {"id": "low-bookcase", "name": "Low bookcase", "type": "bookcase", "room": "studio", "center": [5.4, 0.46], "size": [2.4, 0.3, 0.95], "turn": 0, "color": "#efece4"},
+    {"id": "daybed", "name": "Sofa", "type": "sofa", "room": "studio", "center": [5.4, 6.3], "size": [1.9, 0.85, 0.75], "turn": 180, "color": "#5c7480"},
+    {"id": "studio-lamp", "name": "Floor lamp", "type": "shade-lamp", "room": "studio", "center": [4.1, 5.3], "size": [0.42, 0.42, 1.55], "turn": 90, "color": "#f0e3cb"},
+    {
+      "id": "bedroom-lamp",
+      "name": "Bedroom lamp",
+      "type": "pendant",
+      "room": "bedroom",
+      "center": [2, 3.7],
+      "size": [0.45, 0.45, 1.5],
+      "turn": 0,
+      "y": 1.8,
+      "color": "#f0e3cb",
+      "design": "dome"
+    },
+    {
+      "id": "wardrobe-low",
+      "name": "Low chest",
+      "type": "dresser",
+      "room": "dressing-room",
+      "center": [8.2, 0.54],
+      "size": [1.8, 0.46, 0.8],
+      "turn": 0,
+      "color": "#d9c9ac"
+    },
+    {
+      "id": "dressing-mirror",
+      "name": "Mirror",
+      "type": "floor-mirror",
+      "room": "dressing-room",
+      "center": [7.12, 2.6],
+      "size": [0.6, 0.04, 1.7],
+      "turn": 90,
+      "color": "#a98660"
+    }
+  ]
+}

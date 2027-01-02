@@ -1,0 +1,81 @@
+{
+  "units": "m",
+  "origin": "Outer corner at the top left of the plan, the same for both floors. x to the right, z downwards.",
+  "source": "Invented house. It does not belong to anyone.",
+  "entrance": "studio",
+  "clearHeight": 3.9,
+  "map": [-0.5, -0.5, 10.1, 7.9],
+  "site": {"latitude": 47.3, "longitude": 0.7, "planUpAzimuth": 0, "timeZone": "Europe/Paris"},
+  "framing": {"center": [4.8, 3.7], "outline": [[0, 0], [9.6, 0], [9.6, 7.4], [0, 7.4]]},
+  "slab": [[0, 0, 9.6, 7.4]],
+  "neighbours": [],
+  "walls": [
+    {"id": "attic-north", "type": "facade", "rect": [0, 0, 9.6, 0.3]},
+    {"id": "attic-west", "type": "facade", "rect": [0, 0.3, 0.3, 7.1]},
+    {"id": "attic-east", "type": "facade", "rect": [9.3, 0.3, 9.6, 7.1]},
+    {"id": "attic-south", "type": "facade", "rect": [0, 7.1, 9.6, 7.4]},
+    {
+      "id": "bedroom-studio",
+      "type": "partition",
+      "rect": [3.7, 0.3, 3.8, 7.1],
+      "openings": [{"id": "p-bedroom", "name": "Bedroom door", "type": "door", "from": 1.95, "to": 2.75, "sill": 0, "lintel": 2.05, "hinge": "from", "opens": -1}]
+    },
+    {
+      "id": "studio-dressing",
+      "type": "partition",
+      "rect": [7, 0.3, 7.1, 7.1],
+      "openings": [{"id": "p-dressing", "name": "Dressing room door", "type": "door", "from": 4.6, "to": 5.4, "sill": 0, "lintel": 2.05, "hinge": "to", "opens": 1}]
+    }
+  ],
+  "rooms": [
+    {
+      "id": "studio",
+      "name": "Studio",
+      "surface": 21.76,
+      "ceiling": 3.9,
+      "polygon": [[3.8, 0.3], [7, 0.3], [7, 7.1], [3.8, 7.1]],
+      "view": {"pos": [6.4, 5.4], "lookAt": [4.8, 1.2]}
+    },
+    {
+      "id": "bedroom",
+      "name": "Bedroom",
+      "surface": 23.12,
+      "ceiling": 3.9,
+      "polygon": [[0.3, 0.3], [3.7, 0.3], [3.7, 7.1], [0.3, 7.1]],
+      "view": {"pos": [3.2, 2.4], "lookAt": [0.9, 5.4]}
+    },
+    {
+      "id": "dressing-room",
+      "name": "Dressing room",
+      "surface": 14.96,
+      "ceiling": 2.4,
+      "polygon": [[7.1, 0.3], [9.3, 0.3], [9.3, 7.1], [7.1, 7.1]],
+      "view": {"pos": [7.7, 5], "lookAt": [8.8, 2]}
+    }
+  ],
+  "terraces": [],
+  "bulkheads": [],
+  "lights": [{"id": "spotlights-dressing", "name": "Dressing room spotlights", "room": "dressing-room", "points": [[8.2, 2.7], [8.2, 4.7]], "elevation": 2.4, "strength": 1.3}],
+  "fixtures": [],
+  "railings": [],
+  "dividers": [],
+  "roof": [[0, 0, 9.6, 7.4]],
+  "pitchedRoofs": [
+    {
+      "id": "main-roof",
+      "rect": [0, 0, 9.6, 7.4],
+      "shape": "hip",
+      "along": "x",
+      "eaves": 0.7,
+      "ridge": 3.9,
+      "break": {"height": 2.9, "inset": 0.8},
+      "skylights": [
+        {"id": "s-studio-north", "name": "North roof window of the studio", "rect": [5, 0.35, 5.8, 0.75]},
+        {"id": "s-studio-south", "name": "South roof window of the studio", "rect": [5, 6.65, 5.8, 7.05]},
+        {"id": "s-bedroom-south", "name": "South roof window of the bedroom", "rect": [1.6, 6.65, 2.4, 7.05]},
+        {"id": "s-bedroom-west", "name": "West roof window of the bedroom", "rect": [0.35, 3.3, 0.75, 4.1]},
+        {"id": "s-dressing", "name": "Dressing room roof window", "rect": [8.85, 3.3, 9.25, 4.1]}
+      ]
+    }
+  ]
+}

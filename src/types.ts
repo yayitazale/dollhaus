@@ -201,6 +201,8 @@ export interface PitchedRoof {
   along?: 'x' | 'z';
   /** Where the ridge is, across it, if not in the middle */
   ridgeAt?: number;
+  /** Where the slopes change pitch, as in a mansard: `height` is that of the line, and `inset` how far in from the walls it is. Below it they are steeper. Not in `flat`. */
+  break?: { height: number; inset: number };
   /** Highest side of a shed roof */
   high?: Side;
   /** How far it sticks out of the walls, the same all around or by side */
