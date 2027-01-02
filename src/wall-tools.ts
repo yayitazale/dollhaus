@@ -34,6 +34,8 @@ interface Doing {
   /** The room that is being looked at in the panel */
   room: () => Zone | undefined;
   onTool: (tool: Tool) => void;
+  /** How thick a new wall is, if not as usual */
+  thickness?: () => number;
 }
 
 /** The outline of a wall, to draw it */
@@ -46,7 +48,7 @@ export function shapeOf(m: Wall): Point[] {
 export const heartOfWall = (m: Wall): Point => (m.arc ? arcPoint(m.arc, middleOf(m.arc), (m.arc.from + m.arc.to) / 2) : [(m.rect[0] + m.rect[2]) / 2, (m.rect[1] + m.rect[3]) / 2]);
 
 /** Draws and changes walls on the plan: the tools, what is being drawn, the grips of the chosen wall and the buttons beside it */
-export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open, ghost, limits, giveLimits, room, onTool }: Doing) {
+export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open, ghost, limits, giveLimits, room, onTool, thickness: wide = () => NEW_WALL }: Doing) {
   const $ = (id: string) => document.getElementById(id)!;
   const box = $('draw-length');
   const input = $('draw-cm') as HTMLInputElement;
@@ -87,7 +89,7 @@ export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open,
     const [o, x] = [viewer.onPlan([0, 0]), viewer.onPlan([1, 0])];
     return o && x ? Math.hypot(x[0] - o[0], x[1] - o[1]) : 50;
   };
-  const hold = (thickness = tool === 'limit' ? 0 : NEW_WALL): Hold => ({ thickness, slack: Math.min(0.5, (touching ? FINGER : MAGNET) / perMetre()), loose });
+  const hold = (thickness = tool === 'limit' ? 0 : wide()): Hold => ({ thickness, slack: Math.min(0.5, (touching ? FINGER : MAGNET) / perMetre()), loose });
   const typed = () => !!input.value && box.classList.contains('typed');
   const written = () => (typed() ? lengthIn(input) || undefined : undefined);
   const wallChosen = (): Wall | undefined => viewer.home.walls.find((m) => m.id === viewer.chosenId);
@@ -118,10 +120,10 @@ export function setUpWallTools(viewer: Viewer, { original, give, faultsOf, open,
     const d = firstDepth(from.p, to.p);
     const own = fresh();
     for (const depth of [d, -d, d / 2, -d / 2, d / 4, -d / 4]) {
-      const m = curved(viewer.home, own, [from, to], depth, NEW_WALL);
+      const m = curved(viewer.home, own, [from, to], depth, wide());
       if (m?.arc && !faultsOf([...viewer.home.walls, m]).length) return m;
     }
-    return curved(viewer.home, own, [from, to], d, NEW_WALL);
+    return curved(viewer.home, own, [from, to], d, wide());
   }
   async function add(m: Wall): Promise<boolean> {
     busy = true;

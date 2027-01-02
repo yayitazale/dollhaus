@@ -33,8 +33,8 @@ features:
   - title: Compare it
     details: Two designs side by side, with free floor and narrow passages measured.
     link: /designs
-  - title: No walls to draw
-    details: A home is a folder of plain files that your AI assistant writes from your plan and photos. A checker says what does not add up.
+  - title: Draw it, or have it made
+    details: Draw the walls in the web, or have your AI assistant write the files of your home from your plan and photos.
     link: /your-home
   - title: Share it
     details: Users, groups and invitation links, for several homes in one container. Each person sees only the homes they have been given.

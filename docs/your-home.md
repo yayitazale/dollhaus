@@ -1,6 +1,6 @@
 # Your home, from a plan and photos
 
-There is no editor to draw walls with. A home is a folder of text files with measurements in metres, and your AI assistant writes them. You give it the material, look at the result and ask for corrections.
+On a server, an administrator can [draw a home in the web](redesign.md#draw-a-home): its walls with their measurements, its doors and its windows. For everything else, such as several floors, a terrace or a kitchen as it really is, a home is a folder of text files with measurements in metres, and your AI assistant writes them. You give it the material, look at the result and ask for corrections.
 
 ## What you need
 

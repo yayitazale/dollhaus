@@ -387,6 +387,14 @@
       <ul id="works-list" class="pieces"></ul>
     </section>
     <section role="tabpanel" id="s-rooms" aria-labelledby="t-rooms">
+      <div id="drawing" hidden>
+        <p class="note">Draw the walls of your home. When they close an outline, it becomes a room. Write a length while drawing to get it exact.</p>
+        <div class="segments two" id="thickness" role="group" aria-label="Thickness of new walls"><button type="button" data-thick="0.3"><span>Outer wall</span></button><button type="button" data-thick="0.1"><span>Inner wall</span></button></div>
+        <div class="little"><label for="ceiling-cm">Ceiling height</label><div class="group edge stepper">
+          <button type="button" class="ico" data-step="-1" aria-label="Less" title="Less"><i data-i="minus"></i></button><input type="number" id="ceiling-cm" data-length step="5" inputmode="numeric"><span class="unit">cm</span><button type="button" class="ico" data-step="1" aria-label="More" title="More"><i data-i="plus"></i></button>
+        </div></div>
+        <button type="button" class="link" id="stop-drawing">Stop drawing and leave the home as it was</button>
+      </div>
       <div id="wall-tools" role="group" aria-label="Tools of the plan">
         <button type="button" data-tool="pick" aria-pressed="true"><i data-i="pointer"></i><span>Choose</span></button>
         <button type="button" data-tool="straight" aria-pressed="false"><i data-i="straight"></i><span>Straight wall</span></button>
@@ -403,6 +411,7 @@
       </div>
       <p class="note" id="wall-note">Tap a room or a wall on the plan to change it. On the plan with its dimensions, tap a number to write another one.</p>
       <ul id="walls-gone" class="pieces"></ul>
+      <button type="button" class="link" id="draw-home" hidden>Draw the home again, with its outer walls</button>
       <p class="note warn" id="architect">The web does not know which walls bear load. Any change to a wall has to be supervised by an architect.</p>
     </section>
     <section role="tabpanel" id="s-add" aria-labelledby="t-add">

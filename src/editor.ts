@@ -18,7 +18,7 @@ import { icon } from './icons';
 import { ledFor, ledForFixture, UNDERSIDE } from './leds';
 import { isLamp } from './lights';
 import { DATA, DECORATES, DEMO, NO_SAVE, SEES_DRAFTS, VIEW_ONLY } from './data';
-import { ALL, SPACES, type Space, type SpaceId } from './spaces';
+import { ALL, FLOORS, SPACES, type Space, type SpaceId } from './spaces';
 import { drawnSwatch, swatchOf } from './materials';
 import { LOOK, thumbnailOf, isVisible } from './thumbnails';
 import { combinable, incompatible, zonesOf } from './proposals';
@@ -44,7 +44,8 @@ import { dragToClose, LOW } from './sheets';
 import { fingerprint, keptOn, preview, RECIPE } from './previews';
 import { bringBack, placeOf, removeFixture, setAside, sets, wait, waitFixture, waitingFixtures, waitingFurniture } from './to-place';
 import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedUp, roomFor, whyFixed, withBack, withLimit, without, withWalls } from './walls';
-import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
+import { drawnWith, farFrom, firstDepth, inTwo, NEW_WALL, OUTER_WALL, roomBeside } from './draw';
+import { CEILINGS, DRAWS, saveDrawing } from './drawing';
 import { inside } from './geometry';
 import { heartOfWall, setUpWallTools, type Tool } from './wall-tools';
 import type { Measured } from './dimensions';
@@ -218,7 +219,10 @@ const builtOn = (e: Space, original: Variant[], savedOnes: Variant[]) => origina
 export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, item?: boolean) => void) {
   const { data: home, style: BASE, layout: LAYOUT, derived: DERIVED, proposals: PROPOSALS } = space;
   const isHere = (e: Space) => e.id === space.id;
-  const mainOne = home.rooms[0].id;
+  const mainOne = home.rooms[0]?.id ?? '';
+  /** The home itself is being drawn, and not a plan of it: it is building work all along */
+  const drawing = !!home.drawing;
+  if (drawing) building = told = true;
   setUpSteppers();
   // What was being changed here before moving to the other space
   const prior = pendingOnes.get(space.id);
@@ -1218,9 +1222,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     const rooms = { ...edit.plan.rooms };
     for (const id of edit.made) {
       const z = edit.home.rooms.find((q) => q.id === id)!;
-      if (!z.from) continue;
-      const name = await askName(t('A new room'), z.name, { note: t('“{0}” is divided in two. What is the other part called, the one of {1}?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, area(z.surface, {})), taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
+      // A room that has just closed can be left with its number and named later
+      if (!z.from && !drawing) continue;
+      const note = z.from ? t('“{0}” is divided in two. What is the other part called, the one of {1}?', viewer.home.rooms.find((q) => q.id === z.from)?.name ?? z.name, area(z.surface, {})) : t('The walls close a room of {0}. What is it called?', area(z.surface, {}));
+      const name = await askName(t('A new room'), z.name, { note, taken: edit.home.rooms.filter((q) => q !== z).map((q) => q.name) });
       if (!vivid) return false;
+      if (!name && !z.from) continue;
       if (!name) return dressUp(), false;
       rooms[id] = { ...rooms[id], name: name.name };
     }
@@ -1302,7 +1309,55 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   const withWall = (m: Wall) => viewer.home.walls.map((q) => (q.id === m.id ? m : q));
   /** Where the chosen wall was tapped, or its middle */
   const tappedOn = (m: Wall): Point => (viewer.tappedAt && farFrom(m, viewer.tappedAt) < 0.1 ? viewer.tappedAt : heartOfWall(m));
+  // --- Drawing the home ---
+  /** How thick the walls are drawn, if it has been said: outer ones until a room closes, and inner ones from then on */
+  let chosenWidth = 0;
+  const width = () => (drawing ? chosenWidth || (viewer.home.rooms.length ? NEW_WALL : OUTER_WALL) : NEW_WALL);
+  const paintWidths = () => {
+    for (const b of document.querySelectorAll<HTMLElement>('[data-thick]')) b.setAttribute('aria-pressed', String(Number(b.dataset.thick) === width()));
+  };
+  for (const b of document.querySelectorAll<HTMLElement>('[data-thick]')) b.addEventListener('click', () => {
+    chosenWidth = Number(b.dataset.thick);
+    paintWidths();
+    viewer.repaint();
+  });
+  $('drawing').hidden = !drawing;
+  // Drawing again a home that already has rooms can be left at any time
+  $('stop-drawing').hidden = !home.rooms.length;
+  $('stop-drawing').addEventListener('click', () => location.replace(location.pathname));
+  $('draw-home').addEventListener('click', () => location.assign(`?draw=${space.id}`));
+  const ceilingBox = $<HTMLInputElement>('ceiling-cm');
+  let ceiling = home.clearHeight;
+  if (drawing) showLength(ceilingBox, ceiling);
+  ceilingBox.addEventListener('input', () => {
+    const n = lengthIn(ceilingBox);
+    if (n >= CEILINGS[0] && n <= CEILINGS[1]) ceiling = Math.round(n * 1000) / 1000;
+    showLength(ceilingBox, ceiling);
+    paint();
+  });
+  /** Whether there is something to keep */
+  const drawnOn = () => past.length > 0 || ceiling !== home.clearHeight;
+  let keeping = false;
+  /** Writes the home as it has been drawn, and opens it again as any other */
+  async function keepDrawing() {
+    if (keeping) return;
+    if (!viewer.home.rooms.length) return say(t('Close an outline first: the home needs at least one room.'));
+    if (stopText()) return say(stopText());
+    keeping = true;
+    try {
+      await saveDrawing(space.id, home, goes.plan, ceiling);
+    } catch (err) {
+      console.error(err);
+      keeping = false;
+      return say(err instanceof NotAllowed ? err.message : t('It could not be saved. Try again.'));
+    }
+    past = [];
+    ceiling = home.clearHeight;
+    location.replace(location.pathname);
+  }
+
   const tools = setUpWallTools(viewer, {
+    thickness: width,
     original: home,
     give: (walls) => giveWalls(tryThese(walls)),
     faultsOf: (walls) => tryThese(walls).problems,
@@ -1390,14 +1445,26 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   /** Writes another number in a dimension of the plan */
   async function writeMeasure({ of, box }: { of: Measured; box: DOMRect }) {
     const outside = whyFixed('outside');
-    const between = 'measure' in of ? of.measure : 'outside' in of ? of.outside : null;
-    const outer = between && CORRECTS ? outerWalls(ALL, space.id, home, between, 'outside' in of) : { from: null, to: null };
-    if ('outside' in of && !outer.from && !outer.to) return say(outside);
+    let between = 'measure' in of ? of.measure : 'outside' in of ? of.outside : null;
+    // While the home is being drawn an outer wall is moved like any other, so a measure of the outside is taken from the inner faces
+    let walled = 0;
+    if (drawing && between && 'outside' in of) {
+      const o = between.axis === 'x' ? 0 : 1;
+      const { from, a } = between;
+      // The walls that cross the measure, not those that run along it and end there
+      const at = (u: number, face: 0 | 2) => viewer.home.walls.find((m) => !m.arc && m.rect[o + 2] - m.rect[o] < m.rect[3 - o] - m.rect[1 - o] && Math.abs(m.rect[o + face] - u) < 0.003);
+      const [low, high] = [at(from, 0), at(a, 2)];
+      if (!low || !high) return say(t('There is no straight wall at that end of the measure.'));
+      walled = low.rect[o + 2] - low.rect[o] + high.rect[o + 2] - high.rect[o];
+      between = { ...between, from: low.rect[o + 2], a: high.rect[o] };
+    }
+    const outer = between && CORRECTS && !drawing ? outerWalls(ALL, space.id, home, between, 'outside' in of) : { from: null, to: null };
+    if ('outside' in of && !drawing && !outer.from && !outer.to) return say(outside);
     const all = shown().layout.furniture;
     const part = 'opening' in of ? viewer.planParts().find((q) => q.id === of.opening) : null;
     const now = 'opening' in of ? part?.size[0] : between!.a - between!.from;
     if (!now) return;
-    const ends = 'measure' in of ? behindMeasure(home, viewer.home, of.measure) : null;
+    const ends = between && ('measure' in of || drawing) ? behindMeasure(home, viewer.home, between) : null;
     const can = { from: ends?.from ?? outer.from, to: ends?.to ?? outer.to };
     if (between && !can.from && !can.to) return say(outside);
     // The chosen wall moves, if it is one of them, or the one at the end of the measure
@@ -1424,7 +1491,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     const d = $<HTMLDialogElement>('measure');
     const i = $<HTMLInputElement>('measure-cm');
-    showLength(i, now, 1);
+    showLength(i, now + walled, 1);
     d.returnValue = '';
     d.showModal();
     // Over the number itself, as far as it fits
@@ -1433,7 +1500,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     d.style.top = `${Math.max(8, Math.min(innerHeight - h - 8, (box.top + box.bottom - h) / 2))}px`;
     i.select();
     await new Promise((done) => d.addEventListener('close', done, { once: true }));
-    const length = Math.round(lengthIn(i) * 1000) / 1000;
+    const length = Math.round((lengthIn(i) - walled) * 1000) / 1000;
     if (d.returnValue === 'yes' && Number.isNaN(length)) return say(t('Write it in feet and inches, such as 12′ 6″.'));
     if (d.returnValue !== 'yes' || !vivid || !(length > 0) || Math.abs(length - now) < 0.0005) return;
     if (part) {
@@ -1445,8 +1512,8 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     }
     const fixed = moves !== 'both' && !ends?.[moves] && can[moves];
     if (fixed) return void correct(fixed, length - now);
-    if (!('measure' in of)) return;
-    const r = tryMeasure(of.measure, length, moves, all, viewer.home, home, goes.plan, viewer.name)!;
+    if (!between || !('measure' in of || drawing)) return;
+    const r = tryMeasure(between, length, moves, all, viewer.home, home, goes.plan, viewer.name)!;
     if (r.problems.length) return say(reasonText(r.problems));
     // The one that has moved is left chosen, so that it is seen which one it was
     if ((await giveWalls(r)) && chosen?.id !== r.id && viewer.item(r.id)) viewer.choose(r.id);
@@ -2707,6 +2774,10 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
   /** Saves on the variant on show. If it cannot be changed or it is new, false: it needs a name. */
   const saveNow = () => {
+    if (drawing) {
+      void keepDrawing();
+      return true;
+    }
     if (NO_SAVE) {
       if (DEMO) say(t('This is a demo: change whatever you like, but nothing is saved.'));
       return true;
@@ -2738,6 +2809,12 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     for (let n = 2; used.has(its.value.toLowerCase()); n++) its.value = `${first.slice(0, 36)} ${n}`;
     const check = () => its.setCustomValidity(!its.value.trim() ? t('Write a name') : used.has(its.value.trim().toLowerCase()) ? t('That name is already used') : '');
     its.oninput = check;
+    // Enter would press the first button of the form, which is the one to cancel
+    its.onkeydown = (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      d.querySelector<HTMLButtonElement>('[value=yes]')!.click();
+    };
     check();
     d.returnValue = '';
     d.showModal();
@@ -3630,6 +3707,18 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     $<HTMLButtonElement>('reset').disabled = !changed;
     $<HTMLButtonElement>('redo').disabled = !future.length;
     $<HTMLButtonElement>('undo').disabled = !past.length;
+    // With only one plan, the home can be drawn again whole, outer walls too.
+    // With several floors or a pitched roof, what goes around the walls cannot be worked out from them alone
+    $('draw-home').hidden = drawing || !DRAWS || !building || plans.length > 1 || FLOORS.length > 1 || !!home.pitchedRoofs?.length;
+    if (drawing) {
+      paintWidths();
+      document.body.classList.toggle('unsaved', drawnOn());
+      $('panel-save').querySelector('span')!.textContent = $('draft-save').querySelector('span')!.textContent = t('Save the home');
+      $<HTMLButtonElement>('panel-save').disabled = !viewer.home.rooms.length || !drawnOn() || !!stops;
+      $('draft-as').hidden = true;
+      // There is no design yet to be named
+      for (const e of document.querySelectorAll('[data-draft]')) e.textContent = '';
+    }
   }
   // Direct link to a proposal, or to one of the styles in the files of the home: ?layout=one,another&style=…
   const q = new URLSearchParams(location.search);
@@ -3653,7 +3742,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   }
 
   /** Whether there are changes made here that would go with the page */
-  const toLose = () => !NO_SAVE && past.length > 0 && unsaved();
+  const toLose = () => !NO_SAVE && (drawing ? drawnOn() : past.length > 0 && unsaved());
   return {
     paint,
     paintUse,

@@ -36,6 +36,10 @@ In **Homes**, as in the catalogues, the homes are a list or a grid with their pl
 
 **Edit**, in that card, changes the name of the home and its description, which administrators and whoever manages that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say. So are the [measures of the outside](redesign.md) that whoever manages the home puts right.
 
+### A new home
+
+Administrators add one with **New home**, on the home page or above the list of homes in **Administration**. Give it a name and it opens empty, to [draw its walls](redesign.md#draw-a-home). Its files go to `houses`, in the data folder. Once there is a home of your own, those that come with the program are no longer shown.
+
 ### Delete a home
 
 Administrators can delete a home with **Delete**, in its card, or several at once after marking them. Before that, it says what has been saved in it and how many people can enter, and asks to confirm. Whoever manages only that home cannot delete it.

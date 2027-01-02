@@ -104,6 +104,8 @@ export interface Facade {
 }
 
 export function facadeDimensions(v: Home): Facade[] {
+  // A home that is being drawn has no front until its walls close a room
+  if (!v.rooms.length) return [];
   const ext = exterior(v);
   return SIDES.map((side) => {
     const { k, s } = SEEN[side];
@@ -342,6 +344,14 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       for (const q of side.openings) if (q) measured.add(q);
     }
 
+  // Walls that do not close a room yet say how long they are
+  if (!v.rooms.length) for (const m of v.walls) {
+    if (m.arc) continue;
+    const alongX = axisOf(m) === 'x';
+    const [x0, y0, x1, y1] = m.rect;
+    labels.push({ text: metres(alongX ? x1 - x0 : y1 - y0), dims: DIMENSION, kind: 'dimension', x: alongX ? (x0 + x1) / 2 : x0 - 0.15, y: alongX ? y0 - 0.15 : (y0 + y1) / 2, vertical: !alongX });
+  }
+
   // The radius of each curve, on the inside of it
   for (const { arc } of v.walls) {
     if (!arc) continue;
@@ -387,7 +397,9 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
   }
 
   // Facades: outside everything drawn
-  const all = envelope([...zones.flatMap((z) => z.polygon), ...walls.flatMap(([a, b, c, d]): Point[] => [[a, b], [c, d]])]);
+  const drawnOn: Point[] = [...zones.flatMap((z) => z.polygon), ...walls.flatMap(([a, b, c, d]): Point[] => [[a, b], [c, d]])];
+  // A home with nothing drawn yet takes up what its map says
+  const all = envelope(drawnOn.length ? drawnOn : [[v.map[0], v.map[1]], [v.map[2], v.map[3]]]);
   const box: Rect = [...all];
   for (const { side, chains } of facades) {
     const { k, s } = SEEN[side];

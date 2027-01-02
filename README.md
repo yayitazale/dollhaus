@@ -25,7 +25,7 @@ Your home as a dollhouse in your browser. Walk around it, move the furniture, tr
 
 ## What it is
 
-There is no editor to draw walls with. A home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**: give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
+Draw your home in the web, with its walls, doors and windows, or let an AI make it: a home is a folder of plain JSON files, in metres, and **you do not need to write them by hand**. Give your AI assistant your floor plan and some photos, and it writes them following [the guide](docs/ai-guide.md). A checker then says exactly what does not add up, until everything fits.
 
 - **See it**: from above as a dollhouse, as a plan with dimensions, and in first or third person. Daylight comes in through the windows according to the date, the time and where the home is.
 - **Change it**: move, turn and add furniture; paint walls; change floors, tiles and worktops. Everything is checked: nothing goes through a wall or keeps a door from opening.

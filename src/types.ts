@@ -217,6 +217,8 @@ export interface Skylight {
 }
 
 export interface Home {
+  /** The outside is being drawn: nothing is fixed, and rooms come out of what the walls close. Never in a file. */
+  drawing?: boolean;
   /** No daylight */
   underground?: boolean;
   /** Centre of rotation and corners that must be seen from outside */

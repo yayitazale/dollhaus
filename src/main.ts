@@ -11,6 +11,7 @@ import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
 import { setUpGallery, type Detail } from './gallery';
+import { DRAWS } from './drawing';
 import { setUpShoppingList } from './shopping-list';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
@@ -115,7 +116,7 @@ interface Left {
 function show(whichOne: SpaceId, entry?: Entry) {
   leave();
   for (const id of PARTS) $(id).outerHTML = clean.get(id)!;
-  document.body.classList.remove('inside', 'redesigning', 'no-controls', 'unsaved');
+  document.body.classList.remove('inside', 'redesigning', 'no-controls', 'unsaved', 'drawing');
   start(whichOne, entry);
 }
 
@@ -174,7 +175,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
   $('credit-car').hidden = !DATA.models.car?.credit;
   $('credit-car').textContent = `${t('Garage car')}: ${DATA.models.car?.credit}`;
   try {
-    const viewer = new Viewer($('canvas'), home, space.style, space.layout, several && level >= 0 ? FLOORS.map((e) => ({ space: e, design: () => designOf(e), kept: keptOnes.get(e.id) })) : []);
+    const viewer = new Viewer($('canvas'), home, space.style, space.layout, several && level >= 0 && !home.drawing ? FLOORS.map((e) => ({ space: e, design: () => designOf(e), kept: keptOnes.get(e.id) })) : []);
     const changes = setUpChanges(viewer, space, (id, item) => (item && goBefore()) || enter(zones.find((z) => z.id === id)!));
     const narrow = matchMedia('(max-width: 760px)');
     let current: Zone | null = null;
@@ -390,7 +391,8 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       changes.paint();
     }
     function redesign(yes: boolean, whichOne?: string) {
-      if (VIEW_ONLY) return;
+      // A home that is being drawn is not left until it is saved
+      if (VIEW_ONLY || (home.drawing && !yes)) return;
       // The whole house is only for looking at: changes are made floor by floor
       if (yes && viewer.viewMode === 'whole') fromAfar('dollhouse');
       // With the panel open the card of the chosen item is inside it; if not, it floats over the home
@@ -663,6 +665,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     }
     /** Walks in first or third person: in front of what is chosen, from where you are or, if looking from outside, from the entrance */
     function walkIn(third: boolean) {
+      if (home.drawing || !zones.length) return;
       viewer.seenFromOutside(third);
       if (goBefore()) return;
       if (viewer.viewMode === 'interior') markAs();
@@ -794,6 +797,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       f();
     });
     function hide(yes = !document.body.classList.contains('no-controls')) {
+      if (home.drawing) return;
       document.body.classList.toggle('no-controls', yes);
       if (yes) {
         redesign(false);
@@ -1005,6 +1009,12 @@ document.querySelector('.logo')!.innerHTML = LOGO;
       i.checked = yes;
       i.dispatchEvent(new Event('change'));
     }
+    // A home that is being drawn opens on its plan with dimensions, with the tools of the walls
+    if (home.drawing) {
+      document.body.classList.add('drawing');
+      planLook(true);
+      redesign(true, 'rooms');
+    }
     const pressed = [...keys];
     if (left) putBack(left);
     if (passage) {
@@ -1017,7 +1027,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
     } else if (view === 'interior') {
       viewer.seenFromOutside(third);
       enter(entrance());
-    } else fromAfar(view);
+    } else if (!home.drawing) fromAfar(view);
     if (import.meta.env.DEV) Object.assign(window, { viewer, enter: (id: string) => enter(zones.find((z) => z.id === id)!) });
   } catch (e) {
     console.error(e);
@@ -1027,5 +1037,11 @@ document.querySelector('.logo')!.innerHTML = LOGO;
 }
 
 const asked = new URLSearchParams(location.search).get('space') ?? '';
-if (asked === 'whole' && FLOORS.length > 1) start('home', { view: 'whole' });
+// A home with nothing in it is drawn on entering, by whoever manages it. One that has its rooms, when asked for.
+const drawAsked = new URLSearchParams(location.search).get('draw') ?? '';
+const toDraw = !DRAWS ? undefined : drawAsked in SPACES ? (drawAsked as SpaceId) : FLOORS.length === 1 && !SPACES.home!.data.rooms.length ? 'home' : undefined;
+if (toDraw) {
+  SPACES[toDraw]!.data.drawing = true;
+  start(toDraw);
+} else if (asked === 'whole' && FLOORS.length > 1) start('home', { view: 'whole' });
 else start(asked in SPACES ? asked : 'home');

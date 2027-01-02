@@ -110,6 +110,20 @@ A wall cannot go through the stairs or a radiator: the web says what is in the w
 
 The web does not know which walls bear load: have an architect supervise any change to them.
 
+### Draw a home
+
+A [new home](users.md#a-new-home) opens with an empty plan, for you to draw it. Only its walls, doors and windows are there until you save it.
+
+- Draw the walls with **Straight wall** and **Curved wall**, one after another. When they close an outline, it becomes a room, and the web asks what it is called. Write the length of a stretch while you draw it, or tap its measure afterwards and write another one.
+- **Outer wall** and **Inner wall** choose how thick the next ones are, 30 or 10 centimetres. The thickness of one that is drawn is changed on its card.
+- **Ceiling height** is that of the whole home.
+- **Door** and **Window** work as in any other home.
+- **Save the home** keeps it. From then on it is a home like the others: decorate it, and add its sockets, switches and lights in Building work. Its outer walls are now those of all its plans.
+
+While a home has only one plan, whoever manages it can draw it again, outer walls and all, with **Draw the home again** at the end of **Rooms**. It is also how to put right a home whose files were made by an AI. It is not offered on a home with several floors or with a pitched roof.
+
+What is drawn does not touch the files of the home: it is kept in `homes.json`, in the data folder. It needs the server.
+
 ## Change doors, windows and lamps for others
 
 When decorating, tap one, or find it in **Furniture → Part of the house**. It stays in its place.
