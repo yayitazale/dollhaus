@@ -1,5 +1,6 @@
 // Putting right a measure of the outside of a home: an outer wall goes some centimetres further in or out, in the home and in all that has been
 // drawn on it. The server and the web use it, so that what is announced before is what is done.
+import { isStorey, standing, storeyWith } from './storeys.mjs';
 
 /** How far something can be from a wall and still be against it, in metres */
 const AGAINST = 0.06;
@@ -318,14 +319,15 @@ export function spaceWith(e, c) {
   const layout = { ...withPieces(e.layout), furniture: e.layout.furniture.map((m) => (going.has(m.id) ? { ...m, center: at.moved(m.center) } : m)) };
   return { ...e, data: homeWith(e.data, c, floor), layout, proposals: e.proposals.map(withPieces) };
 }
-/** Only the home of a space, with all that has been put right */
-export const homeAs = (id, data, list) => list.reduce((v, c) => (c.floors[id] && isStillThere(v, c, c.floors[id]) ? homeWith(v, c, c.floors[id]) : v), data);
-/** All the spaces of a house */
-export const spacesWith = (spaces, c) => Object.fromEntries(Object.entries(spaces).map(([id, e]) => [id, spaceWith(e, c)]));
+/** All the spaces of a house, after a change of it: a measure of the outside, or a floor that is added, taken away or renamed */
+export const spacesWith = (spaces, c) => (isStorey(c) ? storeyWith(spaces, c) : Object.fromEntries(Object.entries(spaces).map(([id, e]) => [id, spaceWith(e, c)])));
+/** The spaces of a house after all its changes, in order */
+export const spacesAfter = (spaces, list) => standing(list).reduce(spacesWith, spaces);
 
 /** A saved design or plan once a measure has been put right. `spaces` are those of the house before. */
 export function savedWith(x, c, spaces, sizeOf) {
-  if (!isObject(x)) return x;
+  // What is saved of a floor stays as it is when floors are added, taken away or renamed
+  if (!isObject(x) || isStorey(c)) return x;
   if (isObject(x.floors)) return { ...x, floors: mapped(x.floors, (part, id) => (!spaces[id] ? part : x.kind === 'plan' ? partWith({ plan: part }, c, spaces[id], sizeOf).plan : partWith(part, c, spaces[id], sizeOf))) };
   const e = spaces[typeof x.space === 'string' ? x.space : 'home'];
   return e ? partWith(x, c, e, sizeOf) : x;

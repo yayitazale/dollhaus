@@ -80,7 +80,8 @@ export function wholeFiles(files, spaces) {
   const ids = spaces.map((e) => e.id);
   const all = files.filter(isObject);
   const byId = new Map(all.map((x) => [x.id, x]));
-  if (ids.length < 2) return all.map((x) => (spaceOf(x) === WHOLE && isObject(x.floors) ? narrowed(x, ids[0], byId) : x));
+  // A house that has had more floors goes on as one of several
+  if (ids.length < 2 && !spaces.some((e) => e.house)) return all.map((x) => (spaceOf(x) === WHOLE && isObject(x.floors) ? narrowed(x, ids[0], byId) : x));
 
   /** What each floor had as today's: its design, and the building work of its plan */
   const today = new Map(ids.flatMap((id) => {

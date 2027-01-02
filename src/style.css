@@ -86,7 +86,13 @@ canvas:active { cursor: grabbing; }
 #place { justify-self: start; display: flex; gap: 8px; }
 #spaces { display: flex; flex: none; }
 #spaces button { height: 100%; display: flex; align-items: center; gap: 7px; padding: 0 14px; font-size: 15px; font-weight: 500; }
-#spaces.several span { display: none; }
+#spaces span { max-width: 14ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#spaces button:disabled { opacity: 0.35; background: none; cursor: default; }
+#spaces.many { min-width: var(--wide, auto); }
+#spaces.many #floor-here { flex: 1; }
+#spaces.many #floor-here span { flex: 1; text-align: start; max-width: 18ch; }
+#spaces.many button[data-step] { padding: 0 10px; }
+#spaces:has([aria-expanded='true']) { position: relative; z-index: 4; border-bottom-color: transparent; border-radius: 10px 10px 0 0; }
 #spaces button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
 #spaces button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
 #open-plans { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 12px; text-align: start; }
@@ -102,15 +108,15 @@ canvas:active { cursor: grabbing; }
 @media (min-width: 761px) {
   #open-plans[aria-expanded='true'] { position: relative; z-index: 1; width: var(--wide); margin-right: calc(var(--own) - var(--wide)); border-bottom-color: transparent; border-radius: 10px 10px 0 0; }
   #open-plans[aria-expanded='true'] > .icon { rotate: 180deg; margin-left: auto; }
-  #p-plans { width: var(--wide, max-content); min-width: 210px; max-width: 340px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 10px 10px; }
-  #p-plans :is(header, .note) { display: none; }
-  :is(#p-plans, #p-variants) .designs { margin: 0; padding: 0; gap: 2px; }
-  #p-plans .designs { padding: 8px 0; border-top: 1px solid var(--line); }
-  :is(#p-plans, #p-variants) .designs li { border: 0; border-radius: 8px; }
-  :is(#p-plans, #p-variants) .designs .choose { min-height: 40px; padding: 4px 10px; }
-  :is(#p-plans, #p-variants) .designs .choose span { font-weight: 500; }
-  :is(#p-plans, #p-variants) .designs .on .choose { color: var(--action); }
-  :is(#p-plans, #p-variants) .designs .on .choose span { font-weight: 600; }
+  :is(#p-plans, #p-floors) { width: var(--wide, max-content); min-width: 210px; max-width: 340px; padding: 0 8px 8px; border-top: 0; border-radius: 0 0 10px 10px; }
+  :is(#p-plans, #p-floors) :is(header, .note) { display: none; }
+  :is(#p-plans, #p-floors, #p-variants) .designs { margin: 0; padding: 0; gap: 2px; }
+  :is(#p-plans, #p-floors) .designs { padding: 8px 0; border-top: 1px solid var(--line); }
+  :is(#p-plans, #p-floors, #p-variants) .designs li { border: 0; border-radius: 8px; }
+  :is(#p-plans, #p-floors, #p-variants) .designs .choose { min-height: 40px; padding: 4px 10px; }
+  :is(#p-plans, #p-floors, #p-variants) .designs .choose span { font-weight: 500; }
+  :is(#p-plans, #p-floors, #p-variants) .designs .on .choose { color: var(--action); }
+  :is(#p-plans, #p-floors, #p-variants) .designs .on .choose span { font-weight: 600; }
   #p-plans .menu { margin: 0; }
 }
 #open-plans:disabled > .icon { display: none; }
@@ -179,7 +185,11 @@ hr { width: 24px; border: 0; border-top: 1px solid var(--line); margin: 4px auto
 .popover h2 { margin-bottom: 8px; }
 .popover header.low, .popover [data-shut], #open-rooms .i-close { display: none; }
 #with-windows { margin-top: 18px; }
-#p-plans { left: 20px; top: 88px; }
+#p-plans, #p-floors { left: 20px; top: 88px; }
+#choose-floor .choose { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; text-align: start; }
+#choose-floor b, #choose-floor .icon { flex: none; width: 20px; text-align: center; }
+#choose-floor span { overflow-wrap: anywhere; }
+#choose-floor button[aria-pressed='true'] { color: var(--action); font-weight: 600; }
 #p-variants, #p-more, #p-quality { right: 20px; top: 80px; }
 /* With room they come out of their buttons, which are over them: only the line between both goes away */
 @media (min-width: 761px) {
@@ -603,6 +613,23 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
 #draw-length.typed { border-color: var(--pick); outline: 2px solid var(--pick); }
 #draw-hint { position: absolute; z-index: 2; left: 50%; bottom: 76px; translate: -50% 0; max-width: calc(100% - 24px); width: max-content; margin: 0; padding: 7px 14px; font-size: 14px; font-weight: 500; }
 #measure-moves { display: flex; width: max-content; margin-bottom: 8px; }
+/* Floors, and the stairs that are being put between two */
+#floors { margin-top: 18px; border-top: 1px solid var(--line); }
+#floors .choose { min-height: 48px; }
+#floors .choose b { width: 24px; flex: none; text-align: center; }
+#floor-list { margin-bottom: 8px; }
+#stairs-tool { position: absolute; z-index: 3; left: 50%; bottom: 20px; translate: -50% 0; display: grid; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 10px 12px; }
+#stairs-tool[hidden] { display: none; }
+#stairs-tool p { margin: 0; font-size: 14px; font-weight: 500; text-align: center; }
+#stairs-tool .buttons { justify-content: center; align-items: center; margin: 0; }
+#stairs-tool select { width: auto; flex: none; min-height: 38px; }
+#floor-new label:not(.check) { display: grid; grid-template-columns: minmax(0, 1fr) 190px; align-items: center; gap: 12px; margin-bottom: 10px; }
+#floor-new .measure { display: flex; align-items: center; gap: 6px; }
+#floor-new input[type='number'] { width: 96px; min-height: 40px; padding: 4px 10px; border: var(--border); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; text-align: right; }
+#floor-new .check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+#stairs-tool button:disabled { opacity: 0.45; }
+.stairing #draw-hint { display: none; }
+.drafting .ghost.way { stroke-width: 3; stroke-linecap: round; }
 #measure-moves button { width: 48px; height: 38px; }
 #measure-moves button[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); }
 /* Over the dimension that is being changed */
@@ -639,8 +666,9 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
 @media (max-width: 1320px) {
   #help { display: none; }
 }
-@media (max-width: 1560px) {
-  #spaces span { display: none; }
+/* With their names in sight, the floors go under the button of the home when there is no room beside it */
+@media (max-width: 1680px) {
+  #place:has(#spaces:not([hidden])) { flex-direction: column; align-items: start; min-width: 0; }
 }
 @media (max-width: 1500px) {
   .redesigning #map:has(#rooms[hidden]) #mini-plan { display: none; }
@@ -678,14 +706,12 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
   .logo { display: none; }
   #open-plans { padding: 0 6px; gap: 6px; }
   #place { display: contents; }
-  #spaces { grid-row: 2; grid-column: 1; justify-self: start; }
+  /* The floors have a row of their own, under that of the ways of looking */
+  #spaces { grid-row: 3; grid-column: 1 / -1; justify-self: start; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  #spaces.many { min-width: 0; }
   #modes { grid-row: 2; grid-column: 1 / -1; justify-self: end; }
   #modes button[aria-pressed='true'] .icon { display: none; }
   .redesigning #modes button[aria-pressed='true'] span { display: inline; }
-  /* With many floors and garages there is no room for the word, and from a point on they slide */
-  #above:has(#spaces button:nth-child(4)) #modes button[aria-pressed='true'] .icon { display: block; }
-  #above:has(#spaces button:nth-child(4)) #modes button[aria-pressed='true'] span { display: none; }
-  #spaces:has(button:nth-child(4)) { grid-column: 1 / -1; max-width: calc(100% - 186px); overflow-x: auto; scrollbar-width: none; }
   #spaces button { flex: none; }
   #redesign { padding: 0 14px; }
   #redesign .icon { display: none; }
@@ -777,7 +803,7 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
   #map:has(#rooms:not([hidden])) #open-rooms .i-below { display: none; }
   #map:has(#rooms:not([hidden])) #open-rooms .i-close { display: block; width: 20px; height: 20px; }
   #rooms { flex: none; border-top: 0; }
-  body:has(:is(#p-plans, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
+  body:has(:is(#p-plans, #p-floors, #p-variants, #p-more, #p-help, #rooms):not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 5; background: rgb(20 20 21 / 0.5); animation: appear 0.2s; }
   /* What is behind is blurred too, but not where the home has to be seen */
   body::before, dialog::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   #measure::backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -799,7 +825,7 @@ main > #wall-bar button { flex: none; width: 58px; min-height: 46px; padding: 4p
 }
 @media (max-width: 380px) {
   #modes button, .redesigning #modes button { padding: 0 8px; }
-  #spaces button { padding: 0 12px; }
+  #spaces button { padding: 0 10px; }
 }
 /* What a list of the administration opens in a home: on a phone it comes up from the bottom, as the rest */
 .with-lists .options { color: var(--ink); }

@@ -97,7 +97,7 @@ export class Gone extends NotAllowed {}
 const API = 'api/variants';
 /** How many measures of the outside had been put right when the page was opened. What is drawn here is on those. */
 const OUTSIDE = String(DATA.session?.outside?.length ?? 0);
-const changedOutside = () => new NotAllowed(t('Someone has put right a measure of the outside of the home. Export the design if you do not want to lose it, and reload the page.'));
+const changedOutside = () => new NotAllowed(t('Someone has changed the home. Export the design if you do not want to lose it, and reload the page.'));
 /** For a file that should not be there yet */
 const NONE = 'none';
 

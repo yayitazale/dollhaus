@@ -8,6 +8,7 @@ import { openDeleted } from '../server/deleted.mjs';
 import { BadLink } from '../server/remote.mjs';
 import { createApp } from '../server/server.mjs';
 import { unzip, zip } from '../server/zip.mjs';
+import { planOfNewFloor } from '../src/storeys';
 
 const CODE = 'abc123';
 let dir, data, server, url, notices;
@@ -1465,5 +1466,63 @@ describe('a measure of the outside that was wrong', () => {
     expect(await state(ana, 'POST', `/api/admin/deleted/${key}`, {})).toBe(200);
     expect(await eastOf(ana)).toEqual([11, 0.3, 11.3, 8.5]);
     expect(await stored('mine')).toMatchObject({ outside: 1, furniture: { desk: { center: [10.6, 1.5] } } });
+  });
+});
+
+describe('floors added to a home and taken away', () => {
+  const floors = (cookie, change, known = 0) => request(cookie, 'POST', '/houses/one/api/floors', { known, change });
+  const pageOf = async (cookie) => dataOf(await request(cookie, 'GET', '/houses/one/'));
+  const above = async (cookie, name = 'Upstairs') => ({ floor: 'add', where: 'above', name, clearHeight: 2.5, slab: 0.3, data: planOfNewFloor((await pageOf(cookie)).spaces.home.data, 'above', name) });
+  const mine = { id: 'mine', name: 'Mine', space: 'whole', floors: { home: { style: 'current', proposals: [], rooms: {}, furniture: { desk: { center: [10.5, 1.5] } } } } };
+  const saveAfter = (cookie, known, v) => fetch(`${url}/houses/one/api/variants/${v.id}`, { method: 'PUT', headers: { cookie, 'content-type': 'application/json', 'x-outside': String(known) }, body: JSON.stringify(v) });
+  const stored = async (id) => JSON.parse(await readFile(join(data, 'variants', 'one', `${id}.json`), 'utf8'));
+
+  it('are in the home from then on, without touching its files', async () => {
+    const ana = await setUp();
+    const before = await readFile(join(dir, 'houses', 'one', 'house.json'), 'utf8');
+    const r = await floors(ana, await above(ana));
+    expect([r.status, await r.json()]).toEqual([200, { floor: 'floor-1' }]);
+    const page = await pageOf(ana);
+    expect(page.spaces['floor-1']).toMatchObject({ name: 'Upstairs', data: { rooms: [{ id: 'floor-1-room-1' }] } });
+    expect(page.spaces.home.data.rooms.length).toBeGreaterThan(1);
+    // The plan of the new floor is not sent again in the list of changes
+    expect(page.session.outside).toMatchObject([{ floor: 'add', id: 'floor-1' }]);
+    expect(page.session.outside[0].data).toBeUndefined();
+    expect(Object.keys((await pageOf(ana)).spaces)).toContain('floor-1');
+    expect(await readFile(join(dir, 'houses', 'one', 'house.json'), 'utf8')).toBe(before);
+    expect((await dataOf(await request(ana, 'GET', '/houses/other/'))).spaces['floor-1']).toBeUndefined();
+    expect((await floors(ana, { floor: 'rename', id: 'floor-1', name: 'Loft' }, 1)).status).toBe(200);
+    expect((await pageOf(ana)).spaces['floor-1'].name).toBe('Loft');
+  });
+  it('are only for whoever manages the home, and not over what someone else has just done', async () => {
+    const ana = await setUp();
+    const add = await above(ana);
+    await signUp(ana, 'eva', { houses: { one: 'save' } });
+    await signUp(ana, 'leo', { houses: { one: 'admin' } });
+    expect((await floors(await enter('eva'), add)).status).toBe(403);
+    expect((await floors(null, add)).status).toBe(401);
+    expect((await floors(ana, { floor: 'remove', id: 'home' })).status).toBe(409);
+    expect((await floors(ana, { ...add, clearHeight: 20 })).status).toBe(409);
+    expect((await floors(await enter('leo'), add)).status).toBe(200);
+    expect((await floors(ana, add, 0)).status).toBe(412);
+  });
+  it('keep what is saved of the one that is taken away, until it is put back', async () => {
+    const ana = await setUp();
+    await floors(ana, await above(ana));
+    const furnished = { ...mine, floors: { ...mine.floors, 'floor-1': { style: 'current', proposals: [], rooms: {}, furniture: { sofa: { center: [2, 2] } } } } };
+    expect((await saveAfter(ana, 0, furnished)).status).toBe(410);
+    expect((await saveAfter(ana, 1, furnished)).status).toBe(200);
+    expect((await floors(ana, { floor: 'remove', id: 'floor-1' }, 1)).status).toBe(200);
+    expect((await pageOf(ana)).spaces['floor-1']).toBeUndefined();
+    // It can still be opened and saved
+    expect((await listAll(ana, 'one')).map((v) => v.id)).toContain('mine');
+    expect((await saveAfter(ana, 2, { ...mine, name: 'Renamed' })).status).toBe(200);
+    expect((await stored('mine')).floors['floor-1'].furniture).toEqual({ sofa: { center: [2, 2] } });
+    // Also by a server that has just started
+    await stop();
+    await launchServer();
+    expect((await floors(ana, { floor: 'restore' }, 2)).status).toBe(200);
+    expect((await pageOf(ana)).spaces['floor-1'].name).toBe('Upstairs');
+    expect((await stored('mine')).floors['floor-1'].furniture).toEqual({ sofa: { center: [2, 2] } });
   });
 });

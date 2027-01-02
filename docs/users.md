@@ -34,7 +34,7 @@ Whoever manages a home finds **Administration** in the same place, with only the
 
 In **Homes**, as in the catalogues, the homes are a list or a grid with their plans, with a search box, filters and order. **See card** opens the one of a home beside them, with who can enter it and its links. There you can give access to several people and groups at once, and marking several homes, to all of them.
 
-**Edit**, in that card, changes the name of the home and its description, which administrators and whoever manages that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say. So are the [measures of the outside](redesign.md) that whoever manages the home puts right.
+**Edit**, in that card, changes the name of the home and its description, which administrators and whoever manages that home can do. The name changes everywhere, and the description is also on the home page, shortened. The address of the home stays the same, so links and saved designs go on working. Both are kept in `homes.json`, in the data folder, and go before what the files of the home say. So are the [measures of the outside](redesign.md) that whoever manages the home puts right, and the [floors](redesign.md#floors) added, renamed or removed.
 
 ### Delete a home
 

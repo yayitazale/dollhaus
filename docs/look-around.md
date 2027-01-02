@@ -13,7 +13,7 @@ The button at the top left has the name of the home and, under it, the [plan](de
 
 ## Several floors
 
-If the home has more than one floor, their numbers are next to its name: 0 is the one you arrive at, and −1 the one below, which can be a garage. Tap a number to go to that floor. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
+If the home has more than one floor, each one has its button under the name of the home, with its number and its name: 0 is the one you arrive at, and −1 the one below, which can be a garage. Tap one to go to that floor. With four floors and garages or more there is a single button, with the one you are on, and two arrows to go up and down; tap the button to see them all, from the highest to the lowest, with the garages at the end. You stay in the same view, and each floor keeps its lights, its doors and what you were changing.
 
 - **On foot**, walk to the stairs and keep going: they take you up or down, and the floor changes halfway. You can also click on them.
 - **Whole house**, the button with the layers, shows all the floors on top of each other. Tap one to go to it. The button with the arrows, on the right (at the bottom on a phone), separates them to look inside.

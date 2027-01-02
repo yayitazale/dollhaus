@@ -47,6 +47,7 @@ import { behindMeasure, fixedWall, heldEnds, limitsOf, newIn, onlyWayIn, openedU
 import { drawnWith, farFrom, firstDepth, inTwo, roomBeside } from './draw';
 import { inside } from './geometry';
 import { heartOfWall, setUpWallTools, type Tool } from './wall-tools';
+import { setUpFloorTools } from './floor-tools';
 import type { Measured } from './dimensions';
 import { bordersOf, FRAME, isPicture, MOUNT, PICTURE_LIMITS } from './pictures';
 import { joineryDef, joineryOf, SKIRTING, SKIRTING_LIMITS, skirtingOf, suits, wallSides, type WallSide } from './surfaces';
@@ -182,7 +183,7 @@ function readFiles() {
 }
 /** With a link, the designs it shows, in its order. Those of links from before are of one floor: the others are as the first one of each. */
 const SHARED = DATA.session?.shared && (() => {
-  const several = ALL.length > 1;
+  const several = savedUnder(ALL[0]) === WHOLE;
   const of = (d: { space: string; id: string; variant?: unknown }): Parts | null => {
     if (d.variant) return partsIn(several && spaceOf(d.variant) !== WHOLE ? { ...(d.variant as object), space: WHOLE, floors: { [d.space]: d.variant } } : d.variant, ALL);
     const parts = ALL.map((e) => [e.id, builtIn(e).find((g) => (g.id === 'empty') === (d.id === 'empty'))] as const).filter((x): x is [string, Variant] => !!x[1]);
@@ -1063,6 +1064,11 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
   async function toWorks(m: Furniture) {
     if ((await setBuilding(true)) && viewer.item(m.id) && chosen?.id !== m.id) viewer.choose(m.id);
   }
+  /** Back to building work, without asking again whoever was already at it */
+  const resume = () => {
+    told = true;
+    return setBuilding(true);
+  };
   $('card-mode').addEventListener('click', () => void setBuilding(!building));
   viewer.building = building;
 
@@ -1328,7 +1334,21 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       if (viewer.viewMode !== 'plan') onPlan();
     },
   });
-  for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.addEventListener('click', () => tools.pick(b.dataset.tool as Tool));
+  for (const b of document.querySelectorAll<HTMLElement>('[data-tool]')) b.addEventListener('click', () => {
+    floorTools.stop();
+    tools.pick(b.dataset.tool as Tool);
+  });
+  const floorTools = setUpFloorTools(viewer, space, {
+    saved: async () => {
+      if (!store || busy) return null;
+      await refresh(true);
+      return readPlans(files, ALL);
+    },
+    unsaved: () => unsaved(),
+    say,
+    askSure,
+    askName,
+  });
   viewer.onTapFloor = (p) => {
     if (!$('s-rooms').hidden) chooseZone([...viewer.home.rooms, ...viewer.home.terraces].find((z) => !z.shared && inside(p, z.polygon))?.id ?? '');
   };
@@ -3168,7 +3188,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
         console.warn(err);
         if (!(err instanceof Gone || err instanceof Moved) || told) return;
         told = true;
-        if (err instanceof Moved) return say(unsaved() ? err.message : t('Someone has put right a measure of the outside of the home. Reload the page to see it.'));
+        if (err instanceof Moved) return say(unsaved() ? err.message : t('Someone has changed the home in the meantime. Reload the page.'));
         say(unsaved() ? err.message : t('This home has been deleted, or you can no longer enter it.'));
       });
     };
@@ -3665,10 +3685,14 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
     setBuilding,
     writeMeasure,
     tools,
+    floorTools, resume,
     /** The tab on show is another one */
     onTab: () => {
       viewer.onlyWalls = !$('s-rooms').hidden;
-      if (!viewer.onlyWalls) tools.pick('pick');
+      if (!viewer.onlyWalls) {
+        tools.pick('pick');
+        floorTools.stop();
+      }
       viewer.repaint();
     },
     set onPlan(f: () => void) {

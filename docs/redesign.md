@@ -86,7 +86,7 @@ In building work, furniture stays where it is. Tap something that belongs to the
 
 **Add** has sockets, switches and lights for the ceiling and the walls, also downlights and LED strips, lying or upright. Strips are cut to the length you want, and furniture can go in front of those of a wall. While you walk around, tapping a switch turns on the ceiling lights of its room.
 
-**Rooms** is where the plan is drawn. Tap a room on the plan, or choose it in the list, to change its name, divide it or join it with any of those beside it, whether there is a wall between them or not. Leave its name empty to go back to the one it had. Above it are the tools:
+**Rooms** is where the plan is drawn. At the end of the tab are the [floors of the home](#floors). Tap a room on the plan, or choose it in the list, to change its name, divide it or join it with any of those beside it, whether there is a wall between them or not. Leave its name empty to go back to the one it had. Above it are the tools:
 
 - **Straight wall**: click where it starts and where it ends. It holds on to other walls and lines up with them, with a dashed guide; hold `Shift` to let go. Write its length and press `Enter` to have it exact. The next one starts where the last one ended, until it gets to another wall or you press `Esc`. Straight walls go along the plan or across it.
 - **Curved wall**: click its two ends, and then pull its middle, or write how deep the curve is on its card.
@@ -109,6 +109,15 @@ Rooms are worked out again, with their area. When a wall divides one, the web as
 A wall cannot go through the stairs or a radiator: the web says what is in the way. Curved walls cannot have doors or windows yet.
 
 The web does not know which walls bear load: have an architect supervise any change to them.
+
+### Floors
+
+At the end of **Rooms**, **Floors of the home** lists its floors and garages. On a server, whoever manages the home can change them. A change here changes the home in **all its plans**, at once and without saving: save or undo what you have pending first.
+
+- **Rename** a floor with the pencil. The new name is seen everywhere.
+- **New floor** adds one over the last or under the first, a basement too. You give it a name, its height from floor to ceiling and the thickness of the slab. It starts with the outer walls of the floor beside it, with its windows, and everything inside as one room, empty and in cement. Under the ground there are no windows. The roof goes over the new last floor.
+- **Stairs**: the list says when there is no way to get to a floor. Go to the floor below it, press **Add stairs**, choose their shape, turn them and tap where they go. They show in red where they do not fit.
+- **Remove** a floor with the bin. The one you arrive at cannot be removed. Before doing it, the web says what goes with it: rooms, furniture, stairs and what the plans and layouts have on that floor. **Put back**, below the list, undoes the last removal while nothing else has changed the outside of the home since.
 
 ## Change doors, windows and lamps for others
 
