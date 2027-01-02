@@ -441,10 +441,14 @@ figure { margin: 0; }
 figure.wide { grid-column: 1 / -1; }
 .wide .frame { aspect-ratio: auto; }
 .wide .frame > img { aspect-ratio: 2 / 1; }
+/* A plan is seen whole, whatever its shape, and all at once */
+.wide .frame > img.plan { aspect-ratio: auto; height: auto; max-height: calc(100dvh - 180px); object-fit: contain; background: #ffffff; }
 /* On small screens the plan scrolls, so that the dimensions can be read */
 .wide .frame:has(> svg) { overflow-x: auto; }
 .wide .frame > svg { height: auto; min-width: 1100px; }
 figcaption { display: flex; justify-content: space-between; align-items: center; padding-top: 4px; font-weight: 500; }
+figcaption .plan-detail { grid-template-columns: auto auto; margin: 0 8px 0 auto; }
+figcaption .plan-detail button { padding: 0 12px; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .pair section { display: grid; gap: 10px; }
 .pair select { width: 100%; }

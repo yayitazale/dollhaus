@@ -234,8 +234,44 @@ const best = <T>(l: T[], cost: (x: T) => number): T => {
   return r;
 };
 
-/** Places every dimension and name so that they do not cover each other. `furniture`: what is drawn below, avoided when possible. */
-export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point, furniture: Rect[]): Dimensioned {
+/** A face of an inner wall as a room sees it, from one corner to the other, with what opens in it */
+export interface WallSide {
+  /** The axis the wall runs along (0 is x), where its face is and which way leads into the room */
+  k: 0 | 1;
+  face: number;
+  dir: 1 | -1;
+  /** Both corners and both jambs of each opening, in order */
+  points: number[];
+  /** The opening each stretch is, if it is one */
+  openings: (Opening | null)[];
+}
+
+/** The sides an opening can be measured from: one for each room that has it in a wall */
+export function wallSides(v: Home, zones: Zone[], m: Wall, h: Opening): WallSide[] {
+  const k = axisOf(m) === 'x' ? 0 : 1;
+  const o = 1 - k;
+  return ([-1, 1] as const).flatMap((dir) => {
+    const face = m.rect[dir === 1 ? o + 2 : o];
+    for (const z of zones.filter((q) => !q.shared))
+      for (let i = 0; i < z.polygon.length; i++) {
+        const [p, q] = [z.polygon[i], z.polygon[(i + 1) % z.polygon.length]];
+        if (Math.abs(p[o] - face) > 0.02 || Math.abs(q[o] - face) > 0.02) continue;
+        const [from, a] = [Math.min(p[k], q[k]), Math.max(p[k], q[k])];
+        if (h.from < from - EPS || h.to > a + EPS) continue;
+        const middle = (h.from + h.to) / 2;
+        if (!inside((k === 0 ? [middle, face + dir * 0.02] : [face + dir * 0.02, middle]) as Point, z.polygon)) continue;
+        // The same side of a room may be made of several walls
+        const openings = v.walls.filter((w) => !w.arc && axisOf(w) === axisOf(m) && (near(w.rect[o], face) || near(w.rect[o + 2], face)))
+          .flatMap((w) => w.openings ?? []).filter((x) => x.from >= from - EPS && x.to <= a + EPS);
+        const points = unique([from, ...openings.flatMap((x) => [x.from, x.to]), a]);
+        return [{ k, face, dir, points, openings: points.slice(1).map((b, j) => openings.find((x) => x.from < (points[j] + b) / 2 && x.to > (points[j] + b) / 2) ?? null) } as WallSide];
+      }
+    return [];
+  });
+}
+
+/** Places every dimension and name so that they do not cover each other. `furniture`: what is drawn below, avoided when possible. `between`: also how far each inner opening is from the corners and from the next one. */
+export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point, furniture: Rect[], between = false): Dimensioned {
   const labels: Label[] = [];
   const strokePaths: Stroke[] = [];
   const sweepAreas: Rect[] = [];
@@ -250,17 +286,58 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
       sweepAreas.push(...sweepsOf(m, h).map((l) => l.sweeps));
     }
 
-  // Inner openings: width by height, against the wall
+  // Inner openings: width by height and, if asked, how far they are from the corners of the room and from each other
+  /** Against one face of the wall or the other, wherever there is most room */
+  const against = (m: Wall, h: Opening) => {
+    const alongX = axisOf(m) === 'x';
+    const [t0, t1] = alongX ? [m.rect[1], m.rect[3]] : [m.rect[0], m.rect[2]];
+    const l = [t0 - 0.11, t1 + 0.11].flatMap((t) => [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.45, -0.45].map((slides) => {
+      const u = (h.from + h.to) / 2 + slides;
+      return { r: { text: `${metres(h.to - h.from)} × ${metres(h.lintel - h.sill)}`, dims: DETAIL, kind: 'detail', x: alongX ? u : t, y: alongX ? t : u, vertical: !alongX, of: { opening: h.id } } as Label, slides };
+    }));
+    labels.push(best(l, ({ r, slides }) => lid(boxOf(r)) + 10 * depth(boxOf(r)) + Math.abs(slides)).r);
+  };
+  /** One side of a wall with its openings: a line a little into the room, and the numbers between it and the wall */
+  const along = ({ k, face, dir, points, openings }: WallSide) => {
+    const P = (u: number, t: number): Point => (k === 0 ? [u, t] : [t, u]);
+    const line = face + dir * 0.22;
+    const drawn: Stroke[] = [{ a: P(points[0], line), b: P(points[points.length - 1], line), kind: 'dimension' }, ...points.map((u): Stroke => ({ a: P(u, face), b: P(u, line), kind: 'extension' }))];
+    const said: Label[] = [];
+    let cost = plus(labels.map(boxOf), rectOf(drawn[0])) * 1000 + depth(rectOf(drawn[0]));
+    points.slice(1).forEach((b, i) => {
+      const a = points[i];
+      const h = openings[i];
+      // Those of the front have theirs outside, and a hair of wall is not a distance
+      if (h ? onFacade.has(h) : b - a < 0.05) return;
+      const text = h ? `${metres(h.to - h.from)} × ${metres(h.lintel - h.sill)}` : metres(b - a);
+      const fits = text.length * DETAIL * 0.53 <= b - a - 0.02;
+      // Where it does not fit between its two marks, it shifts or crosses the line
+      const places = (fits ? [0.11] : [0.11, 0.33]).flatMap((d) => (fits && !h ? [0] : [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3]).map((slides) => {
+        const [x, y] = P((a + b) / 2 + slides, face + dir * d);
+        return { r: { text, dims: DETAIL, kind: 'detail', x, y, vertical: k === 1, ...(h && { of: { opening: h.id } }) } as Label, slides: Math.abs(slides) + d };
+      }));
+      const taken = (r: Label) => plus([...labels, ...said].map(boxOf), boxOf(r));
+      const found = best(places, ({ r, slides }) => taken(r) * 1000 + lid(boxOf(r)) + 10 * depth(boxOf(r)) + slides);
+      // A distance that would cover another text is left out: the opening is always said
+      if (!h && taken(found.r) > 0) return void (cost += 2);
+      cost += lid(boxOf(found.r)) + 10 * depth(boxOf(found.r));
+      said.push(found.r);
+    });
+    return { drawn, said, cost, openings };
+  };
+  const measured = new Set<Opening>();
   for (const m of v.walls)
     for (const h of m.openings ?? []) {
-      if (onFacade.has(h)) continue;
-      const alongX = axisOf(m) === 'x';
-      const [t0, t1] = alongX ? [m.rect[1], m.rect[3]] : [m.rect[0], m.rect[2]];
-      const l = [t0 - 0.11, t1 + 0.11].flatMap((t) => [0, 0.1, -0.1, 0.2, -0.2, 0.3, -0.3, 0.45, -0.45].map((slides) => {
-        const u = (h.from + h.to) / 2 + slides;
-        return { r: { text: `${metres(h.to - h.from)} × ${metres(h.lintel - h.sill)}`, dims: DETAIL, kind: 'detail', x: alongX ? u : t, y: alongX ? t : u, vertical: !alongX, of: { opening: h.id } } as Label, slides };
-      }));
-      labels.push(best(l, ({ r, slides }) => lid(boxOf(r)) + 10 * depth(boxOf(r)) + Math.abs(slides)).r);
+      if (onFacade.has(h) || measured.has(h)) continue;
+      const sides = !between || m.arc ? [] : wallSides(v, zones, m, h).map(along);
+      if (!sides.length) {
+        against(m, h);
+        continue;
+      }
+      const side = best(sides, (q) => q.cost);
+      strokePaths.push(...side.drawn);
+      labels.push(...side.said);
+      for (const q of side.openings) if (q) measured.add(q);
     }
 
   // The radius of each curve, on the inside of it
@@ -342,7 +419,7 @@ export function addDimensions(v: Home, zones: Zone[], center: (z: Zone) => Point
         const h = chain.openings[i];
         if (!h) return;
         labels.push(set(`h ${metres(h.lintel - h.sill)}`, DETAIL, 'detail', 0.13));
-        if (h.sill > 0) labels.push(set(`ant. ${metres(h.sill)}`, DETAIL, 'detail', 0.27));
+        if (h.sill > 0) labels.push(set(t('sill {0}', metres(h.sill)), DETAIL, 'detail', 0.27));
       });
       farOff = d;
     });

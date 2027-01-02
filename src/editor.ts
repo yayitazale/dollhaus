@@ -3222,7 +3222,7 @@ export function setUpChanges(viewer: Viewer, space: Space, goTo: (zone: string, 
       shoot: () => viewer.portray('plan', 360, 270, (floor) => {
         const e = SPACES[floor || space.id];
         return apply(e.style, e.derived, e.layout, parts.get(e.id)!, e.proposals, e.data);
-      }, at?.floor, true, at?.polygon),
+      }, at?.floor, undefined, true, at?.polygon),
     });
   }
   /** Which groups of layouts have been opened or folded by hand. The others are as `paint` says. */

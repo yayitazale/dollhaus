@@ -8,7 +8,7 @@ import { DATA, DECORATES, DEMO, NO_SAVE, VIEW_ONLY } from './data';
 import { miniPlan } from './drawings';
 import { ALL, FLOORS, SPACES, type SpaceId } from './spaces';
 import { dragToClose, LOW } from './sheets';
-import { setUpGallery } from './gallery';
+import { setUpGallery, type Detail } from './gallery';
 import { setUpShoppingList } from './shopping-list';
 import { LOGO } from '../server/i18n.mjs';
 import { icon, putIcons } from './icons';
@@ -44,6 +44,15 @@ const remembered = (what: string) => {
 };
 const remember = (what: string, value: string) => {
   try { localStorage.setItem(`dollhaus-${what}`, value); } catch { /* Without storage it is not remembered */ }
+};
+/** Which of the two plans with dimensions is shown to save: the simple one, unless the other was chosen */
+let planDetail: Detail = remembered('plan-detail') === 'detailed' ? 'detailed' : 'simple';
+const planChoice = {
+  get: () => planDetail,
+  set: (detail: Detail) => {
+    planDetail = detail;
+    remember('plan-detail', detail);
+  },
 };
 /** The loading screen of index.html gives way to the home */
 function loaded() {
@@ -794,7 +803,7 @@ document.querySelector('.logo')!.innerHTML = LOGO;
         return e === space ? zones : namedZones(e);
       },
       layout: () => (e === space ? changes.current() : designOf(e)).layout,
-    })));
+    })), planChoice);
     menu('menu-gallery', gallery.openGallery);
     menu('menu-two', gallery.openComparison);
     menu('menu-list', setUpShoppingList(() => {
